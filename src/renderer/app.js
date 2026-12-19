@@ -71,7 +71,8 @@
   }
   function renderBottom() {
     const n = Object.keys(S.pending).length;
-    $('#ver').innerHTML = '<b>v' + esc(S.info.version || '0.2.0') + '</b><span>' + (S.info.mock ? 'Aperçu navigateur' : 'À jour') + '</span>';
+    const vv = S.info.version || '0.2.0', beta = /^0\./.test(vv);
+    $('#ver').innerHTML = '<i class="ver-ic"><img src="assets/emblem.jpg" alt=""></i><span class="ver-t"><small>ZeroLag Hub</small><b>v' + esc(vv) + (S.info.mock ? '<em class="ver-tag">Aperçu</em>' : beta ? '<em class="ver-tag">Bêta</em>' : '') + '</b></span>';
     const active = C.TWEAKS.filter(t => valOk(S.states[t.id]) && isOn(t, S.states[t.id])).length;
     const cta = $('#cta');
     cta.className = 'cta' + (n ? ' apply' : S.boost ? ' live' : '');
