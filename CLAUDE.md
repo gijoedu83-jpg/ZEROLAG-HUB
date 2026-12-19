@@ -29,5 +29,6 @@ Utilisateur francophone : répondre en français, concis. Style visuel : launche
 
 ## Commandes
 - `node tests/run.js` — tests (doivent tous passer).
+- `tests/win-smoke.js` — scripts réels sur Windows en lecture seule, lancé par la CI (voir le journal de l'étape « Test sur Windows réel »). PowerShell ignore la casse : jamais deux variables qui ne diffèrent que par la casse.
 - `node tests/preview.js` — captures de l'aperçu (`?fast`, `?admin=0` pour simuler sans droits, `?nointro`).
 - Sur Windows : `npm install && npm start` ; `npm run dist` → `dist/`.
