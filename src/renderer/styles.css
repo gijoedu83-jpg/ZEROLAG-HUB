@@ -327,7 +327,7 @@ svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1
 .btn.out.warn svg { stroke: #ffb44d; }
 .side-btns .btn { width: 100%; }
 
-/* Moniteur (Mode jeu › Moniteur) */
+/* Moniteur (Système › Moniteur) */
 .gauges { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
 .gauge .g-t { font-size: 11.5px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: #8796a8; }
 .gauge .g-big { font-family: 'Exo2'; font-weight: 900; font-style: italic; font-size: 30px; margin: 4px 0 8px; color: #eaf2f8; white-space: nowrap; }
@@ -359,3 +359,11 @@ svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1
 .mon-sys { display: flex; align-items: center; gap: 10px; margin: 12px 4px 18px; font-size: 13px; color: #a9b6c4; cursor: pointer; }
 @media (max-width: 1100px) { .gauges { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .mon-n small.tag.game { background: rgba(47, 230, 200, .15); color: #2fe6c8; }
+
+/* Boost : indicateur automatique / manuel */
+.boost-top { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.boost-top .boost-state { margin-bottom: 0; }
+.auto-chip { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px; border-radius: 6px; font: 800 italic 11.5px/1 var(--disp); letter-spacing: .6px; text-transform: uppercase; color: var(--mut); box-shadow: inset 0 0 0 1px var(--line2); }
+.auto-chip svg { width: 12px; height: 12px; fill: currentColor; stroke: none; }
+.auto-chip.on { color: #2fe6c8; box-shadow: inset 0 0 0 1px rgba(47, 230, 200, .5); background: rgba(47, 230, 200, .08); }
+.row.hl { background: rgba(47, 230, 200, .04); border-radius: 10px; }

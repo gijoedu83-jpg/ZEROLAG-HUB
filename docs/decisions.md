@@ -1,5 +1,7 @@
 # Décisions (la plus récente en haut)
 
+- 19/12 — Moniteur dans **Système** (outil général, pas seulement en jeu) avec raccourci depuis le Boost. Boost automatique affiché et réglable directement dans Mode jeu.
+
 - 19/12 — Notifications = **fenêtre de l'app** (style ZeroLag), pas les notifications Windows (repli Windows seulement si la fenêtre échoue). Moniteur en CIM (noms de compteurs non traduits), jamais en permanence. RAM « libérée » = consommation réelle des applis fermées mesurée juste avant. Pas de nettoyeur de RAM en boucle, pas d'exclusion Defender, pas de minuteur/affinité, SysMain conservé. Boost rétabli à la sortie de l'app et au démarrage après plantage.
 
 - 19/12 — Boost : **pas de vidage DNS** (aucun gain en jeu ; bouton conservé dans Entretien) ; priorité « Élevée » du jeu (jamais Temps réel) ; mémoire : alerte seulement (pas de purge de la liste en veille sans utilitaire natif signé) ; réglages pilote NVIDIA/AMD = guide, jamais modifiés par l'app ; Nagle non retenu (jeux de tir en UDP).

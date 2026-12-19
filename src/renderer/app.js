@@ -17,7 +17,7 @@
     refresh: '<path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/>', save: '<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>', globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
     plug: '<path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"/>', search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
     left: '<path d="M15 5l-7 7 7 7"/>', right: '<path d="M9 5l7 7-7 7"/>', lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', ok: '<path d="M5 12.5l4.5 4.5L19 7"/>',
-    play: '<path d="M7 4l13 8-13 8z"/>', plus: '<path d="M12 5v14M5 12h14"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', folder: '<path d="M3 6h6l2 2h10v11H3z"/>'
+    play: '<path d="M7 4l13 8-13 8z"/>', bolt: '<path d="M13.5 2L5 13.5h6L9.5 22 19 9.5h-6.2z"/>', chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', plus: '<path d="M12 5v14M5 12h14"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', folder: '<path d="M3 6h6l2 2h10v11H3z"/>'
   };
   const icon = n => '<svg viewBox="0 0 24 24">' + (IC[n] || IC.gear) + '</svg>';
 
@@ -76,7 +76,7 @@
     $('#ctaText').textContent = n ? 'APPLIQUER (' + n + ')' : S.boost ? 'ARRÊTER LE BOOST' : 'BOOST';
     let st = '<b>' + (S.boost ? 'Boost actif' : n ? n + ' modification' + (n > 1 ? 's' : '') + ' en attente' : 'Prêt à jouer') + '</b><span>';
     st += S.boost ? 'Depuis ' + new Date(S.boost.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + (S.boost.closed && S.boost.closed.length ? ' · ' + S.boost.closed.length + ' app(s) fermée(s)' : '')
-      : active + ' optimisation' + (active > 1 ? 's' : '') + ' active' + (active > 1 ? 's' : '') + (S.sys ? ' · ' + esc(shortGpu()) : '');
+      : active + ' optimisation' + (active > 1 ? 's' : '') + ' active' + (active > 1 ? 's' : '') + (S.settings && S.settings.autoBoost ? ' · Boost auto' : '') + (S.sys ? ' · ' + esc(shortGpu()) : '');
     $('#status').innerHTML = st + '</span>';
   }
   const shortGpu = () => { const g = S.sys && S.sys.gpus && S.sys.gpus.find(x => /nvidia|amd|radeon|arc/i.test(x.name)) || (S.sys && S.sys.gpus && S.sys.gpus[0]); return g ? g.name.replace(/NVIDIA |GeForce |AMD |\(R\)|\(TM\)/g, '').trim() : ''; };
@@ -95,8 +95,8 @@
     else if (S.tab === 'optim') h = S.sub === 'demarrage' ? vStartup() : vOptim();
     else if (S.tab === 'entretien') h = vMaint();
     else if (S.tab === 'apps') h = S.sub === 'jeux' ? vGames() : vApps();
-    else if (S.tab === 'boost') h = S.sub === 'moniteur' ? vMonitor() : vBoost();
-    else h = S.sub === 'historique' ? vHistory() : S.sub === 'reglages' ? vSettings() : vSys();
+    else if (S.tab === 'boost') h = vBoost();
+    else h = S.sub === 'moniteur' ? vMonitor() : S.sub === 'historique' ? vHistory() : S.sub === 'reglages' ? vSettings() : vSys();
     const y = v.scrollTop;
     v.innerHTML = h;
     if (anim) { v.classList.remove('fade'); void v.offsetWidth; v.classList.add('fade'); v.scrollTop = 0; } else v.scrollTop = y;
@@ -309,8 +309,8 @@
   async function monLoop() {
     if (monBusy) return; monBusy = true;
     try {
-      while (S.tab === 'boost' && S.sub === 'moniteur' && !S.search) {
-        if (!document.hidden) { try { S.mon = await api('monitor'); S.boost = await api('boostState'); } catch (e) {} if (S.tab === 'boost' && S.sub === 'moniteur') render(); }
+      while (S.tab === 'systeme' && S.sub === 'moniteur' && !S.search) {
+        if (!document.hidden) { try { S.mon = await api('monitor'); S.boost = await api('boostState'); } catch (e) {} if (S.tab === 'systeme' && S.sub === 'moniteur') render(); }
         await new Promise(r => setTimeout(r, 3000));
       }
     } finally { monBusy = false; }
@@ -330,11 +330,15 @@
   function vBoost() {
     const cfg = S.boostCfg || { plan: true, gameMode: true, priority: true, memCheck: true, pauseSearch: true, pauseUpdate: true, relaunch: true, close: [] };
     const live = !!S.boost;
-    let h = '<div class="boost-hero' + (live ? ' live' : '') + '"><i class="bg"></i><div><div class="boost-state"><i></i>' + (live ? 'Boost actif' : 'Boost inactif') + '</div><h2>MODE JEU</h2><p>' +
+    let h = '<div class="boost-hero' + (live ? ' live' : '') + '"><i class="bg"></i><div><div class="boost-top"><div class="boost-state"><i></i>' + (live ? 'Boost actif' : 'Boost inactif') + '</div>' + (S.settings.autoBoost ? '<span class="auto-chip on">' + icon('bolt') + 'Automatique</span>' : '<span class="auto-chip">Manuel</span>') + '</div><h2>MODE JEU</h2><p>' +
       (live ? 'Votre PC est en configuration jeu. Arrêtez le Boost après la partie pour tout remettre comme avant.' : 'Un clic avant de jouer : performances maximales, jeu prioritaire, applications gourmandes fermées. Tout est rétabli à l’arrêt.') +
       '</p></div><button class="cta' + (live ? ' live' : '') + '" data-act="boost"><span class="cta-in"><svg viewBox="0 0 24 24"><path d="M13.5 2L5 13.5h6L9.5 22 19 9.5h-6.2z"/></svg><b>' + (live ? 'ARRÊTER' : 'BOOST') + '</b></span></button></div>';
     const opt = (k, t, d) => '<div class="row"><div><div class="row-t">' + t + '</div><div class="row-d">' + d + '</div></div><button class="sw' + (cfg[k] ? ' on' : '') + '" data-bcfg="' + k + '"></button></div>';
-    h += '<div class="cols"><div><div class="group">Pendant le Boost</div>' +
+    const nGames = (S.games || []).length;
+    h += '<div class="cols"><div><div class="group">Déclenchement</div>' +
+      '<div class="row hl"><div><div class="row-t">Boost automatique au lancement d’un jeu</div><div class="row-d">' + (S.settings.autoBoost ? 'Activé : dès qu’un jeu de la liste démarre, le Boost s’active ; à sa fermeture, tout est rétabli (contrôle léger toutes les 8 s).' + (S.games ? ' ' + nGames + ' jeu' + (nGames > 1 ? 'x' : '') + ' surveillé' + (nGames > 1 ? 's' : '') + '.' : '') : 'Désactivé : le Boost ne s’active qu’avec le bouton, « Jouer avec Boost » ou le clic droit sur l’icône.') + '</div></div><button class="sw' + (S.settings.autoBoost ? ' on' : '') + '" data-set="autoBoost"></button></div>' +
+      '<div class="row"><div><div class="row-t">Jeux surveillés</div><div class="row-d">Steam et Epic sont détectés automatiquement ; ajoutez les autres jeux dans Applications › Jeux.</div></div><button class="btn out sm" data-go="apps:jeux">' + icon('play') + 'Gérer</button></div>' +
+      '<div class="group" style="margin-top:24px">Pendant le Boost</div>' +
       opt('plan', 'Passer en Performances ultimes', 'Le mode d’alimentation précédent est rétabli à l’arrêt.') +
       opt('gameMode', 'Activer le mode jeu de Windows', 'Priorité au jeu, mises à jour suspendues.') +
       opt('priority', 'Donner la priorité au jeu', 'Priorité « Élevée » sur le jeu lancé (jamais « Temps réel »). Moins de saccades quand Discord ou le navigateur tournent.') +
@@ -350,6 +354,7 @@
       '<div class="kv"><span>Applications fermées</span><b>' + (cfg.close || []).length + '</b></div>' +
       '<div class="kv"><span>Priorité du jeu</span><b>' + (cfg.priority ? 'Élevée' : 'Inchangée') + '</b></div>' +
       '<div class="kv"><span>Rétablissement</span><b>À l’arrêt du Boost</b></div></div>' +
+      '<div class="card"><h3>Moniteur</h3><div class="sub">Processeur, mémoire et mémoire vidéo de chaque application, en direct.</div><button class="btn" data-go="systeme:moniteur">' + icon('chart') + 'Ouvrir le moniteur</button></div>' +
       gpuGuide() + '<div class="card"><h3>Jouer avec Boost</h3><div class="sub">Lance un jeu après avoir activé le Boost.</div><button class="btn" data-go="apps:jeux">Choisir un jeu</button></div></aside></div>';
     return h;
   }
@@ -410,7 +415,8 @@
       if (S.tab === 'entretien' && S.sub === 'nettoyage') await scanAll();
       if ((S.tab === 'apps' || S.tab === 'boost') && !S.apps) { if (!S.startup) S.startup = await api('startupList'); S.apps = await api('detectApps'); render(); }
       if (S.tab === 'apps' && S.sub === 'jeux' && !S.games) { S.games = await api('games'); for (const g of S.games) S.gst[g.exe] = await api('exeStates', g.exe); render(); }
-      if (S.tab === 'boost' && S.sub === 'moniteur') monLoop();
+      if (S.tab === 'systeme' && S.sub === 'moniteur') monLoop();
+      if (S.tab === 'boost' && !S.games) { S.games = await api('games'); render(); }
       if (S.tab === 'systeme' && S.sub === 'historique') { S.history = await api('history'); render(); }
     } catch (e) { toast('Lecture impossible', e.message, 'bad'); }
   }
