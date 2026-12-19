@@ -22,16 +22,36 @@
     "appId": "com.zerolag.hub",
     "productName": "ZeroLag Hub",
     "copyright": "© 2026 ZeroLag",
-    "directories": { "output": "dist", "buildResources": "build" },
-    "files": ["src/**/*", "build/icon.ico", "package.json", "!**/*.map"],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "build/icon.ico",
+      "package.json",
+      "!**/*.map"
+    ],
     "asar": true,
     "compression": "normal",
     "win": {
-      "target": [{ "target": "nsis", "arch": ["x64"] }, { "target": "portable", "arch": ["x64"] }],
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
       "icon": "build/icon.ico",
       "requestedExecutionLevel": "asInvoker",
-      "legalTrademarks": "ZeroLag Hub",
-      "publisherName": "ZeroLag"
+      "legalTrademarks": "ZeroLag Hub"
     },
     "nsis": {
       "oneClick": true,
@@ -43,6 +63,8 @@
       "artifactName": "ZeroLag-Hub-Setup-${version}.${ext}",
       "deleteAppDataOnUninstall": false
     },
-    "portable": { "artifactName": "ZeroLag-Hub-Portable-${version}.${ext}" }
+    "portable": {
+      "artifactName": "ZeroLag-Hub-Portable-${version}.${ext}"
+    }
   }
 }
