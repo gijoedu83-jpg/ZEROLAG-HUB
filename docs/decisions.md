@@ -1,5 +1,7 @@
 # Décisions (la plus récente en haut)
 
+- 19/12 — Un seul nom par chose : **Boost** = notre fonction (onglet, carte, bouton) ; **Mode jeu de Windows** = uniquement le réglage Windows ; **Profil** = réglages permanents. Ne plus employer « Mode jeu » seul.
+
 - 19/12 — Profil = réglages permanents ; Boost = actions temporaires de la partie (fermeture des applis, priorité, pauses). Doublons signalés « Déjà réglé par votre profil ». Boost automatique réglable depuis l'Accueil.
 
 - 19/12 — Profils dans l'**Accueil** (zone rapide tout-en-un), pas dans Optimisation. Services : seulement des services non essentiels, assistant Oui/Non/Je ne sais pas (« Je ne sais pas » = rien), aucun service sensible proposé. Analyse et impact adaptés au matériel ; intégrité de la mémoire jamais désactivée par l'app. Nettoyage : sélection à cocher mémorisée.

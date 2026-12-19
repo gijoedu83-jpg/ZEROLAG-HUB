@@ -23,7 +23,7 @@
       { id: 'net', label: 'Réseau' }, { id: 'disques', label: 'Disques' }] },
     { id: 'apps', label: 'Applications', subs: [
       { id: 'detectees', label: 'Détectées' }, { id: 'jeux', label: 'Jeux' }] },
-    { id: 'boost', label: 'Mode jeu', subs: [{ id: 'boost', label: 'Boost' }] },
+    { id: 'boost', label: 'Boost', subs: [{ id: 'boost', label: 'Boost' }] },
     { id: 'systeme', label: 'Système', subs: [
       { id: 'infos', label: 'Infos' }, { id: 'moniteur', label: 'Moniteur' }, { id: 'historique', label: 'Historique' }, { id: 'reglages', label: 'Réglages' }] }
   ];

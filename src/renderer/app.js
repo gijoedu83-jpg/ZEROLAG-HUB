@@ -490,7 +490,7 @@
         '<button class="btn pri" data-act="analyze"' + (S.analyzing ? ' disabled' : '') + '>' + icon('search') + 'Analyser mon PC</button>') + '</div></div></div>';
     const live = !!S.boost;
     h += '<div class="card home-boost' + (live ? ' live' : '') + '"><div class="boost-top"><div class="boost-state"><i></i>' + (live ? 'Boost actif' : 'Boost inactif') + '</div></div>' +
-      '<h3>Mode jeu</h3><p>' + (live ? 'Votre PC est en configuration jeu : tout sera rétabli à l’arrêt.' : 'Pendant la partie : applis fermées, priorité au jeu, indexation et mises à jour en pause. Tout est rétabli après.') + '</p>' +
+      '<h3>Boost</h3><p>' + (live ? 'Votre PC est en configuration jeu : tout sera rétabli à l’arrêt.' : 'Pendant la partie : applis fermées, priorité au jeu, indexation et mises à jour en pause. Tout est rétabli après.') + '</p>' +
       '<label class="hb-auto" title="Active ou désactive le Boost automatique"><button class="sw sm' + (S.settings.autoBoost ? ' on' : '') + '" data-set="autoBoost" role="switch" aria-checked="' + !!S.settings.autoBoost + '"></button><span>Automatique au lancement d’un jeu</span></label>' +
       '<div class="home-btns"><button class="btn pri" data-act="boost">' + icon('bolt') + (live ? 'Arrêter le Boost' : 'Activer maintenant') + '</button><button class="btn out" data-go="boost">' + icon('gear') + 'Réglages</button></div></div></div>';
     h += '<div class="bar-top" style="margin-top:22px"><div class="group" style="margin:0;padding:0">Performances en direct</div><span class="grow"></span><span class="row-d">Mesuré seulement quand l’Accueil est affiché.</span></div>';
@@ -648,8 +648,8 @@
   function vBoost() {
     const cfg = S.boostCfg || { plan: true, gameMode: true, priority: true, memCheck: true, pauseSearch: true, pauseUpdate: true, relaunch: true, close: [] };
     const live = !!S.boost;
-    let h = '<div class="boost-hero' + (live ? ' live' : '') + '"><i class="bg"></i><div><div class="boost-top"><div class="boost-state"><i></i>' + (live ? 'Boost actif' : 'Boost inactif') + '</div>' + (S.settings.autoBoost ? '<span class="auto-chip on">' + icon('bolt') + 'Automatique</span>' : '<span class="auto-chip">Manuel</span>') + '</div><h2>MODE JEU</h2><p>' +
-      (live ? 'Votre PC est en configuration jeu. Arrêtez le Boost après la partie pour tout remettre comme avant.' : 'Un clic avant de jouer : performances maximales, jeu prioritaire, applications gourmandes fermées. Tout est rétabli à l’arrêt.') +
+    let h = '<div class="boost-hero' + (live ? ' live' : '') + '"><i class="bg"></i><div><div class="boost-top"><div class="boost-state"><i></i>' + (live ? 'Boost actif' : 'Boost inactif') + '</div>' + (S.settings.autoBoost ? '<span class="auto-chip on">' + icon('bolt') + 'Automatique</span>' : '<span class="auto-chip">Manuel</span>') + '</div><h2>BOOST</h2><p>' +
+      (live ? 'Votre PC est en configuration jeu. Arrêtez le Boost après la partie pour tout remettre comme avant.' : 'Coup de pouce pendant la partie : applications gourmandes fermées, jeu prioritaire, mises à jour en pause. Tout est rétabli à l’arrêt. (Le profil, lui, règle Windows une fois pour toutes.)') +
       '</p></div><button class="cta' + (live ? ' live' : '') + '" data-act="boost"><span class="cta-in"><svg viewBox="0 0 24 24"><path d="M13.5 2L5 13.5h6L9.5 22 19 9.5h-6.2z"/></svg><b>' + (live ? 'ARRÊTER' : 'BOOST') + '</b></span></button></div>';
     const prof = { plan: S.states.powerPlan === 2, gameMode: S.states.gameMode === true };
     const opt = (k, t, d) => '<div class="row"><div><div class="row-t">' + t + (prof[k] ? '<span class="badge prof">Déjà réglé par votre profil</span>' : '') + '</div><div class="row-d">' + (prof[k] ? 'Votre profil d’optimisation le règle déjà en permanence : le Boost n’y change rien.' : d) + '</div></div><button class="sw' + (cfg[k] ? ' on' : '') + '" data-bcfg="' + k + '"></button></div>';

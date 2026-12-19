@@ -413,7 +413,7 @@
       return setClose('proc:' + exe.toLowerCase(), true, { exe, name: exe.charAt(0).toUpperCase() + exe.slice(1), path });
     }
 
-    /* ---- mode jeu (boost) ---- */
+    /* ---- Boost (réglages temporaires pendant la partie) ---- */
     const BOOST_DEF = { plan: true, close: [], gameMode: true, priority: true, memCheck: true, pauseSearch: true, pauseUpdate: true, relaunch: true };
     const LOW_MEM = 0.15; // alerte si moins de 15 % de mémoire libre
     function boostConfig(cfg) {
@@ -447,7 +447,7 @@
           try { ns.plan = await H.powerPlan.get(t); if (ns.plan !== 2) { await H.powerPlan.set(t, 2); } steps.push('Performances ultimes'); }
           catch (e) { steps.push('Alimentation : ' + e.message); }
         }
-        if (cfg.gameMode) { try { await apply([{ id: 'gameMode', value: true }]); steps.push('Mode jeu Windows'); } catch (e) {} }
+        if (cfg.gameMode) { try { await apply([{ id: 'gameMode', value: true }]); steps.push('Mode jeu de Windows'); } catch (e) {} }
         if (cfg.close && cfg.close.length) {
           const procs = (await b.ps('processes')) || [];
           for (const id of cfg.close) {
@@ -478,7 +478,7 @@
           try { const m = await b.ps('memFree'); if (m && m.total && m.free / m.total < LOW_MEM) { ns.lowMem = m; steps.push('Mémoire faible : ' + (m.free / 1073741824).toFixed(1) + ' Go libres, fermez des applications lourdes'); } } catch (e) {}
         }
         S.set('boostState', ns);
-        log('boost', 'Mode jeu', 'activé');
+        log('boost', 'Boost', 'activé');
         return { ok: true, steps, state: ns, summary: boostSummary(ns, cfg, steps) };
       }
       if (!st) return { ok: true, already: true };
@@ -488,7 +488,7 @@
       for (const p of st.prio || []) { try { await b.ps('setPriority', { n: p.n, c: p.prev || 'Normal' }); } catch (e) {} }
       if (cfg.relaunch) for (const c of st.closed || []) if (c.path) { try { await b.open(c.path); } catch (e) {} }
       S.set('boostState', null);
-      log('boost', 'Mode jeu', 'désactivé');
+      log('boost', 'Boost', 'désactivé');
       return { ok: true, steps };
     }
 

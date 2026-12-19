@@ -33,7 +33,7 @@ const URL = 'file://' + path.resolve(__dirname, '..', 'src', 'renderer', 'index.
   await page.click('[data-sub=reparation]'); await shot('06-reparation');
   await page.click('[data-tab=apps]'); await page.waitForTimeout(1200); await shot('07-applications');
   await page.click('[data-sub=jeux]'); await page.waitForTimeout(1500); await shot('08-jeux');
-  await page.click('[data-tab=boost]'); await page.waitForTimeout(600); await shot('09-mode-jeu');
+  await page.click('[data-tab=boost]'); await page.waitForTimeout(600); await shot('09-boost');
   await page.click('[data-tab=systeme]'); await shot('10-systeme');
   await page.fill('#search', 'souris'); await shot('11-recherche');
   console.log(errs.length ? 'ERREURS : ' + errs.join(' | ') : 'aucune erreur de page');
