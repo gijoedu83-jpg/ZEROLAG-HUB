@@ -1,7 +1,7 @@
 {
   "name": "zerolag-hub",
   "productName": "ZeroLag Hub",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Launcher tout-en-un d'optimisation et d'entretien de Windows pour le jeu",
   "main": "src/main/main.js",
   "author": "ZeroLag",

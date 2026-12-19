@@ -69,7 +69,7 @@
   }
   function renderBottom() {
     const n = Object.keys(S.pending).length;
-    $('#ver').innerHTML = '<b>v' + esc(S.info.version || '0.1.0') + '</b><span>' + (S.info.mock ? 'Aperçu navigateur' : 'À jour') + '</span>';
+    $('#ver').innerHTML = '<b>v' + esc(S.info.version || '0.2.0') + '</b><span>' + (S.info.mock ? 'Aperçu navigateur' : 'À jour') + '</span>';
     const active = C.TWEAKS.filter(t => valOk(S.states[t.id]) && isOn(t, S.states[t.id])).length;
     const cta = $('#cta');
     cta.className = 'cta' + (n ? ' apply' : S.boost ? ' live' : '');
