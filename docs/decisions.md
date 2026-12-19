@@ -1,5 +1,7 @@
 # Décisions (la plus récente en haut)
 
+- 19/12 — Méthode validée : travail sur branche `claude/…`, recopie sur `main` seulement sur « fusionne » / validation.
+
 - 19/12 — Seul dépôt pour ZeroLag Hub : `gijoedu83-jpg/ZEROLAG-HUB`. Code fusionné dans `main` (a061ea6).
 
 - 19/12 — Usage permanent : fenêtre détruite à la fermeture (zone de notification), détection des jeux par `tasklist` toutes les 8 s (pas de service, pilote ni WMI permanent), menu clic droit icône + liste de raccourcis de la barre des tâches. Options : zone de notification (oui), Boost auto (oui), lancer avec Windows (non par défaut).

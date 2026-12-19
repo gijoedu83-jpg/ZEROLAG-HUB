@@ -6,6 +6,7 @@ Utilisateur francophone : répondre en français, concis. Style visuel : launche
 ## Règles de travail (impératives)
 - **Dépôt unique du projet : https://github.com/gijoedu83-jpg/ZEROLAG-HUB** (demande de l'utilisateur, 19/12). Ne jamais modifier un autre dépôt (notamment `gijoedu83-jpg/projet`, qui est un autre projet) pour ZeroLag Hub.
 - **Début de conversation** : lire `docs/etat.md` avant toute action.
+- **Branches** : travailler sur la branche `claude/…` de la session (commit + push à chaque étape, la CI compile les .exe). Ne recopier sur `main` que quand l'utilisateur valide ou dit « fusionne » (avance rapide : `git fetch origin main && git merge --ff-only` puis `git push origin HEAD:main`). `main` = toujours une version qui fonctionne.
 - **Fin de chaque tâche** : mettre à jour `docs/etat.md` (fait, en cours, à tester) et ajouter en haut de `docs/decisions.md` toute décision validée, puis commit + push sur la branche `claude/…` de la session.
 - Montrer un aperçu (captures `node tests/preview.js`, DPR=2 pour l'utilisateur) avant tout changement visuel important.
 - **Tout doit être réversible** : une optimisation sauvegarde les valeurs d'origine avant d'écrire (moteur `src/shared/engine.js`) ; le registre corrigé est exporté en .reg avant suppression.
