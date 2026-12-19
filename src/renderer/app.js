@@ -7,7 +7,7 @@
   const api = (m, ...a) => (window.zlBridge ? window.zlBridge.call(m, ...a) : window.zlMock.api[m](...a));
   const fold = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const GB = 1024 ** 3, MB = 1024 ** 2;
-  const fmtB = n => !n ? '0' : n >= GB ? (n / GB).toFixed(1).replace('.', ',') + ' Go' : n >= MB ? Math.round(n / MB) + ' Mo' : Math.max(1, Math.round(n / 1024)) + ' Ko';
+  const fmtB = n => !n ? '0' : n >= GB * 1000 ? (n / GB / 1024).toFixed(1).replace('.', ',') + ' To' : n >= GB ? (n / GB).toFixed(1).replace('.', ',') + ' Go' : n >= MB ? Math.round(n / MB) + ' Mo' : Math.max(1, Math.round(n / 1024)) + ' Ko';
 
   const IC = {
     trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>', chip: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
@@ -21,7 +21,7 @@
   };
   const icon = n => '<svg viewBox="0 0 24 24">' + (IC[n] || IC.gear) + '</svg>';
 
-  const S = { tab: 'optim', sub: 'jeu', info: {}, states: {}, pending: {}, sys: null, startup: null, apps: null, games: null, gst: {},
+  const S = { tab: 'accueil', sub: 'accueil', info: {}, states: {}, pending: {}, sys: null, startup: null, apps: null, games: null, gst: {},
     scans: {}, results: {}, history: [], boost: null, boostCfg: null, settings: {}, search: '', busy: {}, icons: {} };
 
   /* ---------- outils ---------- */
@@ -55,9 +55,9 @@
 
   /* ---------- en-tête et navigation ---------- */
   function renderChrome() {
-    $('#mainNav').innerHTML = C.TABS.map(t => '<button data-tab="' + t.id + '" class="' + (S.tab === t.id ? 'on' : '') + '">' + esc(t.label) + '</button>').join('');
+    $('#mainNav').innerHTML = C.TABS.map(t => '<button data-tab="' + t.id + '" class="' + (S.tab === t.id && !S.search ? 'on' : '') + '">' + esc(t.label) + '</button>').join('');
     const tab = C.TABS.find(t => t.id === S.tab);
-    $('#subNav').innerHTML = S.search ? '<button class="on">Résultats</button>' : tab.subs.map(s => {
+    $('#subNav').innerHTML = S.search ? '<button class="on">Résultats</button>' : tab.subs.length < 2 ? '' : tab.subs.map(s => {
       let n = '';
       if (S.tab === 'optim' && s.id !== 'demarrage') { const c = C.TWEAKS.filter(t => t.sub === s.id && valOk(S.states[t.id]) && isOn(t, eff(t.id))).length; if (c) n = '<span class="count">' + c + '</span>'; }
       return '<button data-sub="' + s.id + '" class="' + (S.sub === s.id ? 'on' : '') + '">' + esc(s.label) + n + '</button>';
@@ -92,6 +92,7 @@
     const v = $('#view');
     let h;
     if (S.search) h = vSearch();
+    else if (S.tab === 'accueil') h = vHome();
     else if (S.tab === 'optim') h = S.sub === 'demarrage' ? vStartup() : vOptim();
     else if (S.tab === 'entretien') h = vMaint();
     else if (S.tab === 'apps') h = S.sub === 'jeux' ? vGames() : vApps();
@@ -100,7 +101,7 @@
     const y = v.scrollTop;
     v.innerHTML = h;
     if (anim) { v.classList.remove('fade'); void v.offsetWidth; v.classList.add('fade'); v.scrollTop = 0; } else v.scrollTop = y;
-    if (S.tab === 'apps' && S.sub === 'jeux') loadIcons();
+    if ((S.tab === 'apps' && S.sub === 'jeux') || S.tab === 'accueil') loadIcons();
   }
 
   function presetActive() {
@@ -175,9 +176,20 @@
   function vOptim() {
     const list = C.TWEAKS.filter(t => t.sub === S.sub);
     const groups = [...new Set(list.map(t => t.group))];
-    const head = S.sub === 'jeu' ? '<h1 class="h1">' + recoTitle() + '</h1>' + presetsHtml() : '<h1 class="h1">' + esc(C.TABS[0].subs.find(s => s.id === S.sub).label) + '</h1>' + presetsHtml();
+    const head = S.sub === 'jeu' ? '<h1 class="h1">' + recoTitle() + '</h1>' + presetsHtml() : '<h1 class="h1">' + esc(C.TABS.find(t => t.id === 'optim').subs.find(s => s.id === S.sub).label) + '</h1>' + presetsHtml();
     return head + '<div class="cols"><div>' + groups.map(g => '<div class="group">' + esc(g) + '</div>' + list.filter(t => t.group === g).map(rowHtml).join('')).join('') +
       (S.sub === 'demarrage' ? '' : '') + '</div><aside class="side">' + sidePanel(S.sub) + '</aside></div>';
+  }
+  /* Noms lisibles des programmes de démarrage courants (le nom technique reste au survol). */
+  const ST_NAMES = { securityhealth: 'Sécurité Windows', rtkauduservice: 'Audio Realtek', rthdvcpl: 'Audio Realtek', wavessvc: 'Audio Waves', igfxtray: 'Graphiques Intel', iastoricon: 'Intel Rapid Storage',
+    nvbackend: 'NVIDIA (mise à jour)', amdnoisesuppression: 'AMD Noise Suppression', radeonsoftware: 'AMD Adrenalin', ituneshelper: 'iTunes', synapticstouchpad: 'Pavé tactile Synaptics', etdctrl: 'Pavé tactile Elan',
+    lghub: 'Logitech G HUB', 'com.squirrel.teams.teams': 'Microsoft Teams', 'msteams': 'Microsoft Teams', cortana: 'Cortana', 'windowsdefender': 'Sécurité Windows', 'googledrivesync': 'Google Drive', 'dropbox': 'Dropbox' };
+  function stName(s) {
+    const n = String(s.name || '').replace(/\.lnk$/i, '');
+    const k = n.toLowerCase().replace(/\s+/g, '');
+    if (ST_NAMES[k]) return ST_NAMES[k];
+    if (/[0-9a-f]{16,}/i.test(n)) { const m = String(s.cmd || '').match(/([^\\"]+)\.exe/i); if (m) return m[1] + '.exe'; }
+    return n;
   }
   function vStartup() {
     const t = C.byId('startupDelay');
@@ -193,7 +205,7 @@
         const app = C.APPS.find(a => a.run.test(s.name) || a.procs.some(p => s.cmd.toLowerCase().indexOf(p.toLowerCase()) >= 0));
         const lock = s.hive === 'HKLM' && !S.info.admin;
         const sys = /securityhealth|rtk|realtek|igfx|nvidia|amd|synaptics|ctfmon/i.test(s.name + s.cmd);
-        return '<div class="row st-row"><div><div class="row-t">' + esc(app ? app.name : s.name.replace(/\.lnk$/i, '')) + (s.enabled ? '<i class="dot"></i>' : '') +
+        return '<div class="row st-row"><div><div class="row-t">' + esc(app ? app.name : stName(s)) + (s.enabled ? '<i class="dot"></i>' : '') +
           (app && app.heavy ? '<span class="badge adm">Gourmand</span>' : '') + (sys ? '<span class="badge rb">Système / pilote</span>' : '') + (s.hive === 'HKLM' ? '<span class="badge">Tous les utilisateurs</span>' : '') +
           '</div><div class="cmd" title="' + esc(s.cmd) + '">' + esc(s.cmd) + '</div></div><button class="sw' + (s.enabled ? ' on' : '') + (lock ? ' locked' : '') + '" data-st="' + i + '"></button></div>';
       }).join('');
@@ -209,7 +221,7 @@
       const tot = list.reduce((s, a) => s + ((S.scans[a.id] && S.scans[a.id].bytes) || 0), 0);
       h += '<div class="bar-top"><div><h1 class="h1">Nettoyage</h1></div><span class="grow"></span><div class="total"><b>' + (Object.keys(S.scans).length ? fmtB(tot) : '…') + '</b><span>récupérables</span></div>' +
         '<button class="btn pri" data-act="cleanAll"' + (S.busy.cleanAll ? ' disabled' : '') + '>' + icon('trash') + 'Tout nettoyer</button></div>';
-    } else h += '<h1 class="h1">' + esc(C.TABS[1].subs.find(s => s.id === S.sub).label) + '</h1>';
+    } else h += '<h1 class="h1">' + esc(C.TABS.find(t => t.id === 'entretien').subs.find(s => s.id === S.sub).label) + '</h1>';
     h += '<div class="grid">' + list.map(a => {
       const sc = S.scans[a.id], r = S.results[a.id], busy = S.busy[a.id], lock = a.admin && !S.info.admin;
       let left = '';
@@ -246,11 +258,107 @@
     if (!S.games.length) return h + '<div class="empty">Aucun jeu trouvé. Ajoutez le .exe de votre jeu.</div>';
     return h + '<div class="games">' + S.games.map((g, i) => {
       const st = S.gst[g.exe] || {}, ic = S.icons[g.exe];
-      const opt = (k, l, adm) => { const id = 'exe:' + k + ':' + g.exe, lock = adm && !S.info.admin; return '<label' + (lock ? ' class="locked"' : '') + '><button class="sw sm' + (st[id] ? ' on' : '') + '" data-exe="' + i + '" data-k="' + k + '"></button>' + l + '</label>'; };
+      const opt = (k, l, adm, tip) => { const id = 'exe:' + k + ':' + g.exe, lock = adm && !S.info.admin; return '<label' + (lock ? ' class="locked"' : '') + (tip ? ' title="' + esc(tip) + '"' : '') + '><button class="sw sm' + (st[id] ? ' on' : '') + '" data-exe="' + i + '" data-k="' + k + '"></button>' + l + '</label>'; };
       return '<div class="card game"><span class="game-ic"' + (ic ? ' style="background-image:url(' + ic + ')"' : '') + '>' + (ic ? '' : esc(g.name[0])) + '</span><div style="min-width:0"><h4>' + esc(g.name) + ' <span class="badge">' + esc(g.store) + '</span></h4><div class="path" title="' + esc(g.exe) + '">' + esc(g.exe) + '</div></div>' +
-        '<div class="game-opts">' + opt('gpu', 'GPU dédié') + opt('fso', 'Sans optim. plein écran') + opt('prio', 'Priorité haute', true) + '</div>' +
+        '<div class="game-opts">' + opt('gpu', 'GPU dédié', false, 'Windows lance ce jeu sur la carte graphique la plus puissante.') + opt('fso', 'Plein écran classique', false, 'Désactive les « optimisations plein écran » de Windows pour ce jeu : utile si l’image saccade ou si le jeu se fige en Alt+Tab.') + opt('prio', 'Priorité haute permanente', true, 'Le jeu démarre toujours en priorité haute, même sans Boost (réglage enregistré dans Windows, annulable).') + '</div>' +
         '<div class="game-btns">' + (g.store === 'Ajouté' ? '<button class="btn ghost" data-rmgame="' + i + '" title="Retirer">' + icon('x') + '</button>' : '') + '<button class="btn pri" data-play="' + i + '">' + icon('play') + 'Jouer</button></div></div>';
     }).join('') + '</div>';
+  }
+
+
+  /* ---------- Accueil : analyse du PC, Boost, jeux ---------- */
+  function presetPending(p) {
+    let skipped = 0;
+    for (const id in p.values) { const t = C.byId(id); if (!valOk(S.states[id])) continue; if (t.admin && !S.info.admin) { if (p.values[id] !== S.states[id]) skipped++; continue; }
+      if (p.values[id] === S.states[id]) delete S.pending[id]; else S.pending[id] = p.values[id]; }
+    for (const id in S.pending) if (!(id in p.values) && C.byId(id).sub) delete S.pending[id];
+    return skipped;
+  }
+  const recoPreset = () => C.PRESETS.find(p => p.id === (S.sys && S.sys.laptop ? 'perf' : 'compet')) || C.PRESETS[C.PRESETS.length - 1];
+  function missingReco() {
+    const p = recoPreset(); let n = 0, adm = 0;
+    for (const id in p.values) { const t = C.byId(id), st = S.states[id]; if (!valOk(st)) continue; const same = t.kind === 'choice' ? st === p.values[id] : !!st === p.values[id]; if (same) continue; if (t.admin && !S.info.admin) adm++; else n++; }
+    return { n, adm, p };
+  }
+  async function analyze() {
+    if (S.analyzing) return; S.analyzing = true; render();
+    try {
+      await Promise.all([
+        refreshStates(),
+        scanAll(),
+        api('startupList').then(r => { S.startup = r; }),
+        (S.apps ? Promise.resolve() : api('detectApps').then(r => { S.apps = r; })),
+        (S.games ? Promise.resolve() : api('games').then(r => { S.games = r; })),
+        api('action', 'regScan', 'scan').then(r => { S.regN = r && Array.isArray(r.items) ? r.items.length : Array.isArray(r) ? r.length : 0; }).catch(() => { S.regN = null; }),
+        api('sysinfo').then(r => { S.sys = r; }).catch(() => {})
+      ]);
+      S.analysis = Date.now();
+    } catch (e) { toast('Analyse incomplète', e.message, 'warn'); }
+    S.analyzing = false; if (S.tab === 'accueil') render();
+  }
+  function checks() {
+    const L = [];
+    const m = missingReco();
+    L.push({ id: 'optim', ok: !m.n, icon: 'gear', t: 'Optimisations de Windows', d: m.n ? m.n + ' réglage' + (m.n > 1 ? 's' : '') + ' du profil ' + m.p.label + ' à appliquer' + (m.adm ? ' (+ ' + m.adm + ' en administrateur)' : '') : 'Profil ' + m.p.label + ' appliqué' + (m.adm ? ' · ' + m.adm + ' réglage(s) en administrateur' : ''), go: 'optim:jeu', w: Math.min(25, m.n * 1.5) });
+    const clean = ['tempClean', 'shaderClean', 'thumbClean'].concat(S.info.admin ? ['wuClean'] : []).reduce((t, id) => t + ((S.scans[id] && S.scans[id].bytes) || 0), 0);
+    L.push({ id: 'clean', ok: clean < 500 * MB, icon: 'trash', t: 'Fichiers inutiles', d: clean >= 500 * MB ? fmtB(clean) + ' récupérables (temporaires, caches)' : 'Rien d’important à nettoyer', go: 'entretien:nettoyage', w: clean > 5 * GB ? 8 : clean > 500 * MB ? 4 : 0 });
+    const heavy = (S.startup || []).filter(x => x.enabled).map(x => C.APPS.find(a => a.heavy && (a.run.test(x.name) || a.procs.some(p => String(x.cmd || '').toLowerCase().indexOf(p.toLowerCase()) >= 0)))).filter(Boolean);
+    const hn = [...new Set(heavy.map(a => a.name))];
+    L.push({ id: 'startup', ok: !hn.length, icon: 'plug', t: 'Démarrage de Windows', d: hn.length ? hn.length + ' programme' + (hn.length > 1 ? 's' : '') + ' gourmand' + (hn.length > 1 ? 's' : '') + ' : ' + hn.slice(0, 3).join(', ') + (hn.length > 3 ? '…' : '') : 'Aucun programme gourmand au démarrage', go: 'optim:demarrage', w: Math.min(12, hn.length * 3) });
+    if (S.regN !== undefined && S.regN !== null) L.push({ id: 'reg', ok: !S.regN, icon: 'reg', t: 'Registre', d: S.regN ? S.regN + ' entrée' + (S.regN > 1 ? 's' : '') + ' orpheline' + (S.regN > 1 ? 's' : '') + ' (programmes supprimés)' : 'Aucune entrée orpheline', go: 'entretien:reparation', w: S.regN ? 5 : 0 });
+    if (S.sys) {
+      const tot = S.sys.cFree + S.sys.cUsed, pc = tot ? S.sys.cFree / tot : 1;
+      L.push({ id: 'disk', ok: pc >= 0.12, icon: 'disk', t: 'Espace sur C:', d: fmtB(S.sys.cFree) + ' libres (' + Math.round(pc * 100) + ' %)' + (pc < 0.12 ? ' : Windows ralentit sous 10 %' : ''), go: 'entretien:disques', w: pc < 0.12 ? 10 : 0 });
+      L.push({ id: 'uptime', ok: S.sys.uptime <= 4320, icon: 'refresh', t: 'Dernier redémarrage', d: S.sys.uptime > 4320 ? 'Il y a ' + Math.floor(S.sys.uptime / 1440) + ' jours : redémarrez pour libérer la mémoire' : 'Récent', go: 'systeme:infos', w: S.sys.uptime > 4320 ? 5 : 0 });
+    }
+    if (!S.info.admin) L.push({ id: 'admin', ok: false, icon: 'lock', t: 'Mode administrateur', d: 'Certains réglages et nettoyages demandent les droits administrateur', act: 'relaunch', w: 0 });
+    return L;
+  }
+  function scoreRing(sc) {
+    const r = 52, c = 2 * Math.PI * r, col = sc >= 85 ? 'url(#zlg)' : sc >= 65 ? '#ffd24d' : '#ff8a4d';
+    return '<svg class="ring" viewBox="0 0 128 128"><defs><linearGradient id="zlg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#19d3f0"/><stop offset="1" stop-color="#39f08a"/></linearGradient></defs>' +
+      '<circle cx="64" cy="64" r="' + r + '" class="ring-bg"/><circle cx="64" cy="64" r="' + r + '" class="ring-fg" stroke="' + col + '" stroke-dasharray="' + (c * sc / 100).toFixed(1) + ' ' + c.toFixed(1) + '"/></svg>';
+  }
+  function vHome() {
+    const done = !!S.analysis, L = done ? checks() : [];
+    const sc = done ? Math.max(0, Math.round(100 - L.reduce((t, x) => t + (x.w || 0), 0))) : null;
+    const todo = L.filter(x => !x.ok && x.id !== 'admin').length;
+    const m = done ? missingReco() : { n: 0 };
+    const clean = L.find(x => x.id === 'clean');
+    let h = '<div class="home-top"><div class="card home-an">' +
+      '<div class="home-score">' + (done ? scoreRing(sc) + '<div class="sc-n"><b>' + sc + '</b><small>/ 100</small></div>' : '<div class="sc-wait' + (S.analyzing ? ' spin' : '') + '">' + icon(S.analyzing ? 'refresh' : 'search') + '</div>') + '</div>' +
+      '<div class="home-an-t"><div class="g-t">Santé du PC pour le jeu</div><h2>' + (S.analyzing ? 'Analyse en cours…' : !done ? 'Analysez votre PC' : !todo ? 'PC prêt à jouer' : todo + ' point' + (todo > 1 ? 's' : '') + ' à améliorer') + '</h2>' +
+      '<p>' + (S.analyzing ? 'Réglages, fichiers inutiles, démarrage, registre, espace disque…' : !done ? 'Vérifie les réglages de Windows, les fichiers inutiles, le démarrage et le registre. Rien n’est modifié pendant l’analyse.' : !todo ? 'Tout est optimisé. Lancez un jeu avec le Boost.' : 'Score indicatif. « Tout optimiser » applique le profil ' + esc(m.p ? m.p.label : '') + ' et nettoie les fichiers inutiles ; vous gardez la main sur le reste.') + '</p>' +
+      '<div class="home-btns">' + (done && (m.n || (clean && !clean.ok)) ? '<button class="btn pri" data-act="optimizeAll">' + icon('bolt') + 'Tout optimiser</button>' : '') +
+      '<button class="btn' + (done && (m.n || (clean && !clean.ok)) ? ' out' : ' pri') + '" data-act="analyze"' + (S.analyzing ? ' disabled' : '') + '>' + icon('search') + (done ? 'Relancer l’analyse' : 'Analyser mon PC') + '</button></div></div></div>';
+    const live = !!S.boost;
+    h += '<div class="card home-boost' + (live ? ' live' : '') + '"><div class="boost-top"><div class="boost-state"><i></i>' + (live ? 'Boost actif' : 'Boost inactif') + '</div>' + (S.settings.autoBoost ? '<span class="auto-chip on">' + icon('bolt') + 'Automatique</span>' : '<span class="auto-chip">Manuel</span>') + '</div>' +
+      '<h3>Mode jeu</h3><p>' + (live ? 'Votre PC est en configuration jeu.' : S.settings.autoBoost ? 'S’active tout seul au lancement d’un jeu de votre liste.' : 'Activez-le avant de jouer, ou lancez un jeu ci-dessous.') + '</p>' +
+      '<div class="home-btns"><button class="btn pri" data-act="boost">' + icon('bolt') + (live ? 'Arrêter le Boost' : 'Activer le Boost') + '</button><button class="btn out" data-go="boost">' + icon('gear') + 'Réglages</button></div></div></div>';
+    if (done) {
+      h += '<div class="group" style="margin-top:22px">Résultat de l’analyse</div><div class="checks">' + L.map(x => '<div class="card chk' + (x.ok ? ' ok' : ' warn') + '"><span class="chk-ic">' + icon(x.ok ? 'ok' : x.icon) + '</span><div class="chk-t"><b>' + esc(x.t) + '</b><small>' + esc(x.d) + '</small></div>' +
+        (x.ok ? '' : x.act ? '<button class="btn out sm" data-act="' + x.act + '">Relancer</button>' : '<button class="btn out sm" data-go="' + x.go + '">Voir</button>') + '</div>').join('') + '</div>';
+    }
+    const games = (S.games || []).map((g, i) => ({ g, i, at: ((S.settings.played || {})[g.exe]) || 0 })).sort((a, b) => b.at - a.at || a.g.name.localeCompare(b.g.name, 'fr'));
+    h += '<div class="bar-top" style="margin-top:22px"><div class="group" style="margin:0;padding:0">Jouer avec Boost</div><span class="grow"></span><button class="btn out sm" data-go="apps:jeux">' + icon('plus') + 'Gérer les jeux</button></div>';
+    h += !S.games ? '<div class="empty">Recherche de vos jeux…</div>' : !games.length ? '<div class="empty">Aucun jeu trouvé. Ajoutez-en dans Applications › Jeux.</div>' :
+      '<div class="home-games">' + games.slice(0, 8).map(({ g, i, at }) => { const ic = S.icons[g.exe]; return '<button class="card hg" data-play="' + i + '" title="Lancer ' + esc(g.name) + ' avec le Boost"><span class="game-ic"' + (ic ? ' style="background-image:url(' + ic + ')"' : '') + '>' + (ic ? '' : esc(g.name[0])) + '</span><span class="hg-t"><b>' + esc(g.name) + '</b><small>' + esc(g.store) + (at ? ' · joué le ' + new Date(at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '') + '</small></span><span class="hg-play">' + icon('play') + '</span></button>'; }).join('') + '</div>';
+    return h;
+  }
+  async function optimizeAll() {
+    const m = missingReco();
+    const ids = ['tempClean', 'shaderClean', 'thumbClean'].concat(S.info.admin ? ['wuClean'] : []);
+    const clean = ids.reduce((t, id) => t + ((S.scans[id] && S.scans[id].bytes) || 0), 0);
+    const lines = [];
+    if (m.n) lines.push('Appliquer ' + m.n + ' réglage' + (m.n > 1 ? 's' : '') + ' du profil ' + m.p.label + ' (sauvegardés, annulables)');
+    if (clean >= 50 * MB) lines.push('Nettoyer ' + fmtB(clean) + ' de fichiers temporaires et de caches');
+    if (!lines.length) return toast('Rien à optimiser', 'Votre PC est déjà prêt.');
+    const ok = await modal('Tout optimiser', '<ul class="mod-list">' + lines.map(l => '<li>' + esc(l) + '</li>').join('') + '</ul><p class="row-d">Le démarrage de Windows et le registre restent à votre choix (boutons « Voir »).' + (m.adm ? ' ' + m.adm + ' réglage(s) demandent les droits administrateur.' : '') + '</p>',
+      [{ label: 'Annuler', value: false, cls: 'ghost' }, { label: 'Optimiser', value: true, cls: 'pri' }]);
+    if (!ok) return;
+    if (m.n) { presetPending(m.p); await applyPending(); }
+    if (clean >= 50 * MB) await cleanAll();
+    await analyze();
   }
 
   /* ---------- Moniteur : processeur, mémoire, mémoire vidéo par application ---------- */
@@ -368,10 +476,10 @@
     const card = (t, big, rows) => '<div class="card"><div class="sub" style="margin:0;text-transform:uppercase;font-weight:700;font-size:11.5px;letter-spacing:.6px">' + t + '</div><div class="big">' + esc(big) + '</div>' + rows.map(r => '<div class="kv"><span>' + r[0] + '</span><b>' + esc(r[1]) + '</b></div>').join('') + '</div>';
     const up = s.uptime >= 1440 ? Math.floor(s.uptime / 1440) + ' j ' + Math.floor(s.uptime % 1440 / 60) + ' h' : Math.floor(s.uptime / 60) + ' h ' + s.uptime % 60 + ' min';
     return '<h1 class="h1">Votre <em>configuration</em></h1><div class="sys-grid">' +
-      card('Processeur', s.cpu, [['Cœurs / threads', s.cores + ' / ' + s.threads], ['Fréquence', (s.mhz / 1000).toFixed(2).replace('.', ',') + ' GHz']]) +
+      card('Processeur', String(s.cpu).replace(/\(R\)|\(TM\)/g, '').replace(/\s+\d+-Core Processor$|\s+Processor$/i, '').trim(), [['Cœurs / threads', s.cores + ' / ' + s.threads], ['Fréquence', (s.mhz / 1000).toFixed(2).replace('.', ',') + ' GHz']]) +
       card('Carte graphique', gpu.name || '?', [['Mémoire vidéo', vram ? fmtB(vram.bytes) : '?'], ['Pilote', gpu.driver || '?'], ['Affichage', (gpu.w || '?') + '×' + (gpu.h || '?') + ' · ' + (gpu.hz || '?') + ' Hz']]) +
-      card('Mémoire', fmtB(s.ram), [['Démarré depuis', up]]) +
-      card('Windows', s.os, [['Version', s.ver + ' (build ' + s.build + ')'], ['Type', s.laptop ? 'Portable' : 'PC fixe'], ['Fabricant', s.maker]]) +
+      card('Mémoire', fmtB(s.ram), [].concat(s.ramFree ? [['Libre maintenant', fmtB(s.ramFree)]] : [], s.modules ? [['Barrettes', s.modules + (s.ramMhz ? ' · ' + s.ramMhz + ' MHz' : '')]] : [])) +
+      card('Windows', s.os, [['Version', s.ver + ' (build ' + s.build + ')'], ['Type', s.laptop ? 'Portable' : 'PC fixe'], ['Fabricant', s.maker], ['Démarré depuis', up]]) +
       card('Stockage', fmtB(s.cFree) + ' libres sur C:', (s.disks || []).map(d => [esc(d.name), fmtB(d.size) + ' · ' + d.media + (d.bus ? ' ' + d.bus : '')])) +
       '</div>' + (s.uptime > 4320 ? '<div class="card" style="margin-top:14px;border-left:3px solid var(--warn)"><b>Conseil :</b> votre PC n’a pas redémarré depuis plus de 3 jours. Un redémarrage libère la mémoire et applique les mises à jour en attente.</div>' : '');
   }
@@ -430,7 +538,7 @@
   }
   async function loadIcons() {
     if (!S.games) return;
-    for (const g of S.games) if (!(g.exe in S.icons)) { S.icons[g.exe] = null; api('icon', g.exe).then(d => { if (d) { S.icons[g.exe] = d; if (S.sub === 'jeux') render(); } }); }
+    for (const g of S.games) if (!(g.exe in S.icons)) { S.icons[g.exe] = null; api('icon', g.exe).then(d => { if (d) { S.icons[g.exe] = d; if (S.sub === 'jeux' || S.tab === 'accueil') render(); } }); }
   }
 
   /* ---------- actions ---------- */
@@ -538,8 +646,9 @@
   async function play(i) {
     const g = S.games[i]; if (!g) return;
     const r = await api('launch', g.exe, true);
+    if (r.ok) { try { S.settings = await api('settings', { played: Object.assign({}, S.settings.played, { [g.exe]: Date.now() }) }); } catch (e) {} }
     S.boost = await api('boostState');
-    toast(r.ok ? g.name + ' : lancement avec Boost' : 'Lancement impossible', r.msg || 'Arrêtez le Boost après la partie.', r.ok ? '' : 'bad');
+    toast(r.ok ? g.name + ' : lancement avec Boost' : 'Lancement impossible', r.msg || 'Le Boost s’arrêtera tout seul à la fermeture du jeu.', r.ok ? '' : 'bad');
     document.querySelectorAll('.menu').forEach(x => x.remove());
     render();
   }
@@ -555,10 +664,7 @@
     if (d.go) { const [tab, sub, id] = d.go.split(':'); go(tab, sub); if (id) setTimeout(() => { const r = document.getElementById('row-' + id); if (r) { r.scrollIntoView({ block: 'center' }); r.classList.add('flash'); } }, 50); return; }
     if (d.preset) {
       if (d.preset === 'custom') return;
-      const p = C.PRESETS.find(x => x.id === d.preset); let skipped = 0;
-      for (const id in p.values) { const t = C.byId(id); if (!valOk(S.states[id])) continue; if (t.admin && !S.info.admin) { if (p.values[id] !== S.states[id]) skipped++; continue; }
-        if (p.values[id] === S.states[id]) delete S.pending[id]; else S.pending[id] = p.values[id]; }
-      for (const id in S.pending) if (!(id in p.values) && C.byId(id).sub) delete S.pending[id];
+      const p = C.PRESETS.find(x => x.id === d.preset); const skipped = presetPending(p);
       render();
       const n = Object.keys(S.pending).length;
       toast('Profil ' + p.label + ' : ' + n + ' modification' + (n > 1 ? 's' : '') + ' prête' + (n > 1 ? 's' : ''), (skipped ? skipped + ' réglage(s) demandent les droits administrateur. ' : '') + 'Cliquez sur APPLIQUER pour valider.');
@@ -611,6 +717,8 @@
       case 'cleanAll': return cleanAll();
       case 'addGame': { const r = await api('addGame'); if (r.ok) { S.games = await api('games'); for (const g of S.games) S.gst[g.exe] = await api('exeStates', g.exe); render(); } return; }
       case 'boost': return toggleBoost();
+      case 'analyze': return analyze();
+      case 'optimizeAll': return optimizeAll();
       case 'monSys': S.monSys = !S.monSys; return render();
       case 'openBackups': return api('openBackups');
       case 'restoreOriginal': case 'windowsDefaults': {
@@ -653,6 +761,7 @@
     S.boostCfg = await api('boostConfig');
     step(100, 'Prêt');
     render(true);
+    setTimeout(() => { if (S.tab === 'accueil' && !S.analysis) analyze(); }, 600); // analyse automatique à l'ouverture (lecture seule)
     const wait = Math.max(0, 2400 - (Date.now() - t0));
     setTimeout(() => intro.classList.add('out'), skipIntro ? 0 : wait);
     document.documentElement.dataset.ready = '1';

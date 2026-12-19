@@ -95,7 +95,7 @@ async function quickClean() {
   refreshUi();
 }
 function prioLater(exe) { for (const d of [6000, 20000, 45000]) setTimeout(() => engine.boostGame(exe).catch(() => {}), d); } // le jeu met un moment à démarrer
-async function playGame(g) { const r = await engine.boost(true); boostNote(g.name, r); await shell.openPath(g.exe); prioLater(g.exe); applySettings(); refreshUi(); }
+async function playGame(g) { const r = await engine.boost(true); if (!r.already) engine.markGame(g.exe); boostNote(g.name, r); await shell.openPath(g.exe); prioLater(g.exe); applySettings(); refreshUi(); }
 
 /* Clic droit sur l'icône de la zone de notification. */
 async function buildTray() {
@@ -192,7 +192,7 @@ app.whenReady().then(async () => {
       return engine.addGame(r.filePaths[0]);
     },
     async launch(exe, withBoost) {
-      if (withBoost) { const r = await engine.boost(true); boostNote(String(exe).split('\\').pop().replace(/\.exe$/i, ''), r); }
+      if (withBoost) { const r = await engine.boost(true); if (!r.already) engine.markGame(exe); boostNote(String(exe).split('\\').pop().replace(/\.exe$/i, ''), r); }
       const err = await shell.openPath(exe);
       if (withBoost && !err) { prioLater(exe); applySettings(); }
       return { ok: !err, msg: err };

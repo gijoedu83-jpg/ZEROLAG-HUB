@@ -18,7 +18,8 @@ const URL = 'file://' + path.resolve(__dirname, '..', 'src', 'renderer', 'index.
   await page.waitForSelector('#intro.out', { state: 'attached', timeout: 8000 });
   await page.waitForTimeout(700);
   const shot = async n => { await page.waitForTimeout(450); await page.screenshot({ path: path.join(OUT, n + '.png') }); };
-  await shot('01-optimisation');
+  await page.waitForTimeout(4500); await shot('00-accueil');
+  await page.click('[data-tab=optim]'); await shot('01-optimisation');
   await page.click('[data-preset=compet]'); await shot('02-profil-competitif');
   await page.click('[data-sub=alim]'); await shot('03-alimentation');
   await page.click('[data-sub=demarrage]'); await page.waitForTimeout(600); await shot('04-demarrage');

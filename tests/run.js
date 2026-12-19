@@ -56,14 +56,14 @@ function fakeBackend(admin) {
   const ids = new Set();
   for (const t of C.TWEAKS) {
     ok(!ids.has(t.id), 'id unique ' + t.id); ids.add(t.id);
-    ok(C.TABS[0].subs.some(s => s.id === t.sub), 'sous-onglet connu pour ' + t.id);
+    ok(C.TABS.find(x => x.id === 'optim').subs.some(s => s.id === t.sub), 'sous-onglet connu pour ' + t.id);
     ok(t.title && t.desc && t.gain, 'titre/desc/gain ' + t.id);
     if (!t.handler && t.kind === 'toggle') for (const o of t.ops) ok(/^HK(CU|LM)\\/.test(o.k) && o.n && /^REG_/.test(o.t) && o.v !== undefined, 'op valide ' + t.id + ' ' + o.n);
     if (t.kind === 'choice') ok(t.options.length === t.gain.length, 'gains par option ' + t.id);
     if (t.ops && t.ops.some(o => /^HKLM/.test(o.k))) ok(t.admin, 'HKLM => admin ' + t.id);
   }
   for (const p of C.PRESETS) for (const id in p.values) ok(C.byId(id), 'profil ' + p.id + ' : ' + id + ' existe');
-  for (const a of C.ACTIONS) { ok(a.hidden || C.TABS[1].subs.some(s => s.id === a.sub), 'action sous-onglet ' + a.id); if (a.ps) ok(PS.names.includes(a.ps), 'script ' + a.ps + ' existe'); if (a.scan) ok(PS.names.includes(a.scan), 'script ' + a.scan); if (a.fix) ok(PS.names.includes(a.fix), 'script ' + a.fix); }
+  for (const a of C.ACTIONS) { ok(a.hidden || C.TABS.find(x => x.id === 'entretien').subs.some(s => s.id === a.sub), 'action sous-onglet ' + a.id); if (a.ps) ok(PS.names.includes(a.ps), 'script ' + a.ps + ' existe'); if (a.scan) ok(PS.names.includes(a.scan), 'script ' + a.scan); if (a.fix) ok(PS.names.includes(a.fix), 'script ' + a.fix); }
   for (const a of C.APPS) ok(a.m instanceof RegExp && a.procs.length && a.tips.length, 'appli ' + a.id);
 
   console.log('Moteur : bascule + sauvegarde/restauration');
@@ -223,7 +223,7 @@ function fakeBackend(admin) {
   const engine = { settings: () => ({ autoBoost: true }), cachedGames: () => [{ name: 'CS2', exe: 'C:\\G\\cs2.exe' }],
     boostState: () => boost, boost: async on => { boost = on ? { at: 1 } : null; return { ok: true }; }, boostGame: async e => { prio.push(e); return { ok: true }; } };
   const prio = [];
-  const w = W.create({ engine, run: async () => ({ code: 0, out: procs }), notify: t => notes.push(t), onChange: () => {} });
+  const w = W.create({ engine, run: async () => ({ code: 0, out: procs }), notify: t => notes.push(t), onChange: () => {}, minRunMs: 0 });
   await w._tick(); chk(!boost, 'pas de jeu → pas de Boost');
   procs = '"cs2.exe","9"'; await w._tick(); chk(boost, 'jeu lancé → Boost auto'); chk(prio[0] === 'C:\\G\\cs2.exe', 'priorité demandée pour le jeu');
   procs = ''; await w._tick(); chk(!boost, 'jeu fermé → Boost arrêté');
@@ -236,7 +236,16 @@ function fakeBackend(admin) {
   const w2 = W.create({ engine: eng2, run: async () => ({ code: 0, out: '"cs2.exe","9"' }), notify: (t, x) => notes2.push(x), onChange: () => {} });
   for (let i = 0; i < 12; i++) await w2._tick();
   chk(notes2.length === 1 && /OneDrive/.test(notes2[0]), 'alerte unique pour l’application gourmande (' + notes2.length + ')');
-  console.log(f ? 'watcher : ' + f + ' échec(s)' : 'watcher : 7 réussis');
+  // « Jouer » : Boost lié au jeu → arrêté à sa fermeture, même sans Boost automatique ; un simple lanceur (< 1 min) ne l'arrête pas
+  let bst = null, pr3 = '';
+  const eng3 = { settings: () => ({ autoBoost: false }), cachedGames: () => [], boostState: () => bst, boost: async on => { bst = on ? { at: 1 } : null; return { ok: true }; }, boostGame: async () => ({}), clearGame: () => { if (bst) delete bst.game; }, monitor: async () => null };
+  const w3 = W.create({ engine: eng3, run: async () => ({ code: 0, out: pr3 }), notify: () => {}, onChange: () => {}, minRunMs: 0 });
+  bst = { at: 1, game: 'rl.exe', gameAt: Date.now() }; await w3._tick(); pr3 = '"rl.exe","5"'; await w3._tick(); pr3 = ''; await w3._tick();
+  chk(!bst, 'Jouer : Boost arrêté à la fermeture du jeu');
+  const w4 = W.create({ engine: eng3, run: async () => ({ code: 0, out: pr3 }), notify: () => {}, onChange: () => {} });
+  bst = { at: 1, game: 'launcher.exe', gameAt: Date.now() }; pr3 = '"launcher.exe","5"'; await w4._tick(); pr3 = ''; await w4._tick();
+  chk(bst && !bst.game, 'lanceur fermé en moins d’1 min : Boost conservé (manuel)');
+  console.log(f ? 'watcher : ' + f + ' échec(s)' : 'watcher : 9 réussis');
   if (f) process.exitCode = 1;
 })();
 

@@ -8,7 +8,8 @@ function parseTasklist(out) {
   return names;
 }
 
-function create({ engine, run, notify, onChange, onBoost, intervalMs }) {
+function create({ engine, run, notify, onChange, onBoost, intervalMs, minRunMs }) {
+  const MIN_RUN = minRunMs === undefined ? 60000 : minRunMs;
   let timer = null, games = [], gamesAt = 0, current = null, busy = false, n = 0;
   let hot = {}, told = {}; // alertes : application gourmande sur 2 mesures de suite, une seule notification par Boost
   const ALERT_EVERY = 4, ALERT_CPU = 10; // une mesure toutes les ~32 s, seulement pendant un Boost
@@ -19,7 +20,8 @@ function create({ engine, run, notify, onChange, onBoost, intervalMs }) {
     try {
       const set = engine.settings();
       n++;
-      if (set.autoBoost) await detect();
+      const bs = engine.boostState();
+      if (set.autoBoost || (bs && bs.game)) await detect();
       if (set.bgAlert !== false && engine.boostState() && n % ALERT_EVERY === 0) await alerts();
       else if (!engine.boostState()) { hot = {}; told = {}; }
     } catch (e) { /* silencieux : on réessaie au prochain passage */ }
@@ -39,17 +41,24 @@ function create({ engine, run, notify, onChange, onBoost, intervalMs }) {
   }
   async function detect() {
       if (Date.now() - gamesAt > 60000) { games = engine.cachedGames(); gamesAt = Date.now(); } // liste en cache : aucune analyse disque en arrière-plan
-      if (!games.length) return;
+      const bs = engine.boostState();
+      const linked = bs && bs.game ? bs.game : null; // Boost lancé par « Jouer »
+      const list = games.slice(); if (linked && !list.some(g => base(g.exe) === linked)) list.push({ exe: linked, name: linked.replace(/\.exe$/, '') });
+      if (!list.length) return;
       const r = await run('tasklist.exe', ['/fo', 'csv', '/nh']);
       const running = parseTasklist(r.out);
-      const found = games.find(g => running.has(base(g.exe)));
+      const found = (linked && running.has(linked) ? list.find(g => base(g.exe) === linked) : null) || (engine.settings().autoBoost ? list.find(g => running.has(base(g.exe))) : null);
+      // Jeu lancé par « Jouer » qui ne démarre jamais (lanceur fermé, erreur) : on ne bloque pas le Boost, il reste manuel après 3 min
+      if (!found && !current && linked && Date.now() - (bs.gameAt || 0) > 180000) engine.clearGame();
       if (found && !current) {
         const st = engine.boostState();
-        current = { exe: base(found.exe), name: found.name, auto: !st };
+        current = { exe: base(found.exe), name: found.name, at: Date.now(), auto: !st || (!!linked && base(found.exe) === linked) };
         if (!st) { const r = await engine.boost(true); if (onBoost) onBoost(found.name, r); else notify('Boost activé', found.name + ' détecté : PC en configuration jeu.'); onChange(); }
         if (engine.boostState()) await engine.boostGame(found.exe); // priorité Élevée sur le jeu (Boost auto ou manuel)
       } else if (!found && current) {
         const was = current; current = null;
+        // Disparu en moins d'une minute = simple lanceur (le vrai jeu tourne sous un autre nom) : le Boost reste actif, en manuel.
+        if (Date.now() - was.at < MIN_RUN) { if (engine.boostState()) engine.clearGame(); return; }
         if (was.auto && engine.boostState()) { await engine.boost(false); notify('Boost arrêté', was.name + ' fermé : réglages rétablis.'); onChange(); }
       }
   }

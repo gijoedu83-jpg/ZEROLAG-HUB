@@ -14,6 +14,7 @@
   const CDM = HKCU + '\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager';
 
   const TABS = [
+    { id: 'accueil', label: 'Accueil', subs: [{ id: 'accueil', label: 'Accueil' }] },
     { id: 'optim', label: 'Optimisation', subs: [
       { id: 'jeu', label: 'Jeu' }, { id: 'alim', label: 'Alimentation' }, { id: 'visuel', label: 'Visuel' },
       { id: 'reseau', label: 'Réseau' }, { id: 'fond', label: 'Arrière-plan' }, { id: 'demarrage', label: 'Démarrage' }] },

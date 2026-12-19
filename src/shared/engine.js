@@ -409,6 +409,9 @@
       return out;
     }
     /* Priorité « Élevée » (jamais Temps réel) sur le jeu en cours ; la priorité d'origine est rétablie à l'arrêt. */
+    /* Boost lancé par « Jouer » : lié à ce jeu → arrêté automatiquement à sa fermeture. */
+    function markGame(exe) { const st = S.get('boostState'); if (!st || !exe) return; st.game = String(exe).split('\\').pop().toLowerCase(); st.gameAt = Date.now(); S.set('boostState', st); }
+    function clearGame() { const st = S.get('boostState'); if (st && st.game) { delete st.game; S.set('boostState', st); } }
     async function boostGame(exe) {
       const st = S.get('boostState'); if (!st || !exe || !boostConfig().priority) return { ok: false };
       const n = String(exe).split('\\').pop().replace(/\.exe$/i, '');
@@ -476,7 +479,7 @@
     }
 
     return { snapshot, restoreOriginal, windowsDefaults, original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, states, apply, action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame, exeStates,
-      cachedGames: () => S.get('gamesCache') || [], boost, boostGame, boostConfig, closeCandidates, setClose, addCloseExe, monitor, killProc, isSysProc, boostState: () => S.get('boostState') || null,
+      cachedGames: () => S.get('gamesCache') || [], boost, boostGame, markGame, clearGame, boostConfig, closeCandidates, setClose, addCloseExe, monitor, killProc, isSysProc, boostState: () => S.get('boostState') || null,
       history: () => S.get('history') || [], backups,
       settings(p) { if (p) S.set('settings', Object.assign({}, S.get('settings'), p)); return Object.assign({ intro: true, restoreFirst: true, tray: true, autoBoost: true, autostart: false, bgAlert: true, boostNotify: true }, S.get('settings')); },
       sysinfo: () => b.ps('sysinfo'), isAdmin: () => b.isAdmin(), _H: H };
