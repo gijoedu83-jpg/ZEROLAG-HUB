@@ -5,5 +5,6 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('zlBridge', {
   call: (method, ...args) => ipcRenderer.invoke('zl', method, ...args),
   win: cmd => ipcRenderer.send('zl:win', cmd),
-  onWin: fn => ipcRenderer.on('zl:win', (e, s) => fn(s))
+  onWin: fn => ipcRenderer.on('zl:win', (e, s) => fn(s)),
+  onRefresh: fn => ipcRenderer.on('zl:refresh', () => fn())
 });

@@ -1,5 +1,7 @@
 # Décisions (la plus récente en haut)
 
+- 19/12 — Usage permanent : fenêtre détruite à la fermeture (zone de notification), détection des jeux par `tasklist` toutes les 8 s (pas de service, pilote ni WMI permanent), menu clic droit icône + liste de raccourcis de la barre des tâches. Options : zone de notification (oui), Boost auto (oui), lancer avec Windows (non par défaut).
+
 - 19/12 — Demande de l’utilisateur : profil d’origine enregistré au 1er lancement + restauration en un clic + retour aux valeurs Windows (`snapshot`/`restoreOriginal`/`windowsDefaults` dans engine.js). La photo d’origine n’est jamais remplacée automatiquement.
 
 - 19/12 — **Electron** (interface web, testable en aperçu, captures) plutôt que WPF/Tauri ; logique système dans un moteur commun testé hors Windows avec un registre simulé.

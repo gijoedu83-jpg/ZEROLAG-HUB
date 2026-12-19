@@ -290,7 +290,9 @@
       const found = (await b.ps('games')) || [];
       const custom = S.get('customGames') || [];
       const seen = new Set();
-      return found.concat(custom.map(g => Object.assign({ store: 'Ajouté' }, g))).filter(g => g.exe && !seen.has(g.exe.toLowerCase()) && seen.add(g.exe.toLowerCase()));
+      const all = found.concat(custom.map(g => Object.assign({ store: 'Ajouté' }, g))).filter(g => g.exe && !seen.has(g.exe.toLowerCase()) && seen.add(g.exe.toLowerCase()));
+      S.set('gamesCache', all.map(g => ({ name: g.name, exe: g.exe })));
+      return all;
     }
     function addGame(exe, name) {
       const custom = S.get('customGames') || [];
@@ -340,9 +342,9 @@
     }
 
     return { snapshot, restoreOriginal, windowsDefaults, original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, states, apply, action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame, exeStates,
-      boost, boostConfig, boostState: () => S.get('boostState') || null,
+      cachedGames: () => S.get('gamesCache') || [], boost, boostConfig, boostState: () => S.get('boostState') || null,
       history: () => S.get('history') || [], backups,
-      settings(p) { if (p) S.set('settings', Object.assign({}, S.get('settings'), p)); return Object.assign({ intro: true, restoreFirst: true }, S.get('settings')); },
+      settings(p) { if (p) S.set('settings', Object.assign({}, S.get('settings'), p)); return Object.assign({ intro: true, restoreFirst: true, tray: true, autoBoost: true, autostart: false }, S.get('settings')); },
       sysinfo: () => b.ps('sysinfo'), isAdmin: () => b.isAdmin(), _H: H };
   }
 

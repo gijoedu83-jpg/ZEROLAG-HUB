@@ -301,6 +301,10 @@
     return '<h1 class="h1">Réglages</h1><div class="cols"><div>' +
       opt('intro', 'Animation d’ouverture', 'Logo animé au lancement de ZeroLag Hub.') +
       opt('restoreFirst', 'Point de restauration avant la 1re modification', 'Recommandé : photo de Windows prise automatiquement (en administrateur).') +
+      '<div class="group" style="margin-top:24px">Arrière-plan</div>' +
+      opt('tray', 'Rester dans la zone de notification', 'Fermer la fenêtre libère sa mémoire ; ZeroLag Hub reste disponible près de l’horloge (clic droit : Boost, jeux, nettoyage rapide).') +
+      opt('autoBoost', 'Boost automatique au lancement d’un jeu', 'Un jeu de la liste « Jeux » démarre → Boost ; il se ferme → tout est rétabli. Contrôle léger toutes les 8 s.') +
+      opt('autostart', 'Lancer avec Windows', 'Démarre discrètement dans la zone de notification, sans fenêtre.') +
       '<div class="group" style="margin-top:24px">Restauration</div>' +
       '<div class="row"><div><div class="row-t">Restaurer mon PC d’origine</div><div class="row-d">Remet exactement les réglages relevés au premier lancement de ZeroLag Hub' + (S.original ? ' (le ' + new Date(S.original.at).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' }) + ')' : '') + ' : registre, mode d’alimentation, services, DNS, programmes au démarrage.</div></div><button class="btn" data-act="restoreOriginal"' + (S.original ? '' : ' disabled') + '>' + icon('refresh') + 'Restaurer</button></div>' +
       '<div class="row"><div><div class="row-t">Valeurs par défaut de Windows</div><div class="row-d">Remet les réglages d’usine de Windows pour tout ce que gère ZeroLag Hub, même si le PC était déjà modifié avant.</div></div><button class="btn" data-act="windowsDefaults">' + icon('shield') + 'Rétablir</button></div>' +
@@ -518,6 +522,7 @@
   $('#search').addEventListener('input', e => { S.search = e.target.value; render(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#modal').hidden) { $('#modal').hidden = true; $('#modal').innerHTML = ''; } else if (S.search) { S.search = ''; $('#search').value = ''; render(); } } if (e.ctrlKey && e.key === 'f') { e.preventDefault(); $('#search').focus(); } });
   if (window.zlBridge) window.zlBridge.onWin(() => {});
+  if (window.zlBridge && window.zlBridge.onRefresh) window.zlBridge.onRefresh(async () => { S.boost = await api('boostState'); S.settings = await api('settings'); await refreshStates(); render(); });
 
   /* ---------- démarrage + intro ---------- */
   async function boot() {

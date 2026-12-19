@@ -150,5 +150,24 @@ function fakeBackend(admin) {
   ok(/FromBase64String\('[A-Za-z0-9+/=]+'\)/.test(PS.build('regFix', { items: [] })), 'paramètres en base64');
 
   console.log('\n' + pass + ' réussis, ' + fail + ' échecs');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 })().catch(e => { console.error(e); process.exit(1); });
+
+/* Détection automatique des jeux (watcher) */
+(async () => {
+  await new Promise(r => setTimeout(r, 300));
+  const W = require('../src/main/watcher');
+  let f = 0; const chk = (c, m) => { if (!c) { f++; console.log('  ÉCHEC watcher : ' + m); } };
+  chk(W.parseTasklist('"cs2.exe","1","Console","1","10 Ko"\r\n"explorer.exe","2"').has('cs2.exe'), 'lecture tasklist');
+  let boost = null, procs = '', notes = [];
+  const engine = { settings: () => ({ autoBoost: true }), cachedGames: () => [{ name: 'CS2', exe: 'C:\\G\\cs2.exe' }],
+    boostState: () => boost, boost: async on => { boost = on ? { at: 1 } : null; return { ok: true }; } };
+  const w = W.create({ engine, run: async () => ({ code: 0, out: procs }), notify: t => notes.push(t), onChange: () => {} });
+  await w._tick(); chk(!boost, 'pas de jeu → pas de Boost');
+  procs = '"cs2.exe","9"'; await w._tick(); chk(boost, 'jeu lancé → Boost auto');
+  procs = ''; await w._tick(); chk(!boost, 'jeu fermé → Boost arrêté');
+  boost = { at: 2 }; procs = '"cs2.exe","9"'; await w._tick(); procs = ''; await w._tick();
+  chk(boost, 'Boost manuel jamais arrêté automatiquement');
+  console.log(f ? 'watcher : ' + f + ' échec(s)' : 'watcher : 5 réussis');
+  if (f) process.exitCode = 1;
+})();

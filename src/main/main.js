@@ -1,37 +1,116 @@
 /* ZeroLag Hub — processus principal Electron. */
 'use strict';
-const { app, BrowserWindow, ipcMain, shell, dialog, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, Menu, Tray, Notification, nativeImage } = require('electron');
 const path = require('path');
 const { createEngine } = require('../shared/engine');
 const backendWin = require('./backend-win');
 const storeMod = require('./store');
+const watcherMod = require('./watcher');
+const ICON = path.join(__dirname, '..', '..', 'build', 'icon.ico');
+const HIDDEN = process.argv.includes('--hidden');
 
 app.setAppUserModelId('com.zerolag.hub');
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
 
-let win = null, engine = null, backend = null;
+let win = null, engine = null, backend = null, tray = null, watcher = null, quitting = false, opened = 0;
 
 function createWindow() {
   win = new BrowserWindow({
     width: 1240, height: 860, minWidth: 1040, minHeight: 700,
     frame: false, backgroundColor: '#06080c', show: false, title: 'ZeroLag Hub',
-    icon: path.join(__dirname, '..', '..', 'build', 'icon.ico'),
+    icon: ICON,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, devTools: !app.isPackaged
     }
   });
   Menu.setApplicationMenu(null);
-  win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
+  // Réouverture depuis la zone de notification : sans l'animation d'intro.
+  win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'), opened++ ? { query: { nointro: '1' } } : undefined);
   win.once('ready-to-show', () => win.show());
   // Aucune navigation ni fenêtre externe depuis l'interface.
   win.webContents.on('will-navigate', e => e.preventDefault());
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.on('maximize', () => win.webContents.send('zl:win', 'max'));
   win.on('unmaximize', () => win.webContents.send('zl:win', 'restore'));
+  /* Économie en arrière-plan : fermer = détruire la fenêtre (le moteur d'affichage libère sa mémoire),
+     seul le processus principal reste (icône + détection des jeux). */
+  win.on('close', e => {
+    if (quitting || !engine || !engine.settings().tray) return;
+    e.preventDefault();
+    win.destroy();
+  });
+  win.on('closed', () => { win = null; });
+}
+function showWindow() {
+  if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } else createWindow();
+}
+function quit() { quitting = true; if (watcher) watcher.stop(); app.quit(); }
+function notify(title, body) { try { new Notification({ title, body, icon: ICON, silent: true }).show(); } catch (e) {} }
+function refreshUi() { if (win) win.webContents.send('zl:refresh'); buildTray(); }
+
+async function toggleBoost() {
+  const on = !engine.boostState();
+  const r = await engine.boost(on);
+  notify(on ? 'Boost activé' : 'Boost arrêté', (r.steps || []).join(' · ') || (on ? 'PC en configuration jeu.' : 'Réglages rétablis.'));
+  refreshUi();
+}
+async function quickClean() {
+  let freed = 0;
+  for (const id of ['tempClean', 'shaderClean', 'thumbClean']) { try { const r = await engine.action(id); freed += (r && r.freed) || 0; } catch (e) {} }
+  notify('Nettoyage rapide', (freed / 1048576 >= 1024 ? (freed / 1073741824).toFixed(1).replace('.', ',') + ' Go' : Math.round(freed / 1048576) + ' Mo') + ' libérés.');
+  refreshUi();
+}
+async function playGame(g) { await engine.boost(true); await shell.openPath(g.exe); refreshUi(); }
+
+/* Clic droit sur l'icône de la zone de notification. */
+async function buildTray() {
+  const set = engine.settings();
+  if (!set.tray) { if (tray) { tray.destroy(); tray = null; } return; }
+  if (!tray) {
+    tray = new Tray(nativeImage.createFromPath(ICON));
+    tray.setToolTip('ZeroLag Hub');
+    tray.on('click', showWindow);
+  }
+  const boosting = !!engine.boostState();
+  const games = (engine.cachedGames && engine.cachedGames()) || [];
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: 'Ouvrir ZeroLag Hub', click: showWindow },
+    { type: 'separator' },
+    { label: boosting ? 'Arrêter le Boost' : 'Activer le Boost', click: toggleBoost },
+    { label: 'Jouer avec Boost', enabled: games.length > 0, submenu: games.slice(0, 15).map(g => ({ label: g.name, click: () => playGame(g) })) },
+    { label: 'Boost automatique au lancement d’un jeu', type: 'checkbox', checked: !!set.autoBoost, click: m => { engine.settings({ autoBoost: m.checked }); applySettings(); } },
+    { type: 'separator' },
+    { label: 'Nettoyage rapide (temporaires, shaders)', click: quickClean },
+    { label: 'Vider le cache DNS', click: async () => { await engine.action('flushDns'); notify('Cache DNS vidé', ''); } },
+    { type: 'separator' },
+    { label: 'Lancer avec Windows', type: 'checkbox', checked: !!set.autostart, click: m => { engine.settings({ autostart: m.checked }); applySettings(); } },
+    { label: 'Quitter', click: quit }
+  ]));
+}
+/* Clic droit sur l'icône de la barre des tâches (liste de raccourcis Windows). */
+function jumpList() {
+  if (!app.isPackaged) return;
+  const t = (args, title, description) => ({ program: process.execPath, arguments: args, iconPath: process.execPath, iconIndex: 0, title, description });
+  app.setUserTasks([
+    t('--boost', 'Activer / arrêter le Boost', 'Configuration jeu en un clic'),
+    t('--clean', 'Nettoyage rapide', 'Fichiers temporaires, shaders, miniatures'),
+    t('--show', 'Ouvrir ZeroLag Hub', '')
+  ]);
+}
+function applySettings() {
+  const set = engine.settings();
+  if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: !!set.autostart, args: ['--hidden'] });
+  if (set.autoBoost) watcher.start(); else watcher.stop();
+  buildTray();
+}
+function handleArgs(argv) {
+  if (argv.includes('--boost')) return toggleBoost();
+  if (argv.includes('--clean')) return quickClean();
+  if (!argv.includes('--hidden')) showWindow();
 }
 
-app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+app.on('second-instance', (e, argv) => { if (engine) handleArgs(argv); });
 
 app.whenReady().then(async () => {
   const store = storeMod.create(app.getPath('userData'));
@@ -53,14 +132,14 @@ app.whenReady().then(async () => {
     startupSet: (item, on) => engine.startupSet(item, on),
     detectApps: () => engine.detectApps(),
     closeApp: id => engine.closeApp(id),
-    games: () => engine.games(),
+    games: async () => { const g = await engine.games(); watcher.refreshGames(); buildTray(); return g; },
     removeGame: exe => engine.removeGame(exe),
     exeStates: exe => engine.exeStates(exe),
     boost: on => engine.boost(on),
     boostConfig: cfg => engine.boostConfig(cfg),
     boostState: () => engine.boostState(),
     history: () => engine.history(),
-    settings: p => engine.settings(p),
+    settings: p => { const r = engine.settings(p); if (p) applySettings(); return r; },
     sysinfo: () => engine.sysinfo(),
     async addGame() {
       const r = await dialog.showOpenDialog(win, { title: 'Ajouter un jeu', filters: [{ name: 'Programmes', extensions: ['exe'] }], properties: ['openFile'] });
@@ -92,7 +171,15 @@ app.whenReady().then(async () => {
     else if (cmd === 'max') win.isMaximized() ? win.unmaximize() : win.maximize();
     else if (cmd === 'close') win.close();
   });
-  createWindow();
+  watcher = watcherMod.create({ engine, run: backendWin.run, notify, onChange: refreshUi });
+  jumpList();
+  applySettings();
+  const first = process.argv.slice(1);
+  if (first.includes('--boost') || first.includes('--clean')) handleArgs(first);
+  if (!HIDDEN || !engine.settings().tray) createWindow();
+  engine.games().then(buildTray).catch(() => {});
 });
 
-app.on('window-all-closed', () => app.quit());
+// Fenêtre fermée : l'application reste dans la zone de notification si l'option est active.
+app.on('window-all-closed', () => { if (quitting || !engine || !engine.settings().tray) quit(); });
+app.on('before-quit', () => { quitting = true; });
