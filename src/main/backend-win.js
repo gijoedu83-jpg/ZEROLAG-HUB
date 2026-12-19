@@ -1,0 +1,54 @@
+/* Backend Windows réel : commandes système standard (reg, powercfg, sc, ipconfig, netsh, taskkill) et PowerShell 5.1. */
+'use strict';
+const { execFile, spawn } = require('child_process');
+const path = require('path');
+const reg = require('./reg');
+const PS = require('./ps-scripts');
+
+const SYS = process.env.SystemRoot || 'C:\\Windows';
+const sys32 = f => path.join(SYS, 'System32', f);
+const PSEXE = path.join(SYS, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+
+function run(file, args, opt) {
+  const exe = /[\\/]/.test(file) ? file : sys32(file);
+  return new Promise(resolve => {
+    execFile(exe, args || [], { windowsHide: true, timeout: (opt && opt.timeout) || 120000, maxBuffer: 32 * 1024 * 1024, encoding: 'latin1' },
+      (err, stdout, stderr) => resolve({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, out: String(stdout || '') + String(stderr || '') }));
+  });
+}
+
+function ps(name, params) {
+  const script = PS.build(name, params);
+  return new Promise((resolve, reject) => {
+    execFile(PSEXE, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script],
+      { windowsHide: true, timeout: 10 * 60000, maxBuffer: 64 * 1024 * 1024, encoding: 'utf8' },
+      (err, stdout) => {
+        const txt = String(stdout || '').trim();
+        const last = txt.split(/\r?\n/).filter(l => /^[\[{]|^(true|false)$/.test(l.trim())).pop();
+        if (!last) return err ? reject(new Error('PowerShell : ' + (err.message || 'échec'))) : resolve(null);
+        try { resolve(JSON.parse(last)); } catch (e) { reject(new Error('Réponse illisible de PowerShell')); }
+      });
+  });
+}
+
+function create({ store, shell }) {
+  let admin = null;
+  const R = reg.create(run);
+  return {
+    regGet: R.regGet, regSet: R.regSet, regDel: R.regDel,
+    run, ps, store,
+    isAdmin: () => !!admin,
+    async init() { try { admin = await ps('isAdmin'); } catch (e) { admin = false; } return admin; },
+    console(cmdline) {
+      spawn(sys32('cmd.exe'), ['/d', '/c', 'start "ZeroLag Hub" ' + sys32('cmd.exe') + ' /k ' + cmdline], { windowsVerbatimArguments: true, detached: true, stdio: 'ignore' }).unref();
+    },
+    async open(target) {
+      if (/^ms-settings:|^https:/.test(target)) return shell.openExternal(target);
+      if (target === 'cleanmgr') { spawn(sys32('cleanmgr.exe'), [], { detached: true, stdio: 'ignore' }).unref(); return; }
+      const err = await shell.openPath(target);
+      if (err) throw new Error(err);
+    }
+  };
+}
+
+module.exports = { create, run, ps };

@@ -1,0 +1,532 @@
+/* ZeroLag Hub — interface. Toute action système passe par api() (pont Electron, ou simulation dans un navigateur). */
+(function () {
+  'use strict';
+  const C = window.ZL_CATALOG;
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const api = (m, ...a) => (window.zlBridge ? window.zlBridge.call(m, ...a) : window.zlMock.api[m](...a));
+  const fold = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const GB = 1024 ** 3, MB = 1024 ** 2;
+  const fmtB = n => !n ? '0' : n >= GB ? (n / GB).toFixed(1).replace('.', ',') + ' Go' : n >= MB ? Math.round(n / MB) + ' Mo' : Math.max(1, Math.round(n / 1024)) + ' Ko';
+
+  const IC = {
+    trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>', chip: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
+    bin: '<path d="M3 6h18M8 6V4h8v2M5 6l1.5 15h11L19 6"/>', update: '<path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/>', image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',
+    disk: '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>', reg: '<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4z"/><path d="M16.5 14v6M13.5 17h6"/>',
+    shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>', wrench: '<path d="M14.5 6.5a4 4 0 0 0 5 5L13 18a2.1 2.1 0 0 1-3-3z"/><path d="M14.5 6.5L17 4l3 3-2.5 2.5"/>',
+    refresh: '<path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/>', save: '<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>', globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
+    plug: '<path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"/>', search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+    left: '<path d="M15 5l-7 7 7 7"/>', right: '<path d="M9 5l7 7-7 7"/>', lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', ok: '<path d="M5 12.5l4.5 4.5L19 7"/>',
+    play: '<path d="M7 4l13 8-13 8z"/>', plus: '<path d="M12 5v14M5 12h14"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', folder: '<path d="M3 6h6l2 2h10v11H3z"/>'
+  };
+  const icon = n => '<svg viewBox="0 0 24 24">' + (IC[n] || IC.gear) + '</svg>';
+
+  const S = { tab: 'optim', sub: 'jeu', info: {}, states: {}, pending: {}, sys: null, startup: null, apps: null, games: null, gst: {},
+    scans: {}, results: {}, history: [], boost: null, boostCfg: null, settings: {}, search: '', busy: {}, icons: {} };
+
+  /* ---------- outils ---------- */
+  function toast(msg, sub, kind) {
+    const t = document.createElement('div');
+    t.className = 'toast' + (kind ? ' ' + kind : '');
+    t.innerHTML = esc(msg) + (sub ? '<small>' + esc(sub) + '</small>' : '');
+    $('#toasts').appendChild(t);
+    setTimeout(() => { t.style.transition = 'opacity .3s'; t.style.opacity = '0'; setTimeout(() => t.remove(), 320); }, kind === 'bad' ? 6000 : 4200);
+  }
+  function modal(title, body, buttons) {
+    return new Promise(res => {
+      const m = $('#modal');
+      m.innerHTML = '<div class="dlg"><div class="dlg-h">' + esc(title) + '</div><div class="dlg-b">' + body + '</div><div class="dlg-f">' +
+        buttons.map((b, i) => '<button class="btn ' + (b.cls || '') + '" data-i="' + i + '">' + b.label + '</button>').join('') + '</div></div>';
+      m.hidden = false;
+      const done = v => { m.hidden = true; m.innerHTML = ''; res(v); };
+      m.onclick = e => {
+        const b = e.target.closest('[data-i]');
+        if (b) { const def = buttons[+b.dataset.i]; done(def.value === undefined ? +b.dataset.i : (typeof def.value === 'function' ? def.value(m) : def.value)); }
+        else if (e.target === m) done(null);
+      };
+    });
+  }
+  const confirmDlg = (title, text, ok) => modal(title, '<p>' + esc(text) + '</p>', [{ label: 'Annuler', value: false, cls: 'ghost' }, { label: ok || 'Continuer', value: true, cls: 'pri' }]);
+  const needAdmin = () => toast('Droits administrateur requis', 'Cliquez sur « Relancer en admin » en haut à droite.', 'warn');
+
+  const eff = id => (id in S.pending ? S.pending[id] : S.states[id]);
+  const isOn = (t, v) => (t.kind === 'choice' ? v > (t.def || 0) : v === true);
+  const valOk = v => v !== undefined && !(v && v.err);
+
+  /* ---------- en-tête et navigation ---------- */
+  function renderChrome() {
+    $('#mainNav').innerHTML = C.TABS.map(t => '<button data-tab="' + t.id + '" class="' + (S.tab === t.id ? 'on' : '') + '">' + esc(t.label) + '</button>').join('');
+    const tab = C.TABS.find(t => t.id === S.tab);
+    $('#subNav').innerHTML = S.search ? '<button class="on">Résultats</button>' : tab.subs.map(s => {
+      let n = '';
+      if (S.tab === 'optim' && s.id !== 'demarrage') { const c = C.TWEAKS.filter(t => t.sub === s.id && valOk(S.states[t.id]) && isOn(t, eff(t.id))).length; if (c) n = '<span class="count">' + c + '</span>'; }
+      return '<button data-sub="' + s.id + '" class="' + (S.sub === s.id ? 'on' : '') + '">' + esc(s.label) + n + '</button>';
+    }).join('');
+    const tr = [];
+    if (S.info.mock) tr.push('<span class="chip-mock">Aperçu (simulation)</span>');
+    tr.push(S.info.admin ? '<span class="chip-admin ok">' + icon('shield') + 'Administrateur</span>' : '<button class="chip-admin no" data-act="relaunch">' + icon('lock') + 'Relancer en admin</button>');
+    $('#topRight').innerHTML = tr.join('');
+    renderBottom();
+  }
+  function renderBottom() {
+    const n = Object.keys(S.pending).length;
+    $('#ver').innerHTML = '<b>v' + esc(S.info.version || '0.1.0') + '</b><span>' + (S.info.mock ? 'Aperçu navigateur' : 'À jour') + '</span>';
+    const active = C.TWEAKS.filter(t => valOk(S.states[t.id]) && isOn(t, S.states[t.id])).length;
+    const cta = $('#cta');
+    cta.className = 'cta' + (n ? ' apply' : S.boost ? ' live' : '');
+    $('#ctaText').textContent = n ? 'APPLIQUER (' + n + ')' : S.boost ? 'ARRÊTER LE BOOST' : 'BOOST';
+    let st = '<b>' + (S.boost ? 'Boost actif' : n ? n + ' modification' + (n > 1 ? 's' : '') + ' en attente' : 'Prêt à jouer') + '</b><span>';
+    st += S.boost ? 'Depuis ' + new Date(S.boost.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + (S.boost.closed && S.boost.closed.length ? ' · ' + S.boost.closed.length + ' app(s) fermée(s)' : '')
+      : active + ' optimisation' + (active > 1 ? 's' : '') + ' active' + (active > 1 ? 's' : '') + (S.sys ? ' · ' + esc(shortGpu()) : '');
+    $('#status').innerHTML = st + '</span>';
+  }
+  const shortGpu = () => { const g = S.sys && S.sys.gpus && S.sys.gpus.find(x => /nvidia|amd|radeon|arc/i.test(x.name)) || (S.sys && S.sys.gpus && S.sys.gpus[0]); return g ? g.name.replace(/NVIDIA |GeForce |AMD |\(R\)|\(TM\)/g, '').trim() : ''; };
+
+  function go(tab, sub) {
+    S.tab = tab; S.sub = sub || C.TABS.find(t => t.id === tab).subs[0].id; S.search = ''; $('#search').value = '';
+    render(true); loadFor();
+  }
+
+  /* ---------- vues ---------- */
+  function render(anim) {
+    renderChrome();
+    const v = $('#view');
+    let h;
+    if (S.search) h = vSearch();
+    else if (S.tab === 'optim') h = S.sub === 'demarrage' ? vStartup() : vOptim();
+    else if (S.tab === 'entretien') h = vMaint();
+    else if (S.tab === 'apps') h = S.sub === 'jeux' ? vGames() : vApps();
+    else if (S.tab === 'boost') h = vBoost();
+    else h = S.sub === 'historique' ? vHistory() : S.sub === 'reglages' ? vSettings() : vSys();
+    const y = v.scrollTop;
+    v.innerHTML = h;
+    if (anim) { v.classList.remove('fade'); void v.offsetWidth; v.classList.add('fade'); v.scrollTop = 0; } else v.scrollTop = y;
+    if (S.tab === 'apps' && S.sub === 'jeux') loadIcons();
+  }
+
+  function presetActive() {
+    for (const p of C.PRESETS) if (Object.keys(p.values).every(id => { const t = C.byId(id), v = eff(id); return !valOk(S.states[id]) || (t.kind === 'choice' ? v === p.values[id] : !!v === p.values[id]); })) return p.id;
+    return 'custom';
+  }
+  function presetsHtml() {
+    const a = presetActive();
+    return '<div class="presets">' + C.PRESETS.map(p => '<button class="preset' + (a === p.id ? ' on' : '') + '" data-preset="' + p.id + '"><i class="wm"></i><span><b>' + esc(p.label) + '</b><small>' + esc(p.hint) + '</small></span></button>').join('') +
+      '<button class="preset custom' + (a === 'custom' ? ' on' : '') + '" data-preset="custom"><span><b>Personnalisé</b><small>Vos réglages</small></span></button></div>';
+  }
+  function recoTitle() {
+    if (!S.sys) return 'Optimisez Windows pour le <em>jeu</em>';
+    if (S.sys.laptop) return 'Profil <em>Performances</em> conseillé pour votre portable';
+    return 'Profil <em>Compétitif</em> conseillé pour votre ' + esc(shortGpu() || 'PC');
+  }
+  function control(t) {
+    const v = eff(t.id), cur = S.states[t.id];
+    const lock = t.admin && !S.info.admin;
+    if (!valOk(cur)) return '<span class="badge err" title="' + esc(cur && cur.err) + '">Indisponible</span>';
+    if (t.kind === 'choice') {
+      const i = v < 0 ? -1 : v;
+      return '<div class="cyc' + (lock ? ' locked' : '') + '"><button data-cyc="' + t.id + '" data-d="-1" ' + (i <= 0 || lock ? 'disabled' : '') + '>' + icon('left') + '</button><div><div class="cyc-v">' + esc(i < 0 ? 'Personnalisé' : t.options[i]) + '</div><div class="cyc-dots">' +
+        t.options.map((o, k) => '<i class="' + (k === i ? 'on' : '') + '"></i>').join('') + '</div></div><button data-cyc="' + t.id + '" data-d="1" ' + (i >= t.options.length - 1 || lock ? 'disabled' : '') + '>' + icon('right') + '</button></div>';
+    }
+    return '<button class="sw' + (v ? ' on' : '') + (lock ? ' locked' : '') + '" data-tw="' + t.id + '" role="switch" aria-checked="' + !!v + '"></button>';
+  }
+  function rowHtml(t) {
+    const v = eff(t.id), pend = t.id in S.pending;
+    const b = [];
+    if (valOk(S.states[t.id]) && isOn(t, v)) b.push('<i class="dot"></i>');
+    if (t.admin) b.push('<span class="badge adm">' + (S.info.admin ? 'Admin' : '🔒 Admin') + '</span>');
+    if (t.reboot) b.push('<span class="badge rb">Redémarrage</span>');
+    if (t.session) b.push('<span class="badge rb">Reconnexion</span>');
+    if (pend) b.push('<span class="badge pend">En attente</span>');
+    return '<div class="row' + (pend ? ' pending' : '') + '" id="row-' + t.id + '"><div><div class="row-t">' + esc(t.title) + b.join('') + '</div><div class="row-d">' + esc(t.desc) + '</div></div>' + control(t) + '</div>';
+  }
+  function gains(useEff) {
+    const g = { f: 0, l: 0, r: 0 }, max = { f: 0, l: 0, r: 0 };
+    for (const t of C.TWEAKS) {
+      const gm = t.kind === 'choice' ? t.gain[t.gain.length - 1] : t.gain;
+      for (const k in g) max[k] += gm[k];
+      const v = useEff ? eff(t.id) : S.states[t.id];
+      if (!valOk(S.states[t.id])) continue;
+      const gv = t.kind === 'choice' ? (v >= 0 ? t.gain[v] : null) : (v ? t.gain : null);
+      if (gv) for (const k in g) g[k] += gv[k];
+    }
+    return { g, max };
+  }
+  function meter(label, now, next, max, green) {
+    const N = 20, a = Math.round(now / max * N), b = Math.round(next / max * N);
+    let bar = '';
+    for (let i = 0; i < N; i++) bar += '<i class="' + (i < Math.min(a, b) ? 'on' + (green ? ' g' : '') : i < Math.max(a, b) && b > a ? 'ghost' : '') + '"></i>';
+    return '<div class="meter"><div class="meter-h"><span>' + label + '</span><b>' + Math.round(next / max * 100) + ' %</b></div><div class="meter-bar">' + bar + '</div></div>';
+  }
+  function sidePanel(sub) {
+    const a = gains(false), b = gains(true);
+    const n = Object.keys(S.pending).length;
+    const inSub = C.TWEAKS.filter(t => t.sub === sub);
+    const changed = inSub.filter(t => valOk(S.states[t.id]) && isOn(t, S.states[t.id])).length;
+    let h = '<div class="card"><h3>Impact estimé</h3><div class="sub">Optimisation par rapport au maximum possible.</div>' +
+      meter('Fluidité en jeu', a.g.f, b.g.f, a.max.f) + meter('Latence', a.g.l, b.g.l, a.max.l, true) + meter('Réactivité de Windows', a.g.r, b.g.r, a.max.r) + '</div>';
+    h += '<div class="card"><h3>Cette section</h3><div class="kv"><span>Optimisations actives</span><b>' + changed + ' / ' + inSub.length + '</b></div>' +
+      '<div class="kv"><span>Sauvegarde avant modification</span><b>Automatique</b></div>' + (S.sys ? '<div class="kv"><span>Processeur</span><b>' + esc(S.sys.cores + ' cœurs / ' + S.sys.threads + ' threads') + '</b></div><div class="kv"><span>Écran</span><b>' + esc(((S.sys.gpus || [])[0] || {}).hz || '?') + ' Hz</b></div>' : '') + '</div>';
+    h += '<div style="display:flex;flex-direction:column;gap:6px;align-items:flex-start">';
+    h += '<button class="btn" data-act="diff"' + (n ? '' : ' disabled') + '>Voir les modifications <span class="n">(' + n + ')</span></button>';
+    h += '<button class="btn ghost" data-act="resetSub" data-sub="' + sub + '">Rétablir Windows pour cette section</button>';
+    if (n) h += '<button class="btn ghost warn" data-act="cancelPending">Annuler les modifications en attente</button>';
+    return h + '</div>';
+  }
+  function vOptim() {
+    const list = C.TWEAKS.filter(t => t.sub === S.sub);
+    const groups = [...new Set(list.map(t => t.group))];
+    const head = S.sub === 'jeu' ? '<h1 class="h1">' + recoTitle() + '</h1>' + presetsHtml() : '<h1 class="h1">' + esc(C.TABS[0].subs.find(s => s.id === S.sub).label) + '</h1>' + presetsHtml();
+    return head + '<div class="cols"><div>' + groups.map(g => '<div class="group">' + esc(g) + '</div>' + list.filter(t => t.group === g).map(rowHtml).join('')).join('') +
+      (S.sub === 'demarrage' ? '' : '') + '</div><aside class="side">' + sidePanel(S.sub) + '</aside></div>';
+  }
+  function vStartup() {
+    const t = C.byId('startupDelay');
+    let h = '<div class="bar-top"><h1 class="h1">Applications au <em>démarrage</em></h1><span class="grow"></span><button class="btn" data-act="reloadStartup">' + icon('refresh') + 'Actualiser</button></div>';
+    h += '<p class="lead">Moins de programmes au démarrage = Windows prêt plus vite et plus de mémoire libre pour vos jeux. Rien n’est supprimé : un programme désactivé peut être réactivé à tout moment.</p>';
+    h += '<div class="cols"><div>';
+    if (!S.startup) h += '<div class="empty">Lecture des programmes de démarrage…</div>';
+    else if (!S.startup.length) h += '<div class="empty">Aucun programme au démarrage.</div>';
+    else {
+      const on = S.startup.filter(s => s.enabled).length;
+      h += '<div class="group">' + on + ' programme' + (on > 1 ? 's' : '') + ' sur ' + S.startup.length + ' lancé' + (on > 1 ? 's' : '') + ' avec Windows</div>';
+      h += S.startup.map((s, i) => {
+        const app = C.APPS.find(a => a.run.test(s.name) || a.procs.some(p => s.cmd.toLowerCase().indexOf(p.toLowerCase()) >= 0));
+        const lock = s.hive === 'HKLM' && !S.info.admin;
+        const sys = /securityhealth|rtk|realtek|igfx|nvidia|amd|synaptics|ctfmon/i.test(s.name + s.cmd);
+        return '<div class="row st-row"><div><div class="row-t">' + esc(app ? app.name : s.name.replace(/\.lnk$/i, '')) + (s.enabled ? '<i class="dot"></i>' : '') +
+          (app && app.heavy ? '<span class="badge adm">Gourmand</span>' : '') + (sys ? '<span class="badge rb">Système / pilote</span>' : '') + (s.hive === 'HKLM' ? '<span class="badge">Tous les utilisateurs</span>' : '') +
+          '</div><div class="cmd" title="' + esc(s.cmd) + '">' + esc(s.cmd) + '</div></div><button class="sw' + (s.enabled ? ' on' : '') + (lock ? ' locked' : '') + '" data-st="' + i + '"></button></div>';
+      }).join('');
+    }
+    h += '<div class="group" style="margin-top:26px">Ouverture de session</div>' + rowHtml(t);
+    return h + '</div><aside class="side"><div class="card"><h3>Conseil</h3><div class="sub" style="margin:0">Gardez actifs l’antivirus, les pilotes audio et graphiques (« Système / pilote »). Les lanceurs de jeux, Discord ou Spotify peuvent être ouverts à la demande.</div></div></aside></div>';
+  }
+
+  function vMaint() {
+    const list = C.ACTIONS.filter(a => a.sub === S.sub);
+    let h = '';
+    if (S.sub === 'nettoyage') {
+      const tot = list.reduce((s, a) => s + ((S.scans[a.id] && S.scans[a.id].bytes) || 0), 0);
+      h += '<div class="bar-top"><div><h1 class="h1">Nettoyage</h1></div><span class="grow"></span><div class="total"><b>' + (Object.keys(S.scans).length ? fmtB(tot) : '…') + '</b><span>récupérables</span></div>' +
+        '<button class="btn pri" data-act="cleanAll"' + (S.busy.cleanAll ? ' disabled' : '') + '>' + icon('trash') + 'Tout nettoyer</button></div>';
+    } else h += '<h1 class="h1">' + esc(C.TABS[1].subs.find(s => s.id === S.sub).label) + '</h1>';
+    h += '<div class="grid">' + list.map(a => {
+      const sc = S.scans[a.id], r = S.results[a.id], busy = S.busy[a.id], lock = a.admin && !S.info.admin;
+      let left = '';
+      if (a.scan) left = sc ? '<div class="size' + (sc.bytes ? '' : ' zero') + '">' + fmtB(sc.bytes) + '</div>' : '<div class="size zero">…</div>';
+      if (r) left = '<div class="res' + (r.ok === false ? ' bad' : '') + '">' + esc(r.msg) + '</div>';
+      const lbl = a.fix ? 'Analyser' : a.console ? 'Lancer' : a.open ? 'Ouvrir' : a.scan ? 'Nettoyer' : 'Exécuter';
+      return '<div class="card act"><div class="act-h"><span class="ico">' + icon(a.icon) + '</span><div><h4>' + esc(a.title) + '</h4><p>' + esc(a.desc) + '</p></div></div>' +
+        '<div style="display:flex;gap:6px">' + (a.admin ? '<span class="badge adm">' + (S.info.admin ? 'Admin' : '🔒 Admin') + '</span>' : '') + (a.reboot ? '<span class="badge rb">Redémarrage</span>' : '') + (a.console ? '<span class="badge">Fenêtre séparée</span>' : '') + (a.ext ? '<span class="badge">Outil Windows</span>' : '') + '</div>' +
+        '<div class="act-f">' + (left || '<span></span>') + '<button class="btn' + (busy ? ' busy' : '') + (lock ? ' locked' : '') + '" data-run="' + a.id + '">' + (busy ? 'En cours' : lbl) + '</button></div></div>';
+    }).join('') + '</div>';
+    return h;
+  }
+
+  function vApps() {
+    let h = '<div class="bar-top"><h1 class="h1">Applications <em>détectées</em></h1><span class="grow"></span><button class="btn" data-act="reloadApps">' + icon('refresh') + 'Actualiser</button></div>';
+    h += '<p class="lead">Lanceurs, messageries, logiciels de périphériques : réglez leur démarrage, fermez-les pendant le jeu et appliquez les bons réglages.</p>';
+    if (!S.apps) return h + '<div class="empty">Recherche des applications installées…</div>';
+    if (!S.apps.length) return h + '<div class="empty">Aucune application connue détectée.</div>';
+    return h + '<div class="grid">' + S.apps.map(a => {
+      const st = a.startup || [];
+      return '<div class="card app-card"><div class="app-h"><span class="app-logo">' + esc(a.name[0]) + '</span><div><h4>' + esc(a.name) + '</h4><div class="meta"><span class="badge">' + esc(a.cat) + '</span>' +
+        (a.running ? '<span class="badge live">En cours</span>' : '') + (a.heavy ? '<span class="badge adm">Gourmand</span>' : '') + (a.version ? '<span class="badge">v' + esc(a.version) + '</span>' : '') + '</div></div></div>' +
+        st.map(s => { const i = (S.startup || []).findIndex(x => x.name === s.name && x.hive === s.hive && x.src === s.src); return '<div class="opt"><span>Lancement avec Windows<small>' + esc(s.name) + '</small></span><button class="sw sm' + (s.enabled ? ' on' : '') + '" data-st="' + i + '" data-apps="1"></button></div>'; }).join('') +
+        '<div class="opt"><span>Fermer pendant le Boost<small>Libère processeur et mémoire en jeu</small></span><button class="sw sm' + (a.boostClose ? ' on' : '') + '" data-bclose="' + a.id + '"></button></div>' +
+        '<ul class="tips">' + a.tips.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>' +
+        '<div class="app-f">' + (a.running ? '<button class="btn" data-close="' + a.id + '">' + icon('x') + 'Fermer maintenant</button>' : '') + '</div></div>';
+    }).join('') + '</div>';
+  }
+
+  function vGames() {
+    let h = '<div class="bar-top"><h1 class="h1">Vos <em>jeux</em></h1><span class="grow"></span><button class="btn" data-act="addGame">' + icon('plus') + 'Ajouter un jeu</button></div>';
+    h += '<p class="lead">Jeux Steam et Epic trouvés automatiquement. Réglages appliqués au programme du jeu, annulables à tout moment.</p>';
+    if (!S.games) return h + '<div class="empty">Recherche des jeux installés…</div>';
+    if (!S.games.length) return h + '<div class="empty">Aucun jeu trouvé. Ajoutez le .exe de votre jeu.</div>';
+    return h + '<div class="games">' + S.games.map((g, i) => {
+      const st = S.gst[g.exe] || {}, ic = S.icons[g.exe];
+      const opt = (k, l, adm) => { const id = 'exe:' + k + ':' + g.exe, lock = adm && !S.info.admin; return '<label' + (lock ? ' class="locked"' : '') + '><button class="sw sm' + (st[id] ? ' on' : '') + '" data-exe="' + i + '" data-k="' + k + '"></button>' + l + '</label>'; };
+      return '<div class="card game"><span class="game-ic"' + (ic ? ' style="background-image:url(' + ic + ')"' : '') + '>' + (ic ? '' : esc(g.name[0])) + '</span><div style="min-width:0"><h4>' + esc(g.name) + ' <span class="badge">' + esc(g.store) + '</span></h4><div class="path" title="' + esc(g.exe) + '">' + esc(g.exe) + '</div></div>' +
+        '<div class="game-opts">' + opt('gpu', 'GPU dédié') + opt('fso', 'Sans optim. plein écran') + opt('prio', 'Priorité haute', true) + '</div>' +
+        '<div class="game-btns">' + (g.store === 'Ajouté' ? '<button class="btn ghost" data-rmgame="' + i + '" title="Retirer">' + icon('x') + '</button>' : '') + '<button class="btn pri" data-play="' + i + '">' + icon('play') + 'Jouer</button></div></div>';
+    }).join('') + '</div>';
+  }
+
+  function vBoost() {
+    const cfg = S.boostCfg || { plan: true, gameMode: true, flushDns: true, relaunch: true, close: [] };
+    const live = !!S.boost;
+    let h = '<div class="boost-hero' + (live ? ' live' : '') + '"><i class="bg"></i><div><div class="boost-state"><i></i>' + (live ? 'Boost actif' : 'Boost inactif') + '</div><h2>MODE JEU</h2><p>' +
+      (live ? 'Votre PC est en configuration jeu. Arrêtez le Boost après la partie pour tout remettre comme avant.' : 'Un clic avant de jouer : performances maximales, applications gourmandes fermées, réseau rafraîchi. Tout est rétabli à l’arrêt.') +
+      '</p></div><button class="cta' + (live ? ' live' : '') + '" data-act="boost"><span class="cta-in"><svg viewBox="0 0 24 24"><path d="M13.5 2L5 13.5h6L9.5 22 19 9.5h-6.2z"/></svg><b>' + (live ? 'ARRÊTER' : 'BOOST') + '</b></span></button></div>';
+    const opt = (k, t, d) => '<div class="row"><div><div class="row-t">' + t + '</div><div class="row-d">' + d + '</div></div><button class="sw' + (cfg[k] ? ' on' : '') + '" data-bcfg="' + k + '"></button></div>';
+    h += '<div class="cols"><div><div class="group">Pendant le Boost</div>' +
+      opt('plan', 'Passer en Performances ultimes', 'Le mode d’alimentation précédent est rétabli à l’arrêt.') +
+      opt('gameMode', 'Activer le mode jeu de Windows', 'Priorité au jeu, mises à jour suspendues.') +
+      opt('flushDns', 'Vider le cache DNS', 'Connexion fraîche aux serveurs de jeu.') +
+      opt('relaunch', 'Relancer les applications fermées à l’arrêt', 'Discord, Spotify… reviennent après la partie.');
+    h += '<div class="group" style="margin-top:24px">Applications à fermer</div><div class="row-d" style="padding:0 16px 12px">Choisissez les applications fermées au lancement du Boost.</div><div class="chips" style="padding:0 16px">';
+    const apps = S.apps || [];
+    h += apps.length ? apps.map(a => '<button class="chipt' + ((cfg.close || []).indexOf(a.id) >= 0 ? ' on' : '') + '" data-bclose="' + a.id + '">' + esc(a.name) + (a.running ? ' <small>● ouvert</small>' : '') + '</button>').join('') : '<span class="row-d">Détection des applications…</span>';
+    h += '</div></div><aside class="side"><div class="card"><h3>Résumé</h3>' +
+      '<div class="kv"><span>Alimentation</span><b>' + (cfg.plan ? 'Performances ultimes' : 'Inchangée') + '</b></div>' +
+      '<div class="kv"><span>Applications fermées</span><b>' + (cfg.close || []).length + '</b></div>' +
+      '<div class="kv"><span>Rétablissement</span><b>À l’arrêt du Boost</b></div></div>' +
+      '<div class="card"><h3>Jouer avec Boost</h3><div class="sub">Lance un jeu après avoir activé le Boost.</div><button class="btn" data-go="apps:jeux">Choisir un jeu</button></div></aside></div>';
+    return h;
+  }
+
+  function vSys() {
+    if (!S.sys) return '<h1 class="h1">Système</h1><div class="empty">Lecture de la configuration…</div>';
+    const s = S.sys, gpu = (s.gpus || []).find(g => /nvidia|amd|radeon|arc/i.test(g.name)) || (s.gpus || [])[0] || {};
+    const vram = (s.vram || []).find(v => v.name === gpu.name) || (s.vram || [])[0];
+    const card = (t, big, rows) => '<div class="card"><div class="sub" style="margin:0;text-transform:uppercase;font-weight:700;font-size:11.5px;letter-spacing:.6px">' + t + '</div><div class="big">' + esc(big) + '</div>' + rows.map(r => '<div class="kv"><span>' + r[0] + '</span><b>' + esc(r[1]) + '</b></div>').join('') + '</div>';
+    const up = s.uptime >= 1440 ? Math.floor(s.uptime / 1440) + ' j ' + Math.floor(s.uptime % 1440 / 60) + ' h' : Math.floor(s.uptime / 60) + ' h ' + s.uptime % 60 + ' min';
+    return '<h1 class="h1">Votre <em>configuration</em></h1><div class="sys-grid">' +
+      card('Processeur', s.cpu, [['Cœurs / threads', s.cores + ' / ' + s.threads], ['Fréquence', (s.mhz / 1000).toFixed(2).replace('.', ',') + ' GHz']]) +
+      card('Carte graphique', gpu.name || '?', [['Mémoire vidéo', vram ? fmtB(vram.bytes) : '?'], ['Pilote', gpu.driver || '?'], ['Affichage', (gpu.w || '?') + '×' + (gpu.h || '?') + ' · ' + (gpu.hz || '?') + ' Hz']]) +
+      card('Mémoire', fmtB(s.ram), [['Démarré depuis', up]]) +
+      card('Windows', s.os, [['Version', s.ver + ' (build ' + s.build + ')'], ['Type', s.laptop ? 'Portable' : 'PC fixe'], ['Fabricant', s.maker]]) +
+      card('Stockage', fmtB(s.cFree) + ' libres sur C:', (s.disks || []).map(d => [esc(d.name), fmtB(d.size) + ' · ' + d.media + (d.bus ? ' ' + d.bus : '')])) +
+      '</div>' + (s.uptime > 4320 ? '<div class="card" style="margin-top:14px;border-left:3px solid var(--warn)"><b>Conseil :</b> votre PC n’a pas redémarré depuis plus de 3 jours. Un redémarrage libère la mémoire et applique les mises à jour en attente.</div>' : '');
+  }
+  function vHistory() {
+    const h = S.history || [];
+    return '<div class="bar-top"><h1 class="h1">Historique</h1><span class="grow"></span><button class="btn" data-act="openBackups">' + icon('folder') + 'Sauvegardes du registre</button></div>' +
+      (h.length ? '<div class="card" style="padding:0"><div class="hist">' + h.map(e => '<div><time>' + new Date(e.at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) + '</time><b>' + esc(e.title) + '</b><span>' + esc(e.what) + '</span></div>').join('') + '</div></div>' : '<div class="empty">Aucune modification pour l’instant.</div>');
+  }
+  function vSettings() {
+    const st = S.settings;
+    const opt = (k, t, d) => '<div class="row"><div><div class="row-t">' + t + '</div><div class="row-d">' + d + '</div></div><button class="sw' + (st[k] ? ' on' : '') + '" data-set="' + k + '"></button></div>';
+    return '<h1 class="h1">Réglages</h1><div class="cols"><div>' +
+      opt('intro', 'Animation d’ouverture', 'Logo animé au lancement de ZeroLag Hub.') +
+      opt('restoreFirst', 'Point de restauration avant la 1re modification', 'Recommandé : photo de Windows prise automatiquement (en administrateur).') +
+      '<div class="group" style="margin-top:24px">Sécurité</div><div class="row"><div><div class="row-t">Tout est réversible</div><div class="row-d">Chaque valeur est sauvegardée avant d’être modifiée ; désactiver une optimisation remet exactement la valeur d’origine. Le registre corrigé est exporté en .reg.</div></div></div>' +
+      '</div><aside class="side"><div class="card"><h3>ZeroLag Hub</h3><div class="kv"><span>Version</span><b>' + esc(S.info.version) + '</b></div><div class="kv"><span>Mode</span><b>' + (S.info.admin ? 'Administrateur' : 'Standard') + '</b></div><div class="sub" style="margin:10px 0 0">Aucune donnée n’est envoyée sur internet. Polices Exo 2 (licence OFL).</div></div></aside></div>';
+  }
+  function vSearch() {
+    const q = fold(S.search.trim());
+    const tw = C.TWEAKS.filter(t => fold(t.title + ' ' + t.desc + ' ' + t.group).includes(q));
+    const ac = C.ACTIONS.filter(a => fold(a.title + ' ' + a.desc).includes(q));
+    if (!tw.length && !ac.length) return '<h1 class="h1">Aucun résultat</h1><p class="lead">Essayez « alimentation », « souris », « DNS », « cache »…</p>';
+    const where = (tab, sub) => { const T = C.TABS.find(t => t.id === tab); return T.label + ' › ' + T.subs.find(s => s.id === sub).label; };
+    return '<h1 class="h1">Résultats pour « ' + esc(S.search.trim()) + ' »</h1>' + tw.map(t => '<div class="row" data-go="optim:' + t.sub + ':' + t.id + '" style="cursor:pointer"><div><div class="row-t">' + esc(t.title) + '<span class="badge">' + esc(where('optim', t.sub)) + '</span></div><div class="row-d">' + esc(t.desc) + '</div></div>' + control(t) + '</div>').join('') +
+      ac.map(a => '<div class="row" data-go="entretien:' + a.sub + '" style="cursor:pointer"><div><div class="row-t">' + esc(a.title) + '<span class="badge">' + esc(where('entretien', a.sub)) + '</span></div><div class="row-d">' + esc(a.desc) + '</div></div><span class="btn ghost">Ouvrir ' + icon('right') + '</span></div>').join('');
+  }
+
+  /* ---------- chargements ---------- */
+  async function refreshStates() { S.states = await api('states'); for (const id in S.pending) if (S.pending[id] === S.states[id]) delete S.pending[id]; }
+  async function loadFor() {
+    try {
+      if (S.tab === 'optim' && S.sub === 'demarrage' && !S.startup) { S.startup = await api('startupList'); render(); }
+      if (S.tab === 'entretien' && S.sub === 'nettoyage') await scanAll();
+      if ((S.tab === 'apps' || S.tab === 'boost') && !S.apps) { if (!S.startup) S.startup = await api('startupList'); S.apps = await api('detectApps'); render(); }
+      if (S.tab === 'apps' && S.sub === 'jeux' && !S.games) { S.games = await api('games'); for (const g of S.games) S.gst[g.exe] = await api('exeStates', g.exe); render(); }
+      if (S.tab === 'systeme' && S.sub === 'historique') { S.history = await api('history'); render(); }
+    } catch (e) { toast('Lecture impossible', e.message, 'bad'); }
+  }
+  async function scanAll() {
+    const list = C.ACTIONS.filter(a => a.sub === 'nettoyage' && a.scan);
+    await Promise.all(list.map(async a => { try { S.scans[a.id] = await api('action', a.id, 'scan'); } catch (e) { S.scans[a.id] = { bytes: 0 }; } }));
+    if (S.tab === 'entretien') render();
+  }
+  async function loadIcons() {
+    if (!S.games) return;
+    for (const g of S.games) if (!(g.exe in S.icons)) { S.icons[g.exe] = null; api('icon', g.exe).then(d => { if (d) { S.icons[g.exe] = d; if (S.sub === 'jeux') render(); } }); }
+  }
+
+  /* ---------- actions ---------- */
+  function setPending(t, value) {
+    if (t.admin && !S.info.admin) return needAdmin();
+    if (value === S.states[t.id]) delete S.pending[t.id]; else S.pending[t.id] = value;
+    render();
+  }
+  async function applyPending() {
+    const changes = Object.keys(S.pending).map(id => ({ id, value: S.pending[id] }));
+    if (!changes.length) return;
+    $('#cta').classList.add('busy');
+    try {
+      if (S.settings.restoreFirst && S.info.admin && !S.settings.rpAt) {
+        toast('Création d’un point de restauration…', 'Sécurité avant la première modification.');
+        const r = await api('action', 'restorePoint');
+        S.settings = await api('settings', { rpAt: Date.now() });
+        if (r && r.ok === false && r.code !== 'LIMIT') toast('Point de restauration non créé', r.msg || '', 'warn');
+      }
+      const res = await api('apply', changes);
+      const ok = res.filter(r => r.ok), ko = res.filter(r => !r.ok);
+      S.pending = {};
+      await refreshStates();
+      const rb = ok.map(r => C.byId(r.id)).filter(t => t && (t.reboot || t.session));
+      toast(ok.length + ' modification' + (ok.length > 1 ? 's' : '') + ' appliquée' + (ok.length > 1 ? 's' : ''), rb.length ? 'Effet complet après redémarrage ou reconnexion : ' + rb.map(t => t.title).join(', ') : 'Effet immédiat.');
+      if (ko.length) toast(ko.length + ' échec(s)', ko.map(r => (C.byId(r.id) || {}).title + ' : ' + r.err).join(' · '), 'bad');
+    } catch (e) { toast('Échec', e.message, 'bad'); }
+    $('#cta').classList.remove('busy');
+    render();
+  }
+  async function toggleBoost() {
+    const on = !S.boost;
+    try {
+      const r = await api('boost', on);
+      S.boost = await api('boostState');
+      await refreshStates();
+      toast(on ? 'Boost activé' : 'Boost arrêté', (r.steps || []).join(' · ') || (on ? '' : 'Réglages rétablis.'));
+    } catch (e) { toast('Boost impossible', e.message, 'bad'); }
+    render();
+  }
+  async function runAction(id, btn) {
+    const a = C.ACTIONS.find(x => x.id === id);
+    if (a.admin && !S.info.admin) return needAdmin();
+    if (a.confirm && !(await confirmDlg(a.title, a.confirm))) return;
+    if (a.fix) return regFlow(a);
+    S.busy[id] = true; S.results[id] = null; render();
+    try {
+      const r = await api('action', id) || {};
+      let msg = r.msg || 'Terminé.';
+      if (r.freed !== undefined) msg = fmtB(r.freed) + ' libérés' + (r.left > 1024 * 1024 ? ' · ' + fmtB(r.left) + ' en cours d’utilisation' : '');
+      if (id === 'restorePoint') msg = r.ok ? 'Point de restauration créé.' : r.code === 'LIMIT' ? 'Windows limite à un point par 24 h.' : (r.msg || 'Échec');
+      if (r.code === 'ADMIN') msg = 'Droits administrateur requis';
+      S.results[id] = { ok: r.ok !== false, msg };
+      if (a.scan) S.scans[id] = await api('action', id, 'scan');
+      if (a.reboot && r.ok !== false) toast(a.title + ' : terminé', 'Redémarrez le PC pour finir.', 'warn');
+    } catch (e) { S.results[id] = { ok: false, msg: e.message }; }
+    S.busy[id] = false; render();
+  }
+  async function regFlow(a) {
+    S.busy[a.id] = true; render();
+    let items = [];
+    try { items = (await api('action', a.id, 'scan')) || []; } catch (e) { toast('Analyse impossible', e.message, 'bad'); }
+    S.busy[a.id] = false; render();
+    if (!items.length) { S.results[a.id] = { ok: true, msg: 'Aucune entrée orpheline trouvée.' }; return render(); }
+    const K = { startup: 'Démarrage', apppath: 'Chemin d’application', compat: 'Préférence d’application', muicache: 'Cache de noms' };
+    const body = '<p>' + items.length + ' entrée(s) pointent vers des fichiers qui n’existent plus. Une copie .reg est enregistrée avant suppression.</p>' +
+      items.map((it, i) => '<label class="chk"><input type="checkbox" data-k="' + i + '" checked><span><b>' + esc(K[it.kind] || it.kind) + '</b> — ' + esc(it.name || it.key.split('\\').pop()) + '<code>' + esc(it.detail) + '</code></span></label>').join('');
+    const sel = await modal('Réparation du registre', body, [{ label: 'Annuler', value: null, cls: 'ghost' },
+      { label: 'Corriger la sélection', cls: 'pri', value: m => [...m.querySelectorAll('input[data-k]:checked')].map(x => items[+x.dataset.k]) }]);
+    if (!sel || !sel.length) return;
+    S.busy[a.id] = true; render();
+    try { const r = await api('action', a.id, 'fix', { items: sel }); S.results[a.id] = { ok: true, msg: r.fixed + ' / ' + r.total + ' entrée(s) corrigée(s), sauvegarde .reg créée.' }; }
+    catch (e) { S.results[a.id] = { ok: false, msg: e.message }; }
+    S.busy[a.id] = false; render();
+  }
+  async function cleanAll() {
+    const ids = ['tempClean', 'shaderClean', 'thumbClean'].concat(S.info.admin ? ['wuClean'] : []);
+    S.busy.cleanAll = true;
+    let freed = 0;
+    for (const id of ids) { S.busy[id] = true; render(); try { const r = await api('action', id); freed += r.freed || 0; S.results[id] = { ok: true, msg: fmtB(r.freed) + ' libérés' }; S.scans[id] = await api('action', id, 'scan'); } catch (e) {} S.busy[id] = false; }
+    S.busy.cleanAll = false; render();
+    toast(fmtB(freed) + ' libérés', 'La corbeille n’a pas été vidée (à faire séparément).');
+  }
+  async function showDiff() {
+    const rows = Object.keys(S.pending).map(id => { const t = C.byId(id), fmt = v => t.kind === 'choice' ? (v < 0 ? 'Personnalisé' : t.options[v]) : v ? 'Activé' : 'Désactivé'; return '<div class="diff"><span>' + esc(t.title) + '</span><s>' + fmt(S.states[id]) + '</s>' + icon('right') + '<b>' + fmt(S.pending[id]) + '</b></div>'; }).join('');
+    const r = await modal('Modifications en attente', rows, [{ label: 'Fermer', value: 0, cls: 'ghost' }, { label: 'Appliquer', value: 1, cls: 'pri' }]);
+    if (r === 1) applyPending();
+  }
+  async function playMenu() {
+    if (!S.games) { S.games = await api('games'); }
+    const old = document.querySelector('.menu'); if (old) return old.remove();
+    const m = document.createElement('div');
+    m.className = 'menu';
+    m.innerHTML = '<h5>Jouer avec Boost</h5>' + (S.games.length ? S.games.map((g, i) => '<button data-play="' + i + '">' + icon('play') + esc(g.name) + '<small>' + esc(g.store) + '</small></button>').join('') : '<div class="empty">Aucun jeu trouvé</div>');
+    document.body.appendChild(m);
+    setTimeout(() => document.addEventListener('click', function off(e) { if (!m.contains(e.target)) { m.remove(); document.removeEventListener('click', off); } }), 0);
+  }
+  async function play(i) {
+    const g = S.games[i]; if (!g) return;
+    const r = await api('launch', g.exe, true);
+    S.boost = await api('boostState');
+    toast(r.ok ? g.name + ' : lancement avec Boost' : 'Lancement impossible', r.msg || 'Arrêtez le Boost après la partie.', r.ok ? '' : 'bad');
+    document.querySelectorAll('.menu').forEach(x => x.remove());
+    render();
+  }
+
+  /* ---------- événements ---------- */
+  document.addEventListener('click', async e => {
+    const el = e.target.closest('button, [data-go]');
+    if (!el) return;
+    const d = el.dataset;
+    if (d.win) return window.zlBridge && window.zlBridge.win(d.win);
+    if (d.tab) return go(d.tab);
+    if (d.sub) { if (S.search) return; S.sub = d.sub; render(true); return loadFor(); }
+    if (d.go) { const [tab, sub, id] = d.go.split(':'); go(tab, sub); if (id) setTimeout(() => { const r = document.getElementById('row-' + id); if (r) { r.scrollIntoView({ block: 'center' }); r.classList.add('flash'); } }, 50); return; }
+    if (d.preset) {
+      if (d.preset === 'custom') return;
+      const p = C.PRESETS.find(x => x.id === d.preset); let skipped = 0;
+      for (const id in p.values) { const t = C.byId(id); if (!valOk(S.states[id])) continue; if (t.admin && !S.info.admin) { if (p.values[id] !== S.states[id]) skipped++; continue; }
+        if (p.values[id] === S.states[id]) delete S.pending[id]; else S.pending[id] = p.values[id]; }
+      for (const id in S.pending) if (!(id in p.values) && C.byId(id).sub) delete S.pending[id];
+      render();
+      const n = Object.keys(S.pending).length;
+      toast('Profil ' + p.label + ' : ' + n + ' modification' + (n > 1 ? 's' : '') + ' prête' + (n > 1 ? 's' : ''), (skipped ? skipped + ' réglage(s) demandent les droits administrateur. ' : '') + 'Cliquez sur APPLIQUER pour valider.');
+      return;
+    }
+    if (d.tw) { const t = C.byId(d.tw); return setPending(t, !eff(t.id)); }
+    if (d.cyc) { const t = C.byId(d.cyc); const v = Math.max(0, Math.min(t.options.length - 1, (eff(t.id) < 0 ? 0 : eff(t.id)) + +d.d)); return setPending(t, v); }
+    if (d.st !== undefined) {
+      const s = S.startup[+d.st]; if (!s) return;
+      if (s.hive === 'HKLM' && !S.info.admin) return needAdmin();
+      const r = await api('startupSet', s, !s.enabled);
+      if (r.ok) { s.enabled = !s.enabled; if (S.apps) S.apps.forEach(a => (a.startup || []).forEach(x => { if (x.name === s.name && x.hive === s.hive) x.enabled = s.enabled; })); toast((s.enabled ? 'Réactivé' : 'Désactivé') + ' au démarrage', s.name); }
+      else toast('Impossible', r.msg, 'bad');
+      return render();
+    }
+    if (d.bclose) { const cfg = S.boostCfg || await api('boostConfig'); const l = new Set(cfg.close || []); l.has(d.bclose) ? l.delete(d.bclose) : l.add(d.bclose); S.boostCfg = await api('boostConfig', { close: [...l] }); if (S.apps) S.apps.forEach(a => { a.boostClose = l.has(a.id); }); return render(); }
+    if (d.bcfg) { const cfg = S.boostCfg || await api('boostConfig'); S.boostCfg = await api('boostConfig', { [d.bcfg]: !cfg[d.bcfg] }); return render(); }
+    if (d.set) { S.settings = await api('settings', { [d.set]: !S.settings[d.set] }); return render(); }
+    if (d.close) { await api('closeApp', d.close); toast('Application fermée'); S.apps = await api('detectApps'); return render(); }
+    if (d.run) return runAction(d.run, el);
+    if (d.exe !== undefined) {
+      const g = S.games[+d.exe], id = 'exe:' + d.k + ':' + g.exe, cur = (S.gst[g.exe] || {})[id];
+      if (d.k === 'prio' && !S.info.admin) return needAdmin();
+      const r = await api('apply', [{ id, value: !cur }]);
+      if (r[0].ok) S.gst[g.exe] = await api('exeStates', g.exe); else toast('Impossible', r[0].err, 'bad');
+      return render();
+    }
+    if (d.play !== undefined) return play(+d.play);
+    if (d.rmgame !== undefined) { await api('removeGame', S.games[+d.rmgame].exe); S.games = await api('games'); return render(); }
+    switch (d.act) {
+      case 'relaunch': { const r = await api('relaunchAdmin'); if (!r.ok) toast('Relance refusée', r.msg || '', 'warn'); return; }
+      case 'diff': return showDiff();
+      case 'cancelPending': S.pending = {}; return render();
+      case 'resetSub': {
+        for (const t of C.TWEAKS.filter(x => x.sub === d.sub)) { if (!valOk(S.states[t.id]) || (t.admin && !S.info.admin)) continue; const v = t.kind === 'choice' ? (t.def || 0) : (C.PRESETS[0].values[t.id] !== undefined ? C.PRESETS[0].values[t.id] : false); if (v === S.states[t.id]) delete S.pending[t.id]; else S.pending[t.id] = v; }
+        render(); return toast('Réglages Windows prêts', 'Cliquez sur APPLIQUER pour valider.');
+      }
+      case 'reloadStartup': S.startup = null; render(); return loadFor();
+      case 'reloadApps': S.apps = null; S.startup = null; render(); return loadFor();
+      case 'cleanAll': return cleanAll();
+      case 'addGame': { const r = await api('addGame'); if (r.ok) { S.games = await api('games'); for (const g of S.games) S.gst[g.exe] = await api('exeStates', g.exe); render(); } return; }
+      case 'boost': return toggleBoost();
+      case 'openBackups': return api('openBackups');
+    }
+  });
+  $('#cta').addEventListener('click', () => (Object.keys(S.pending).length ? applyPending() : toggleBoost()));
+  $('#ctaMore').addEventListener('click', e => { e.stopPropagation(); playMenu(); });
+  $('#search').addEventListener('input', e => { S.search = e.target.value; render(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#modal').hidden) { $('#modal').hidden = true; $('#modal').innerHTML = ''; } else if (S.search) { S.search = ''; $('#search').value = ''; render(); } } if (e.ctrlKey && e.key === 'f') { e.preventDefault(); $('#search').focus(); } });
+  if (window.zlBridge) window.zlBridge.onWin(() => {});
+
+  /* ---------- démarrage + intro ---------- */
+  async function boot() {
+    const intro = $('#intro'), bar = intro.querySelector('.intro-load i'), msg = intro.querySelector('.intro-msg');
+    const t0 = Date.now();
+    S.settings = await api('settings');
+    const skipIntro = !S.settings.intro || /[?&]nointro/.test(location.search);
+    if (skipIntro) intro.classList.add('out');
+    const step = (p, m) => { bar.style.width = p + '%'; if (m) msg.textContent = m; };
+    intro.addEventListener('click', () => intro.classList.add('out'));
+    step(15, 'Connexion à Windows…');
+    S.info = await api('info');
+    step(40, 'Lecture des optimisations…');
+    await refreshStates();
+    step(70, 'Analyse du matériel…');
+    try { S.sys = await api('sysinfo'); } catch (e) {}
+    S.boost = await api('boostState');
+    S.boostCfg = await api('boostConfig');
+    step(100, 'Prêt');
+    render(true);
+    const wait = Math.max(0, 2400 - (Date.now() - t0));
+    setTimeout(() => intro.classList.add('out'), skipIntro ? 0 : wait);
+    document.documentElement.dataset.ready = '1';
+  }
+  boot().catch(e => { document.body.insertAdjacentHTML('beforeend', '<div class="toast bad" style="position:fixed;left:30px;bottom:30px">Démarrage impossible : ' + esc(e.message) + '</div>'); });
+})();

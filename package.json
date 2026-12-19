@@ -1,0 +1,48 @@
+{
+  "name": "zerolag-hub",
+  "productName": "ZeroLag Hub",
+  "version": "0.1.0",
+  "description": "Launcher tout-en-un d'optimisation et d'entretien de Windows pour le jeu",
+  "main": "src/main/main.js",
+  "author": "ZeroLag",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node tests/run.js",
+    "preview": "node tests/preview.js",
+    "dist": "electron-builder --win --x64",
+    "dist:dir": "electron-builder --win --x64 --dir"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.zerolag.hub",
+    "productName": "ZeroLag Hub",
+    "copyright": "© 2026 ZeroLag",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["src/**/*", "build/icon.ico", "package.json", "!**/*.map"],
+    "asar": true,
+    "compression": "normal",
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }, { "target": "portable", "arch": ["x64"] }],
+      "icon": "build/icon.ico",
+      "requestedExecutionLevel": "asInvoker",
+      "legalTrademarks": "ZeroLag Hub",
+      "publisherName": "ZeroLag"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowElevation": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ZeroLag Hub",
+      "artifactName": "ZeroLag-Hub-Setup-${version}.${ext}",
+      "deleteAppDataOnUninstall": false
+    },
+    "portable": { "artifactName": "ZeroLag-Hub-Portable-${version}.${ext}" }
+  }
+}

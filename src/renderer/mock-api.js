@@ -1,0 +1,128 @@
+/* Simulation d'un PC Windows pour l'aperçu dans un navigateur et les tests d'interface.
+ * Utilise le VRAI moteur (shared/engine.js) avec un registre et des commandes simulés.
+ * Chargé seulement si window.zlBridge est absent (hors Electron). */
+(function () {
+  'use strict';
+  if (window.zlBridge) return;
+  const C = window.ZL_CATALOG, E = window.ZL_ENGINE;
+  const q = new URLSearchParams(location.search);
+  const ADMIN = q.get('admin') !== '0';
+  const wait = ms => new Promise(r => setTimeout(r, q.has('fast') ? 0 : ms));
+  const LS = 'zl.mock.';
+  const store = {
+    get: k => { try { const v = localStorage.getItem(LS + k); return v === null ? null : JSON.parse(v); } catch (e) { return null; } },
+    set: (k, v) => { if (v === null || v === undefined) localStorage.removeItem(LS + k); else localStorage.setItem(LS + k, JSON.stringify(v)); }
+  };
+  const REG = store.get('_reg') || {
+    'HKCU\\Control Panel\\Mouse|MouseSpeed': { type: 'REG_SZ', data: '1' },
+    'HKCU\\Control Panel\\Mouse|MouseThreshold1': { type: 'REG_SZ', data: '6' },
+    'HKCU\\Control Panel\\Mouse|MouseThreshold2': { type: 'REG_SZ', data: '10' },
+    'HKCU\\Control Panel\\Desktop|MenuShowDelay': { type: 'REG_SZ', data: '400' },
+    'HKCU\\Control Panel\\Desktop|UserPreferencesMask': { type: 'REG_BINARY', data: '9E1E078012000000' },
+    'HKCU\\Control Panel\\Desktop\\WindowMetrics|MinAnimate': { type: 'REG_SZ', data: '1' },
+    'HKLM\\SYSTEM\\CurrentControlSet\\Control\\Power|HibernateEnabled': { type: 'REG_DWORD', data: 1 },
+    'HKCU\\System\\GameConfigStore|GameDVR_Enabled': { type: 'REG_DWORD', data: 1 }
+  };
+  const saveReg = () => store.set('_reg', REG);
+  const SVC = store.get('_svc') || { DiagTrack: 2, MapsBroker: 2, RetailDemo: 3, Fax: 3 };
+  const NAMES = { 0: 'BOOT_START', 1: 'SYSTEM_START', 2: 'AUTO_START', 3: 'DEMAND_START', 4: 'DISABLED' };
+  let plan = store.get('_plan') || C.POWER.balanced;
+  let dns = store.get('_dns') || '';
+  const PLAN_NAMES = { [C.POWER.balanced]: 'Utilisation normale', [C.POWER.high]: 'Performances élevées' };
+  const ULT = 'a1b2c3d4-0000-4000-8000-000000000001';
+
+  const backend = {
+    store,
+    isAdmin: () => ADMIN,
+    async regGet(k, n) { await wait(2); const v = REG[k + '|' + n]; return v ? { type: v.type, data: v.data } : null; },
+    async regSet(k, n, t, d) { if (/^HKLM/.test(k) && !ADMIN) throw Object.assign(new Error('Accès refusé par Windows'), { code: 'ADMIN' }); REG[k + '|' + n] = { type: t, data: d }; saveReg(); },
+    async regDel(k, n) { delete REG[k + '|' + n]; saveReg(); },
+    async run(file, args) {
+      await wait(60);
+      const a = args.join(' ');
+      if (file === 'powercfg.exe') {
+        if (a === '/getactivescheme') return { code: 0, out: 'GUID du mode de gestion de l’alimentation : ' + plan + ' (' + (PLAN_NAMES[plan] || (plan === ULT ? 'Performances optimales' : 'Autre')) + ')' };
+        if (a === '/list') return { code: 0, out: Object.keys(PLAN_NAMES).concat(store.get('_ult') ? [ULT] : []).join('\n') };
+        if (args[0] === '-duplicatescheme') { store.set('_ult', true); return { code: 0, out: 'GUID du mode de gestion de l’alimentation : ' + ULT + ' (Performances optimales)' }; }
+        if (args[0] === '/setactive') { plan = args[1]; store.set('_plan', plan); return { code: 0, out: '' }; }
+        if (args[0] === '/hibernate') { REG['HKLM\\SYSTEM\\CurrentControlSet\\Control\\Power|HibernateEnabled'] = { type: 'REG_DWORD', data: args[1] === 'off' ? 0 : 1 }; saveReg(); return { code: 0, out: '' }; }
+      }
+      if (file === 'sc.exe') {
+        const s = args[1];
+        if (!(s in SVC)) return { code: 1060, out: 'Le service spécifié n’existe pas.' };
+        if (args[0] === 'qc') return { code: 0, out: '        START_TYPE         : ' + SVC[s] + '   ' + NAMES[SVC[s]] };
+        if (args[0] === 'config') { SVC[s] = ({ disabled: 4, auto: 2, 'delayed-auto': 2, demand: 3 })[args[3]]; store.set('_svc', SVC); }
+        return { code: 0, out: '' };
+      }
+      if (file === 'ipconfig.exe') return { code: 0, out: 'Configuration IP de Windows\nCache de résolution DNS vidé.' };
+      if (file === 'netsh.exe') return { code: 0, out: 'Réinitialisation réussie. Redémarrez l’ordinateur pour terminer.' };
+      return { code: 0, out: '' };
+    },
+    async ps(name, p) {
+      await wait(name === 'games' || name === 'regScan' ? 900 : 350);
+      return PSM[name] ? PSM[name](p) : { ok: true };
+    },
+    console() {}, async open() {}
+  };
+
+  const GB = 1024 ** 3, MB = 1024 ** 2;
+  const sizes = store.get('_sizes') || { tempScan: 3.4 * GB, shaderScan: 1.9 * GB, recycleScan: 640 * MB, wuScan: 2.7 * GB, thumbScan: 210 * MB };
+  const clean = k => () => { const f = sizes[k]; sizes[k] = Math.round(f * 0.04); store.set('_sizes', sizes); return { ok: true, freed: f - sizes[k], left: sizes[k] }; };
+  const startup = store.get('_startup') || [
+    { name: 'Discord', cmd: 'C:\\Users\\Joueur\\AppData\\Local\\Discord\\Update.exe --processStart Discord.exe', hive: 'HKCU', src: 'run', enabled: true },
+    { name: 'Steam', cmd: '"C:\\Program Files (x86)\\Steam\\steam.exe" -silent', hive: 'HKCU', src: 'run', enabled: true },
+    { name: 'OneDrive', cmd: '"C:\\Program Files\\Microsoft OneDrive\\OneDrive.exe" /background', hive: 'HKCU', src: 'run', enabled: true },
+    { name: 'Spotify', cmd: 'C:\\Users\\Joueur\\AppData\\Roaming\\Spotify\\Spotify.exe --autostart --minimized', hive: 'HKCU', src: 'run', enabled: true },
+    { name: 'EpicGamesLauncher', cmd: '"C:\\Program Files (x86)\\Epic Games\\Launcher\\Portal\\Binaries\\Win64\\EpicGamesLauncher.exe" -silent', hive: 'HKCU', src: 'run', enabled: false },
+    { name: 'SecurityHealth', cmd: '%windir%\\system32\\SecurityHealthSystray.exe', hive: 'HKLM', src: 'run', enabled: true },
+    { name: 'RtkAudUService', cmd: '"C:\\Windows\\System32\\DriverStore\\FileRepository\\realtekservice.inf_amd64\\RtkAudUService64.exe" -background', hive: 'HKLM', src: 'run', enabled: true },
+    { name: 'lghub', cmd: '"C:\\Program Files\\LGHUB\\lghub.exe" --background', hive: 'HKLM', src: 'run32', enabled: true },
+    { name: 'Wallpaper Engine.lnk', cmd: 'C:\\Users\\Joueur\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\Wallpaper Engine.lnk', hive: 'HKCU', src: 'folder', enabled: true }
+  ];
+  let regItems = store.get('_regItems') || [
+    { kind: 'startup', key: 'HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', name: 'AncienLanceur', detail: 'C:\\Program Files\\AncienLanceur\\launcher.exe --tray' },
+    { kind: 'compat', key: 'HKEY_CURRENT_USER\\Software\\Microsoft\\DirectX\\UserGpuPreferences', name: 'D:\\Jeux\\VieuxJeu\\game.exe', detail: 'D:\\Jeux\\VieuxJeu\\game.exe' },
+    { kind: 'apppath', key: 'HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\oldtool.exe', name: null, detail: 'C:\\Outils\\oldtool.exe' },
+    { kind: 'muicache', key: 'HKEY_CURRENT_USER\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache', name: 'C:\\Temp\\setup_x64.exe.FriendlyAppName', detail: 'C:\\Temp\\setup_x64.exe' }
+  ];
+  const PSM = {
+    sysinfo: () => ({ cpu: 'AMD Ryzen 7 7800X3D 8-Core Processor', cores: 8, threads: 16, mhz: 4201, ram: 34359738368, maker: 'Micro-Star International', model: 'MS-7D76',
+      gpus: [{ name: 'NVIDIA GeForce RTX 4070 SUPER', driver: '32.0.15.6614', hz: 165, w: 2560, h: 1440 }], vram: [{ name: 'NVIDIA GeForce RTX 4070 SUPER', bytes: 12884901888 }],
+      os: 'Microsoft Windows 11 Famille', build: '26100', ver: '24H2', uptime: 2875, laptop: false,
+      disks: [{ name: 'Samsung SSD 990 PRO 2TB', media: 'SSD', bus: 'NVMe', size: 2000398934016 }, { name: 'ST2000DM008', media: 'HDD', bus: 'SATA', size: 2000398934016 }],
+      cFree: 412 * GB, cUsed: 1450 * GB }),
+    startupList: () => startup.map(s => Object.assign({}, s, { enabled: (() => { const v = REG[s.hive + '\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\' + ({ run: 'Run', run32: 'Run32', folder: 'StartupFolder' })[s.src] + '|' + s.name]; return v ? !(parseInt(v.data.slice(0, 2), 16) & 1) : s.enabled; })() })),
+    installed: () => [{ name: 'Steam', version: '2.10.91.91' }, { name: 'Discord', version: '1.0.9175' }, { name: 'Epic Games Launcher', version: '1.3.128' }, { name: 'Spotify', version: '1.2.52' },
+      { name: 'Microsoft OneDrive', version: '24.226' }, { name: 'NVIDIA App', version: '11.0.1' }, { name: 'Logitech G HUB', version: '2024.9' }, { name: 'OBS Studio', version: '31.0.0' },
+      { name: 'Google Chrome', version: '131.0' }, { name: 'Wallpaper Engine', version: '2.5' }, { name: 'Battle.net', version: '2.39' }],
+    processes: () => [{ n: 'steam', path: 'C:\\Program Files (x86)\\Steam\\steam.exe' }, { n: 'Discord', path: 'C:\\Users\\Joueur\\AppData\\Local\\Discord\\app-1.0.9175\\Discord.exe' },
+      { n: 'chrome', path: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe' }, { n: 'OneDrive', path: 'C:\\Program Files\\Microsoft OneDrive\\OneDrive.exe' }, { n: 'lghub', path: null }, { n: 'wallpaper64', path: null }],
+    games: () => [{ name: 'Counter-Strike 2', exe: 'C:\\Program Files (x86)\\Steam\\steamapps\\common\\Counter-Strike Global Offensive\\game\\bin\\win64\\cs2.exe', store: 'Steam' },
+      { name: 'Cyberpunk 2077', exe: 'D:\\SteamLibrary\\steamapps\\common\\Cyberpunk 2077\\bin\\x64\\Cyberpunk2077.exe', store: 'Steam' },
+      { name: 'Rocket League', exe: 'C:\\Program Files\\Epic Games\\rocketleague\\Binaries\\Win64\\RocketLeague.exe', store: 'Epic' },
+      { name: 'Fortnite', exe: 'C:\\Program Files\\Epic Games\\Fortnite\\FortniteGame\\Binaries\\Win64\\FortniteLauncher.exe', store: 'Epic' }],
+    dnsGet: () => [{ idx: 12, name: 'Ethernet', static: dns }],
+    dnsSet: p => { dns = (p.servers || []).join(','); store.set('_dns', dns); return { ok: true }; },
+    tempScan: () => ({ bytes: sizes.tempScan }), shaderScan: () => ({ bytes: sizes.shaderScan }), recycleScan: () => ({ bytes: sizes.recycleScan }),
+    wuScan: () => ({ bytes: sizes.wuScan }), thumbScan: () => ({ bytes: sizes.thumbScan }),
+    tempClean: clean('tempScan'), shaderClean: clean('shaderScan'), recycleClean: clean('recycleScan'), wuClean: clean('wuScan'), thumbClean: clean('thumbScan'),
+    regScan: () => regItems,
+    regFix: p => { const n = (p.items || []).length; regItems = regItems.filter(i => !(p.items || []).some(x => x.key === i.key && x.name === i.name)); store.set('_regItems', regItems); return { ok: true, fixed: n, total: n, backup: '%APPDATA%\\ZeroLag Hub\\backups' }; },
+    restorePoint: () => ({ ok: true, code: 'CREATED' }), restartExplorer: () => ({ ok: true }), ipRenew: () => ({ ok: true }), optimizeC: () => ({ ok: true })
+  };
+
+  const eng = E.createEngine(backend);
+  const api = {
+    info: async () => ({ version: '0.1.0', admin: ADMIN, platform: 'win32', mock: true }),
+    states: ids => eng.states(ids), apply: c => eng.apply(c), action: (i, p, x) => eng.action(i, p, x),
+    startupList: () => eng.startupList(), startupSet: (i, o) => eng.startupSet(i, o),
+    detectApps: () => eng.detectApps(), closeApp: id => eng.closeApp(id), games: () => eng.games(),
+    removeGame: e => eng.removeGame(e), exeStates: e => eng.exeStates(e),
+    boost: on => eng.boost(on), boostConfig: c => eng.boostConfig(c), boostState: async () => eng.boostState(),
+    history: async () => eng.history(), settings: async p => eng.settings(p), sysinfo: () => eng.sysinfo(),
+    addGame: async () => eng.addGame('C:\\Jeux\\Valorant\\VALORANT.exe', 'VALORANT'),
+    launch: async (exe, b) => { if (b) await eng.boost(true); return { ok: true }; },
+    icon: async () => null, relaunchAdmin: async () => ({ ok: false, msg: 'Aperçu : non disponible' }), openBackups: async () => {}
+  };
+  window.zlMock = { api, reset: () => { Object.keys(localStorage).filter(k => k.startsWith(LS)).forEach(k => localStorage.removeItem(k)); } };
+})();

@@ -1,0 +1,298 @@
+/* ZeroLag Hub — moteur : lit l'état, applique et annule les optimisations, avec sauvegarde.
+ * Indépendant du système : tout passe par un « backend » (Windows réel dans main/, simulé dans renderer/mock-api.js).
+ * backend = {
+ *   regGet(key,name) -> null | {type,data}    regSet(key,name,type,data)    regDel(key,name)
+ *   run(file,args) -> {code,out}               ps(name,params) -> JSON       store: {get(k), set(k,v)}
+ *   isAdmin() -> bool    console(cmdline)    open(target)
+ * }
+ */
+(function (root) {
+  'use strict';
+  const C = typeof module !== 'undefined' && module.exports ? require('./catalog.js') : root.ZL_CATALOG;
+  const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
+  function norm(t, v) {
+    if (v === null || v === undefined) return null;
+    if (t === 'REG_DWORD' || t === 'REG_QWORD') return Number(v);
+    if (t === 'REG_BINARY') return String(v).replace(/[^0-9a-f]/gi, '').toUpperCase();
+    return String(v);
+  }
+  const same = (t, a, b) => norm(t, a) === norm(t, b);
+
+  function createEngine(b) {
+    const S = b.store;
+    const backups = () => S.get('backups') || {};
+    const log = (id, title, what) => {
+      const h = S.get('history') || [];
+      h.unshift({ at: Date.now(), id, title, what });
+      S.set('history', h.slice(0, 300));
+    };
+    const need = t => { if (t.admin && !b.isAdmin()) { const e = new Error('Droits administrateur requis'); e.code = 'ADMIN'; throw e; } };
+
+    /* ---- opérations registre ---- */
+    async function opsMatch(ops) {
+      for (const o of ops) {
+        const cur = await b.regGet(o.k, o.n);
+        const val = cur ? cur.data : (o.a === undefined ? null : o.a);
+        if (!same(o.t, val, o.v)) return false;
+      }
+      return true;
+    }
+    async function backupOps(id, ops) {
+      const all = backups();
+      if (all[id]) return;
+      const list = [];
+      for (const o of ops) list.push({ k: o.k, n: o.n, prev: await b.regGet(o.k, o.n) });
+      all[id] = { at: Date.now(), ops: list };
+      S.set('backups', all);
+    }
+    async function writeOps(ops) { for (const o of ops) await b.regSet(o.k, o.n, o.t, o.v); }
+    async function restoreOps(id, ops) {
+      const all = backups(), bk = all[id];
+      if (bk) {
+        for (const p of bk.ops) { if (p.prev) await b.regSet(p.k, p.n, p.prev.type, p.prev.data); else await b.regDel(p.k, p.n); }
+        delete all[id]; S.set('backups', all);
+      } else {
+        for (const o of ops) { if (o.d !== undefined) await b.regSet(o.k, o.n, o.t, o.d); else await b.regDel(o.k, o.n); }
+      }
+    }
+
+    /* ---- gestionnaires spéciaux ---- */
+    const H = {
+      powerPlan: {
+        async get(t) {
+          const r = await b.run('powercfg.exe', ['/getactivescheme']);
+          const g = ((r.out || '').match(GUID) || [''])[0].toLowerCase();
+          if (g === C.POWER.balanced) return 0;
+          if (g === C.POWER.high) return 1;
+          if (g === C.POWER.ultimate || g === S.get('ultimateGuid')) return 2;
+          return /ultim/i.test(r.out || '') ? 2 : -1;
+        },
+        async set(t, idx) {
+          const bk = backups();
+          if (!bk[t.id]) {
+            const r = await b.run('powercfg.exe', ['/getactivescheme']);
+            bk[t.id] = { at: Date.now(), plan: ((r.out || '').match(GUID) || [''])[0] }; S.set('backups', bk);
+          }
+          let g = idx === 0 ? C.POWER.balanced : C.POWER.high;
+          if (idx === 2) {
+            const list = (await b.run('powercfg.exe', ['/list'])).out || '';
+            g = S.get('ultimateGuid');
+            if (!g || list.toLowerCase().indexOf(g) < 0) {
+              const d = await b.run('powercfg.exe', ['-duplicatescheme', C.POWER.ultimate]);
+              g = ((d.out || '').match(GUID) || [''])[0].toLowerCase();
+              if (!g) throw new Error('Mode Performances ultimes indisponible sur ce PC');
+              S.set('ultimateGuid', g);
+            }
+          }
+          let r = await b.run('powercfg.exe', ['/setactive', g]);
+          if (r.code !== 0 && idx === 1) { // plan absent (portables « Modern Standby ») : on le recrée
+            const d = await b.run('powercfg.exe', ['-duplicatescheme', C.POWER.high]);
+            const ng = ((d.out || '').match(GUID) || [''])[0];
+            if (ng) r = await b.run('powercfg.exe', ['/setactive', ng]);
+          }
+          if (r.code !== 0) throw new Error('Windows a refusé le changement de mode d’alimentation');
+        }
+      },
+      hibernate: {
+        async get() { const v = await b.regGet('HKLM\\SYSTEM\\CurrentControlSet\\Control\\Power', 'HibernateEnabled'); return !!v && Number(v.data) === 0; },
+        async set(t, on) {
+          const r = await b.run('powercfg.exe', ['/hibernate', on ? 'off' : 'on']);
+          if (r.code !== 0) throw new Error('powercfg a refusé : ' + (r.out || '').trim());
+        }
+      },
+      svc: {
+        async startType(name) {
+          const r = await b.run('sc.exe', ['qc', name]);
+          if (r.code !== 0) return null; // service absent
+          const m = (r.out || '').match(/START_TYPE\s*:\s*(\d)\s+(\w+)(\s+\(DELAYED\))?/i);
+          if (!m) return null;
+          return m[1] === '2' && m[3] ? 'delayed-auto' : ({ 0: 'boot', 1: 'system', 2: 'auto', 3: 'demand', 4: 'disabled' })[m[1]];
+        },
+        async get(t) {
+          let found = 0;
+          for (const s of t.services) { const st = await H.svc.startType(s); if (st === null) continue; found++; if (st !== 'disabled') return false; }
+          return found > 0;
+        },
+        async set(t, on) {
+          const bk = backups();
+          if (on) {
+            if (!bk[t.id]) { const prev = {}; for (const s of t.services) prev[s] = await H.svc.startType(s); bk[t.id] = { at: Date.now(), svc: prev }; S.set('backups', bk); }
+            for (const s of t.services) {
+              if ((await H.svc.startType(s)) === null) continue;
+              await b.run('sc.exe', ['stop', s]);
+              await b.run('sc.exe', ['config', s, 'start=', 'disabled']);
+            }
+          } else {
+            const prev = (bk[t.id] && bk[t.id].svc) || {};
+            for (const s of t.services) {
+              const st = prev[s] || 'demand';
+              if ((await H.svc.startType(s)) === null) continue;
+              await b.run('sc.exe', ['config', s, 'start=', st === 'disabled' ? 'demand' : st]);
+            }
+            delete bk[t.id]; S.set('backups', bk);
+          }
+        }
+      },
+      dns: {
+        async get(t) {
+          const ad = await b.ps('dnsGet');
+          if (!ad || !ad.length) return 0;
+          const cur = ad.map(a => (a.static || '').split(/[ ,]+/).filter(Boolean).join(','));
+          if (cur.every(c => !c)) return 0;
+          for (let i = 1; i < t.servers.length; i++) if (cur.every(c => c === t.servers[i].join(','))) return i;
+          return -1;
+        },
+        async set(t, idx) {
+          const bk = backups();
+          if (!bk[t.id]) { bk[t.id] = { at: Date.now(), dns: await b.ps('dnsGet') }; S.set('backups', bk); }
+          await b.ps('dnsSet', { servers: t.servers[idx] || [] });
+        }
+      }
+    };
+
+    /* ---- API moteur ---- */
+    async function state(t) {
+      if (t.handler) return H[t.handler].get(t);
+      if (t.kind === 'choice') { for (let i = 0; i < t.options.length; i++) if (await opsMatch(t.optOps[i])) return i; return -1; }
+      return opsMatch(t.ops);
+    }
+    async function set(t, value) {
+      need(t);
+      if (t.handler) await H[t.handler].set(t, value);
+      else if (value) { await backupOps(t.id, t.ops); await writeOps(t.ops); }
+      else await restoreOps(t.id, t.ops);
+      log(t.id, t.title, t.kind === 'choice' ? t.options[value] : (value ? 'activé' : 'désactivé'));
+    }
+    const find = id => C.byId(id) || (String(id).startsWith('exe:') ? C.exeTweaks(id.split(':').slice(2).join(':')).find(x => x.id === id) : null);
+
+    async function states(ids) {
+      const out = {};
+      for (const t of (ids ? ids.map(find).filter(Boolean) : C.TWEAKS)) {
+        try { out[t.id] = await state(t); } catch (e) { out[t.id] = { err: e.message }; }
+      }
+      return out;
+    }
+    async function apply(changes) {
+      const res = [];
+      for (const ch of changes) {
+        const t = find(ch.id);
+        if (!t) { res.push({ id: ch.id, ok: false, err: 'inconnu' }); continue; }
+        try { await set(t, ch.value); res.push({ id: t.id, ok: true }); }
+        catch (e) { res.push({ id: t.id, ok: false, err: e.message, code: e.code }); }
+      }
+      return res;
+    }
+
+    /* ---- entretien ---- */
+    async function action(id, phase, params) {
+      const a = C.ACTIONS.find(x => x.id === id);
+      if (!a) throw new Error('Action inconnue');
+      if (a.admin && phase !== 'scan' && !b.isAdmin()) return { ok: false, code: 'ADMIN', msg: 'Droits administrateur requis' };
+      let r;
+      if (phase === 'scan') r = a.scan ? await b.ps(a.scan) : null;
+      else if (phase === 'fix') r = await b.ps(a.fix, params);
+      else if (a.run) { const o = await b.run(a.run[0], a.run[1]); r = { ok: o.code === 0, msg: (o.out || '').trim().split(/\r?\n/).filter(Boolean).slice(-2).join(' ') }; }
+      else if (a.ps) r = await b.ps(a.ps, params);
+      else if (a.console) { await b.console(a.console); r = { ok: true, msg: 'Ouvert dans une fenêtre séparée.' }; }
+      else if (a.open) { await b.open(a.open); r = { ok: true, msg: 'Outil Windows ouvert.' }; }
+      if (phase !== 'scan' && r && r.ok !== false) log(id, a.title, phase === 'fix' ? 'corrigé' : 'exécuté');
+      return r;
+    }
+
+    /* ---- démarrage ---- */
+    const APPROVED = { run: '\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run', run32: '\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run32', folder: '\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\StartupFolder' };
+    async function startupList() { return (await b.ps('startupList')) || []; }
+    async function startupSet(item, enabled) {
+      if (item.hive === 'HKLM' && !b.isAdmin()) return { ok: false, code: 'ADMIN', msg: 'Entrée de tous les utilisateurs : droits administrateur requis' };
+      const key = item.hive + APPROVED[item.src];
+      await b.regSet(key, item.name, 'REG_BINARY', (enabled ? '02' : '03') + '0000000000000000000000');
+      log('startup:' + item.name, 'Démarrage : ' + item.name, enabled ? 'activé' : 'désactivé');
+      return { ok: true };
+    }
+
+    /* ---- applications ---- */
+    async function detectApps() {
+      const [inst, procs, st] = await Promise.all([b.ps('installed'), b.ps('processes'), startupList()]);
+      const running = new Set((procs || []).map(p => String(p.n).toLowerCase() + '.exe'));
+      const boostList = (S.get('boost') || {}).close || [];
+      const out = [];
+      for (const a of C.APPS) {
+        const i = (inst || []).find(x => a.m.test(x.name || ''));
+        const isRun = a.procs.some(p => running.has(p.toLowerCase()));
+        const starts = (st || []).filter(s => a.run.test(s.name || '') || a.procs.some(p => (s.cmd || '').toLowerCase().indexOf(p.toLowerCase()) >= 0));
+        if (!i && !isRun && !starts.length) continue;
+        out.push({ id: a.id, name: a.name, cat: a.cat, heavy: !!a.heavy, tips: a.tips, version: i && i.version, running: isRun,
+          startup: starts, boostClose: boostList.indexOf(a.id) >= 0 });
+      }
+      return out;
+    }
+    async function closeApp(id) {
+      const a = C.APPS.find(x => x.id === id); if (!a) return { ok: false };
+      for (const p of a.procs) await b.run('taskkill.exe', ['/IM', p, '/T', '/F']);
+      log('close:' + id, 'Fermeture : ' + a.name, 'exécuté');
+      return { ok: true };
+    }
+    async function games() {
+      const found = (await b.ps('games')) || [];
+      const custom = S.get('customGames') || [];
+      const seen = new Set();
+      return found.concat(custom.map(g => Object.assign({ store: 'Ajouté' }, g))).filter(g => g.exe && !seen.has(g.exe.toLowerCase()) && seen.add(g.exe.toLowerCase()));
+    }
+    function addGame(exe, name) {
+      const custom = S.get('customGames') || [];
+      if (!custom.some(g => g.exe.toLowerCase() === exe.toLowerCase())) custom.push({ exe, name: name || exe.split('\\').pop().replace(/\.exe$/i, '') });
+      S.set('customGames', custom); return { ok: true };
+    }
+    function removeGame(exe) { S.set('customGames', (S.get('customGames') || []).filter(g => g.exe !== exe)); return { ok: true }; }
+    async function exeStates(exe) { const out = {}; for (const t of C.exeTweaks(exe)) out[t.id] = await opsMatch(t.ops); return out; }
+
+    /* ---- mode jeu (boost) ---- */
+    const BOOST_DEF = { plan: true, close: [], flushDns: true, gameMode: true, relaunch: true };
+    function boostConfig(cfg) { if (cfg) S.set('boost', Object.assign({}, BOOST_DEF, S.get('boost'), cfg)); return Object.assign({}, BOOST_DEF, S.get('boost')); }
+    async function boost(on) {
+      const cfg = boostConfig(), st = S.get('boostState');
+      const steps = [];
+      if (on) {
+        if (st) return { ok: true, already: true, state: st };
+        const ns = { at: Date.now(), plan: null, closed: [] };
+        if (cfg.plan) {
+          const t = C.byId('powerPlan');
+          try { ns.plan = await H.powerPlan.get(t); if (ns.plan !== 2) { await H.powerPlan.set(t, 2); } steps.push('Performances ultimes'); }
+          catch (e) { steps.push('Alimentation : ' + e.message); }
+        }
+        if (cfg.gameMode) { try { await apply([{ id: 'gameMode', value: true }]); steps.push('Mode jeu Windows'); } catch (e) {} }
+        if (cfg.close && cfg.close.length) {
+          const procs = (await b.ps('processes')) || [];
+          for (const id of cfg.close) {
+            const a = C.APPS.find(x => x.id === id); if (!a) continue;
+            const p = procs.find(x => a.procs.some(n => n.toLowerCase() === String(x.n).toLowerCase() + '.exe'));
+            if (!p) continue;
+            ns.closed.push({ id, name: a.name, path: p.path || null });
+            for (const n of a.procs) await b.run('taskkill.exe', ['/IM', n, '/T', '/F']);
+          }
+          if (ns.closed.length) steps.push(ns.closed.length + ' application(s) fermée(s)');
+        }
+        if (cfg.flushDns) { await b.run('ipconfig.exe', ['/flushdns']); steps.push('Cache DNS vidé'); }
+        S.set('boostState', ns);
+        log('boost', 'Mode jeu', 'activé');
+        return { ok: true, steps, state: ns };
+      }
+      if (!st) return { ok: true, already: true };
+      if (st.plan !== null && st.plan !== undefined && st.plan >= 0 && st.plan !== 2) { try { await H.powerPlan.set(C.byId('powerPlan'), st.plan); steps.push('Alimentation restaurée'); } catch (e) {} }
+      if (cfg.relaunch) for (const c of st.closed || []) if (c.path) { try { await b.open(c.path); } catch (e) {} }
+      S.set('boostState', null);
+      log('boost', 'Mode jeu', 'désactivé');
+      return { ok: true, steps };
+    }
+
+    return { states, apply, action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame, exeStates,
+      boost, boostConfig, boostState: () => S.get('boostState') || null,
+      history: () => S.get('history') || [], backups,
+      settings(p) { if (p) S.set('settings', Object.assign({}, S.get('settings'), p)); return Object.assign({ intro: true, restoreFirst: true }, S.get('settings')); },
+      sysinfo: () => b.ps('sysinfo'), isAdmin: () => b.isAdmin(), _H: H };
+  }
+
+  const E = { createEngine, norm, same };
+  if (typeof module !== 'undefined' && module.exports) module.exports = E; else root.ZL_ENGINE = E;
+})(typeof window !== 'undefined' ? window : globalThis);

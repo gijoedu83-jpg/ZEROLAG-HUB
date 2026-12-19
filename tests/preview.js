@@ -1,0 +1,34 @@
+/* Captures de l'interface (simulation navigateur) : node tests/preview.js [dossier] */
+'use strict';
+const { chromium } = require('playwright');
+const path = require('path'), fs = require('fs');
+const OUT = path.resolve(process.argv[2] || path.join(__dirname, '..', 'out'));
+fs.mkdirSync(OUT, { recursive: true });
+const URL = 'file://' + path.resolve(__dirname, '..', 'src', 'renderer', 'index.html');
+(async () => {
+  const br = await chromium.launch();
+  const page = await (await br.newContext({ viewport: { width: 1240, height: 860 }, deviceScaleFactor: +(process.env.DPR || 1) })).newPage();
+  const errs = [];
+  page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  await page.goto(URL + '?fast');
+  await page.evaluate(() => localStorage.clear());
+  await page.goto(URL + '?fast');
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: path.join(OUT, '00-intro.png') });
+  await page.waitForSelector('#intro.out', { state: 'attached', timeout: 8000 });
+  await page.waitForTimeout(700);
+  const shot = async n => { await page.waitForTimeout(450); await page.screenshot({ path: path.join(OUT, n + '.png') }); };
+  await shot('01-optimisation');
+  await page.click('[data-preset=compet]'); await shot('02-profil-competitif');
+  await page.click('[data-sub=alim]'); await shot('03-alimentation');
+  await page.click('[data-sub=demarrage]'); await page.waitForTimeout(600); await shot('04-demarrage');
+  await page.click('[data-tab=entretien]'); await page.waitForTimeout(800); await shot('05-entretien');
+  await page.click('[data-sub=reparation]'); await shot('06-reparation');
+  await page.click('[data-tab=apps]'); await page.waitForTimeout(1200); await shot('07-applications');
+  await page.click('[data-sub=jeux]'); await page.waitForTimeout(1500); await shot('08-jeux');
+  await page.click('[data-tab=boost]'); await page.waitForTimeout(600); await shot('09-mode-jeu');
+  await page.click('[data-tab=systeme]'); await shot('10-systeme');
+  await page.fill('#search', 'souris'); await shot('11-recherche');
+  console.log(errs.length ? 'ERREURS : ' + errs.join(' | ') : 'aucune erreur de page');
+  await br.close();
+})();

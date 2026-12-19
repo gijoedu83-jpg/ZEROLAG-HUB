@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>ZeroLag Hub</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="intro" aria-hidden="true">
+  <div class="intro-glow"></div>
+  <div class="intro-logo"><img src="assets/logo.jpg" alt=""><i class="intro-sweep"></i></div>
+  <div class="intro-load"><i></i></div>
+  <div class="intro-msg">Analyse du système…</div>
+</div>
+
+<div id="app">
+  <div class="winbar">
+    <div class="winbar-drag"></div>
+    <button class="wb" data-win="min" title="Réduire"><svg viewBox="0 0 12 12"><path d="M2 6.5h8"/></svg></button>
+    <button class="wb" data-win="max" title="Agrandir"><svg viewBox="0 0 12 12"><rect x="2.5" y="2.5" width="7" height="7"/></svg></button>
+    <button class="wb wb-x" data-win="close" title="Fermer"><svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>
+  </div>
+  <header class="top">
+    <div class="brand"><span class="brand-mark"><img src="assets/emblem.jpg" alt=""></span><span class="wordmark">ZERO<b>LAG</b><small>HUB</small></span></div>
+    <nav class="main-nav" id="mainNav"></nav>
+    <div class="top-right" id="topRight"></div>
+  </header>
+  <div class="subbar">
+    <nav class="sub-nav" id="subNav"></nav>
+    <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="search" type="search" placeholder="Trouver un réglage" autocomplete="off" spellcheck="false"></label>
+  </div>
+  <main id="view" tabindex="-1"></main>
+  <footer class="bottom">
+    <div class="ver" id="ver"><b>v0.1.0</b><span>Aperçu</span></div>
+    <div class="status" id="status"><b>Prêt</b><span>Analyse en cours…</span></div>
+    <div class="cta-wrap">
+      <button class="cta" id="cta"><span class="cta-in"><svg viewBox="0 0 24 24"><path d="M13.5 2L5 13.5h6L9.5 22 19 9.5h-6.2z"/></svg><b id="ctaText">BOOST</b></span></button>
+      <button class="cta-more" id="ctaMore" title="Jouer avec Boost"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+    </div>
+  </footer>
+</div>
+<div id="toasts"></div>
+<div id="modal" hidden></div>
+
+<script src="../shared/catalog.js"></script>
+<script src="../shared/engine.js"></script>
+<script src="mock-api.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
