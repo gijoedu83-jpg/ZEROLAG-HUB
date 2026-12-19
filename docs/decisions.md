@@ -1,5 +1,7 @@
 # Décisions (la plus récente en haut)
 
+- 19/12 — Analyse lancée à la main uniquement. Réglages conseillés regroupés dans Optimisation › Conseillés ; « Actif » / « Conseillé » écrits en toutes lettres (plus de voyant seul). Intro ≈ 4 s.
+
 - 19/12 — Profils : couleur pleine = profil appliqué, contour = profil consulté ; « Conseillé » n'est qu'une étiquette.
 
 - 19/12 — Un seul nom par chose : **Boost** = notre fonction (onglet, carte, bouton) ; **Mode jeu de Windows** = uniquement le réglage Windows ; **Profil** = réglages permanents. Ne plus employer « Mode jeu » seul.

@@ -15,7 +15,7 @@
     disk: '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>', reg: '<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4z"/><path d="M16.5 14v6M13.5 17h6"/>',
     shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>', wrench: '<path d="M14.5 6.5a4 4 0 0 0 5 5L13 18a2.1 2.1 0 0 1-3-3z"/><path d="M14.5 6.5L17 4l3 3-2.5 2.5"/>',
     refresh: '<path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/>', save: '<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>', globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
-    plug: '<path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"/>', search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+    plug: '<path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"/>', search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>', gear: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
     left: '<path d="M15 5l-7 7 7 7"/>', right: '<path d="M9 5l7 7-7 7"/>', lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', ok: '<path d="M5 12.5l4.5 4.5L19 7"/>',
     play: '<path d="M7 4l13 8-13 8z"/>', bolt: '<path d="M13.5 2L5 13.5h6L9.5 22 19 9.5h-6.2z"/>', chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', plus: '<path d="M12 5v14M5 12h14"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', folder: '<path d="M3 6h6l2 2h10v11H3z"/>'
   };
@@ -60,7 +60,8 @@
     const tab = C.TABS.find(t => t.id === S.tab);
     $('#subNav').innerHTML = S.search ? '<button class="on">Résultats</button>' : tab.subs.length < 2 ? '' : tab.subs.map(s => {
       let n = '';
-      if (S.tab === 'optim' && s.id !== 'demarrage') { const c = C.TWEAKS.filter(t => t.sub === s.id && valOk(S.states[t.id]) && isOn(t, eff(t.id))).length; if (c) n = '<span class="count">' + c + '</span>'; }
+      if (S.tab === 'optim' && s.id === 'conseils') { const c = recoList().length; if (c) n = '<span class="count reco">' + c + '</span>'; }
+      else if (S.tab === 'optim' && s.id !== 'demarrage') { const c = C.TWEAKS.filter(t => t.sub === s.id && valOk(S.states[t.id]) && isOn(t, eff(t.id))).length; if (c) n = '<span class="count">' + c + '</span>'; }
       return '<button data-sub="' + s.id + '" class="' + (S.sub === s.id ? 'on' : '') + '">' + esc(s.label) + n + '</button>';
     }).join('');
     const tr = [];
@@ -94,7 +95,7 @@
     let h;
     if (S.search) h = vSearch();
     else if (S.tab === 'accueil') h = vHome();
-    else if (S.tab === 'optim') h = S.sub === 'demarrage' ? vStartup() : S.sub === 'services' ? vServices() : vOptim();
+    else if (S.tab === 'optim') h = S.sub === 'demarrage' ? vStartup() : S.sub === 'services' ? vServices() : S.sub === 'conseils' ? vReco() : vOptim();
     else if (S.tab === 'entretien') h = vMaint();
     else if (S.tab === 'apps') h = S.sub === 'jeux' ? vGames() : vApps();
     else if (S.tab === 'boost') h = vBoost();
@@ -136,7 +137,8 @@
   function rowHtml(t) {
     const v = eff(t.id), pend = t.id in S.pending;
     const b = [];
-    if (valOk(S.states[t.id]) && isOn(t, v)) b.push('<i class="dot"></i>');
+    if (valOk(S.states[t.id]) && isOn(t, v)) b.push('<span class="badge bact">Actif</span>');
+    if (recoIds().has(t.id)) b.push('<span class="badge reco" title="Le profil ' + esc(homePreset().label) + ' modifierait ce réglage">Conseillé</span>');
     if (t.sub === 'services' && S.svc && S.svc[t.id] && S.svc[t.id].start) b.push(svcBadge(S.svc[t.id]));
     if (t.admin) b.push('<span class="badge adm">' + (S.info.admin ? 'Admin' : '🔒 Admin') + '</span>');
     if (t.reboot) b.push('<span class="badge rb">Redémarrage</span>');
@@ -174,7 +176,7 @@
     const a = gains(false), b = gains(true);
     if (sub === 'services') return svcSide();
     const n = Object.keys(S.pending).length;
-    const inSub = C.TWEAKS.filter(t => t.sub === sub);
+    const inSub = sub === 'conseils' ? recoList().map(x => x.t) : C.TWEAKS.filter(t => t.sub === sub);
     const changed = inSub.filter(t => valOk(S.states[t.id]) && isOn(t, S.states[t.id])).length;
     const pr = pcProf();
     let h = '<div class="card"><h3>Impact estimé</h3><div class="sub">' + (pr ? 'Calculé pour votre PC (' + esc(hwSum(pr)) + ') : chaque réglage compte selon votre matériel. Estimation, pas une mesure.' : 'Optimisation par rapport au maximum possible. Lancez l’analyse sur l’Accueil pour l’adapter à votre PC.') + '</div>' +
@@ -183,7 +185,7 @@
       '<div class="kv"><span>Sauvegarde avant modification</span><b>Automatique</b></div>' + (S.sys ? '<div class="kv"><span>Processeur</span><b>' + esc(S.sys.cores + ' cœurs / ' + S.sys.threads + ' threads') + '</b></div><div class="kv"><span>Écran</span><b>' + esc(((S.sys.gpus || [])[0] || {}).hz || '?') + ' Hz</b></div>' : '') + '</div>';
     h += '<div class="side-btns">';
     h += '<button class="btn" data-act="diff"' + (n ? '' : ' disabled') + '>Voir les modifications <span class="n">(' + n + ')</span></button>';
-    h += '<button class="btn out" data-act="resetSub" data-sub="' + sub + '">' + icon('refresh') + 'Rétablir Windows pour cette section</button>';
+    if (sub !== 'conseils') h += '<button class="btn out" data-act="resetSub" data-sub="' + sub + '">' + icon('refresh') + 'Rétablir Windows pour cette section</button>';
     h += '<button class="btn out" data-go="systeme:reglages">' + icon('save') + 'Restaurer mon PC d’origine…</button>';
     if (n) h += '<button class="btn out warn" data-act="cancelPending">' + icon('x') + 'Annuler les modifications en attente</button>';
     return h + '</div>';
@@ -192,7 +194,9 @@
     const list = C.TWEAKS.filter(t => t.sub === S.sub);
     const groups = [...new Set(list.map(t => t.group))];
     const act = presetActive(), pl = act === 'custom' ? 'Personnalisé' : (C.PRESETS.find(p => p.id === act) || {}).label;
-    const bar = '<div class="hint-bar">' + icon('gear') + '<span>Profil actuel : <b>' + esc(pl) + '</b>. Ici, vous réglez chaque option une à une.</span><button class="btn out sm" data-go="accueil">Changer de profil</button></div>';
+    const nr = list.filter(t => recoIds().has(t.id)).length, hp = homePreset().label;
+    const bar = '<div class="hint-bar">' + icon('gear') + '<span>Profil actuel : <b>' + esc(pl) + '</b>. ' + (nr ? '<b class="c-reco">' + nr + ' réglage' + (nr > 1 ? 's' : '') + ' conseillé' + (nr > 1 ? 's' : '') + '</b> ici pour le profil ' + esc(hp) + '.' : 'Rien de conseillé ici pour le profil ' + esc(hp) + '.') +
+      ' <span class="legend-i"><span class="badge bact">Actif</span> optimisé sur ce PC · <span class="badge reco">Conseillé</span> le profil le modifierait</span></span>' + (nr ? '<button class="btn out sm" data-go="optim:conseils">Voir tous les conseillés</button>' : '<button class="btn out sm" data-go="accueil">Changer de profil</button>') + '</div>';
     const head = '<h1 class="h1">' + (S.sub === 'jeu' ? recoTitle() : esc(C.TABS.find(t => t.id === 'optim').subs.find(s => s.id === S.sub).label)) + '</h1>' + bar;
     return head + '<div class="cols"><div>' + groups.map(g => '<div class="group">' + esc(g) + '</div>' + list.filter(t => t.group === g).map(rowHtml).join('')).join('') +
       (S.sub === 'demarrage' ? '' : '') + '</div><aside class="side">' + sidePanel(S.sub) + '</aside></div>';
@@ -406,6 +410,25 @@
       default: return 1;
     }
   }
+  const recoList = () => presetDiff(homePreset());
+  const recoIds = () => new Set(recoList().map(x => x.t.id));
+  function adaptNote(p) {
+    const pr = pcProf(); if (!pr || p.id === 'eco') return '';
+    const n = adapt(p).notes; if (n.length) return 'Adapté à ce PC : ' + n.join(' · ') + '.';
+    const why = [pr.laptop ? 'portable' : 'PC de bureau'];
+    if (pr.hagsOk) why.push('carte graphique récente'); if (!pr.weakCpu) why.push('processeur ' + (S.sys.threads || '?') + ' threads'); if (!pr.lowRam) why.push(Math.round((S.sys.ram || 0) / GB) + ' Go de RAM');
+    return 'Aucun ajustement nécessaire pour ce PC (' + why.join(', ') + ') : profil standard.';
+  }
+  /* Optimisation › Conseillés : tous les réglages que le profil choisi modifierait, tous onglets confondus. */
+  function vReco() {
+    const p = homePreset(), d = recoList(), ok = d.filter(x => !x.lock), subs = [...new Set(d.map(x => x.t.sub))];
+    let h = '<div class="bar-top"><h1 class="h1">Réglages <em>conseillés</em></h1><span class="grow"></span>' + (ok.length ? '<button class="btn pri" data-act="applyHomePreset">' + icon('ok') + 'Appliquer les ' + ok.length + ' réglages</button>' : '') + '</div>';
+    h += '<p class="lead">Profil <b>' + esc(p.label) + '</b> (choisi dans l’Accueil) : ' + (d.length ? 'voici les ' + d.length + ' réglage' + (d.length > 1 ? 's' : '') + ' qu’il modifierait sur ce PC, tous onglets confondus. Vous pouvez aussi les activer un par un.' : 'tout est déjà appliqué.') + (adaptNote(p) ? ' ' + esc(adaptNote(p)) : '') + '</p>';
+    if (d.some(x => x.lock)) h += '<div class="hint-bar">' + icon('lock') + '<span>' + d.filter(x => x.lock).length + ' réglage(s) demandent les droits administrateur.</span><button class="btn out sm" data-act="relaunch">Relancer en admin</button></div>';
+    h += '<div class="cols"><div>' + (d.length ? subs.map(sb => '<div class="group">' + esc(C.TABS.find(x => x.id === 'optim').subs.find(x => x.id === sb).label) + '</div>' + d.filter(x => x.t.sub === sb).map(x => rowHtml(x.t).replace('</div></div>', ' <span class="pd-v">' + esc(x.from) + ' → <i>' + esc(x.to) + '</i></span></div></div>')).join('')).join('') :
+      '<div class="empty">Tous les réglages du profil ' + esc(p.label) + ' sont appliqués.</div>') + '</div><aside class="side">' + sidePanel('conseils') + '</aside></div>';
+    return h;
+  }
   function missingReco() {
     const p = homePreset(), pv = adapt(p).values; let n = 0, adm = 0;
     for (const id in pv) { const t = C.byId(id), st = S.states[id]; if (!valOk(st)) continue; const same = t.kind === 'choice' ? st === pv[id] : !!st === pv[id]; if (same) continue; if (t.admin && !S.info.admin) adm++; else n++; }
@@ -430,7 +453,7 @@
   function checks() {
     const L = [];
     const m = missingReco();
-    L.push({ id: 'optim', ok: !m.n, icon: 'gear', t: 'Optimisations de Windows', d: m.n ? m.n + ' réglage' + (m.n > 1 ? 's' : '') + ' du profil ' + m.p.label + ' à appliquer' + (m.adm ? ' (+ ' + m.adm + ' en administrateur)' : '') : 'Profil ' + m.p.label + ' appliqué' + (m.adm ? ' · ' + m.adm + ' réglage(s) en administrateur' : ''), go: 'optim:jeu', w: Math.min(25, m.n * 1.5) });
+    L.push({ id: 'optim', ok: !m.n, icon: 'gear', t: 'Optimisations de Windows', d: m.n ? m.n + ' réglage' + (m.n > 1 ? 's' : '') + ' du profil ' + m.p.label + ' à appliquer' + (m.adm ? ' (+ ' + m.adm + ' en administrateur)' : '') : 'Profil ' + m.p.label + ' appliqué' + (m.adm ? ' · ' + m.adm + ' réglage(s) en administrateur' : ''), go: 'optim:conseils', w: Math.min(25, m.n * 1.5) });
     const clean = cleanSel().reduce((t, id) => t + ((S.scans[id] && S.scans[id].bytes) || 0), 0);
     L.push({ id: 'clean', ok: clean < 500 * MB, icon: 'trash', t: 'Fichiers inutiles', d: clean >= 500 * MB ? fmtB(clean) + ' récupérables (temporaires, caches)' : 'Rien d’important à nettoyer', go: 'entretien:nettoyage', w: clean > 5 * GB ? 8 : clean > 500 * MB ? 4 : 0 });
     const heavy = (S.startup || []).filter(x => x.enabled).map(x => C.APPS.find(a => a.heavy && (a.run.test(x.name) || a.procs.some(p => String(x.cmd || '').toLowerCase().indexOf(p.toLowerCase()) >= 0)))).filter(Boolean);
@@ -465,7 +488,7 @@
     const L = checks(), order = x => (x.ok ? (x.info ? 1 : 2) : 0);
     L.sort((a, b) => order(a) - order(b));
     const m = missingReco(), clean = L.find(x => x.id === 'clean'), can = m.n || (clean && !clean.ok);
-    const r = await modal('Résultat de l’analyse', '<p class="an-sub">' + new Date(S.analysis).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + ' · lecture seule, rien n’a été modifié.</p>' + checksHtml(L),
+    const r = await modal('Résultat de l’analyse', '<p class="an-sub">' + new Date(S.analysis).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + ' · lecture seule, rien n’a été modifié.</p>' + (adaptNote(m.p) ? '<div class="an-adapt">' + icon('gear') + '<span>Profil conseillé : <b>' + esc(m.p.label) + '</b>. ' + esc(adaptNote(m.p)) + '</span></div>' : '') + checksHtml(L),
       [{ label: 'Fermer', value: 0, cls: 'ghost' }].concat(can ? [{ label: icon('bolt') + 'Tout optimiser', value: 1, cls: 'pri' }] : []), 'wide an');
     if (r === 1) optimizeAll();
   }
@@ -520,7 +543,7 @@
     h += '<div class="presets home-presets">' + C.PRESETS.map(p => '<button class="preset' + (act === p.id ? ' cur' : '') + (sel.id === p.id && act !== p.id ? ' sel' : '') + '" data-hpreset="' + p.id + '" title="' + (act === p.id ? 'Profil appliqué sur ce PC' : 'Voir ce que ce profil changerait') + '"><i class="wm"></i><span><b>' + esc(p.label) + '</b><small>' + esc(p.hint) + '</small></span><span class="pbadges">' + tag(p.id) + '</span></button>').join('') +
       '<button class="preset custom' + (act === 'custom' ? ' cur' : '') + '" data-go="optim:jeu" title="Régler chaque option dans Optimisation"><i class="wm"></i><span><b>Personnalisé</b><small>Réglage par réglage</small></span><span class="pbadges">' + tag('custom') + '</span></button></div>';
     const d = presetDiff(sel), ok = d.filter(x => !x.lock), lk = d.filter(x => x.lock);
-    h += '<div class="card pdiff"><div class="pdiff-h"><div><b>' + esc(sel.label) + ' : ' + (ok.length ? ok.length + ' réglage' + (ok.length > 1 ? 's' : '') + ' à modifier' : 'déjà appliqué') + '</b><small>' + (lk.length ? lk.length + ' réglage(s) demandent les droits administrateur. ' : '') + 'Chaque valeur est sauvegardée avant modification et peut être rétablie.</small>' + (adapt(sel).notes.length ? '<small class="pd-adapt">' + icon('gear') + 'Adapté à ce PC : ' + esc(adapt(sel).notes.join(' · ')) + '</small>' : '') + '</div>' +
+    h += '<div class="card pdiff"><div class="pdiff-h"><div><b>' + esc(sel.label) + ' : ' + (ok.length ? ok.length + ' réglage' + (ok.length > 1 ? 's' : '') + ' à modifier' : 'déjà appliqué') + '</b><small>' + (lk.length ? lk.length + ' réglage(s) demandent les droits administrateur. ' : '') + 'Chaque valeur est sauvegardée avant modification et peut être rétablie.</small>' + (adaptNote(sel) ? '<small class="pd-adapt">' + icon('gear') + esc(adaptNote(sel)) + '</small>' : '') + '</div>' +
       (ok.length ? '<button class="btn pri" data-act="applyHomePreset">' + icon('ok') + 'Appliquer ce profil (' + ok.length + ')</button>' : '') + '</div>' +
       (d.length ? '<div class="pdiff-sum">' + [...new Set(d.map(x => x.sub))].map(sb => '<span>' + esc(sb) + ' <b>' + d.filter(x => x.sub === sb).length + '</b></span>').join('') + '<button class="btn out sm" data-act="pdToggle">' + (S.pdOpen ? 'Masquer le détail' : 'Voir le détail') + '</button></div>' : '') +
       (d.length && S.pdOpen ? '<div class="pdiff-l">' + d.map(x => '<div class="' + (x.lock ? 'lk' : '') + '"><span class="pd-sub">' + esc(x.sub || '') + '</span><b>' + esc(x.t.title) + '</b><span class="pd-v">' + esc(x.from) + ' → <i>' + esc(x.to) + '</i>' + (x.lock ? ' · admin' : '') + '</span></div>').join('') + '</div>' : '') + '</div>';
@@ -986,8 +1009,8 @@
     S.boostCfg = await api('boostConfig');
     step(100, 'Prêt');
     render(true);
-    setTimeout(() => { if (S.tab === 'accueil') { miniLoop(); if (!S.analysis) analyze(); } }, 600); // analyse automatique à l'ouverture (lecture seule)
-    const wait = Math.max(0, 2400 - (Date.now() - t0));
+    setTimeout(() => { if (S.tab === 'accueil') miniLoop(); }, 600); // l'analyse se lance à la main (bouton « Analyser mon PC »)
+    const wait = Math.max(0, 4200 - (Date.now() - t0)); // logo visible environ 4 s
     setTimeout(() => intro.classList.add('out'), skipIntro ? 0 : wait);
     document.documentElement.dataset.ready = '1';
   }

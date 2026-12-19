@@ -18,7 +18,9 @@ const URL = 'file://' + path.resolve(__dirname, '..', 'src', 'renderer', 'index.
   await page.waitForSelector('#intro.out', { state: 'attached', timeout: 8000 });
   await page.waitForTimeout(700);
   const shot = async n => { await page.waitForTimeout(450); await page.screenshot({ path: path.join(OUT, n + '.png') }); };
-  await page.waitForTimeout(4500); await shot('00-accueil');
+  await page.waitForTimeout(5200); await shot('00-accueil');
+  await page.click('[data-act=analyze]'); await page.waitForSelector('[data-act=anDetail]', { timeout: 15000 }); await shot('00a-analyse');
+  await page.click('[data-act=anDetail]'); await shot('00c-analyse-detail'); await page.click('#modal [data-i="0"]');
   await page.click('[data-hpreset=compet]'); await page.evaluate(() => document.querySelector('#view').scrollTo(0, 99999)); await shot('00b-accueil-profil');
   await page.click('[data-act=applyHomePreset]'); await page.waitForTimeout(800);
   await page.click('[data-tab=optim]'); await shot('01-optimisation');

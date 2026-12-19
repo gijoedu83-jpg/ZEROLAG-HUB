@@ -530,3 +530,14 @@ svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1
 .preset > span.pbadges { inset: auto; top: 7px; right: 12px; left: auto; bottom: auto; flex-direction: column; align-items: flex-end; gap: 4px; padding: 0; z-index: 2; }
 .pbadges .pbadge { position: static; transform: none; }
 .home-presets .preset.cur .pbadge.cur { background: rgba(4, 16, 22, .55); color: #fff; box-shadow: none; }
+
+/* ---------- Étiquettes Actif / Conseillé, vue Conseillés ---------- */
+.badge.bact { color: #39f08a; background: rgba(57, 240, 138, .1); }
+.badge.reco { color: var(--c1); background: rgba(18, 210, 255, .1); box-shadow: inset 0 0 0 1px rgba(18, 210, 255, .35); }
+.c-reco { color: var(--c1); }
+.legend-i { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; color: #7d8a99; font-size: 12px; }
+.legend-i .badge { font-size: 10px; padding: 3px 6px; }
+.sub-nav .count.reco { color: var(--ink); background: var(--c1); padding: 1px 6px; border-radius: 5px; font-weight: 800; }
+.an-adapt { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 9px 12px; border-radius: 9px; font-size: 13px; color: #b9c6d4; background: rgba(18, 210, 255, .06); box-shadow: inset 0 0 0 1px rgba(18, 210, 255, .2); }
+.an-adapt svg { width: 15px; height: 15px; flex: none; fill: none; stroke: var(--c1); stroke-width: 2; }
+.row-d .pd-v, .row-t + .row-d .pd-v { margin-left: 4px; }
