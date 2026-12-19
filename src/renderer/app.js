@@ -32,15 +32,16 @@
     $('#toasts').appendChild(t);
     setTimeout(() => { t.style.transition = 'opacity .3s'; t.style.opacity = '0'; setTimeout(() => t.remove(), 320); }, kind === 'bad' ? 6000 : 4200);
   }
-  function modal(title, body, buttons) {
+  function modal(title, body, buttons, cls) {
     return new Promise(res => {
       const m = $('#modal');
-      m.innerHTML = '<div class="dlg"><div class="dlg-h">' + esc(title) + '</div><div class="dlg-b">' + body + '</div><div class="dlg-f">' +
+      m.innerHTML = '<div class="dlg' + (cls ? ' ' + cls : '') + '"><div class="dlg-h">' + esc(title) + '</div><div class="dlg-b">' + body + '</div><div class="dlg-f">' +
         buttons.map((b, i) => '<button class="btn ' + (b.cls || '') + '" data-i="' + i + '">' + b.label + '</button>').join('') + '</div></div>';
       m.hidden = false;
       const done = v => { m.hidden = true; m.innerHTML = ''; res(v); };
       m.onclick = e => {
         const b = e.target.closest('[data-i]');
+        if (!b && e.target.closest('[data-go],[data-run],[data-act]')) { done(null); return; } // action d'une ligne : fermer puis laisser agir
         if (b) { const def = buttons[+b.dataset.i]; done(def.value === undefined ? +b.dataset.i : (typeof def.value === 'function' ? def.value(m) : def.value)); }
         else if (e.target === m) done(null);
       };
@@ -454,6 +455,18 @@
     if (!S.info.admin) L.push({ id: 'admin', ok: false, icon: 'lock', t: 'Mode administrateur', d: 'Certains réglages et nettoyages demandent les droits administrateur', act: 'relaunch', w: 0 });
     return L;
   }
+  function checksHtml(L) {
+    return '<div class="checks one">' + L.map(x => '<div class="card chk' + (x.info ? ' info' : x.ok ? ' ok' : ' warn') + '"><span class="chk-ic">' + icon(x.ok && !x.info ? 'ok' : x.icon) + '</span><div class="chk-t"><b>' + esc(x.t) + '</b><small>' + esc(x.d) + '</small></div>' +
+      (x.ok ? '' : x.run ? '<button class="btn out sm" data-run="' + x.run + '">Régler</button>' : x.act ? '<button class="btn out sm" data-act="' + x.act + '">Relancer</button>' : '<button class="btn out sm" data-go="' + x.go + '">Voir</button>') + '</div>').join('') + '</div>';
+  }
+  async function anDetail() {
+    const L = checks(), order = x => (x.ok ? (x.info ? 1 : 2) : 0);
+    L.sort((a, b) => order(a) - order(b));
+    const m = missingReco(), clean = L.find(x => x.id === 'clean'), can = m.n || (clean && !clean.ok);
+    const r = await modal('Résultat de l’analyse', '<p class="an-sub">' + new Date(S.analysis).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + ' · lecture seule, rien n’a été modifié.</p>' + checksHtml(L),
+      [{ label: 'Fermer', value: 0, cls: 'ghost' }].concat(can ? [{ label: icon('bolt') + 'Tout optimiser', value: 1, cls: 'pri' }] : []), 'wide');
+    if (r === 1) optimizeAll();
+  }
   function scoreRing(sc) {
     const r = 52, c = 2 * Math.PI * r, col = sc >= 85 ? 'url(#zlg)' : sc >= 65 ? '#ffd24d' : '#ff8a4d';
     return '<svg class="ring" viewBox="0 0 128 128"><defs><linearGradient id="zlg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#19d3f0"/><stop offset="1" stop-color="#39f08a"/></linearGradient></defs>' +
@@ -469,18 +482,16 @@
       '<div class="home-score">' + (done ? scoreRing(sc) + '<div class="sc-n"><b>' + sc + '</b><small>/ 100</small></div>' : '<div class="sc-wait' + (S.analyzing ? ' spin' : '') + '">' + icon(S.analyzing ? 'refresh' : 'search') + '</div>') + '</div>' +
       '<div class="home-an-t"><div class="g-t">Santé du PC pour le jeu</div><h2>' + (S.analyzing ? 'Analyse en cours…' : !done ? 'Analysez votre PC' : !todo ? 'PC prêt à jouer' : todo + ' point' + (todo > 1 ? 's' : '') + ' à améliorer') + '</h2>' +
       '<p>' + (S.analyzing ? 'Réglages, fichiers inutiles, démarrage, registre, espace disque…' : !done ? 'Vérifie les réglages de Windows, les fichiers inutiles, le démarrage et le registre. Rien n’est modifié pendant l’analyse.' : !todo ? 'Tout est optimisé. Lancez un jeu avec le Boost.' : 'Score indicatif. « Tout optimiser » applique le profil ' + esc(m.p ? m.p.label : '') + ' et nettoie les fichiers inutiles ; vous gardez la main sur le reste.') + '</p>' +
+      (done ? '<div class="an-chips">' + L.filter(x => !x.ok && !x.info).map(x => '<span class="an-chip">' + icon(x.icon) + esc(x.t) + '</span>').join('') + '<span class="an-chip ok">' + icon('ok') + L.filter(x => x.ok && !x.info).length + ' points OK</span></div>' : '') +
       '<div class="home-btns">' + (done && (m.n || (clean && !clean.ok)) ? '<button class="btn pri" data-act="optimizeAll">' + icon('bolt') + 'Tout optimiser</button>' : '') +
-      '<button class="btn' + (done && (m.n || (clean && !clean.ok)) ? ' out' : ' pri') + '" data-act="analyze"' + (S.analyzing ? ' disabled' : '') + '>' + icon('search') + (done ? 'Relancer l’analyse' : 'Analyser mon PC') + '</button></div></div></div>';
+      (done ? '<button class="btn out" data-act="anDetail">' + icon('chart') + 'Détail de l’analyse</button><button class="btn out ico" data-act="analyze" title="Relancer l’analyse"' + (S.analyzing ? ' disabled' : '') + '>' + icon('refresh') + '</button>' :
+        '<button class="btn pri" data-act="analyze"' + (S.analyzing ? ' disabled' : '') + '>' + icon('search') + 'Analyser mon PC</button>') + '</div></div></div>';
     const live = !!S.boost;
     h += '<div class="card home-boost' + (live ? ' live' : '') + '"><div class="boost-top"><div class="boost-state"><i></i>' + (live ? 'Boost actif' : 'Boost inactif') + '</div></div>' +
       '<h3>Mode jeu</h3><p>' + (live ? 'Votre PC est en configuration jeu : tout sera rétabli à l’arrêt.' : 'Pendant la partie : applis fermées, priorité au jeu, indexation et mises à jour en pause. Tout est rétabli après.') + '</p>' +
       '<label class="hb-auto" title="Active ou désactive le Boost automatique"><button class="sw sm' + (S.settings.autoBoost ? ' on' : '') + '" data-set="autoBoost" role="switch" aria-checked="' + !!S.settings.autoBoost + '"></button><span>Automatique au lancement d’un jeu</span></label>' +
       '<div class="home-btns"><button class="btn pri" data-act="boost">' + icon('bolt') + (live ? 'Arrêter le Boost' : 'Activer maintenant') + '</button><button class="btn out" data-go="boost">' + icon('gear') + 'Réglages</button></div></div></div>';
     h += '<div class="mini" id="mini">' + miniHtml() + '</div>';
-    if (done) {
-      h += '<div class="group" style="margin-top:22px">Résultat de l’analyse</div><div class="checks">' + L.map(x => '<div class="card chk' + (x.info ? ' info' : x.ok ? ' ok' : ' warn') + '"><span class="chk-ic">' + icon(x.ok && !x.info ? 'ok' : x.icon) + '</span><div class="chk-t"><b>' + esc(x.t) + '</b><small>' + esc(x.d) + '</small></div>' +
-        (x.ok ? '' : x.run ? '<button class="btn out sm" data-run="' + x.run + '">Régler</button>' : x.act ? '<button class="btn out sm" data-act="' + x.act + '">Relancer</button>' : '<button class="btn out sm" data-go="' + x.go + '">Voir</button>') + '</div>').join('') + '</div>';
-    }
     h += homeProfiles();
     const games = (S.games || []).map((g, i) => ({ g, i, at: ((S.settings.played || {})[g.exe]) || 0 })).sort((a, b) => b.at - a.at || a.g.name.localeCompare(b.g.name, 'fr'));
     h += '<div class="bar-top" style="margin-top:22px"><div class="group" style="margin:0;padding:0">Jouer avec Boost</div><span class="grow"></span><button class="btn out sm" data-go="apps:jeux">' + icon('plus') + 'Gérer les jeux</button></div>';
@@ -910,6 +921,7 @@
     if (d.rmgame !== undefined) { await api('removeGame', S.games[+d.rmgame].exe); S.games = await api('games'); return render(); }
     switch (d.act) {
       case 'svcWizard': return svcWizard();
+      case 'anDetail': return anDetail();
       case 'relaunch': { const r = await api('relaunchAdmin'); if (!r.ok) toast('Relance refusée', r.msg || '', 'warn'); return; }
       case 'diff': return showDiff();
       case 'cancelPending': S.pending = {}; return render();
