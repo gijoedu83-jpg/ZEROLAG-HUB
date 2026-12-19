@@ -203,10 +203,10 @@
     hotspot: { q: 'Partagez-vous la connexion Internet de ce PC en Wi-Fi (point d’accès mobile) ?' },
     sensors: { q: 'Votre écran tourne-t-il ou règle-t-il sa luminosité tout seul (tablette, PC 2-en-1) ?', hw: 'sensor' }
   };
-  const CLEAN_DEF = ['tempClean', 'shaderClean', 'thumbClean', 'wuClean'];
+  const CLEAN_DEF = ['tempClean']; // par défaut : fichiers temporaires seulement (l'utilisateur coche le reste, choix conservé)
   const ACTIONS = [
     { id: 'tempClean', sub: 'nettoyage', title: 'Fichiers temporaires', desc: 'Vide les dossiers Temp de l’utilisateur et de Windows (fichiers en cours d’utilisation ignorés).', ps: 'tempClean', scan: 'tempScan', icon: 'trash' },
-    { id: 'shaderClean', sub: 'nettoyage', title: 'Cache des shaders', desc: 'Effets graphiques déjà compilés par DirectX et le pilote NVIDIA / AMD, gardés pour charger les jeux plus vite.', note: 'Le vider libère de la place et corrige saccades ou plantages après une mise à jour du pilote. Ensuite, chaque jeu recompile ses shaders au 1er lancement (chargement plus long, quelques saccades), puis tout redevient normal. Les caches rangés dans le dossier d’un jeu ne sont pas touchés.', ps: 'shaderClean', scan: 'shaderScan', icon: 'chip' },
+    { id: 'shaderClean', sub: 'nettoyage', title: 'Cache des shaders', desc: 'Effets graphiques précompilés par DirectX et le pilote.', note: 'Utile après une mise à jour du pilote (saccades). Les jeux les recompilent au 1er lancement.', ps: 'shaderClean', scan: 'shaderScan', icon: 'chip' },
     { id: 'recycleClean', sub: 'nettoyage', title: 'Corbeille', desc: 'Vide la corbeille de tous les disques.', ps: 'recycleClean', scan: 'recycleScan', icon: 'bin', confirm: 'Vider définitivement la corbeille ?' },
     { id: 'wuClean', sub: 'nettoyage', title: 'Cache de Windows Update', desc: 'Supprime les mises à jour déjà installées et téléchargées.', ps: 'wuClean', scan: 'wuScan', admin: true, icon: 'update' },
     { id: 'thumbClean', sub: 'nettoyage', title: 'Cache des miniatures', desc: 'Les miniatures de l’Explorateur seront recréées.', ps: 'thumbClean', scan: 'thumbScan', icon: 'image' },

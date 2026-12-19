@@ -552,3 +552,35 @@ svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1
 .cta-lbl { display: flex; flex-direction: column; align-items: center; gap: 3px; line-height: 1; }
 .cta-lbl small { font: 800 italic 9.5px/1 var(--disp); letter-spacing: 3.2px; padding-left: 3.2px; opacity: .62; }
 .cta-lbl small[hidden] { display: none; }
+
+/* ---------- Bouton BOOST incandescent (déplacements et opacité seulement) ---------- */
+.cta-fx { position: absolute; inset: 0; pointer-events: none; }
+.cta-clip { position: absolute; inset: 0; border-radius: 9px; transform: skewX(-12deg); overflow: hidden; }
+.cta-halo, .cta-ember, .cta-sparks, .cta-trail { opacity: 0; }
+.cta-halo { position: absolute; top: -18px; bottom: -18px; left: 0; width: 90px; border-radius: 50%; background: radial-gradient(closest-side, rgba(180, 255, 240, .55), rgba(44, 255, 140, .18) 55%, transparent); filter: blur(10px); }
+.cta-trail { position: absolute; inset: 0; transform-origin: left; background: linear-gradient(90deg, rgba(3, 20, 26, .42), rgba(3, 20, 26, .3) 70%, rgba(3, 20, 26, .05)); }
+.cta-trail::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 12% 70%, rgba(140, 255, 230, .55) 0 2px, transparent 3px), radial-gradient(circle at 30% 35%, rgba(140, 255, 230, .5) 0 1.5px, transparent 2.5px), radial-gradient(circle at 47% 62%, rgba(160, 255, 235, .6) 0 2px, transparent 3px), radial-gradient(circle at 66% 30%, rgba(140, 255, 230, .5) 0 1.5px, transparent 2.5px), radial-gradient(circle at 82% 66%, rgba(170, 255, 240, .6) 0 2px, transparent 3px); animation: ctaGlow .5s ease-in-out infinite alternate; }
+.cta-ember { position: absolute; top: -10%; bottom: -10%; left: 0; width: 90px; background: linear-gradient(90deg, transparent 0%, rgba(44, 255, 140, .45) 34%, rgba(200, 255, 240, .95) 60%, #fff 66%, rgba(160, 240, 255, .8) 72%, rgba(18, 210, 255, .35) 84%, transparent 100%); mix-blend-mode: screen; }
+.cta-sparks { position: absolute; top: 0; bottom: 0; left: 0; width: 90px; z-index: 3; }
+.cta-sparks i { position: absolute; left: 42%; top: 30%; width: 3px; height: 3px; border-radius: 50%; background: #eafffb; box-shadow: 0 0 6px #b9fff0; opacity: 0; animation: ctaSpark .7s ease-out infinite; }
+.cta-sparks i:nth-child(2) { animation-delay: .12s; left: 36%; } .cta-sparks i:nth-child(3) { animation-delay: .27s; left: 46%; } .cta-sparks i:nth-child(4) { animation-delay: .4s; left: 39%; }
+.cta-sparks i:nth-child(5) { animation-delay: .55s; left: 44%; } .cta-sparks i:nth-child(6) { animation-delay: .2s; left: 40%; top: 70%; } .cta-sparks i:nth-child(7) { animation-delay: .47s; left: 47%; top: 60%; }
+.cta.idle .cta-halo, .cta.idle .cta-ember, .cta.idle .cta-sparks { animation: ctaFront 4.4s cubic-bezier(.45, .05, .4, 1) infinite; }
+.cta.idle .cta-trail { animation: ctaTrail 4.4s cubic-bezier(.45, .05, .4, 1) infinite; }
+/* activation : un seul passage, la zone consumée prend l'aspect « Arrêter le Boost » */
+.cta.burn .cta-halo, .cta.burn .cta-ember, .cta.burn .cta-sparks { animation: ctaOnce .95s cubic-bezier(.45, .05, .4, 1) forwards; }
+.cta.burn .cta-trail { background: #0f1d18; box-shadow: inset 0 0 0 2px var(--c2); animation: ctaFill .95s cubic-bezier(.45, .05, .4, 1) forwards; }
+.cta.burn .cta-trail::before { display: none; }
+.cta.live .cta-fx, .cta.apply .cta-fx { display: none; }
+@keyframes ctaFront { 0% { transform: translateX(-80px); opacity: 0; } 3% { opacity: 1; } 36% { transform: translateX(220px); opacity: 1; } 40%, 100% { transform: translateX(236px); opacity: 0; } }
+@keyframes ctaTrail { 0% { transform: scaleX(0); opacity: 1; } 36% { transform: scaleX(1); opacity: 1; } 58%, 100% { transform: scaleX(1); opacity: 0; } }
+@keyframes ctaOnce { 0% { transform: translateX(-80px); opacity: 0; } 8% { opacity: 1; } 88% { transform: translateX(220px); opacity: 1; } 100% { transform: translateX(236px); opacity: 0; } }
+@keyframes ctaFill { 0% { transform: scaleX(0); opacity: 1; } 92%, 100% { transform: scaleX(1); opacity: 1; } }
+@keyframes ctaGlow { from { opacity: .35; } to { opacity: 1; } }
+@keyframes ctaSpark { 0% { transform: translate(0, 0) scale(1); opacity: 0; } 12% { opacity: 1; } 100% { transform: translate(-22px, -38px) scale(.4); opacity: 0; } }
+/* « Arrêter / le Boost » : même taille que BOOST, texte sur deux lignes */
+.cta.live .cta-in, .cta.burn .cta-in { font-size: 25px; padding: 0; }
+.cta.live .cta-lbl small { opacity: .8; }
+.cta-in { z-index: 2; }
+.cta.burn .cta-in { animation: ctaInk .95s ease-in forwards; }
+@keyframes ctaInk { 0%, 35% { color: var(--ink); } 85%, 100% { color: var(--c2); } }

@@ -75,9 +75,9 @@
     $('#ver').innerHTML = '<span class="ver-t"><small>Version</small><b>v' + esc(vv) + (S.info.mock ? '<em class="ver-tag">Aperçu</em>' : beta ? '<em class="ver-tag">Bêta</em>' : '') + '</b></span>';
     const profName = () => { const a = presetActive(); return a === 'custom' ? 'Personnalisé' : (C.PRESETS.find(p => p.id === a) || {}).label || 'Personnalisé'; };
     const cta = $('#cta');
-    cta.className = 'cta' + (n ? ' apply' : S.boost ? ' live' : '');
-    $('#ctaText').textContent = n ? 'APPLIQUER (' + n + ')' : S.boost ? 'ARRÊTER LE BOOST' : 'BOOST';
-    $('#ctaSub').hidden = !!(n || S.boost); $('#cta').title = n || S.boost ? '' : 'Activer le Boost maintenant, sans attendre le lancement d’un jeu';
+    cta.className = 'cta' + (n ? ' apply' : S.burning ? ' burn' : S.boost ? ' live' : ' idle');
+    $('#ctaText').textContent = n ? 'APPLIQUER (' + n + ')' : S.boost && !S.burning ? 'ARRÊTER' : 'BOOST';
+    $('#ctaSub').textContent = S.boost && !S.burning ? 'LE BOOST' : 'MANUEL'; $('#ctaSub').hidden = !!n; $('#cta').title = n || S.boost ? '' : 'Activer le Boost maintenant, sans attendre le lancement d’un jeu';
     let st = '<b>' + (S.boost ? 'Boost actif' : n ? n + ' modification' + (n > 1 ? 's' : '') + ' en attente' : 'Prêt à jouer') + '</b><span>';
     st += S.boost ? 'Depuis ' + new Date(S.boost.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + (S.boost.closed && S.boost.closed.length ? ' · ' + S.boost.closed.length + ' app(s) fermée(s)' : '')
       : 'Profil ' + esc(profName()) + ' · ' + (S.settings && S.settings.autoBoost ? 'Boost auto activé' : 'Boost manuel') + (S.sys ? ' · ' + esc(shortGpu()) : '');
@@ -813,8 +813,11 @@
   }
   async function toggleBoost() {
     const on = !S.boost;
+    // Activation : l'incandescence traverse le bouton et laisse place à « Arrêter le Boost »
+    const burn = on ? (S.burning = true, renderChrome(), new Promise(r => setTimeout(r, 950))) : null;
     try {
       const r = await api('boost', on);
+      if (burn) { await burn; S.burning = false; }
       S.boost = await api('boostState');
       await refreshStates();
       toast(on ? 'Boost activé' : 'Boost arrêté', (r.steps || []).join(' · ') || (on ? '' : 'Réglages rétablis.'));

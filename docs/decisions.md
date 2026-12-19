@@ -31,3 +31,7 @@
 - 19/12 — Registre via `reg.exe`, PowerShell 5.1 en `-Command` sans construction suspecte (règles dans CLAUDE.md), aucune connexion réseau de l'app.
 - 19/12 — « Réparation du registre » limitée aux entrées orphelines vérifiables (démarrage, App Paths, préférences par exe, MuiCache), export .reg avant suppression.
 - 19/12 — Police Exo 2 (OFL) intégrée ; couleurs du logo.
+
+## 2026-12-19 — Bouton BOOST incandescent, nettoyage par défaut
+- Bouton BOOST : incandescence (braise cyan/vert de gauche à droite, déplacements et opacité seulement) en boucle au repos ; à l'activation, un passage unique (0,95 s) consume le bouton qui devient « ARRÊTER / LE BOOST », même taille 250×56. Arrêtée pendant un Boost et quand des modifications attendent.
+- Entretien › Nettoyage : seul « Fichiers temporaires » coché par défaut (choix utilisateur conservé). Texte du cache des shaders raccourci.
