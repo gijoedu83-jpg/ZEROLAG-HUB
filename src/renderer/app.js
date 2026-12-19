@@ -41,7 +41,7 @@
       const done = v => { m.hidden = true; m.innerHTML = ''; res(v); };
       m.onclick = e => {
         const b = e.target.closest('[data-i]');
-        if (!b && e.target.closest('[data-go],[data-run],[data-act]')) { done(null); return; } // action d'une ligne : fermer puis laisser agir
+        if (!b && e.target.closest('[data-go],[data-run],[data-act]')) { if (m.querySelector('.dlg.an') && e.target.closest('[data-go]')) S.fromAn = true; done(null); return; } // action d'une ligne : fermer puis laisser agir
         if (b) { const def = buttons[+b.dataset.i]; done(def.value === undefined ? +b.dataset.i : (typeof def.value === 'function' ? def.value(m) : def.value)); }
         else if (e.target === m) done(null);
       };
@@ -99,6 +99,8 @@
     else if (S.tab === 'apps') h = S.sub === 'jeux' ? vGames() : vApps();
     else if (S.tab === 'boost') h = vBoost();
     else h = S.sub === 'moniteur' ? vMonitor() : S.sub === 'historique' ? vHistory() : S.sub === 'reglages' ? vSettings() : vSys();
+    if (S.tab === 'accueil') S.fromAn = false;
+    else if (S.fromAn && !S.search) h = '<button class="an-back" data-act="backAn">' + icon('left') + 'Retour à l’analyse</button>' + h;
     const y = v.scrollTop;
     v.innerHTML = h;
     if (anim) { v.classList.remove('fade'); void v.offsetWidth; v.classList.add('fade'); v.scrollTop = 0; } else v.scrollTop = y;
@@ -464,7 +466,7 @@
     L.sort((a, b) => order(a) - order(b));
     const m = missingReco(), clean = L.find(x => x.id === 'clean'), can = m.n || (clean && !clean.ok);
     const r = await modal('Résultat de l’analyse', '<p class="an-sub">' + new Date(S.analysis).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + ' · lecture seule, rien n’a été modifié.</p>' + checksHtml(L),
-      [{ label: 'Fermer', value: 0, cls: 'ghost' }].concat(can ? [{ label: icon('bolt') + 'Tout optimiser', value: 1, cls: 'pri' }] : []), 'wide');
+      [{ label: 'Fermer', value: 0, cls: 'ghost' }].concat(can ? [{ label: icon('bolt') + 'Tout optimiser', value: 1, cls: 'pri' }] : []), 'wide an');
     if (r === 1) optimizeAll();
   }
   function scoreRing(sc) {
@@ -482,7 +484,7 @@
       '<div class="home-score">' + (done ? scoreRing(sc) + '<div class="sc-n"><b>' + sc + '</b><small>/ 100</small></div>' : '<div class="sc-wait' + (S.analyzing ? ' spin' : '') + '">' + icon(S.analyzing ? 'refresh' : 'search') + '</div>') + '</div>' +
       '<div class="home-an-t"><div class="g-t">Santé du PC pour le jeu</div><h2>' + (S.analyzing ? 'Analyse en cours…' : !done ? 'Analysez votre PC' : !todo ? 'PC prêt à jouer' : todo + ' point' + (todo > 1 ? 's' : '') + ' à améliorer') + '</h2>' +
       '<p>' + (S.analyzing ? 'Réglages, fichiers inutiles, démarrage, registre, espace disque…' : !done ? 'Vérifie les réglages de Windows, les fichiers inutiles, le démarrage et le registre. Rien n’est modifié pendant l’analyse.' : !todo ? 'Tout est optimisé. Lancez un jeu avec le Boost.' : 'Score indicatif. « Tout optimiser » applique le profil ' + esc(m.p ? m.p.label : '') + ' et nettoie les fichiers inutiles ; vous gardez la main sur le reste.') + '</p>' +
-      (done ? '<div class="an-chips">' + L.filter(x => !x.ok && !x.info).map(x => '<span class="an-chip">' + icon(x.icon) + esc(x.t) + '</span>').join('') + '<span class="an-chip ok">' + icon('ok') + L.filter(x => x.ok && !x.info).length + ' points OK</span></div>' : '') +
+      (done ? '<div class="an-chips">' + L.filter(x => !x.ok && !x.info).map(x => '<button class="an-chip" data-act="anDetail">' + icon(x.icon) + esc(x.t) + '</button>').join('') + '<button class="an-chip ok" data-act="anDetail">' + icon('ok') + L.filter(x => x.ok && !x.info).length + ' points OK</button></div>' : '') +
       '<div class="home-btns">' + (done && (m.n || (clean && !clean.ok)) ? '<button class="btn pri" data-act="optimizeAll">' + icon('bolt') + 'Tout optimiser</button>' : '') +
       (done ? '<button class="btn out" data-act="anDetail">' + icon('chart') + 'Détail de l’analyse</button><button class="btn out ico" data-act="analyze" title="Relancer l’analyse"' + (S.analyzing ? ' disabled' : '') + '>' + icon('refresh') + '</button>' :
         '<button class="btn pri" data-act="analyze"' + (S.analyzing ? ' disabled' : '') + '>' + icon('search') + 'Analyser mon PC</button>') + '</div></div></div>';
@@ -922,6 +924,7 @@
     switch (d.act) {
       case 'svcWizard': return svcWizard();
       case 'anDetail': return anDetail();
+      case 'backAn': S.fromAn = false; go('accueil'); return anDetail();
       case 'relaunch': { const r = await api('relaunchAdmin'); if (!r.ok) toast('Relance refusée', r.msg || '', 'warn'); return; }
       case 'diff': return showDiff();
       case 'cancelPending': S.pending = {}; return render();
