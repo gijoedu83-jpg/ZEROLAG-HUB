@@ -8,5 +8,6 @@
   - CI « Build Windows » réussie (installateur + portable en artefact).
   - Tests : `tests/run.js` 339/339 + watcher 5/5. Aperçu navigateur sans erreur.
   - **Jamais lancé sur un vrai Windows** : à tester (CI GitHub Actions « Build Windows » fournit les .exe en artefact).
+- **Release 0.1.0 (19/12)** : `main` = a061ea6, compilation réussie (Actions, exécution 50520889238, artefact ZeroLag-Hub-Windows : Setup 121 Mo + Portable 111 Mo). La session ne peut pas créer de release GitHub (API refusée) : **à créer par l'utilisateur** sur GitHub (Releases → Draft a new release, étiquette v0.1.0 sur main, joindre les 2 .exe, texte dans `docs/release-0.1.0.md`, cocher « pre-release »).
 - **À mesurer sur Windows** : mémoire/CPU en arrière-plan (objectif < 60 Mo, ~0 % CPU).
 - **À faire ensuite** : optimisations par jeu au lancement auto (priorité du processus en cours, profil par jeu) ; test réel sur Windows 11 ; signature de code (voir docs/distribution.md) ; mises à jour automatiques (electron-updater + GitHub Releases) ; vider la mémoire en veille (nécessite un petit utilitaire natif signé) ; optimisations réseau par carte (Nagle) ; réglages NVIDIA/AMD ; icônes réelles des applications détectées.
