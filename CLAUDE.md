@@ -1,0 +1,31 @@
+# ZeroLag Hub — cerveau du projet
+
+Launcher Windows tout-en-un (Electron) : optimisation de Windows pour le jeu, entretien, applications tierces, mode jeu (Boost).
+Utilisateur francophone : répondre en français, concis. Style visuel : launcher moderne (sombre, typographie grasse italique, onglets inclinés), couleurs du logo cyan `#12d2ff` → vert `#2cff8c`.
+
+## Règles de travail (impératives)
+- **Début de conversation** : lire `docs/etat.md` avant toute action.
+- **Fin de chaque tâche** : mettre à jour `docs/etat.md` (fait, en cours, à tester) et ajouter en haut de `docs/decisions.md` toute décision validée, puis commit + push sur la branche `claude/…` de la session.
+- Montrer un aperçu (captures `node tests/preview.js`, DPR=2 pour l'utilisateur) avant tout changement visuel important.
+- **Tout doit être réversible** : une optimisation sauvegarde les valeurs d'origine avant d'écrire (moteur `src/shared/engine.js`) ; le registre corrigé est exporté en .reg avant suppression.
+- **Anti-faux positifs antivirus** (voir `docs/distribution.md`) : uniquement des outils Windows standard (`reg.exe`, `powercfg`, `sc`, `ipconfig`, `netsh`, `taskkill`) et PowerShell 5.1 en `-Command` **sans** `-EncodedCommand`, `-ExecutionPolicy Bypass`, `iex`, téléchargement, ni fichier .ps1 temporaire ; aucun guillemet double dans les scripts ; paramètres en JSON base64 (`$P`). Pas de code natif, pas d'empaqueteur/obfuscation, pas d'accès réseau de l'app. Vérifié par `tests/run.js`.
+- Honnêteté : pas de promesses chiffrées de FPS (« Impact estimé » relatif). Pas de « nettoyeur de registre » agressif : seulement des entrées orphelines vérifiables.
+- Ne pas citer de marques de jeux/launchers concurrents dans l'UI (l'app inspirée « Vodka » n'est jamais nommée).
+
+## Arborescence
+| Fichier | Rôle |
+|---|---|
+| `src/shared/catalog.js` | onglets, optimisations (`TWEAKS` : ops registre `{k,n,t,v,a,d}` ou `handler`), profils (`PRESETS`), actions d'entretien (`ACTIONS`), applications connues (`APPS`), réglages par jeu (`exeTweaks`) |
+| `src/shared/engine.js` | moteur commun : états, application/annulation avec sauvegarde, gestionnaires `powerPlan`, `hibernate`, `svc`, `dns` ; démarrage, applis, jeux, Boost, historique |
+| `src/main/main.js` | Electron (fenêtre sans cadre, IPC à liste fermée `API`) |
+| `src/main/backend-win.js`, `reg.js`, `ps-scripts.js`, `store.js` | backend Windows réel, registre via reg.exe, scripts PowerShell, stockage `%APPDATA%\ZeroLag Hub\zerolag.json` |
+| `src/main/preload.js` | pont `window.zlBridge` |
+| `src/renderer/` | `index.html` (intro + coquille), `styles.css`, `app.js` (vues), `mock-api.js` (simulation d'un PC dans un navigateur, vrai moteur) |
+| `build/icon.ico` | icône (générée depuis le logo) |
+| `tests/run.js` | tests Node (catalogue, moteur, reg.exe, règles PowerShell) ; `tests/preview.js` captures dans `out/` |
+| `.github/workflows/build-windows.yml` | tests + compilation `.exe` (installateur NSIS par utilisateur + portable), artefact téléchargeable |
+
+## Commandes
+- `node tests/run.js` — tests (doivent tous passer).
+- `node tests/preview.js` — captures de l'aperçu (`?fast`, `?admin=0` pour simuler sans droits, `?nointro`).
+- Sur Windows : `npm install && npm start` ; `npm run dist` → `dist/`.

@@ -63,7 +63,6 @@
       return '<button data-sub="' + s.id + '" class="' + (S.sub === s.id ? 'on' : '') + '">' + esc(s.label) + n + '</button>';
     }).join('');
     const tr = [];
-    if (S.info.mock) tr.push('<span class="chip-mock">Aperçu (simulation)</span>');
     tr.push(S.info.admin ? '<span class="chip-admin ok">' + icon('shield') + 'Administrateur</span>' : '<button class="chip-admin no" data-act="relaunch">' + icon('lock') + 'Relancer en admin</button>');
     $('#topRight').innerHTML = tr.join('');
     renderBottom();

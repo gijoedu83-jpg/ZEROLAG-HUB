@@ -284,3 +284,16 @@ svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1
 .intro-msg { margin-top: 12px; color: #5e6c7d; font-size: 12.5px; font-weight: 600; letter-spacing: .4px; animation: fadeIn .4s .6s both; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+/* ---------- correctifs de mise en page ---------- */
+#app { grid-template-columns: minmax(0, 1fr); overflow: hidden; }
+.top { gap: 18px; min-width: 0; }
+.main-nav { gap: 2px; min-width: 0; }
+.main-nav button { font-size: 17.5px; padding: 9px 13px 8px; white-space: nowrap; }
+.chip-admin, .chip-mock { white-space: nowrap; }
+.cta-in { white-space: nowrap; }
+.cta.apply .cta-in { font-size: 22px; }
+.cta { width: 250px; }
+@media (max-width: 1180px) { .chip-mock { display: none; } .search { width: 190px; } }
+.intro-logo img { mix-blend-mode: screen; }
+.intro-logo { isolation: auto; }
