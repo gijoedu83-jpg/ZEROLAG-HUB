@@ -346,9 +346,11 @@
       opt('pauseSearch', 'Mettre l’indexation en pause' + (S.info.admin ? '' : ' <span class="badge adm">Admin</span>'), 'Arrête la recherche Windows (indexation) pendant le jeu, relancée à l’arrêt. Évite les pics disque et processeur.') +
       opt('pauseUpdate', 'Mettre Windows Update en pause' + (S.info.admin ? '' : ' <span class="badge adm">Admin</span>'), 'Pas de téléchargement ni d’installation pendant la partie (sauf installation déjà en cours). Relancé à l’arrêt.') +
       opt('relaunch', 'Relancer les applications fermées à l’arrêt', 'Discord, Spotify… reviennent après la partie.');
-    h += '<div class="group" style="margin-top:24px">Applications à fermer</div><div class="row-d" style="padding:0 16px 12px">Choisissez les applications fermées au lancement du Boost.</div><div class="chips" style="padding:0 16px">';
-    const apps = S.apps || [];
-    h += apps.length ? apps.map(a => '<button class="chipt' + ((cfg.close || []).indexOf(a.id) >= 0 ? ' on' : '') + '" data-bclose="' + a.id + '">' + esc(a.name) + (a.running ? ' <small>● ouvert</small>' : '') + '</button>').join('') : '<span class="row-d">Détection des applications…</span>';
+    h += '<div class="group" style="margin-top:24px">Applications à fermer</div><div class="row-d" style="padding:0 16px 12px">Choisissez les applications fermées au lancement du Boost. Toutes les applications ouvertes sont proposées (Microsoft Store compris) ; une application fermée en ce moment s’ajoute avec « Ajouter ». Vos choix sont retenus.</div><div class="chips" style="padding:0 16px">';
+    const apps = S.cands || [];
+    const chip = a => '<button class="chipt' + ((cfg.close || []).indexOf(a.id) >= 0 ? ' on' : '') + '" data-bclose="' + esc(a.id) + '">' + esc(a.name) + (a.running ? ' <small>● ouvert</small>' : '') + '</button>';
+    h += S.cands ? apps.filter(a => !a.other).map(chip).join('') + (apps.some(a => a.other) ? '<span class="chips-sep">Autres applications</span>' + apps.filter(a => a.other).map(chip).join('') : '') +
+      '<button class="chipt add" data-act="addClose">' + icon('plus') + 'Ajouter…</button><button class="chipt add" data-act="reloadCands" title="Actualiser la liste">' + icon('refresh') + '</button>' : '<span class="row-d">Détection des applications…</span>';
     h += '</div></div><aside class="side"><div class="card"><h3>Résumé</h3>' +
       '<div class="kv"><span>Alimentation</span><b>' + (cfg.plan ? 'Performances ultimes' : 'Inchangée') + '</b></div>' +
       '<div class="kv"><span>Applications fermées</span><b>' + (cfg.close || []).length + '</b></div>' +
@@ -416,6 +418,7 @@
       if ((S.tab === 'apps' || S.tab === 'boost') && !S.apps) { if (!S.startup) S.startup = await api('startupList'); S.apps = await api('detectApps'); render(); }
       if (S.tab === 'apps' && S.sub === 'jeux' && !S.games) { S.games = await api('games'); for (const g of S.games) S.gst[g.exe] = await api('exeStates', g.exe); render(); }
       if (S.tab === 'systeme' && S.sub === 'moniteur') monLoop();
+      if (S.tab === 'boost' && !S.cands) { S.cands = await api('closeCandidates'); render(); }
       if (S.tab === 'boost' && !S.games) { S.games = await api('games'); render(); }
       if (S.tab === 'systeme' && S.sub === 'historique') { S.history = await api('history'); render(); }
     } catch (e) { toast('Lecture impossible', e.message, 'bad'); }
@@ -571,6 +574,7 @@
       else toast('Impossible', r.msg, 'bad');
       return render();
     }
+    if (d.bclose && S.cands) { const cfg = S.boostCfg || await api('boostConfig'); const a = S.cands.find(x => x.id === d.bclose) || {}; const r = await api('setClose', d.bclose, (cfg.close || []).indexOf(d.bclose) < 0, { name: a.name, exe: a.exe, path: a.path }); if (r && r.ok === false) toast(r.msg, '', 'warn'); else S.boostCfg = r; if (S.apps) S.apps.forEach(x => { x.boostClose = (S.boostCfg.close || []).indexOf(x.id) >= 0; }); return render(); }
     if (d.bclose) { const cfg = S.boostCfg || await api('boostConfig'); const l = new Set(cfg.close || []); l.has(d.bclose) ? l.delete(d.bclose) : l.add(d.bclose); S.boostCfg = await api('boostConfig', { close: [...l] }); if (S.apps) S.apps.forEach(a => { a.boostClose = l.has(a.id); }); return render(); }
     if (d.msort) { S.monSort = d.msort; return render(); }
     if (d.kill) {
@@ -601,6 +605,8 @@
         render(); return toast('Réglages Windows prêts', 'Cliquez sur APPLIQUER pour valider.');
       }
       case 'reloadStartup': S.startup = null; render(); return loadFor();
+      case 'addClose': { const r = await api('addCloseApp'); if (r && r.close) { S.boostCfg = r; S.cands = await api('closeCandidates'); render(); } return; }
+      case 'reloadCands': S.cands = null; render(); S.cands = await api('closeCandidates'); return render();
       case 'reloadApps': S.apps = null; S.startup = null; render(); return loadFor();
       case 'cleanAll': return cleanAll();
       case 'addGame': { const r = await api('addGame'); if (r.ok) { S.games = await api('games'); for (const g of S.games) S.gst[g.exe] = await api('exeStates', g.exe); render(); } return; }

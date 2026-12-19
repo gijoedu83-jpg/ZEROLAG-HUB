@@ -266,7 +266,9 @@
 
     /* ---- applications ---- */
     async function detectApps() {
-      const [inst, procs, st] = await Promise.all([b.ps('installed'), b.ps('processes'), startupList()]);
+      const arr = v => Array.isArray(v) ? v : [];
+      let [inst, procs, st] = await Promise.all([b.ps('installed'), b.ps('processes'), startupList()]);
+      inst = arr(inst); procs = arr(procs); st = arr(st);
       const running = new Set((procs || []).map(p => String(p.n).toLowerCase() + '.exe'));
       const boostList = (S.get('boost') || {}).close || [];
       const out = [];
@@ -353,6 +355,50 @@
       return out;
     }
 
+    /* ---- applications à fermer pendant le Boost : catalogue + toute application ouverte + ajouts manuels ---- */
+    const HELPER = /webview2|crashpad|helper|updater?$|update$|service$|svc$|broker|elevat|setup|install|uninst|notifier|agent$|tray$|^steamwebhelper$|^epicwebhelper$/i;
+    function closeEntry(id) {
+      const a = C.APPS.find(x => x.id === id); if (a) return { name: a.name, procs: a.procs };
+      const c = (S.get('closeCustom') || {})[id]; return c ? { name: c.name, procs: [c.exe + '.exe'] } : null;
+    }
+    async function closeCandidates() {
+      const [apps, procs] = await Promise.all([detectApps(), b.ps('appProcs')]);
+      const custom = S.get('closeCustom') || {};
+      const games = new Set((S.get('gamesCache') || []).map(g => String(g.exe).split('\\').pop().replace(/\.exe$/i, '').toLowerCase()));
+      const known = new Set([].concat(...C.APPS.map(a => a.procs.map(p => p.toLowerCase().replace(/\.exe$/, '')))));
+      const out = apps.map(a => ({ id: a.id, name: a.name, running: a.running }));
+      const seen = {};
+      for (const p of (Array.isArray(procs) ? procs : [])) {
+        const n = String(p.n || ''), k = n.toLowerCase();
+        if (!n || !p.path || seen[k] || known.has(k) || games.has(k) || isSysProc(n, p.path) || HELPER.test(n)) continue;
+        seen[k] = 1;
+        const name = (p.desc && p.desc.length < 40 ? p.desc : n).trim();
+        out.push({ id: 'proc:' + k, name, running: true, other: true, exe: n, path: p.path });
+      }
+      for (const id in custom) if (!out.some(o => o.id === id)) out.push({ id, name: custom[id].name, running: false, other: true, exe: custom[id].exe, path: custom[id].path });
+      out.sort((a, b2) => (b2.running - a.running) || a.name.localeCompare(b2.name, 'fr'));
+      return out;
+    }
+    /* Coche / décoche une application ; une application hors catalogue est retenue (nom, exe) pour les prochains Boosts. */
+    function setClose(id, on, meta) {
+      const cfg = boostConfig(); const l = new Set(cfg.close || []);
+      const custom = S.get('closeCustom') || {};
+      if (on) {
+        if (/^proc:/.test(id)) {
+          const exe = String((meta && meta.exe) || id.slice(5));
+          if (!/^[\w .()+-]{1,80}$/.test(exe) || isSysProc(exe)) return { ok: false, msg: 'Processus Windows : non fermable' };
+          custom[id] = { name: String((meta && meta.name) || exe).slice(0, 60), exe, path: (meta && meta.path) || '' };
+        }
+        l.add(id);
+      } else { l.delete(id); delete custom[id]; }
+      S.set('closeCustom', custom);
+      return boostConfig({ close: [...l] });
+    }
+    function addCloseExe(path) {
+      const exe = String(path).split('\\').pop().replace(/\.exe$/i, '');
+      return setClose('proc:' + exe.toLowerCase(), true, { exe, name: exe.charAt(0).toUpperCase() + exe.slice(1), path });
+    }
+
     /* ---- mode jeu (boost) ---- */
     const BOOST_DEF = { plan: true, close: [], gameMode: true, priority: true, memCheck: true, pauseSearch: true, pauseUpdate: true, relaunch: true };
     const LOW_MEM = 0.15; // alerte si moins de 15 % de mémoire libre
@@ -388,7 +434,7 @@
         if (cfg.close && cfg.close.length) {
           const procs = (await b.ps('processes')) || [];
           for (const id of cfg.close) {
-            const a = C.APPS.find(x => x.id === id); if (!a) continue;
+            const a = closeEntry(id); if (!a) continue;
             const p = procs.find(x => a.procs.some(n => n.toLowerCase() === String(x.n).toLowerCase() + '.exe'));
             if (!p) continue;
             ns.closed.push({ id, name: a.name, path: p.path || null });
@@ -397,7 +443,7 @@
           if (ns.closed.length) steps.push(ns.closed.length + ' application(s) fermée(s)');
           // Libéré = consommation mesurée juste avant la fermeture (chiffre réel, pas une estimation)
           if (pre && ns.closed.length) {
-            const names = new Set(); for (const c of ns.closed) for (const n of (C.APPS.find(x => x.id === c.id) || { procs: [] }).procs) names.add(n.toLowerCase().replace(/\.exe$/, ''));
+            const names = new Set(); for (const c of ns.closed) for (const n of (closeEntry(c.id) || { procs: [] }).procs) names.add(n.toLowerCase().replace(/\.exe$/, ''));
             ns.freed = pre.apps.filter(a => names.has(a.name.toLowerCase())).reduce((t, a) => ({ ram: t.ram + a.ram, vram: t.vram + a.vram, cpu: t.cpu + a.cpu }), { ram: 0, vram: 0, cpu: 0 });
           }
         }
@@ -430,7 +476,7 @@
     }
 
     return { snapshot, restoreOriginal, windowsDefaults, original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, states, apply, action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame, exeStates,
-      cachedGames: () => S.get('gamesCache') || [], boost, boostGame, boostConfig, monitor, killProc, isSysProc, boostState: () => S.get('boostState') || null,
+      cachedGames: () => S.get('gamesCache') || [], boost, boostGame, boostConfig, closeCandidates, setClose, addCloseExe, monitor, killProc, isSysProc, boostState: () => S.get('boostState') || null,
       history: () => S.get('history') || [], backups,
       settings(p) { if (p) S.set('settings', Object.assign({}, S.get('settings'), p)); return Object.assign({ intro: true, restoreFirst: true, tray: true, autoBoost: true, autostart: false, bgAlert: true, boostNotify: true }, S.get('settings')); },
       sysinfo: () => b.ps('sysinfo'), isAdmin: () => b.isAdmin(), _H: H };

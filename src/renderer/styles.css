@@ -367,3 +367,8 @@ svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1
 .auto-chip svg { width: 12px; height: 12px; fill: currentColor; stroke: none; }
 .auto-chip.on { color: #2fe6c8; box-shadow: inset 0 0 0 1px rgba(47, 230, 200, .5); background: rgba(47, 230, 200, .08); }
 .row.hl { background: rgba(47, 230, 200, .04); border-radius: 10px; }
+
+/* Applications à fermer : séparateur et bouton d'ajout */
+.chips-sep { flex-basis: 100%; margin: 8px 0 2px; font-size: 11.5px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: #8796a8; }
+.chipt.add { display: inline-flex; align-items: center; gap: 6px; color: #2fe6c8; box-shadow: inset 0 0 0 1px rgba(47, 230, 200, .4); }
+.chipt.add svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }

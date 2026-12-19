@@ -113,6 +113,9 @@
       return { cpu: Math.round(j(31)), cores: 16, ramTotal: 34359738368, ramFree: Math.round(j(17.4 * GB)), vramUsed: Math.round(j(7.6 * GB)), procs };
     },
     memFree: () => ({ free: 9.6 * GB, total: 31.9 * GB }),
+    appProcs: () => [{ n: 'Discord', path: 'C:\\Program Files\\WindowsApps\\Discord_1.0\\Discord.exe', desc: 'Discord', win: false }, { n: 'claude', path: 'C:\\Users\\Joueur\\AppData\\Local\\AnthropicClaude\\app-1.0\\claude.exe', desc: 'Claude', win: true },
+      { n: 'TikTok', path: 'C:\\Program Files\\WindowsApps\\BytedancePte.Ltd.TikTok_1.0\\TikTok.exe', desc: 'TikTok', win: true }, { n: 'msedgewebview2', path: 'C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\msedgewebview2.exe', desc: 'Microsoft Edge WebView2', win: false },
+      { n: 'explorer', path: 'C:\\Windows\\explorer.exe', desc: 'Explorateur Windows', win: true }, { n: 'chrome', path: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', desc: 'Google Chrome', win: true }],
     processes: () => [{ n: 'steam', path: 'C:\\Program Files (x86)\\Steam\\steam.exe' }, { n: 'Discord', path: 'C:\\Users\\Joueur\\AppData\\Local\\Discord\\app-1.0.9175\\Discord.exe' },
       { n: 'chrome', path: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe' }, { n: 'OneDrive', path: 'C:\\Program Files\\Microsoft OneDrive\\OneDrive.exe' }, { n: 'lghub', path: null }, { n: 'wallpaper64', path: null }],
     games: () => [{ name: 'Counter-Strike 2', exe: 'C:\\Program Files (x86)\\Steam\\steamapps\\common\\Counter-Strike Global Offensive\\game\\bin\\win64\\cs2.exe', store: 'Steam' },
@@ -137,7 +140,7 @@
     startupList: () => eng.startupList(), startupSet: (i, o) => eng.startupSet(i, o),
     detectApps: () => eng.detectApps(), closeApp: id => eng.closeApp(id), games: () => eng.games(),
     removeGame: e => eng.removeGame(e), exeStates: e => eng.exeStates(e),
-    boost: on => eng.boost(on), monitor: () => eng.monitor(), killProc: n => eng.killProc(n), boostConfig: c => eng.boostConfig(c), boostState: async () => eng.boostState(),
+    boost: on => eng.boost(on), closeCandidates: () => eng.closeCandidates(), setClose: (i, o, m) => eng.setClose(i, o, m), addCloseApp: async () => eng.addCloseExe('C:\\Users\\Joueur\\AppData\\Local\\Programs\\Stremio\\stremio.exe'), monitor: () => eng.monitor(), killProc: n => eng.killProc(n), boostConfig: c => eng.boostConfig(c), boostState: async () => eng.boostState(),
     history: async () => eng.history(), settings: async p => eng.settings(p), sysinfo: () => eng.sysinfo(),
     addGame: async () => eng.addGame('C:\\Jeux\\Valorant\\VALORANT.exe', 'VALORANT'),
     launch: async (exe, b) => { if (b) { await eng.boost(true); await eng.boostGame(exe); } return { ok: true }; },

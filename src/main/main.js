@@ -179,6 +179,13 @@ app.whenReady().then(async () => {
     history: () => engine.history(),
     settings: p => { const r = engine.settings(p); if (p) applySettings(); return r; },
     sysinfo: () => engine.sysinfo(),
+    closeCandidates: () => engine.closeCandidates(),
+    setClose: (id, on, meta) => engine.setClose(id, on, meta),
+    async addCloseApp() {
+      const r = await dialog.showOpenDialog(win, { title: 'Application à fermer pendant le Boost', filters: [{ name: 'Programmes', extensions: ['exe'] }], properties: ['openFile'] });
+      if (r.canceled || !r.filePaths[0]) return { ok: false };
+      return engine.addCloseExe(r.filePaths[0]);
+    },
     async addGame() {
       const r = await dialog.showOpenDialog(win, { title: 'Ajouter un jeu', filters: [{ name: 'Programmes', extensions: ['exe'] }], properties: ['openFile'] });
       if (r.canceled || !r.filePaths[0]) return { ok: false };

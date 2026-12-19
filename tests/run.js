@@ -46,7 +46,7 @@ function fakeBackend(admin) {
       }
       return { code: 0, out: '' };
     },
-    async ps(name, p) { psLog.push([name, p]); if (name === 'dnsGet') return [{ idx: 1, static: '' }]; if (name === 'memFree') return { free: memFree, total: 16 }; if (name === 'setPriority') return { ok: true, prev: ['Normal'] }; if (name === 'monitor') return MON; if (name === 'processes') return [{ n: 'Discord', path: 'C:\\D\\Discord.exe' }]; return { ok: true }; },
+    async ps(name, p) { psLog.push([name, p]); if (name === 'dnsGet') return [{ idx: 1, static: '' }]; if (name === 'memFree') return { free: memFree, total: 16 }; if (name === 'setPriority') return { ok: true, prev: ['Normal'] }; if (name === 'monitor') return MON; if (name === 'processes') return [{ n: 'Discord', path: 'C:\\D\\Discord.exe' }, { n: 'claude', path: 'C:\\U\\claude.exe' }]; if (name === 'appProcs') return [{ n: 'claude', path: 'C:\\U\\claude.exe', desc: 'Claude' }, { n: 'msedgewebview2', path: 'C:\\P\\w.exe', desc: 'WebView' }, { n: 'explorer', path: 'C:\\Windows\\explorer.exe', desc: 'Explorateur' }, { n: 'Discord', path: 'C:\\D\\Discord.exe', desc: 'Discord' }]; return { ok: true }; },
     console() {}, async open() {}
   };
 }
@@ -153,6 +153,21 @@ function fakeBackend(admin) {
   ok(b.runSt.wuauserv && r.steps.some(x => /installation/.test(x)), 'pas de pause pendant une installation de mise à jour');
   await E.boost(false); b.runSt.TrustedInstaller = 0; E.boostConfig({ close: [] });
   r = await E2.boost(true); ok(r.steps.some(x => /droits administrateur/.test(x)) && E2.boostState().paused.length === 0, 'sans admin : pas de pause, message clair'); await E2.boost(false);
+
+  console.log('Moteur : applications à fermer');
+  let cands = await E.closeCandidates();
+  const cl = cands.find(c => c.id === 'proc:claude');
+  ok(cl && cl.name === 'Claude' && cl.running, 'application hors catalogue proposée (Claude)');
+  ok(!cands.some(c => /webview2|explorer/i.test(c.id)), 'assistants et processus Windows exclus');
+  ok(cands.filter(c => /discord/i.test(c.id)).length === 1, 'Discord une seule fois (catalogue)');
+  ok(E.setClose('proc:explorer', true, { exe: 'explorer' }).ok === false, 'processus Windows refusé');
+  E.setClose('proc:claude', true, { name: 'Claude', exe: 'claude', path: 'C:\\U\\claude.exe' });
+  ok(E.boostConfig().close.includes('proc:claude'), 'Claude coché');
+  r = await E.boost(true); ok(r.state.closed.some(c => c.id === 'proc:claude' && c.path), 'Claude fermé par le Boost'); await E.boost(false);
+  E.addCloseExe('C:\\Jeux\\Stremio\\stremio.exe');
+  cands = await E.closeCandidates(); ok(cands.some(c => c.id === 'proc:stremio' && !c.running), 'application ajoutée retenue même fermée');
+  E.setClose('proc:stremio', false); E.setClose('proc:claude', false);
+  ok(!(await E.closeCandidates()).some(c => c.id === 'proc:stremio') && E.boostConfig().close.length === 0, 'décocher retire l’application ajoutée');
 
   console.log('Profil d’origine et valeurs Windows');
   const b3 = fakeBackend(true), E3 = createEngine(b3);
