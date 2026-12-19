@@ -77,6 +77,7 @@
     const cta = $('#cta');
     cta.className = 'cta' + (n ? ' apply' : S.boost ? ' live' : '');
     $('#ctaText').textContent = n ? 'APPLIQUER (' + n + ')' : S.boost ? 'ARRÊTER LE BOOST' : 'BOOST';
+    $('#ctaSub').hidden = !!(n || S.boost); $('#cta').title = n || S.boost ? '' : 'Activer le Boost maintenant, sans attendre le lancement d’un jeu';
     let st = '<b>' + (S.boost ? 'Boost actif' : n ? n + ' modification' + (n > 1 ? 's' : '') + ' en attente' : 'Prêt à jouer') + '</b><span>';
     st += S.boost ? 'Depuis ' + new Date(S.boost.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + (S.boost.closed && S.boost.closed.length ? ' · ' + S.boost.closed.length + ' app(s) fermée(s)' : '')
       : 'Profil ' + esc(profName()) + ' · ' + (S.settings && S.settings.autoBoost ? 'Boost auto activé' : 'Boost manuel') + (S.sys ? ' · ' + esc(shortGpu()) : '');
