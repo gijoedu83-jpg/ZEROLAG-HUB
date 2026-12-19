@@ -997,6 +997,17 @@
     if (skipIntro) intro.classList.add('out');
     const step = (p, m) => { bar.style.width = p + '%'; if (m) msg.textContent = m; };
     intro.addEventListener('click', () => intro.classList.add('out'));
+    // Réouverture depuis l'icône : affichage immédiat avec les données gardées par le processus principal, mise à jour en fond.
+    const cache = skipIntro ? await api('bootCache').catch(() => null) : null;
+    if (cache) {
+      S.info = await api('info'); S.states = cache.states; S.sys = cache.sys || null; S.original = cache.original || null;
+      S.boost = await api('boostState'); S.boostCfg = await api('boostConfig');
+      render(true); document.documentElement.dataset.ready = '1';
+      setTimeout(() => { if (S.tab === 'accueil') miniLoop(); }, 300);
+      refreshStates().then(() => render()).catch(() => {});
+      if (!S.sys) api('sysinfo').then(r => { S.sys = r; render(); }).catch(() => {});
+      return;
+    }
     step(15, 'Connexion à Windows…');
     S.info = await api('info');
     step(30, 'Sauvegarde du profil d’origine…');

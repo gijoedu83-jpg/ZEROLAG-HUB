@@ -156,13 +156,16 @@ app.whenReady().then(async () => {
   engine = createEngine(backend);
 
   /* Méthodes autorisées depuis l'interface (liste fermée). */
+  /* Mémoire de la fenêtre : réouverture instantanée depuis l'icône (quelques Ko, aucun travail en arrière-plan). */
+  const uiCache = {};
   const API = {
+    bootCache: () => (uiCache.states ? uiCache : null),
     info: () => ({ version: app.getVersion(), admin: backend.isAdmin(), platform: process.platform, mock: false }),
     snapshot: force => engine.snapshot(force),
     restoreOriginal: () => engine.restoreOriginal(),
     windowsDefaults: () => engine.windowsDefaults(),
-    original: () => engine.original(),
-    states: ids => engine.states(ids),
+    original: () => (uiCache.original = engine.original()),
+    states: async ids => { const r = await engine.states(ids); if (!ids) uiCache.states = r; return r; },
     svcList: () => engine.svcList(),
     svcHw: () => engine.svcHw(),
     apply: changes => engine.apply(changes),
@@ -191,7 +194,7 @@ app.whenReady().then(async () => {
     boostState: () => engine.boostState(),
     history: () => engine.history(),
     settings: p => { const r = engine.settings(p); if (p) applySettings(); return r; },
-    sysinfo: () => engine.sysinfo(),
+    sysinfo: async () => (uiCache.sys = await engine.sysinfo()),
     closeCandidates: () => engine.closeCandidates(),
     setClose: (id, on, meta) => engine.setClose(id, on, meta),
     async addCloseApp() {

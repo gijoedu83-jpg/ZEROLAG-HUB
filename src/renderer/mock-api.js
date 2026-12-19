@@ -136,14 +136,15 @@
 
   const eng = E.createEngine(backend);
   const api = {
+    bootCache: async () => { try { return JSON.parse(sessionStorage.getItem('zl.cache')); } catch (e) { return null; } }, // imite la mémoire du processus principal
     info: async () => ({ version: '0.2.0', admin: ADMIN, platform: 'win32', mock: true }),
     snapshot: f => eng.snapshot(f), restoreOriginal: () => eng.restoreOriginal(), windowsDefaults: () => eng.windowsDefaults(), original: async () => eng.original(),
-    states: ids => eng.states(ids), apply: c => eng.apply(c), action: (i, p, x) => eng.action(i, p, x),
+    states: async ids => { const r = await eng.states(ids); if (!ids) { const c = JSON.parse(sessionStorage.getItem('zl.cache') || '{}'); c.states = r; sessionStorage.setItem('zl.cache', JSON.stringify(c)); } return r; }, apply: c => eng.apply(c), action: (i, p, x) => eng.action(i, p, x),
     svcList: () => eng.svcList(), svcHw: () => eng.svcHw(), startupList: () => eng.startupList(), startupSet: (i, o) => eng.startupSet(i, o),
     detectApps: () => eng.detectApps(), closeApp: id => eng.closeApp(id), games: () => eng.games(),
     removeGame: e => eng.removeGame(e), exeStates: e => eng.exeStates(e),
     boost: on => eng.boost(on), quickStats: async g => Object.assign({ cpu: Math.round(8 + Math.random() * 10), ramTotal: 34359738368, ramUsed: Math.round((14 + Math.random()) * 1073741824) }, g ? { gpu: Math.round(Math.random() * 6), vram: Math.round(1.9 * 1073741824) } : {}), closeCandidates: () => eng.closeCandidates(), setClose: (i, o, m) => eng.setClose(i, o, m), addCloseApp: async () => eng.addCloseExe('C:\\Users\\Joueur\\AppData\\Local\\Programs\\Stremio\\stremio.exe'), monitor: () => eng.monitor(), killProc: n => eng.killProc(n), boostConfig: c => eng.boostConfig(c), boostState: async () => eng.boostState(),
-    history: async () => eng.history(), settings: async p => eng.settings(p), sysinfo: () => eng.sysinfo(),
+    history: async () => eng.history(), settings: async p => eng.settings(p), sysinfo: async () => { const r = await eng.sysinfo(); const c = JSON.parse(sessionStorage.getItem('zl.cache') || '{}'); c.sys = r; sessionStorage.setItem('zl.cache', JSON.stringify(c)); return r; },
     addGame: async () => eng.addGame('C:\\Jeux\\Valorant\\VALORANT.exe', 'VALORANT'),
     launch: async (exe, b) => { if (b) { await eng.boost(true); await eng.boostGame(exe); } return { ok: true }; },
     icon: async () => null, relaunchAdmin: async () => ({ ok: false, msg: 'Aperçu : non disponible' }), openBackups: async () => {}
