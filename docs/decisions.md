@@ -1,5 +1,7 @@
 # Décisions (la plus récente en haut)
 
+- 19/12 — Profils : couleur pleine = profil appliqué, contour = profil consulté ; « Conseillé » n'est qu'une étiquette.
+
 - 19/12 — Un seul nom par chose : **Boost** = notre fonction (onglet, carte, bouton) ; **Mode jeu de Windows** = uniquement le réglage Windows ; **Profil** = réglages permanents. Ne plus employer « Mode jeu » seul.
 
 - 19/12 — Profil = réglages permanents ; Boost = actions temporaires de la partie (fermeture des applis, priorité, pauses). Doublons signalés « Déjà réglé par votre profil ». Boost automatique réglable depuis l'Accueil.
