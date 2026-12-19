@@ -185,3 +185,13 @@ function fakeBackend(admin) {
   console.log(bad ? 'casse des variables : ' + bad + ' échec(s)' : 'casse des variables PowerShell : OK');
   if (bad) process.exitCode = 1;
 })();
+
+/* PowerShell 5.1 lit les fichiers en ANSI par défaut : Call of Duty® devenait « Call of DutyÂ® ». */
+(() => {
+  const PS = require('../src/main/ps-scripts');
+  let bad = 0;
+  for (const n of PS.names) for (const m of PS.S[n].match(/Get-Content[^|;)]*/g) || [])
+    if (!/-Encoding UTF8/.test(m)) { bad++; console.log('  ÉCHEC : ' + n + ' : Get-Content sans -Encoding UTF8'); }
+  console.log(bad ? 'encodage : ' + bad + ' échec(s)' : 'encodage des fichiers lus : OK');
+  if (bad) process.exitCode = 1;
+})();
