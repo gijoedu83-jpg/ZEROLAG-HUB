@@ -96,15 +96,15 @@ $last=Get-ComputerRestorePoint | Sort-Object SequenceNumber | Select-Object -Las
 if($last.SequenceNumber -ne $before){ J @{ok=$true; code='CREATED'} } else { J @{ok=$false; code='LIMIT'; last=[string]$last.CreationTime} }`,
 
   regScan: `
-$I=New-Object System.Collections.ArrayList; $N=0; $W=[Diagnostics.Stopwatch]::StartNew()
+$I=New-Object System.Collections.ArrayList; $cnt=0; $W=[Diagnostics.Stopwatch]::StartNew()
 function exeOf($c){ $c=[Environment]::ExpandEnvironmentVariables([string]$c).Trim(); if($c.StartsWith([string][char]34)){ $e=$c.IndexOf([char]34,1); if($e -gt 1){ return $c.Substring(1,$e-1) } }; $m=[regex]::Match($c,'^(.+?\\.(exe|com|bat|cmd|lnk))',1); if($m.Success){ return $m.Groups[1].Value }; return $null }
 function gone($p){ $p -and [IO.Path]::IsPathRooted($p) -and -not ($p -like '\\\\*') -and -not (Test-Path -LiteralPath $p) }
-foreach($rk in @('HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run','HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run','HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Run')){ $k=Get-Item -LiteralPath $rk; if($k){ foreach($n in $k.GetValueNames()){ if(-not $n){ continue }; $N++; if(gone (exeOf $k.GetValue($n))){ [void]$I.Add(@{kind='startup'; key=$k.Name; name=$n; detail=[string]$k.GetValue($n)}) } } } }
-foreach($ap in @('HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\App Paths','HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths')){ foreach($sk in @(Get-ChildItem -LiteralPath $ap)){ $N++; $v=exeOf $sk.GetValue(''); if(gone $v){ [void]$I.Add(@{kind='apppath'; key=$sk.Name; name=$null; detail=$v}) } } }
-foreach($vk in @('HKCU:\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers','HKCU:\\Software\\Microsoft\\DirectX\\UserGpuPreferences','HKCU:\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Compatibility Assistant\\Store')){ $k=Get-Item -LiteralPath $vk; if($k){ foreach($n in $k.GetValueNames()){ $N++; if(gone $n){ [void]$I.Add(@{kind='compat'; key=$k.Name; name=$n; detail=$n}) } } } }
+foreach($rk in @('HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run','HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run','HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Run')){ $k=Get-Item -LiteralPath $rk; if($k){ foreach($n in $k.GetValueNames()){ if(-not $n){ continue }; $cnt++; if(gone (exeOf $k.GetValue($n))){ [void]$I.Add(@{kind='startup'; key=$k.Name; name=$n; detail=[string]$k.GetValue($n)}) } } } }
+foreach($ap in @('HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\App Paths','HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths')){ foreach($sk in @(Get-ChildItem -LiteralPath $ap)){ $cnt++; $v=exeOf $sk.GetValue(''); if(gone $v){ [void]$I.Add(@{kind='apppath'; key=$sk.Name; name=$null; detail=$v}) } } }
+foreach($vk in @('HKCU:\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers','HKCU:\\Software\\Microsoft\\DirectX\\UserGpuPreferences','HKCU:\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Compatibility Assistant\\Store')){ $k=Get-Item -LiteralPath $vk; if($k){ foreach($n in $k.GetValueNames()){ $cnt++; if(gone $n){ [void]$I.Add(@{kind='compat'; key=$k.Name; name=$n; detail=$n}) } } } }
 $mk=Get-Item -LiteralPath 'HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache'
-if($mk){ foreach($n in $mk.GetValueNames()){ $N++; $p=$n -replace '\\.(FriendlyAppName|ApplicationCompany)$',''; if(gone $p){ [void]$I.Add(@{kind='muicache'; key=$mk.Name; name=$n; detail=$p}) } } }
-J @{items=@($I); checked=$N; places=9; ms=[int]$W.ElapsedMilliseconds}`,
+if($mk){ foreach($n in $mk.GetValueNames()){ $cnt++; $p=$n -replace '\\.(FriendlyAppName|ApplicationCompany)$',''; if(gone $p){ [void]$I.Add(@{kind='muicache'; key=$mk.Name; name=$n; detail=$p}) } } }
+J @{items=@($I); checked=$cnt; places=9; ms=[int]$W.ElapsedMilliseconds}`,
 
   regFix: `
 $dir=Join-Path $env:APPDATA 'ZeroLag Hub\\backups'; New-Item -ItemType Directory -Force -Path $dir | Out-Null

@@ -171,3 +171,17 @@ function fakeBackend(admin) {
   console.log(f ? 'watcher : ' + f + ' échec(s)' : 'watcher : 5 réussis');
   if (f) process.exitCode = 1;
 })();
+
+/* PowerShell ignore la casse des variables : $N et $n sont la même variable. */
+(() => {
+  const PS = require('../src/main/ps-scripts');
+  let bad = 0;
+  for (const n of PS.names) {
+    const vars = (PS.S[n].match(/\$[A-Za-z_]\w*/g) || []);
+    const by = {};
+    for (const v of vars) { const k = v.toLowerCase(); (by[k] = by[k] || new Set()).add(v); }
+    for (const k in by) if (by[k].size > 1) { bad++; console.log('  ÉCHEC : ' + n + ' : variables ' + [...by[k]].join(' / ') + ' identiques pour PowerShell'); }
+  }
+  console.log(bad ? 'casse des variables : ' + bad + ' échec(s)' : 'casse des variables PowerShell : OK');
+  if (bad) process.exitCode = 1;
+})();
