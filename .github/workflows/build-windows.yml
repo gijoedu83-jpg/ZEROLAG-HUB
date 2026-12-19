@@ -13,6 +13,8 @@ jobs:
         with: { node-version: 22 }
       - run: npm install --no-audit --no-fund
       - run: node tests/run.js
+      - name: Test sur Windows réel (lecture seule)
+        run: node tests/win-smoke.js
       - name: Compilation (installateur + portable)
         run: npx electron-builder --win --x64 --publish never
         env:

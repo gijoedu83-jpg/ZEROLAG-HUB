@@ -106,7 +106,7 @@
     tempScan: () => ({ bytes: sizes.tempScan }), shaderScan: () => ({ bytes: sizes.shaderScan }), recycleScan: () => ({ bytes: sizes.recycleScan }),
     wuScan: () => ({ bytes: sizes.wuScan }), thumbScan: () => ({ bytes: sizes.thumbScan }),
     tempClean: clean('tempScan'), shaderClean: clean('shaderScan'), recycleClean: clean('recycleScan'), wuClean: clean('wuScan'), thumbClean: clean('thumbScan'),
-    regScan: () => regItems,
+    regScan: () => ({ items: regItems, checked: 412, places: 9, ms: 640 }),
     regFix: p => { const n = (p.items || []).length; regItems = regItems.filter(i => !(p.items || []).some(x => x.key === i.key && x.name === i.name)); store.set('_regItems', regItems); return { ok: true, fixed: n, total: n, backup: '%APPDATA%\\ZeroLag Hub\\backups' }; },
     restorePoint: () => ({ ok: true, code: 'CREATED' }), restartExplorer: () => ({ ok: true }), ipRenew: () => ({ ok: true }), optimizeC: () => ({ ok: true })
   };

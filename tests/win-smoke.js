@@ -1,0 +1,34 @@
+/* Test sur un VRAI Windows (machine GitHub Actions) : exécute les scripts en LECTURE SEULE et vérifie leurs réponses.
+ * Rien n'est modifié sur la machine. Lancer : node tests/win-smoke.js (Windows uniquement). */
+'use strict';
+if (process.platform !== 'win32') { console.log('win-smoke : ignoré hors Windows'); process.exit(0); }
+const B = require('../src/main/backend-win');
+const { createEngine } = require('../src/shared/engine');
+const mem = {}; const store = { get: k => (k in mem ? JSON.parse(JSON.stringify(mem[k])) : null), set: (k, v) => { if (v == null) delete mem[k]; else mem[k] = v; } };
+let fail = 0;
+const t = async (name, fn, check) => {
+  const t0 = Date.now();
+  try { const r = await fn(); const ok = check(r); console.log((ok ? 'OK    ' : 'ÉCHEC ') + name + ' (' + (Date.now() - t0) + ' ms) ' + JSON.stringify(r).slice(0, 160)); if (!ok) fail++; }
+  catch (e) { fail++; console.log('ÉCHEC ' + name + ' : ' + e.message); }
+};
+(async () => {
+  const isArr = r => Array.isArray(r);
+  await t('isAdmin', () => B.ps('isAdmin'), r => typeof r === 'boolean');
+  await t('sysinfo', () => B.ps('sysinfo'), r => r && r.cpu && r.ram > 0 && isArr(r.gpus));
+  await t('startupList', () => B.ps('startupList'), isArr);
+  await t('installed', () => B.ps('installed'), r => isArr(r) && r.length > 0);
+  await t('processes', () => B.ps('processes'), r => isArr(r) && r.some(p => /^(explorer|svchost|node)$/i.test(p.n)));
+  await t('games', () => B.ps('games'), isArr);
+  await t('dnsGet', () => B.ps('dnsGet'), isArr);
+  for (const s of ['tempScan', 'shaderScan', 'recycleScan', 'wuScan', 'thumbScan']) await t(s, () => B.ps(s), r => r && typeof r.bytes === 'number');
+  await t('regScan', () => B.ps('regScan'), r => r && isArr(r.items) && r.checked >= 0 && r.places === 9);
+  await t('regGet', () => B.create({ store, shell: {} }).regGet('HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion', 'CurrentBuild'), r => r && r.type === 'REG_SZ' && /^\d+$/.test(r.data));
+  await t('regGet absent', () => B.create({ store, shell: {} }).regGet('HKCU\\Software\\ZeroLagTest', 'Rien'), r => r === null);
+  await t('powercfg', () => B.run('powercfg.exe', ['/getactivescheme']), r => r.code === 0 && /[0-9a-f]{8}-/i.test(r.out));
+  await t('tasklist', () => B.run('tasklist.exe', ['/fo', 'csv', '/nh']), r => r.code === 0 && /"/.test(r.out));
+  const be = B.create({ store, shell: {} }); await be.init();
+  const E = createEngine(be);
+  await t('états de toutes les optimisations', () => E.states(), r => Object.values(r).every(v => !(v && v.err)));
+  console.log(fail ? fail + ' échec(s)' : 'win-smoke : tout réussi');
+  process.exit(fail ? 1 : 0);
+})();

@@ -401,12 +401,19 @@
   }
   async function regFlow(a) {
     S.busy[a.id] = true; render();
-    let items = [];
-    try { items = (await api('action', a.id, 'scan')) || []; } catch (e) { toast('Analyse impossible', e.message, 'bad'); }
+    let items = [], info = null;
+    try {
+      const r = await api('action', a.id, 'scan');
+      if (!r || (!Array.isArray(r) && !Array.isArray(r.items))) throw new Error('réponse vide de Windows');
+      items = Array.isArray(r) ? r : r.items; info = Array.isArray(r) ? null : r;
+    } catch (e) {
+      S.busy[a.id] = false; S.results[a.id] = { ok: false, msg: 'Analyse impossible : ' + e.message }; return render();
+    }
     S.busy[a.id] = false; render();
-    if (!items.length) { S.results[a.id] = { ok: true, msg: 'Aucune entrée orpheline trouvée.' }; return render(); }
+    const det = info ? info.checked + ' entrées vérifiées dans ' + info.places + ' emplacements (' + (info.ms / 1000).toFixed(1).replace('.', ',') + ' s)' : '';
+    if (!items.length) { S.results[a.id] = { ok: true, msg: 'Aucune entrée orpheline. ' + det }; return render(); }
     const K = { startup: 'Démarrage', apppath: 'Chemin d’application', compat: 'Préférence d’application', muicache: 'Cache de noms' };
-    const body = '<p>' + items.length + ' entrée(s) pointent vers des fichiers qui n’existent plus. Une copie .reg est enregistrée avant suppression.</p>' +
+    const body = (det ? '<p style="color:var(--mut)">' + det + '</p>' : '') + '<p>' + items.length + ' entrée(s) pointent vers des fichiers qui n’existent plus. Une copie .reg est enregistrée avant suppression.</p>' +
       items.map((it, i) => '<label class="chk"><input type="checkbox" data-k="' + i + '" checked><span><b>' + esc(K[it.kind] || it.kind) + '</b> — ' + esc(it.name || it.key.split('\\').pop()) + '<code>' + esc(it.detail) + '</code></span></label>').join('');
     const sel = await modal('Réparation du registre', body, [{ label: 'Annuler', value: null, cls: 'ghost' },
       { label: 'Corriger la sélection', cls: 'pri', value: m => [...m.querySelectorAll('input[data-k]:checked')].map(x => items[+x.dataset.k]) }]);
