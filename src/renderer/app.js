@@ -72,14 +72,14 @@
   function renderBottom() {
     const n = Object.keys(S.pending).length;
     const vv = S.info.version || '0.2.0', beta = /^0\./.test(vv);
-    $('#ver').innerHTML = '<i class="ver-ic"><img src="assets/emblem.jpg" alt=""></i><span class="ver-t"><small>ZeroLag Hub</small><b>v' + esc(vv) + (S.info.mock ? '<em class="ver-tag">Aperçu</em>' : beta ? '<em class="ver-tag">Bêta</em>' : '') + '</b></span>';
-    const active = C.TWEAKS.filter(t => valOk(S.states[t.id]) && isOn(t, S.states[t.id])).length;
+    $('#ver').innerHTML = '<span class="ver-t"><small>Version</small><b>v' + esc(vv) + (S.info.mock ? '<em class="ver-tag">Aperçu</em>' : beta ? '<em class="ver-tag">Bêta</em>' : '') + '</b></span>';
+    const profName = () => { const a = presetActive(); return a === 'custom' ? 'Personnalisé' : (C.PRESETS.find(p => p.id === a) || {}).label || 'Personnalisé'; };
     const cta = $('#cta');
     cta.className = 'cta' + (n ? ' apply' : S.boost ? ' live' : '');
     $('#ctaText').textContent = n ? 'APPLIQUER (' + n + ')' : S.boost ? 'ARRÊTER LE BOOST' : 'BOOST';
     let st = '<b>' + (S.boost ? 'Boost actif' : n ? n + ' modification' + (n > 1 ? 's' : '') + ' en attente' : 'Prêt à jouer') + '</b><span>';
     st += S.boost ? 'Depuis ' + new Date(S.boost.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + (S.boost.closed && S.boost.closed.length ? ' · ' + S.boost.closed.length + ' app(s) fermée(s)' : '')
-      : active + ' optimisation' + (active > 1 ? 's' : '') + ' active' + (active > 1 ? 's' : '') + (S.settings && S.settings.autoBoost ? ' · Boost auto' : '') + (S.sys ? ' · ' + esc(shortGpu()) : '');
+      : 'Profil ' + esc(profName()) + ' · ' + (S.settings && S.settings.autoBoost ? 'Boost auto activé' : 'Boost manuel') + (S.sys ? ' · ' + esc(shortGpu()) : '');
     $('#status').innerHTML = st + '</span>';
   }
   const shortGpu = () => { const g = S.sys && S.sys.gpus && S.sys.gpus.find(x => /nvidia|amd|radeon|arc/i.test(x.name)) || (S.sys && S.sys.gpus && S.sys.gpus[0]); return g ? g.name.replace(/NVIDIA |GeForce |AMD |\(R\)|\(TM\)/g, '').trim() : ''; };
