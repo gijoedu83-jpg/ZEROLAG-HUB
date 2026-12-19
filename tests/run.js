@@ -2,6 +2,10 @@
  * Lancer : node tests/run.js   (code de sortie 1 au moindre échec) */
 'use strict';
 const psLog = []; let memFree = 8;
+const MB = 1048576;
+const MON = { cpu: 40, cores: 16, ramTotal: 16000 * MB, ramFree: 6000 * MB, vramUsed: 3000 * MB, procs: [
+  { i: 1, n: 'Discord', c: 2, m: 500 * MB, v: 200 * MB, g: 1, p: 'C:\\D\\Discord.exe' }, { i: 2, n: 'Discord', c: 1, m: 300 * MB, v: 100 * MB, g: 0, p: '' },
+  { i: 3, n: 'svchost', c: 3, m: 100 * MB, v: 0, g: 0, p: 'C:\\Windows\\System32\\svchost.exe' }, { i: 4, n: 'cs2', c: 30, m: 3000 * MB, v: 2500 * MB, g: 80, p: 'C:\\G\\cs2.exe' }] };
 const C = require('../src/shared/catalog');
 const { createEngine } = require('../src/shared/engine');
 const reg = require('../src/main/reg');
@@ -15,8 +19,9 @@ function fakeBackend(admin) {
   const R = {}, data = {};
   let plan = C.POWER.balanced;
   const svc = { DiagTrack: 2, MapsBroker: 2 };
+  const runSt = { WSearch: 1, wuauserv: 1, UsoSvc: 1, DoSvc: 1, TrustedInstaller: 0 };
   return {
-    R, svc, getPlan: () => plan,
+    R, svc, runSt, getPlan: () => plan,
     store: { get: k => (data[k] === undefined ? null : JSON.parse(JSON.stringify(data[k]))), set: (k, v) => { if (v === null) delete data[k]; else data[k] = v; } },
     isAdmin: () => admin,
     async regGet(k, n) { return R[k + '|' + n] ? Object.assign({}, R[k + '|' + n]) : null; },
@@ -29,6 +34,11 @@ function fakeBackend(admin) {
         if (a[0] === '-duplicatescheme') return { code: 0, out: 'GUID : 11111111-2222-3333-4444-555555555555 (Ultimate)' };
         if (a[0] === '/setactive') { plan = a[1]; return { code: 0, out: '' }; }
       }
+      if (f === 'sc.exe' && ['query', 'stop', 'start'].includes(a[0])) {
+        if (!(a[1] in runSt)) return { code: 1060, out: '' };
+        if (a[0] === 'query') return { code: 0, out: 'ÉTAT : ' + (runSt[a[1]] ? '4  RUNNING' : '1  STOPPED') };
+        runSt[a[1]] = a[0] === 'start' ? 1 : 0; return { code: 0, out: '' };
+      }
       if (f === 'sc.exe') {
         if (!(a[1] in svc)) return { code: 1060, out: '' };
         if (a[0] === 'qc') return { code: 0, out: 'START_TYPE : ' + svc[a[1]] + '  X' };
@@ -36,7 +46,7 @@ function fakeBackend(admin) {
       }
       return { code: 0, out: '' };
     },
-    async ps(name, p) { psLog.push([name, p]); if (name === 'dnsGet') return [{ idx: 1, static: '' }]; if (name === 'memFree') return { free: memFree, total: 16 }; if (name === 'setPriority') return { ok: true, prev: ['Normal'] }; return { ok: true }; },
+    async ps(name, p) { psLog.push([name, p]); if (name === 'dnsGet') return [{ idx: 1, static: '' }]; if (name === 'memFree') return { free: memFree, total: 16 }; if (name === 'setPriority') return { ok: true, prev: ['Normal'] }; if (name === 'monitor') return MON; if (name === 'processes') return [{ n: 'Discord', path: 'C:\\D\\Discord.exe' }]; return { ok: true }; },
     console() {}, async open() {}
   };
 }
@@ -121,6 +131,29 @@ function fakeBackend(admin) {
   eq(b.getPlan(), C.POWER.balanced, 'boost arrêté : plan rétabli');
   ok(E.history().length > 5, 'historique rempli');
 
+  console.log('Moteur : moniteur, services, résumé');
+  const m = await E.monitor();
+  const dc = m.apps.find(a => a.name === 'Discord');
+  ok(dc && dc.n === 2 && dc.ram === 800 * MB && dc.vram === 300 * MB && dc.cpu === 3, 'processus regroupés par application');
+  ok(m.apps[0].name === 'cs2', 'tri par processeur');
+  ok(m.apps.find(a => a.name === 'svchost').sys && !dc.sys, 'processus Windows repérés');
+  eq(m.ramUsed, 10000 * MB, 'mémoire utilisée');
+  ok(!(await E.killProc('svchost')).ok && !(await E.killProc('explorer')).ok && !(await E.killProc('ZeroLag Hub')).ok, 'fermeture refusée : Windows / ZeroLag');
+  ok(!(await E.killProc('a&b')).ok, 'nom de processus invalide refusé');
+  ok((await E.killProc('Discord')).ok, 'fermeture d’une application');
+  E.boostConfig({ close: ['discord'] });
+  r = await E.boost(true);
+  ok(r.state.before && r.state.before.ramUsed === 10000 * MB, 'mesure avant Boost');
+  ok(r.state.freed && r.state.freed.ram === 800 * MB && r.state.freed.vram === 300 * MB, 'mémoire libérée = conso des applis fermées');
+  ok(/1 appli fermée/.test(r.summary) && /800 Mo RAM et 300 Mo VRAM libérés/.test(r.summary), 'résumé de notification : ' + r.summary);
+  ok(!b.runSt.WSearch && !b.runSt.wuauserv && r.state.paused.length === 4, 'indexation et Windows Update en pause');
+  await E.boost(false);
+  ok(b.runSt.WSearch && b.runSt.wuauserv && b.runSt.UsoSvc && b.runSt.DoSvc, 'services relancés à l’arrêt');
+  b.runSt.TrustedInstaller = 1; r = await E.boost(true);
+  ok(b.runSt.wuauserv && r.steps.some(x => /installation/.test(x)), 'pas de pause pendant une installation de mise à jour');
+  await E.boost(false); b.runSt.TrustedInstaller = 0; E.boostConfig({ close: [] });
+  r = await E2.boost(true); ok(r.steps.some(x => /droits administrateur/.test(x)) && E2.boostState().paused.length === 0, 'sans admin : pas de pause, message clair'); await E2.boost(false);
+
   console.log('Profil d’origine et valeurs Windows');
   const b3 = fakeBackend(true), E3 = createEngine(b3);
   b3.R['HKCU\\Control Panel\\Desktop|MenuShowDelay'] = { type: 'REG_SZ', data: '200' };
@@ -181,7 +214,14 @@ function fakeBackend(admin) {
   procs = ''; await w._tick(); chk(!boost, 'jeu fermé → Boost arrêté');
   boost = { at: 2 }; procs = '"cs2.exe","9"'; await w._tick(); procs = ''; await w._tick();
   chk(boost, 'Boost manuel jamais arrêté automatiquement');
-  console.log(f ? 'watcher : ' + f + ' échec(s)' : 'watcher : 6 réussis');
+  // alertes : application > 10 % sur 2 mesures de suite → une seule notification ; jamais pour le jeu ni Windows
+  let mon = { apps: [{ name: 'OneDrive', cpu: 14 }, { name: 'svchost', cpu: 30, sys: true }, { name: 'cs2', cpu: 60 }] };
+  const notes2 = [];
+  const eng2 = { settings: () => ({ autoBoost: true, bgAlert: true }), cachedGames: () => [{ name: 'CS2', exe: 'C:\\G\\cs2.exe' }], boostState: () => ({ at: 1 }), boost: async () => ({ ok: true }), boostGame: async () => ({ ok: true }), monitor: async () => mon };
+  const w2 = W.create({ engine: eng2, run: async () => ({ code: 0, out: '"cs2.exe","9"' }), notify: (t, x) => notes2.push(x), onChange: () => {} });
+  for (let i = 0; i < 12; i++) await w2._tick();
+  chk(notes2.length === 1 && /OneDrive/.test(notes2[0]), 'alerte unique pour l’application gourmande (' + notes2.length + ')');
+  console.log(f ? 'watcher : ' + f + ' échec(s)' : 'watcher : 7 réussis');
   if (f) process.exitCode = 1;
 })();
 

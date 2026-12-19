@@ -19,6 +19,9 @@ const t = async (name, fn, check) => {
   await t('installed', () => B.ps('installed'), r => isArr(r) && r.length > 0);
   await t('processes', () => B.ps('processes'), r => isArr(r) && r.some(p => /^(explorer|svchost|node)$/i.test(p.n)));
   await t('games', () => B.ps('games'), isArr);
+  await t('monitor', () => B.ps('monitor'), r => r && r.cpu >= 0 && r.ramTotal > 0 && r.ramFree > 0 && isArr(r.procs) && r.procs.length > 3);
+  await t('memFree', () => B.ps('memFree'), r => r && r.total > 0 && r.free > 0);
+  await t('sc query', () => B.run('sc.exe', ['query', 'Winmgmt']), r => r.code === 0 && /RUNNING/.test(r.out));
   await t('dnsGet', () => B.ps('dnsGet'), isArr);
   for (const s of ['tempScan', 'shaderScan', 'recycleScan', 'wuScan', 'thumbScan']) await t(s, () => B.ps(s), r => r && typeof r.bytes === 'number');
   await t('regScan', () => B.ps('regScan'), r => r && isArr(r.items) && r.checked >= 0 && r.places === 9);

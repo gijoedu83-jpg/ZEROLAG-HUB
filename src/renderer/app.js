@@ -95,7 +95,7 @@
     else if (S.tab === 'optim') h = S.sub === 'demarrage' ? vStartup() : vOptim();
     else if (S.tab === 'entretien') h = vMaint();
     else if (S.tab === 'apps') h = S.sub === 'jeux' ? vGames() : vApps();
-    else if (S.tab === 'boost') h = vBoost();
+    else if (S.tab === 'boost') h = S.sub === 'moniteur' ? vMonitor() : vBoost();
     else h = S.sub === 'historique' ? vHistory() : S.sub === 'reglages' ? vSettings() : vSys();
     const y = v.scrollTop;
     v.innerHTML = h;
@@ -253,6 +253,69 @@
     }).join('') + '</div>';
   }
 
+  /* ---------- Moniteur : processeur, mémoire, mémoire vidéo par application ---------- */
+  function vramTotal() { const v = (S.sys && S.sys.vram) || []; return v.reduce((m, x) => Math.max(m, x.bytes || 0), 0); }
+  function gauge(t, pct, big, sub, cls) {
+    const p = Math.max(0, Math.min(100, Math.round(pct || 0)));
+    return '<div class="card gauge ' + (cls || '') + (p >= 90 ? ' hot' : p >= 70 ? ' warm' : '') + '"><div class="g-t">' + t + '</div><div class="g-big">' + big + '</div><div class="g-bar"><i style="width:' + p + '%"></i></div><div class="g-sub">' + sub + '</div></div>';
+  }
+  function vMonitor() {
+    const m = S.mon;
+    let h = '<div class="bar-top"><h1 class="h1">Moniteur</h1><span class="grow"></span><span class="row-d">' + (m ? 'Mesure toutes les 3 s, seulement quand cet écran est ouvert' : 'Mesure en cours…') + '</span></div>';
+    if (!m) return h + '<div class="card"><div class="row-d">Lecture des compteurs de Windows…</div></div>';
+    const vt = vramTotal();
+    h += '<div class="gauges">' +
+      gauge('Processeur', m.cpu, m.cpu + ' %', m.cores + ' threads') +
+      gauge('Mémoire vive', m.ramUsed / m.ramTotal * 100, fmtB(m.ramUsed), 'sur ' + fmtB(m.ramTotal) + ' · ' + fmtB(m.ramTotal - m.ramUsed) + ' libres') +
+      gauge('Mémoire vidéo', vt ? m.vramUsed / vt * 100 : 0, fmtB(m.vramUsed), vt ? 'sur ' + fmtB(vt) : 'carte graphique dédiée') +
+      gauge('Carte graphique', m.gpu, m.gpu + ' %', 'utilisation 3D') + '</div>';
+    const bs = S.boost && S.boost.before;
+    if (bs) {
+      const d = (a, b2, f) => { const x = a - b2; return '<b class="' + (x > 0 ? 'good' : x < 0 ? 'bad' : '') + '">' + (x > 0 ? '−' : x < 0 ? '+' : '') + f(Math.abs(x)) + '</b>'; };
+      h += '<div class="card delta"><h3>Depuis le Boost</h3><div class="delta-g">' +
+        '<div><span>Processeur</span>' + d(bs.cpu, m.cpu, v => v + ' pts') + '</div>' +
+        '<div><span>Mémoire vive</span>' + d(bs.ramUsed, m.ramUsed, fmtB) + '</div>' +
+        '<div><span>Mémoire vidéo</span>' + d(bs.vramUsed, m.vramUsed, fmtB) + '</div></div>' +
+        '<div class="row-d">Comparaison avec la mesure prise juste avant le Boost. Le jeu lui-même consomme : une hausse pendant la partie est normale.</div></div>';
+    }
+    const key = S.monSort || 'cpu';
+    let apps = m.apps.filter(a => S.monSys || !a.sys);
+    apps = apps.slice().sort((a, b2) => (b2[key] - a[key]) || (b2.cpu - a.cpu)).slice(0, 40);
+    const th = (k, l) => '<button class="th' + (key === k ? ' on' : '') + '" data-msort="' + k + '">' + l + (key === k ? ' ▾' : '') + '</button>';
+    const bar = (v, max) => '<i class="mbar"><i style="width:' + Math.min(100, max ? v / max * 100 : 0) + '%"></i></i>';
+    const mx = { cpu: 100, ram: m.ramTotal, vram: vt || Math.max(1, ...m.apps.map(a => a.vram)) };
+    h += '<div class="card mon"><div class="mon-h"><span>Application</span>' + th('cpu', 'Processeur') + th('ram', 'Mémoire') + th('vram', 'Mém. vidéo') + th('gpu', 'GPU') + '<span></span></div>' +
+      apps.map(a => '<div class="mon-r' + (a.sys ? ' sys' : '') + '"><span class="mon-n" title="' + esc(a.path || a.name) + '"><b>' + esc(a.name) + '</b>' + (a.n > 1 ? '<small>×' + a.n + '</small>' : '') + (a.sys ? '<small class="tag">Windows</small>' : '') + (a.game ? '<small class="tag game">Jeu</small>' : '') + '</span>' +
+        '<span>' + bar(a.cpu, mx.cpu) + a.cpu.toFixed(1).replace('.', ',') + ' %</span><span>' + bar(a.ram, mx.ram) + fmtB(a.ram) + '</span><span>' + bar(a.vram, mx.vram) + (a.vram ? fmtB(a.vram) : '—') + '</span><span>' + (a.gpu ? a.gpu + ' %' : '—') + '</span>' +
+        '<span>' + (a.sys || a.self || a.game ? '' : '<button class="btn out sm" data-kill="' + esc(a.name) + '" title="Fermer ' + esc(a.name) + '">' + icon('x') + 'Fermer</button>') + '</span></div>').join('') +
+      '</div><label class="mon-sys"><button class="sw sm' + (S.monSys ? ' on' : '') + '" data-act="monSys"></button>Afficher les processus Windows (non fermables ici)</label>';
+    h += overlayGuide(m);
+    return h;
+  }
+  /* Surcouches en jeu : mémoire vidéo et saccades. Guide (l'app ne modifie pas les réglages des autres logiciels). */
+  function overlayGuide(m) {
+    const run = n => m && m.apps.some(a => n.test(a.name));
+    const L = [
+      ['Xbox Game Bar', /^gamebar/i, 'Paramètres Windows › Jeux › Game Bar : désactiver l’ouverture par la manette. La capture en arrière-plan se coupe dans Optimisation › Jeu.', '<button class="btn out sm" data-run="gamebarSettings">' + icon('gear') + 'Ouvrir</button>'],
+      ['Steam', /^gameoverlayui/i, 'Steam › Paramètres › En jeu : décocher « Activer la surcouche Steam en jeu ».', ''],
+      ['Discord', /^discord/i, 'Discord › Paramètres › Surcouche de jeu : désactiver.', ''],
+      ['NVIDIA', /^nvidia overlay|^nvcontainer/i, 'Application NVIDIA › Paramètres : désactiver la surcouche en jeu (sauf si vous enregistrez vos parties).', ''],
+      ['AMD', /^radeonsoftware|^amdrsserv/i, 'AMD Adrenalin › Paramètres › Préférences : désactiver la surcouche en jeu.', '']
+    ];
+    return '<div class="card"><h3>Surcouches en jeu</h3><div class="sub">Chaque surcouche garde de la mémoire vidéo et peut causer des saccades. Gardez seulement celles que vous utilisez.</div>' +
+      L.map(x => '<div class="row"><div><div class="row-t">' + x[0] + (run(x[1]) ? ' <span class="badge">● ouvert</span>' : '') + '</div><div class="row-d">' + x[2] + '</div></div>' + x[3] + '</div>').join('') + '</div>';
+  }
+  let monBusy = false;
+  async function monLoop() {
+    if (monBusy) return; monBusy = true;
+    try {
+      while (S.tab === 'boost' && S.sub === 'moniteur' && !S.search) {
+        if (!document.hidden) { try { S.mon = await api('monitor'); S.boost = await api('boostState'); } catch (e) {} if (S.tab === 'boost' && S.sub === 'moniteur') render(); }
+        await new Promise(r => setTimeout(r, 3000));
+      }
+    } finally { monBusy = false; }
+  }
+
   /* Réglages du pilote graphique : un vrai gain, mais réglés une fois dans le panneau du fabricant (pas modifiés par l'app). */
   function gpuGuide() {
     const g = ((S.sys && S.sys.gpus) || []).map(x => x.name).join(' ');
@@ -265,7 +328,7 @@
   }
 
   function vBoost() {
-    const cfg = S.boostCfg || { plan: true, gameMode: true, priority: true, memCheck: true, relaunch: true, close: [] };
+    const cfg = S.boostCfg || { plan: true, gameMode: true, priority: true, memCheck: true, pauseSearch: true, pauseUpdate: true, relaunch: true, close: [] };
     const live = !!S.boost;
     let h = '<div class="boost-hero' + (live ? ' live' : '') + '"><i class="bg"></i><div><div class="boost-state"><i></i>' + (live ? 'Boost actif' : 'Boost inactif') + '</div><h2>MODE JEU</h2><p>' +
       (live ? 'Votre PC est en configuration jeu. Arrêtez le Boost après la partie pour tout remettre comme avant.' : 'Un clic avant de jouer : performances maximales, jeu prioritaire, applications gourmandes fermées. Tout est rétabli à l’arrêt.') +
@@ -276,6 +339,8 @@
       opt('gameMode', 'Activer le mode jeu de Windows', 'Priorité au jeu, mises à jour suspendues.') +
       opt('priority', 'Donner la priorité au jeu', 'Priorité « Élevée » sur le jeu lancé (jamais « Temps réel »). Moins de saccades quand Discord ou le navigateur tournent.') +
       opt('memCheck', 'Surveiller la mémoire vive', 'Prévient si moins de 15 % de mémoire est libre, pour fermer des applications avant de jouer.') +
+      opt('pauseSearch', 'Mettre l’indexation en pause' + (S.info.admin ? '' : ' <span class="badge adm">Admin</span>'), 'Arrête la recherche Windows (indexation) pendant le jeu, relancée à l’arrêt. Évite les pics disque et processeur.') +
+      opt('pauseUpdate', 'Mettre Windows Update en pause' + (S.info.admin ? '' : ' <span class="badge adm">Admin</span>'), 'Pas de téléchargement ni d’installation pendant la partie (sauf installation déjà en cours). Relancé à l’arrêt.') +
       opt('relaunch', 'Relancer les applications fermées à l’arrêt', 'Discord, Spotify… reviennent après la partie.');
     h += '<div class="group" style="margin-top:24px">Applications à fermer</div><div class="row-d" style="padding:0 16px 12px">Choisissez les applications fermées au lancement du Boost.</div><div class="chips" style="padding:0 16px">';
     const apps = S.apps || [];
@@ -317,6 +382,8 @@
       '<div class="group" style="margin-top:24px">Arrière-plan</div>' +
       opt('tray', 'Rester dans la zone de notification', 'Fermer la fenêtre libère sa mémoire ; ZeroLag Hub reste disponible près de l’horloge (clic droit : Boost, jeux, nettoyage rapide).') +
       opt('autoBoost', 'Boost automatique au lancement d’un jeu', 'Un jeu de la liste « Jeux » démarre → Boost ; il se ferme → tout est rétabli. Contrôle léger toutes les 8 s.') +
+      opt('boostNotify', 'Notification au lancement du Boost', 'Petite fenêtre ZeroLag quelques secondes en bas à droite : ce qui a été fait et la mémoire libérée.') +
+      opt('bgAlert', 'Alerte des applications gourmandes pendant le jeu', 'Pendant un Boost, une mesure toutes les 30 s environ : prévient si une application dépasse 10 % du processeur.') +
       opt('autostart', 'Lancer avec Windows', 'Démarre discrètement dans la zone de notification, sans fenêtre.') +
       '<div class="group" style="margin-top:24px">Restauration</div>' +
       '<div class="row"><div><div class="row-t">Restaurer mon PC d’origine</div><div class="row-d">Remet exactement les réglages relevés au premier lancement de ZeroLag Hub' + (S.original ? ' (le ' + new Date(S.original.at).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' }) + ')' : '') + ' : registre, mode d’alimentation, services, DNS, programmes au démarrage.</div></div><button class="btn" data-act="restoreOriginal"' + (S.original ? '' : ' disabled') + '>' + icon('refresh') + 'Restaurer</button></div>' +
@@ -343,6 +410,7 @@
       if (S.tab === 'entretien' && S.sub === 'nettoyage') await scanAll();
       if ((S.tab === 'apps' || S.tab === 'boost') && !S.apps) { if (!S.startup) S.startup = await api('startupList'); S.apps = await api('detectApps'); render(); }
       if (S.tab === 'apps' && S.sub === 'jeux' && !S.games) { S.games = await api('games'); for (const g of S.games) S.gst[g.exe] = await api('exeStates', g.exe); render(); }
+      if (S.tab === 'boost' && S.sub === 'moniteur') monLoop();
       if (S.tab === 'systeme' && S.sub === 'historique') { S.history = await api('history'); render(); }
     } catch (e) { toast('Lecture impossible', e.message, 'bad'); }
   }
@@ -498,6 +566,13 @@
       return render();
     }
     if (d.bclose) { const cfg = S.boostCfg || await api('boostConfig'); const l = new Set(cfg.close || []); l.has(d.bclose) ? l.delete(d.bclose) : l.add(d.bclose); S.boostCfg = await api('boostConfig', { close: [...l] }); if (S.apps) S.apps.forEach(a => { a.boostClose = l.has(a.id); }); return render(); }
+    if (d.msort) { S.monSort = d.msort; return render(); }
+    if (d.kill) {
+      if (!(await confirmDlg('Fermer ' + d.kill + ' ?', 'L’application est fermée immédiatement : enregistrez votre travail avant. Elle n’est pas relancée automatiquement.', 'Fermer'))) return;
+      const r = await api('killProc', d.kill);
+      toast(r.ok ? d.kill + ' fermé' : 'Fermeture impossible', r.msg || '', r.ok ? 'ok' : 'warn');
+      try { S.mon = await api('monitor'); } catch (e) {} return render();
+    }
     if (d.bcfg) { const cfg = S.boostCfg || await api('boostConfig'); S.boostCfg = await api('boostConfig', { [d.bcfg]: !cfg[d.bcfg] }); return render(); }
     if (d.set) { S.settings = await api('settings', { [d.set]: !S.settings[d.set] }); return render(); }
     if (d.close) { await api('closeApp', d.close); toast('Application fermée'); S.apps = await api('detectApps'); return render(); }
@@ -524,6 +599,7 @@
       case 'cleanAll': return cleanAll();
       case 'addGame': { const r = await api('addGame'); if (r.ok) { S.games = await api('games'); for (const g of S.games) S.gst[g.exe] = await api('exeStates', g.exe); render(); } return; }
       case 'boost': return toggleBoost();
+      case 'monSys': S.monSys = !S.monSys; return render();
       case 'openBackups': return api('openBackups');
       case 'restoreOriginal': case 'windowsDefaults': {
         const orig = d.act === 'restoreOriginal';

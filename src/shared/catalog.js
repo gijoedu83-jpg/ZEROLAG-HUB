@@ -22,7 +22,7 @@
       { id: 'net', label: 'Réseau' }, { id: 'disques', label: 'Disques' }] },
     { id: 'apps', label: 'Applications', subs: [
       { id: 'detectees', label: 'Détectées' }, { id: 'jeux', label: 'Jeux' }] },
-    { id: 'boost', label: 'Mode jeu', subs: [{ id: 'boost', label: 'Boost' }] },
+    { id: 'boost', label: 'Mode jeu', subs: [{ id: 'boost', label: 'Boost' }, { id: 'moniteur', label: 'Moniteur' }] },
     { id: 'systeme', label: 'Système', subs: [
       { id: 'infos', label: 'Infos' }, { id: 'historique', label: 'Historique' }, { id: 'reglages', label: 'Réglages' }] }
   ];
@@ -184,6 +184,8 @@
     { id: 'optimizeC', sub: 'disques', title: 'Optimiser le disque système', desc: 'TRIM pour un SSD, défragmentation pour un disque dur (choisi automatiquement).', ps: 'optimizeC', admin: true, icon: 'disk' },
     { id: 'chkdsk', sub: 'disques', title: 'Analyser le disque système', desc: 'CHKDSK en ligne : recherche les erreurs sans redémarrer.', console: 'chkdsk C: /scan', admin: true, icon: 'search' },
     { id: 'gpuSettings', sub: 'boost', hidden: true, title: 'Réglages graphiques Windows', desc: 'Préférence de carte graphique par application.', open: 'ms-settings:display-advancedgraphics', icon: 'gear', ext: true },
+    { id: 'indexOptions', sub: 'disques', title: 'Indexation des disques de jeux', desc: 'Windows indexe par défaut vos dossiers personnels seulement. Si la recherche « Améliorée » est active ou si un disque de jeux est indexé, retirez-le ici : moins d’activité disque et processeur pendant le jeu.', open: 'srchadmin', icon: 'search', ext: true },
+    { id: 'gamebarSettings', sub: 'boost', hidden: true, title: 'Xbox Game Bar', desc: 'Réglages de la Game Bar.', open: 'ms-settings:gaming-gamebar', icon: 'gear', ext: true },
     { id: 'storageSense', sub: 'disques', title: 'Assistant de stockage', desc: 'Ouvre le réglage Windows de nettoyage automatique.', open: 'ms-settings:storagesense', icon: 'gear', ext: true }
   ];
 

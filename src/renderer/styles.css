@@ -326,3 +326,36 @@ svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1
 .btn.out:hover { color: #fff; background: rgba(47, 230, 200, .07); box-shadow: inset 0 0 0 1px rgba(47, 230, 200, .55); }
 .btn.out.warn svg { stroke: #ffb44d; }
 .side-btns .btn { width: 100%; }
+
+/* Moniteur (Mode jeu › Moniteur) */
+.gauges { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+.gauge .g-t { font-size: 11.5px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: #8796a8; }
+.gauge .g-big { font-family: 'Exo2'; font-weight: 900; font-style: italic; font-size: 30px; margin: 4px 0 8px; color: #eaf2f8; white-space: nowrap; }
+.gauge .g-bar { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .06); overflow: hidden; }
+.gauge .g-bar i { display: block; height: 100%; background: linear-gradient(90deg, #19d3f0, #39f08a); transition: width .6s; }
+.gauge.warm .g-bar i { background: linear-gradient(90deg, #ffd24d, #ffb44d); }
+.gauge.hot .g-bar i { background: linear-gradient(90deg, #ff8a4d, #ff5d6c); }
+.gauge .g-sub { margin-top: 8px; font-size: 12px; color: #8796a8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.delta-g { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 6px 0 10px; }
+.delta-g span { display: block; font-size: 12px; color: #8796a8; }
+.delta-g b { font-size: 20px; font-weight: 800; color: #dfe8f1; }
+.delta-g b.good { color: #39f08a; } .delta-g b.bad { color: #ffb44d; }
+.card.mon { padding: 6px 0; }
+.mon-h, .mon-r { display: grid; grid-template-columns: minmax(0, 1.6fr) 1fr 1fr 1fr .55fr 104px; gap: 12px; align-items: center; padding: 7px 18px; }
+.mon-h { font-size: 11.5px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: #8796a8; border-bottom: 1px solid var(--line); }
+.mon-h .th { text-align: left; font: inherit; color: inherit; background: none; padding: 0; cursor: pointer; letter-spacing: inherit; }
+.mon-h .th.on { color: #2fe6c8; }
+.mon-r { font-size: 13px; color: #cfd9e4; border-bottom: 1px solid rgba(255, 255, 255, .03); }
+.mon-r:hover { background: rgba(255, 255, 255, .025); }
+.mon-r.sys { opacity: .6; }
+.mon-n { display: flex; gap: 6px; align-items: baseline; min-width: 0; }
+.mon-n b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #eef4f9; }
+.mon-n small { color: #8796a8; font-size: 11px; flex: none; }
+.mon-n small.tag { padding: 1px 6px; border-radius: 4px; background: rgba(255, 255, 255, .06); }
+.mbar { display: block; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .05); margin-bottom: 4px; overflow: hidden; }
+.mbar i { display: block; height: 100%; background: #2fe6c8; }
+.btn.sm { height: 28px; padding: 0 10px; font-size: 12.5px; gap: 6px; }
+.btn.out.sm svg { width: 13px; height: 13px; }
+.mon-sys { display: flex; align-items: center; gap: 10px; margin: 12px 4px 18px; font-size: 13px; color: #a9b6c4; cursor: pointer; }
+@media (max-width: 1100px) { .gauges { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.mon-n small.tag.game { background: rgba(47, 230, 200, .15); color: #2fe6c8; }

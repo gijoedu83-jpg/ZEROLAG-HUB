@@ -49,15 +49,44 @@ function createWindow() {
 function showWindow() {
   if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } else createWindow();
 }
-function quit() { quitting = true; if (watcher) watcher.stop(); app.quit(); }
-function notify(title, body) { try { new Notification({ title, body, icon: ICON, silent: true }).show(); } catch (e) {} }
+async function quit() {
+  quitting = true; if (watcher) watcher.stop();
+  // Quitter pendant un Boost : tout est rétabli avant de fermer (alimentation, services, priorité, applications).
+  try { if (engine && engine.boostState()) await Promise.race([engine.boost(false), sleep(8000)]); } catch (e) {}
+  app.quit();
+}
+/* Notification de l'app (pas celle de Windows) : petite fenêtre sans cadre en bas à droite, au-dessus du jeu
+ * (fenêtré / plein écran sans bordure), sans prendre le focus ; détruite après quelques secondes → rien ne reste en mémoire. */
+let toastWin = null;
+function notify(title, body, kind) {
+  try {
+    if (toastWin && !toastWin.isDestroyed()) toastWin.destroy();
+    const { screen } = require('electron');
+    const wa = screen.getPrimaryDisplay().workArea, W = 400, H = 118;
+    toastWin = new BrowserWindow({ width: W, height: H, x: wa.x + wa.width - W - 12, y: wa.y + wa.height - H - 12, frame: false, transparent: true, resizable: false, movable: false,
+      focusable: false, skipTaskbar: true, alwaysOnTop: true, show: false, hasShadow: false, backgroundColor: '#00000000',
+      webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false } });
+    toastWin.setAlwaysOnTop(true, 'screen-saver');
+    toastWin.setIgnoreMouseEvents(true);
+    const ms = kind === 'warn' ? 9000 : 6500;
+    toastWin.loadFile(path.join(__dirname, '..', 'renderer', 'toast.html'), { hash: new URLSearchParams({ title, body: body || '', kind: kind || '', ms }).toString() });
+    toastWin.once('ready-to-show', () => { if (toastWin && !toastWin.isDestroyed()) toastWin.showInactive(); });
+    const w = toastWin; setTimeout(() => { if (!w.isDestroyed()) w.destroy(); }, ms + 800);
+    toastWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    toastWin.webContents.on('will-navigate', e => e.preventDefault());
+  } catch (e) { try { new Notification({ title, body, icon: ICON, silent: true }).show(); } catch (e2) {} }
+}
+function boostNote(name, r) {
+  if (!r || r.already || engine.settings().boostNotify === false) return;
+  notify(name ? 'Boost : ' + name : 'Boost activé', r.summary || (r.steps || []).join(' · '), 'boost');
+}
 function refreshUi() { if (win) win.webContents.send('zl:refresh'); buildTray(); }
 
 async function toggleBoost() {
   const on = !engine.boostState();
   const r = await engine.boost(on);
-  notify(on ? 'Boost activé' : 'Boost arrêté', (r.steps || []).join(' · ') || (on ? 'PC en configuration jeu.' : 'Réglages rétablis.'));
-  refreshUi();
+  if (on) boostNote(null, r); else notify('Boost arrêté', (r.steps || []).join(' · ') || 'Réglages rétablis.');
+  applySettings(); refreshUi();
 }
 async function quickClean() {
   let freed = 0;
@@ -66,7 +95,7 @@ async function quickClean() {
   refreshUi();
 }
 function prioLater(exe) { for (const d of [6000, 20000, 45000]) setTimeout(() => engine.boostGame(exe).catch(() => {}), d); } // le jeu met un moment à démarrer
-async function playGame(g) { await engine.boost(true); await shell.openPath(g.exe); prioLater(g.exe); refreshUi(); }
+async function playGame(g) { const r = await engine.boost(true); boostNote(g.name, r); await shell.openPath(g.exe); prioLater(g.exe); applySettings(); refreshUi(); }
 
 /* Clic droit sur l'icône de la zone de notification. */
 async function buildTray() {
@@ -106,7 +135,7 @@ function jumpList() {
 function applySettings() {
   const set = engine.settings();
   if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: !!set.autostart, args: ['--hidden'] });
-  if (set.autoBoost) watcher.start(); else watcher.stop();
+  if (set.autoBoost || engine.boostState()) watcher.start(); else watcher.stop(); // surveillance seulement si utile
   buildTray();
 }
 function handleArgs(argv) {
@@ -142,7 +171,9 @@ app.whenReady().then(async () => {
     games: async () => { const g = await engine.games(); watcher.refreshGames(); buildTray(); return g; },
     removeGame: exe => engine.removeGame(exe),
     exeStates: exe => engine.exeStates(exe),
-    boost: on => engine.boost(on),
+    boost: async on => { const r = await engine.boost(on); applySettings(); return r; },
+    monitor: () => engine.monitor(),
+    killProc: name => engine.killProc(name),
     boostConfig: cfg => engine.boostConfig(cfg),
     boostState: () => engine.boostState(),
     history: () => engine.history(),
@@ -154,9 +185,9 @@ app.whenReady().then(async () => {
       return engine.addGame(r.filePaths[0]);
     },
     async launch(exe, withBoost) {
-      if (withBoost) await engine.boost(true);
+      if (withBoost) { const r = await engine.boost(true); boostNote(String(exe).split('\\').pop().replace(/\.exe$/i, ''), r); }
       const err = await shell.openPath(exe);
-      if (withBoost && !err) prioLater(exe);
+      if (withBoost && !err) { prioLater(exe); applySettings(); }
       return { ok: !err, msg: err };
     },
     async icon(exe) { try { return (await app.getFileIcon(exe, { size: 'large' })).toDataURL(); } catch (e) { return null; } },
@@ -183,7 +214,11 @@ app.whenReady().then(async () => {
     else if (cmd === 'max') win.isMaximized() ? win.unmaximize() : win.maximize();
     else if (cmd === 'close') win.close();
   });
-  watcher = watcherMod.create({ engine, run: backendWin.run, notify, onChange: refreshUi });
+  // Boost resté actif après un plantage ou un arrêt du PC : on rétablit tout au démarrage.
+  if (engine.boostState() && !process.argv.includes('--boost')) {
+    try { const r = await engine.boost(false); setTimeout(() => notify('Boost interrompu', 'ZeroLag Hub avait été fermé pendant un Boost : réglages rétablis.' + ((r.steps || []).length ? ' ' + r.steps.join(' · ') : '')), 1500); } catch (e) {}
+  }
+  watcher = watcherMod.create({ engine, run: backendWin.run, notify, onBoost: boostNote, onChange: () => { applySettings(); refreshUi(); } });
   jumpList();
   applySettings();
   const first = process.argv.slice(1);

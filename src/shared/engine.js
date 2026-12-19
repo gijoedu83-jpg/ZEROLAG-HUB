@@ -302,8 +302,59 @@
     function removeGame(exe) { S.set('customGames', (S.get('customGames') || []).filter(g => g.exe !== exe)); return { ok: true }; }
     async function exeStates(exe) { const out = {}; for (const t of C.exeTweaks(exe)) out[t.id] = await opsMatch(t.ops); return out; }
 
+    /* ---- moniteur : processeur, mémoire, mémoire vidéo par application ---- */
+    const SYS_PROCS = /^(system|registry|memory compression|secure system|smss|csrss|wininit|winlogon|services|lsass|lsaiso|svchost|dwm|fontdrvhost|spoolsv|msmpeng|nissrv|securityhealthservice|sgrmbroker|wmiprvse|audiodg|ctfmon|sihost|taskhostw|runtimebroker|searchhost|startmenuexperiencehost|shellexperiencehost|textinputhost|explorer|conhost|dllhost|wudfhost|lsm|idle|smartscreen|applicationframehost|systemsettings|searchindexer|trustedinstaller|tiworker|mousocoreworker|powershell)$/i;
+    const SELF = /^(zerolag|zerolag hub|electron)$/i;
+    function isSysProc(n, path) { return SYS_PROCS.test(n) || SELF.test(n) || /^[a-z]:\\windows\\/i.test(path || ''); }
+    async function monitor() {
+      const r = await b.ps('monitor');
+      if (!r || !r.procs) return null;
+      const by = {};
+      for (const p of [].concat(r.procs)) {
+        const k = String(p.n).toLowerCase();
+        const g = by[k] || (by[k] = { name: p.n, n: 0, cpu: 0, ram: 0, vram: 0, gpu: 0, path: '' });
+        g.n++; g.cpu += +p.c || 0; g.ram += +p.m || 0; g.vram += +p.v || 0; g.gpu += +p.g || 0; if (!g.path && p.p) g.path = p.p;
+      }
+      const gm = new Set((S.get('gamesCache') || []).map(g => String(g.exe).split('\\').pop().replace(/\.exe$/i, '').toLowerCase()));
+      const apps = Object.values(by).map(g => Object.assign(g, { cpu: Math.round(g.cpu * 10) / 10, gpu: Math.min(100, g.gpu), sys: isSysProc(g.name, g.path), self: SELF.test(g.name), game: gm.has(g.name.toLowerCase()) }))
+        .sort((a, b2) => (b2.cpu - a.cpu) || (b2.ram - a.ram));
+      const gpu = Math.min(100, apps.reduce((t, a) => t + a.gpu, 0));
+      return { at: Date.now(), cpu: r.cpu, cores: r.cores, ramTotal: r.ramTotal, ramUsed: r.ramTotal - r.ramFree, vramUsed: r.vramUsed, gpu, apps };
+    }
+    const sumUp = m => m ? { cpu: m.cpu, ramUsed: m.ramUsed, vramUsed: m.vramUsed } : null;
+    /* Fermer une application depuis le moniteur : jamais un processus Windows ni ZeroLag Hub. */
+    async function killProc(name) {
+      const n = String(name || '');
+      if (!/^[\w .()+-]{1,80}$/.test(n) || isSysProc(n)) return { ok: false, msg: 'Processus Windows : fermeture refusée' };
+      const r = await b.run('taskkill.exe', ['/IM', n + '.exe', '/T', '/F']);
+      log('kill:' + n.toLowerCase(), 'Fermeture : ' + n, r.code === 0 ? 'exécuté' : 'échec');
+      return { ok: r.code === 0, msg: r.code === 0 ? '' : 'Fermeture impossible (droits administrateur ?)' };
+    }
+    /* Services mis en pause pendant le Boost (redémarrés à l'arrêt). */
+    const fmtSz = v => v >= 1073741824 ? (v / 1073741824).toFixed(1).replace('.', ',') + ' Go' : Math.round(v / 1048576) + ' Mo';
+    /* Résumé court pour la notification de Boost : seulement ce qui a vraiment été fait / mesuré. */
+    function boostSummary(ns, cfg, steps) {
+      const out = [];
+      if (cfg.plan && ns.plan !== null) out.push('Performances ultimes');
+      if (ns.closed.length) out.push(ns.closed.length + ' appli' + (ns.closed.length > 1 ? 's' : '') + ' fermée' + (ns.closed.length > 1 ? 's' : ''));
+      if (ns.freed && (ns.freed.ram > 50 * 1048576 || ns.freed.vram > 50 * 1048576)) out.push(fmtSz(ns.freed.ram) + ' RAM' + (ns.freed.vram > 50 * 1048576 ? ' et ' + fmtSz(ns.freed.vram) + ' VRAM' : '') + ' libérés');
+      if (ns.paused.length) out.push('indexation/mises à jour en pause');
+      const low = steps.find(x => /^Mémoire faible/.test(x)); if (low) out.push(low);
+      return out.join(' · ') || 'PC en configuration jeu';
+    }
+    async function svcState(n) {
+      const r = await b.run('sc.exe', ['query', n]);
+      const m = String(r.out || '').match(/\b[1-7]\s+(RUNNING|STOPPED|START_PENDING|STOP_PENDING|PAUSED|CONTINUE_PENDING|PAUSE_PENDING)\b/);
+      return m ? m[1] : null;
+    }
+    async function svcPause(names) {
+      const out = [];
+      for (const n of names) if (await svcState(n) === 'RUNNING') { const r = await b.run('sc.exe', ['stop', n]); if (r.code === 0) out.push(n); }
+      return out;
+    }
+
     /* ---- mode jeu (boost) ---- */
-    const BOOST_DEF = { plan: true, close: [], gameMode: true, priority: true, memCheck: true, relaunch: true };
+    const BOOST_DEF = { plan: true, close: [], gameMode: true, priority: true, memCheck: true, pauseSearch: true, pauseUpdate: true, relaunch: true };
     const LOW_MEM = 0.15; // alerte si moins de 15 % de mémoire libre
     function boostConfig(cfg) {
       const saved = Object.assign({}, S.get('boost')); delete saved.flushDns; // vidage DNS retiré du Boost (reste dans Entretien)
@@ -325,7 +376,9 @@
       const steps = [];
       if (on) {
         if (st) return { ok: true, already: true, state: st };
-        const ns = { at: Date.now(), plan: null, closed: [], prio: [] };
+        const ns = { at: Date.now(), plan: null, closed: [], prio: [], paused: [] };
+        let pre = null;
+        try { pre = await monitor(); ns.before = sumUp(pre); } catch (e) {} // mesure avant Boost (comparaison dans le moniteur)
         if (cfg.plan) {
           const t = C.byId('powerPlan');
           try { ns.plan = await H.powerPlan.get(t); if (ns.plan !== 2) { await H.powerPlan.set(t, 2); } steps.push('Performances ultimes'); }
@@ -342,16 +395,33 @@
             for (const n of a.procs) await b.run('taskkill.exe', ['/IM', n, '/T', '/F']);
           }
           if (ns.closed.length) steps.push(ns.closed.length + ' application(s) fermée(s)');
+          // Libéré = consommation mesurée juste avant la fermeture (chiffre réel, pas une estimation)
+          if (pre && ns.closed.length) {
+            const names = new Set(); for (const c of ns.closed) for (const n of (C.APPS.find(x => x.id === c.id) || { procs: [] }).procs) names.add(n.toLowerCase().replace(/\.exe$/, ''));
+            ns.freed = pre.apps.filter(a => names.has(a.name.toLowerCase())).reduce((t, a) => ({ ram: t.ram + a.ram, vram: t.vram + a.vram, cpu: t.cpu + a.cpu }), { ram: 0, vram: 0, cpu: 0 });
+          }
+        }
+        if (cfg.pauseSearch || cfg.pauseUpdate) {
+          if (!b.isAdmin()) steps.push('Indexation et Windows Update : droits administrateur requis pour la pause');
+          else {
+            if (cfg.pauseSearch) { const p = await svcPause(['WSearch']); ns.paused.push(...p); if (p.length) steps.push('Indexation en pause'); }
+            if (cfg.pauseUpdate) {
+              if (await svcState('TrustedInstaller') === 'RUNNING') steps.push('Mise à jour Windows en cours d’installation : pas de pause');
+              else { const p = await svcPause(['wuauserv', 'UsoSvc', 'DoSvc']); ns.paused.push(...p); if (p.length) steps.push('Windows Update en pause'); }
+            }
+          }
         }
         if (cfg.memCheck) {
           try { const m = await b.ps('memFree'); if (m && m.total && m.free / m.total < LOW_MEM) { ns.lowMem = m; steps.push('Mémoire faible : ' + (m.free / 1073741824).toFixed(1) + ' Go libres, fermez des applications lourdes'); } } catch (e) {}
         }
         S.set('boostState', ns);
         log('boost', 'Mode jeu', 'activé');
-        return { ok: true, steps, state: ns };
+        return { ok: true, steps, state: ns, summary: boostSummary(ns, cfg, steps) };
       }
       if (!st) return { ok: true, already: true };
       if (st.plan !== null && st.plan !== undefined && st.plan >= 0 && st.plan !== 2) { try { await H.powerPlan.set(C.byId('powerPlan'), st.plan); steps.push('Alimentation restaurée'); } catch (e) {} }
+      for (const n of st.paused || []) { try { await b.run('sc.exe', ['start', n]); } catch (e) {} }
+      if ((st.paused || []).length) steps.push('Indexation / Windows Update relancés');
       for (const p of st.prio || []) { try { await b.ps('setPriority', { n: p.n, c: p.prev || 'Normal' }); } catch (e) {} }
       if (cfg.relaunch) for (const c of st.closed || []) if (c.path) { try { await b.open(c.path); } catch (e) {} }
       S.set('boostState', null);
@@ -360,9 +430,9 @@
     }
 
     return { snapshot, restoreOriginal, windowsDefaults, original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, states, apply, action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame, exeStates,
-      cachedGames: () => S.get('gamesCache') || [], boost, boostGame, boostConfig, boostState: () => S.get('boostState') || null,
+      cachedGames: () => S.get('gamesCache') || [], boost, boostGame, boostConfig, monitor, killProc, isSysProc, boostState: () => S.get('boostState') || null,
       history: () => S.get('history') || [], backups,
-      settings(p) { if (p) S.set('settings', Object.assign({}, S.get('settings'), p)); return Object.assign({ intro: true, restoreFirst: true, tray: true, autoBoost: true, autostart: false }, S.get('settings')); },
+      settings(p) { if (p) S.set('settings', Object.assign({}, S.get('settings'), p)); return Object.assign({ intro: true, restoreFirst: true, tray: true, autoBoost: true, autostart: false, bgAlert: true, boostNotify: true }, S.get('settings')); },
       sysinfo: () => b.ps('sysinfo'), isAdmin: () => b.isAdmin(), _H: H };
   }
 

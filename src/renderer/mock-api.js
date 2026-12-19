@@ -47,6 +47,12 @@
         if (args[0] === '/setactive') { plan = args[1]; store.set('_plan', plan); return { code: 0, out: '' }; }
         if (args[0] === '/hibernate') { REG['HKLM\\SYSTEM\\CurrentControlSet\\Control\\Power|HibernateEnabled'] = { type: 'REG_DWORD', data: args[1] === 'off' ? 0 : 1 }; saveReg(); return { code: 0, out: '' }; }
       }
+      if (file === 'sc.exe' && ['query', 'stop', 'start'].includes(args[0])) {
+        const RUN = store.get('_run') || { WSearch: 1, wuauserv: 1, UsoSvc: 1, DoSvc: 1, TrustedInstaller: 0 };
+        if (!(args[1] in RUN)) return { code: 1060, out: '' };
+        if (args[0] === 'query') return { code: 0, out: '        STATE              : ' + (RUN[args[1]] ? '4  RUNNING' : '1  STOPPED') };
+        RUN[args[1]] = args[0] === 'start' ? 1 : 0; store.set('_run', RUN); return { code: 0, out: '' };
+      }
       if (file === 'sc.exe') {
         const s = args[1];
         if (!(s in SVC)) return { code: 1060, out: 'Le service spécifié n’existe pas.' };
@@ -97,6 +103,15 @@
       { name: 'Microsoft OneDrive', version: '24.226' }, { name: 'NVIDIA App', version: '11.0.1' }, { name: 'Logitech G HUB', version: '2024.9' }, { name: 'OBS Studio', version: '31.0.0' },
       { name: 'Google Chrome', version: '131.0' }, { name: 'Microsoft Edge', version: '159.0.4402.72' }, { name: 'Wallpaper Engine', version: '2.5' }, { name: 'Battle.net', version: '2.39' }],
     setPriority: p => ({ ok: true, prev: ['Normal'] }),
+    monitor: () => {
+      const j = v => Math.max(0, v * (0.85 + Math.random() * 0.3));
+      const P = [['cs2', 38, 3.1 * GB, 5.2 * GB, 71, 'C:\\Steam\\steamapps\\common\\Counter-Strike Global Offensive\\game\\bin\\win64\\cs2.exe'], ['chrome', 6.5, 1.9 * GB, 420 * MB, 3, 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'], ['chrome', 2.1, 600 * MB, 0, 0, ''],
+        ['Discord', 3.2, 640 * MB, 310 * MB, 2, 'C:\\Users\\Joueur\\AppData\\Local\\Discord\\app-1.0.9175\\Discord.exe'], ['steamwebhelper', 1.4, 420 * MB, 120 * MB, 1, ''], ['steam', 0.6, 180 * MB, 30 * MB, 0, ''], ['wallpaper64', 4.8, 260 * MB, 380 * MB, 6, ''],
+        ['OneDrive', 12.4, 210 * MB, 0, 0, ''], ['Spotify', 0.9, 330 * MB, 90 * MB, 0, ''], ['lghub', 0.7, 150 * MB, 40 * MB, 0, ''], ['gameoverlayui', 0.3, 60 * MB, 80 * MB, 0, ''],
+        ['dwm', 2.2, 180 * MB, 640 * MB, 4, 'C:\\Windows\\System32\\dwm.exe'], ['MsMpEng', 1.1, 310 * MB, 0, 0, ''], ['explorer', 0.8, 140 * MB, 90 * MB, 0, 'C:\\Windows\\explorer.exe'], ['svchost', 1.6, 520 * MB, 0, 0, 'C:\\Windows\\System32\\svchost.exe']];
+      const procs = P.map((x, i) => ({ i: 1000 + i, n: x[0], c: Math.round(j(x[1]) * 10) / 10, m: Math.round(j(x[2])), v: Math.round(x[3]), g: Math.round(j(x[4])), p: x[5] }));
+      return { cpu: Math.round(j(31)), cores: 16, ramTotal: 34359738368, ramFree: Math.round(j(17.4 * GB)), vramUsed: Math.round(j(7.6 * GB)), procs };
+    },
     memFree: () => ({ free: 9.6 * GB, total: 31.9 * GB }),
     processes: () => [{ n: 'steam', path: 'C:\\Program Files (x86)\\Steam\\steam.exe' }, { n: 'Discord', path: 'C:\\Users\\Joueur\\AppData\\Local\\Discord\\app-1.0.9175\\Discord.exe' },
       { n: 'chrome', path: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe' }, { n: 'OneDrive', path: 'C:\\Program Files\\Microsoft OneDrive\\OneDrive.exe' }, { n: 'lghub', path: null }, { n: 'wallpaper64', path: null }],
@@ -122,7 +137,7 @@
     startupList: () => eng.startupList(), startupSet: (i, o) => eng.startupSet(i, o),
     detectApps: () => eng.detectApps(), closeApp: id => eng.closeApp(id), games: () => eng.games(),
     removeGame: e => eng.removeGame(e), exeStates: e => eng.exeStates(e),
-    boost: on => eng.boost(on), boostConfig: c => eng.boostConfig(c), boostState: async () => eng.boostState(),
+    boost: on => eng.boost(on), monitor: () => eng.monitor(), killProc: n => eng.killProc(n), boostConfig: c => eng.boostConfig(c), boostState: async () => eng.boostState(),
     history: async () => eng.history(), settings: async p => eng.settings(p), sysinfo: () => eng.sysinfo(),
     addGame: async () => eng.addGame('C:\\Jeux\\Valorant\\VALORANT.exe', 'VALORANT'),
     launch: async (exe, b) => { if (b) { await eng.boost(true); await eng.boostGame(exe); } return { ok: true }; },

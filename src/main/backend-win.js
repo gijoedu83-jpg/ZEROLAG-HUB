@@ -44,6 +44,7 @@ function create({ store, shell }) {
     },
     async open(target) {
       if (/^ms-settings:|^https:/.test(target)) return shell.openExternal(target);
+      if (target === 'srchadmin') { spawn(sys32('control.exe'), ['srchadmin.dll'], { detached: true, stdio: 'ignore' }).unref(); return; }
       if (target === 'cleanmgr') { spawn(sys32('cleanmgr.exe'), [], { detached: true, stdio: 'ignore' }).unref(); return; }
       const err = await shell.openPath(target);
       if (err) throw new Error(err);
