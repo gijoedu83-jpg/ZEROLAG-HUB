@@ -314,3 +314,15 @@ svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1
 .opt > .sw { flex: none; }
 .app-h > div { min-width: 0; }
 .app-h h4 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Guide carte graphique (Boost) */
+.steps { margin: 4px 0 14px; padding-left: 20px; display: grid; gap: 6px; font-size: 12.5px; line-height: 1.45; color: var(--txt2, #b8c3d6); }
+.steps li::marker { color: #2fe6c8; font-weight: 700; }
+
+/* Boutons secondaires bien visibles (Rétablir Windows, Restaurer mon PC…) : cadre + icône, pleine largeur */
+.side-btns { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+.btn.out { background: rgba(255, 255, 255, .035); box-shadow: inset 0 0 0 1px var(--line2); color: #dfe8f1; justify-content: flex-start; }
+.btn.out svg { width: 16px; height: 16px; flex: none; fill: none; stroke: #2fe6c8; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.btn.out:hover { color: #fff; background: rgba(47, 230, 200, .07); box-shadow: inset 0 0 0 1px rgba(47, 230, 200, .55); }
+.btn.out.warn svg { stroke: #ffb44d; }
+.side-btns .btn { width: 100%; }

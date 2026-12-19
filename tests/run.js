@@ -1,6 +1,7 @@
 /* Tests hors Windows : catalogue, moteur (registre simulé), analyse reg.exe, règles des scripts PowerShell.
  * Lancer : node tests/run.js   (code de sortie 1 au moindre échec) */
 'use strict';
+const psLog = []; let memFree = 8;
 const C = require('../src/shared/catalog');
 const { createEngine } = require('../src/shared/engine');
 const reg = require('../src/main/reg');
@@ -35,7 +36,7 @@ function fakeBackend(admin) {
       }
       return { code: 0, out: '' };
     },
-    async ps(name) { if (name === 'dnsGet') return [{ idx: 1, static: '' }]; return { ok: true }; },
+    async ps(name, p) { psLog.push([name, p]); if (name === 'dnsGet') return [{ idx: 1, static: '' }]; if (name === 'memFree') return { free: memFree, total: 16 }; if (name === 'setPriority') return { ok: true, prev: ['Normal'] }; return { ok: true }; },
     console() {}, async open() {}
   };
 }
@@ -52,7 +53,7 @@ function fakeBackend(admin) {
     if (t.ops && t.ops.some(o => /^HKLM/.test(o.k))) ok(t.admin, 'HKLM => admin ' + t.id);
   }
   for (const p of C.PRESETS) for (const id in p.values) ok(C.byId(id), 'profil ' + p.id + ' : ' + id + ' existe');
-  for (const a of C.ACTIONS) { ok(C.TABS[1].subs.some(s => s.id === a.sub), 'action sous-onglet ' + a.id); if (a.ps) ok(PS.names.includes(a.ps), 'script ' + a.ps + ' existe'); if (a.scan) ok(PS.names.includes(a.scan), 'script ' + a.scan); if (a.fix) ok(PS.names.includes(a.fix), 'script ' + a.fix); }
+  for (const a of C.ACTIONS) { ok(a.hidden || C.TABS[1].subs.some(s => s.id === a.sub), 'action sous-onglet ' + a.id); if (a.ps) ok(PS.names.includes(a.ps), 'script ' + a.ps + ' existe'); if (a.scan) ok(PS.names.includes(a.scan), 'script ' + a.scan); if (a.fix) ok(PS.names.includes(a.fix), 'script ' + a.fix); }
   for (const a of C.APPS) ok(a.m instanceof RegExp && a.procs.length && a.tips.length, 'appli ' + a.id);
 
   console.log('Moteur : bascule + sauvegarde/restauration');
@@ -105,7 +106,18 @@ function fakeBackend(admin) {
   r = await E.boost(true);
   ok(r.ok && E.boostState(), 'boost activé');
   eq(b.getPlan(), '11111111-2222-3333-4444-555555555555', 'boost : plan ultime');
+  ok(!('flushDns' in E.boostConfig()), 'vidage DNS absent du Boost');
+  ok(!r.state.lowMem, 'mémoire suffisante : pas d’alerte');
+  ok((await E.boostGame(exe)).ok, 'priorité élevée sur le jeu');
+  ok(psLog.some(x => x[0] === 'setPriority' && x[1].n === 'cs2' && x[1].c === 'High'), 'setPriority cs2 High');
+  ok((await E.boostGame(exe)).already, 'priorité appliquée une seule fois');
+  psLog.length = 0;
   await E.boost(false);
+  ok(psLog.some(x => x[0] === 'setPriority' && x[1].c === 'Normal'), 'priorité d’origine rétablie');
+  ok(!(await E.boostGame(exe)).ok, 'pas de priorité hors Boost');
+  memFree = 1; r = await E.boost(true); ok(r.state.lowMem && r.steps.some(s => /Mémoire faible/.test(s)), 'mémoire faible : alerte');
+  await E.boost(false); memFree = 8;
+  E.boostConfig({ priority: false }); await E.boost(true); ok(!(await E.boostGame(exe)).ok, 'priorité désactivée respectée'); await E.boost(false); E.boostConfig({ priority: true });
   eq(b.getPlan(), C.POWER.balanced, 'boost arrêté : plan rétabli');
   ok(E.history().length > 5, 'historique rempli');
 
@@ -161,14 +173,15 @@ function fakeBackend(admin) {
   chk(W.parseTasklist('"cs2.exe","1","Console","1","10 Ko"\r\n"explorer.exe","2"').has('cs2.exe'), 'lecture tasklist');
   let boost = null, procs = '', notes = [];
   const engine = { settings: () => ({ autoBoost: true }), cachedGames: () => [{ name: 'CS2', exe: 'C:\\G\\cs2.exe' }],
-    boostState: () => boost, boost: async on => { boost = on ? { at: 1 } : null; return { ok: true }; } };
+    boostState: () => boost, boost: async on => { boost = on ? { at: 1 } : null; return { ok: true }; }, boostGame: async e => { prio.push(e); return { ok: true }; } };
+  const prio = [];
   const w = W.create({ engine, run: async () => ({ code: 0, out: procs }), notify: t => notes.push(t), onChange: () => {} });
   await w._tick(); chk(!boost, 'pas de jeu → pas de Boost');
-  procs = '"cs2.exe","9"'; await w._tick(); chk(boost, 'jeu lancé → Boost auto');
+  procs = '"cs2.exe","9"'; await w._tick(); chk(boost, 'jeu lancé → Boost auto'); chk(prio[0] === 'C:\\G\\cs2.exe', 'priorité demandée pour le jeu');
   procs = ''; await w._tick(); chk(!boost, 'jeu fermé → Boost arrêté');
   boost = { at: 2 }; procs = '"cs2.exe","9"'; await w._tick(); procs = ''; await w._tick();
   chk(boost, 'Boost manuel jamais arrêté automatiquement');
-  console.log(f ? 'watcher : ' + f + ' échec(s)' : 'watcher : 5 réussis');
+  console.log(f ? 'watcher : ' + f + ' échec(s)' : 'watcher : 6 réussis');
   if (f) process.exitCode = 1;
 })();
 

@@ -1,5 +1,7 @@
 # Décisions (la plus récente en haut)
 
+- 19/12 — Boost : **pas de vidage DNS** (aucun gain en jeu ; bouton conservé dans Entretien) ; priorité « Élevée » du jeu (jamais Temps réel) ; mémoire : alerte seulement (pas de purge de la liste en veille sans utilitaire natif signé) ; réglages pilote NVIDIA/AMD = guide, jamais modifiés par l'app ; Nagle non retenu (jeux de tir en UDP).
+
 - 19/12 — Méthode validée : travail sur branche `claude/…`, recopie sur `main` seulement sur « fusionne » / validation.
 
 - 19/12 — Seul dépôt pour ZeroLag Hub : `gijoedu83-jpg/ZEROLAG-HUB`. Code fusionné dans `main` (a061ea6).

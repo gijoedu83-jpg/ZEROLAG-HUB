@@ -26,6 +26,7 @@ function create({ engine, run, notify, onChange, intervalMs }) {
         const st = engine.boostState();
         current = { exe: base(found.exe), name: found.name, auto: !st };
         if (!st) { await engine.boost(true); notify('Boost activé', found.name + ' détecté : PC en configuration jeu.'); onChange(); }
+        if (engine.boostState()) await engine.boostGame(found.exe); // priorité Élevée sur le jeu (Boost auto ou manuel)
       } else if (!found && current) {
         const was = current; current = null;
         if (was.auto && engine.boostState()) { await engine.boost(false); notify('Boost arrêté', was.name + ' fermé : réglages rétablis.'); onChange(); }

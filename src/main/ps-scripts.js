@@ -44,6 +44,8 @@ J @($L)`,
 $p=@('HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*')
 J @(Get-ItemProperty -Path $p | Where-Object { $_.DisplayName } | ForEach-Object { @{name=[string]$_.DisplayName; version=[string]$_.DisplayVersion; loc=[string]$_.InstallLocation} })`,
 
+  setPriority: '$r=@(); Get-Process -Name $P.n | ForEach-Object { $r+=[string]$_.PriorityClass; $_.PriorityClass=$P.c }; J @{ok=($r.Count -gt 0); prev=$r}',
+  memFree: '$o=Get-CimInstance Win32_OperatingSystem; J @{free=([int64]$o.FreePhysicalMemory*1024); total=([int64]$o.TotalVisibleMemorySize*1024)}',
   processes: 'J @(Get-Process | ForEach-Object { @{n=$_.ProcessName; id=$_.Id; path=$_.Path; mem=[int64]$_.WorkingSet64} })',
 
   games: `

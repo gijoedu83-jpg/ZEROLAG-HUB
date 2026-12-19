@@ -65,7 +65,8 @@ async function quickClean() {
   notify('Nettoyage rapide', (freed / 1048576 >= 1024 ? (freed / 1073741824).toFixed(1).replace('.', ',') + ' Go' : Math.round(freed / 1048576) + ' Mo') + ' libérés.');
   refreshUi();
 }
-async function playGame(g) { await engine.boost(true); await shell.openPath(g.exe); refreshUi(); }
+function prioLater(exe) { for (const d of [6000, 20000, 45000]) setTimeout(() => engine.boostGame(exe).catch(() => {}), d); } // le jeu met un moment à démarrer
+async function playGame(g) { await engine.boost(true); await shell.openPath(g.exe); prioLater(g.exe); refreshUi(); }
 
 /* Clic droit sur l'icône de la zone de notification. */
 async function buildTray() {
@@ -155,6 +156,7 @@ app.whenReady().then(async () => {
     async launch(exe, withBoost) {
       if (withBoost) await engine.boost(true);
       const err = await shell.openPath(exe);
+      if (withBoost && !err) prioLater(exe);
       return { ok: !err, msg: err };
     },
     async icon(exe) { try { return (await app.getFileIcon(exe, { size: 'large' })).toDataURL(); } catch (e) { return null; } },

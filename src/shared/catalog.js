@@ -183,6 +183,7 @@
 
     { id: 'optimizeC', sub: 'disques', title: 'Optimiser le disque système', desc: 'TRIM pour un SSD, défragmentation pour un disque dur (choisi automatiquement).', ps: 'optimizeC', admin: true, icon: 'disk' },
     { id: 'chkdsk', sub: 'disques', title: 'Analyser le disque système', desc: 'CHKDSK en ligne : recherche les erreurs sans redémarrer.', console: 'chkdsk C: /scan', admin: true, icon: 'search' },
+    { id: 'gpuSettings', sub: 'boost', hidden: true, title: 'Réglages graphiques Windows', desc: 'Préférence de carte graphique par application.', open: 'ms-settings:display-advancedgraphics', icon: 'gear', ext: true },
     { id: 'storageSense', sub: 'disques', title: 'Assistant de stockage', desc: 'Ouvre le réglage Windows de nettoyage automatique.', open: 'ms-settings:storagesense', icon: 'gear', ext: true }
   ];
 

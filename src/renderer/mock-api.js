@@ -96,6 +96,8 @@
     installed: () => [{ name: 'Steam', version: '2.10.91.91' }, { name: 'Discord', version: '1.0.9175' }, { name: 'Epic Games Launcher', version: '1.3.128' }, { name: 'Spotify', version: '1.2.52' },
       { name: 'Microsoft OneDrive', version: '24.226' }, { name: 'NVIDIA App', version: '11.0.1' }, { name: 'Logitech G HUB', version: '2024.9' }, { name: 'OBS Studio', version: '31.0.0' },
       { name: 'Google Chrome', version: '131.0' }, { name: 'Microsoft Edge', version: '159.0.4402.72' }, { name: 'Wallpaper Engine', version: '2.5' }, { name: 'Battle.net', version: '2.39' }],
+    setPriority: p => ({ ok: true, prev: ['Normal'] }),
+    memFree: () => ({ free: 9.6 * GB, total: 31.9 * GB }),
     processes: () => [{ n: 'steam', path: 'C:\\Program Files (x86)\\Steam\\steam.exe' }, { n: 'Discord', path: 'C:\\Users\\Joueur\\AppData\\Local\\Discord\\app-1.0.9175\\Discord.exe' },
       { n: 'chrome', path: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe' }, { n: 'OneDrive', path: 'C:\\Program Files\\Microsoft OneDrive\\OneDrive.exe' }, { n: 'lghub', path: null }, { n: 'wallpaper64', path: null }],
     games: () => [{ name: 'Counter-Strike 2', exe: 'C:\\Program Files (x86)\\Steam\\steamapps\\common\\Counter-Strike Global Offensive\\game\\bin\\win64\\cs2.exe', store: 'Steam' },
@@ -123,7 +125,7 @@
     boost: on => eng.boost(on), boostConfig: c => eng.boostConfig(c), boostState: async () => eng.boostState(),
     history: async () => eng.history(), settings: async p => eng.settings(p), sysinfo: () => eng.sysinfo(),
     addGame: async () => eng.addGame('C:\\Jeux\\Valorant\\VALORANT.exe', 'VALORANT'),
-    launch: async (exe, b) => { if (b) await eng.boost(true); return { ok: true }; },
+    launch: async (exe, b) => { if (b) { await eng.boost(true); await eng.boostGame(exe); } return { ok: true }; },
     icon: async () => null, relaunchAdmin: async () => ({ ok: false, msg: 'Aperçu : non disponible' }), openBackups: async () => {}
   };
   window.zlMock = { api, reset: () => { Object.keys(localStorage).filter(k => k.startsWith(LS)).forEach(k => localStorage.removeItem(k)); } };

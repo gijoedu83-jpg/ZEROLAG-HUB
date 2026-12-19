@@ -303,14 +303,29 @@
     async function exeStates(exe) { const out = {}; for (const t of C.exeTweaks(exe)) out[t.id] = await opsMatch(t.ops); return out; }
 
     /* ---- mode jeu (boost) ---- */
-    const BOOST_DEF = { plan: true, close: [], flushDns: true, gameMode: true, relaunch: true };
-    function boostConfig(cfg) { if (cfg) S.set('boost', Object.assign({}, BOOST_DEF, S.get('boost'), cfg)); return Object.assign({}, BOOST_DEF, S.get('boost')); }
+    const BOOST_DEF = { plan: true, close: [], gameMode: true, priority: true, memCheck: true, relaunch: true };
+    const LOW_MEM = 0.15; // alerte si moins de 15 % de mémoire libre
+    function boostConfig(cfg) {
+      const saved = Object.assign({}, S.get('boost')); delete saved.flushDns; // vidage DNS retiré du Boost (reste dans Entretien)
+      const out = Object.assign({}, BOOST_DEF, saved, cfg || {}); delete out.flushDns;
+      if (cfg) S.set('boost', out);
+      return out;
+    }
+    /* Priorité « Élevée » (jamais Temps réel) sur le jeu en cours ; la priorité d'origine est rétablie à l'arrêt. */
+    async function boostGame(exe) {
+      const st = S.get('boostState'); if (!st || !exe || !boostConfig().priority) return { ok: false };
+      const n = String(exe).split('\\').pop().replace(/\.exe$/i, '');
+      if ((st.prio || []).some(x => x.n.toLowerCase() === n.toLowerCase())) return { ok: true, already: true };
+      const r = await b.ps('setPriority', { n, c: 'High' });
+      if (r && r.ok) { st.prio = (st.prio || []).concat([{ n, prev: (r.prev || [])[0] || 'Normal' }]); S.set('boostState', st); }
+      return r || { ok: false };
+    }
     async function boost(on) {
       const cfg = boostConfig(), st = S.get('boostState');
       const steps = [];
       if (on) {
         if (st) return { ok: true, already: true, state: st };
-        const ns = { at: Date.now(), plan: null, closed: [] };
+        const ns = { at: Date.now(), plan: null, closed: [], prio: [] };
         if (cfg.plan) {
           const t = C.byId('powerPlan');
           try { ns.plan = await H.powerPlan.get(t); if (ns.plan !== 2) { await H.powerPlan.set(t, 2); } steps.push('Performances ultimes'); }
@@ -328,13 +343,16 @@
           }
           if (ns.closed.length) steps.push(ns.closed.length + ' application(s) fermée(s)');
         }
-        if (cfg.flushDns) { await b.run('ipconfig.exe', ['/flushdns']); steps.push('Cache DNS vidé'); }
+        if (cfg.memCheck) {
+          try { const m = await b.ps('memFree'); if (m && m.total && m.free / m.total < LOW_MEM) { ns.lowMem = m; steps.push('Mémoire faible : ' + (m.free / 1073741824).toFixed(1) + ' Go libres, fermez des applications lourdes'); } } catch (e) {}
+        }
         S.set('boostState', ns);
         log('boost', 'Mode jeu', 'activé');
         return { ok: true, steps, state: ns };
       }
       if (!st) return { ok: true, already: true };
       if (st.plan !== null && st.plan !== undefined && st.plan >= 0 && st.plan !== 2) { try { await H.powerPlan.set(C.byId('powerPlan'), st.plan); steps.push('Alimentation restaurée'); } catch (e) {} }
+      for (const p of st.prio || []) { try { await b.ps('setPriority', { n: p.n, c: p.prev || 'Normal' }); } catch (e) {} }
       if (cfg.relaunch) for (const c of st.closed || []) if (c.path) { try { await b.open(c.path); } catch (e) {} }
       S.set('boostState', null);
       log('boost', 'Mode jeu', 'désactivé');
@@ -342,7 +360,7 @@
     }
 
     return { snapshot, restoreOriginal, windowsDefaults, original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, states, apply, action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame, exeStates,
-      cachedGames: () => S.get('gamesCache') || [], boost, boostConfig, boostState: () => S.get('boostState') || null,
+      cachedGames: () => S.get('gamesCache') || [], boost, boostGame, boostConfig, boostState: () => S.get('boostState') || null,
       history: () => S.get('history') || [], backups,
       settings(p) { if (p) S.set('settings', Object.assign({}, S.get('settings'), p)); return Object.assign({ intro: true, restoreFirst: true, tray: true, autoBoost: true, autostart: false }, S.get('settings')); },
       sysinfo: () => b.ps('sysinfo'), isAdmin: () => b.isAdmin(), _H: H };

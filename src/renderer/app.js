@@ -165,11 +165,11 @@
       meter('Fluidité en jeu', a.g.f, b.g.f, a.max.f) + meter('Latence', a.g.l, b.g.l, a.max.l, true) + meter('Réactivité de Windows', a.g.r, b.g.r, a.max.r) + '</div>';
     h += '<div class="card"><h3>Cette section</h3><div class="kv"><span>Optimisations actives</span><b>' + changed + ' / ' + inSub.length + '</b></div>' +
       '<div class="kv"><span>Sauvegarde avant modification</span><b>Automatique</b></div>' + (S.sys ? '<div class="kv"><span>Processeur</span><b>' + esc(S.sys.cores + ' cœurs / ' + S.sys.threads + ' threads') + '</b></div><div class="kv"><span>Écran</span><b>' + esc(((S.sys.gpus || [])[0] || {}).hz || '?') + ' Hz</b></div>' : '') + '</div>';
-    h += '<div style="display:flex;flex-direction:column;gap:6px;align-items:flex-start">';
+    h += '<div class="side-btns">';
     h += '<button class="btn" data-act="diff"' + (n ? '' : ' disabled') + '>Voir les modifications <span class="n">(' + n + ')</span></button>';
-    h += '<button class="btn ghost" data-act="resetSub" data-sub="' + sub + '">Rétablir Windows pour cette section</button>';
-    h += '<button class="btn ghost" data-go="systeme:reglages">Restaurer mon PC d’origine…</button>';
-    if (n) h += '<button class="btn ghost warn" data-act="cancelPending">Annuler les modifications en attente</button>';
+    h += '<button class="btn out" data-act="resetSub" data-sub="' + sub + '">' + icon('refresh') + 'Rétablir Windows pour cette section</button>';
+    h += '<button class="btn out" data-go="systeme:reglages">' + icon('save') + 'Restaurer mon PC d’origine…</button>';
+    if (n) h += '<button class="btn out warn" data-act="cancelPending">' + icon('x') + 'Annuler les modifications en attente</button>';
     return h + '</div>';
   }
   function vOptim() {
@@ -253,17 +253,29 @@
     }).join('') + '</div>';
   }
 
+  /* Réglages du pilote graphique : un vrai gain, mais réglés une fois dans le panneau du fabricant (pas modifiés par l'app). */
+  function gpuGuide() {
+    const g = ((S.sys && S.sys.gpus) || []).map(x => x.name).join(' ');
+    const nv = /nvidia|geforce|rtx|gtx/i.test(g), amd = /amd|radeon/i.test(g);
+    const st = nv ? ['Ouvrez le Panneau de configuration NVIDIA (clic droit sur le bureau) ou l’application NVIDIA.', 'Gérer les paramètres 3D > Paramètres globaux.', 'Mode de faible latence : Activé (ou Ultra si le jeu n’a pas NVIDIA Reflex).', 'Mode de gestion de l’alimentation : Performances maximales de préférence.', 'Taille du cache des nuanceurs : 10 Go ou plus.', 'Dans le jeu : activez NVIDIA Reflex s’il est proposé.']
+      : amd ? ['Ouvrez AMD Software : Adrenalin Edition (clic droit sur le bureau).', 'Jeux > Graphiques : profil « eSport » ou « Performances ».', 'Radeon Anti-Lag : Activé.', 'Radeon Chill : Désactivé pendant le jeu.', 'Dans le jeu : activez Anti-Lag 2 s’il est proposé.']
+      : ['Mettez à jour le pilote graphique depuis le site du fabricant.', 'Paramètres Windows > Affichage > Graphiques : choisissez « Hautes performances » pour vos jeux.'];
+    return '<div class="card"><h3>Carte graphique' + (nv ? ' NVIDIA' : amd ? ' AMD' : '') + '</h3><div class="sub">À régler une fois dans le pilote : souvent le plus gros gain de latence.</div><ol class="steps">' + st.map(x => '<li>' + esc(x) + '</li>').join('') + '</ol>' +
+      '<button class="btn out" data-run="gpuSettings">Réglages graphiques Windows</button></div>';
+  }
+
   function vBoost() {
-    const cfg = S.boostCfg || { plan: true, gameMode: true, flushDns: true, relaunch: true, close: [] };
+    const cfg = S.boostCfg || { plan: true, gameMode: true, priority: true, memCheck: true, relaunch: true, close: [] };
     const live = !!S.boost;
     let h = '<div class="boost-hero' + (live ? ' live' : '') + '"><i class="bg"></i><div><div class="boost-state"><i></i>' + (live ? 'Boost actif' : 'Boost inactif') + '</div><h2>MODE JEU</h2><p>' +
-      (live ? 'Votre PC est en configuration jeu. Arrêtez le Boost après la partie pour tout remettre comme avant.' : 'Un clic avant de jouer : performances maximales, applications gourmandes fermées, réseau rafraîchi. Tout est rétabli à l’arrêt.') +
+      (live ? 'Votre PC est en configuration jeu. Arrêtez le Boost après la partie pour tout remettre comme avant.' : 'Un clic avant de jouer : performances maximales, jeu prioritaire, applications gourmandes fermées. Tout est rétabli à l’arrêt.') +
       '</p></div><button class="cta' + (live ? ' live' : '') + '" data-act="boost"><span class="cta-in"><svg viewBox="0 0 24 24"><path d="M13.5 2L5 13.5h6L9.5 22 19 9.5h-6.2z"/></svg><b>' + (live ? 'ARRÊTER' : 'BOOST') + '</b></span></button></div>';
     const opt = (k, t, d) => '<div class="row"><div><div class="row-t">' + t + '</div><div class="row-d">' + d + '</div></div><button class="sw' + (cfg[k] ? ' on' : '') + '" data-bcfg="' + k + '"></button></div>';
     h += '<div class="cols"><div><div class="group">Pendant le Boost</div>' +
       opt('plan', 'Passer en Performances ultimes', 'Le mode d’alimentation précédent est rétabli à l’arrêt.') +
       opt('gameMode', 'Activer le mode jeu de Windows', 'Priorité au jeu, mises à jour suspendues.') +
-      opt('flushDns', 'Vider le cache DNS', 'Connexion fraîche aux serveurs de jeu.') +
+      opt('priority', 'Donner la priorité au jeu', 'Priorité « Élevée » sur le jeu lancé (jamais « Temps réel »). Moins de saccades quand Discord ou le navigateur tournent.') +
+      opt('memCheck', 'Surveiller la mémoire vive', 'Prévient si moins de 15 % de mémoire est libre, pour fermer des applications avant de jouer.') +
       opt('relaunch', 'Relancer les applications fermées à l’arrêt', 'Discord, Spotify… reviennent après la partie.');
     h += '<div class="group" style="margin-top:24px">Applications à fermer</div><div class="row-d" style="padding:0 16px 12px">Choisissez les applications fermées au lancement du Boost.</div><div class="chips" style="padding:0 16px">';
     const apps = S.apps || [];
@@ -271,8 +283,9 @@
     h += '</div></div><aside class="side"><div class="card"><h3>Résumé</h3>' +
       '<div class="kv"><span>Alimentation</span><b>' + (cfg.plan ? 'Performances ultimes' : 'Inchangée') + '</b></div>' +
       '<div class="kv"><span>Applications fermées</span><b>' + (cfg.close || []).length + '</b></div>' +
+      '<div class="kv"><span>Priorité du jeu</span><b>' + (cfg.priority ? 'Élevée' : 'Inchangée') + '</b></div>' +
       '<div class="kv"><span>Rétablissement</span><b>À l’arrêt du Boost</b></div></div>' +
-      '<div class="card"><h3>Jouer avec Boost</h3><div class="sub">Lance un jeu après avoir activé le Boost.</div><button class="btn" data-go="apps:jeux">Choisir un jeu</button></div></aside></div>';
+      gpuGuide() + '<div class="card"><h3>Jouer avec Boost</h3><div class="sub">Lance un jeu après avoir activé le Boost.</div><button class="btn" data-go="apps:jeux">Choisir un jeu</button></div></aside></div>';
     return h;
   }
 
