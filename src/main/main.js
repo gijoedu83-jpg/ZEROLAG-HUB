@@ -10,7 +10,11 @@ const ICON = path.join(__dirname, '..', '..', 'build', 'icon.ico');
 const HIDDEN = process.argv.includes('--hidden');
 
 app.setAppUserModelId('com.zerolag.hub');
-if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
+// --elevated : relance en administrateur ; l'ancienne fenêtre peut encore tourner une fraction de seconde → on attendra le verrou.
+const ELEVATED = process.argv.includes('--elevated');
+let gotLock = app.requestSingleInstanceLock();
+if (!gotLock && !ELEVATED) { app.quit(); process.exit(0); }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let win = null, engine = null, backend = null, tray = null, watcher = null, quitting = false, opened = 0;
 
@@ -113,6 +117,8 @@ function handleArgs(argv) {
 app.on('second-instance', (e, argv) => { if (engine) handleArgs(argv); });
 
 app.whenReady().then(async () => {
+  for (let i = 0; !gotLock && i < 40; i++) { await sleep(250); gotLock = app.requestSingleInstanceLock(); }
+  if (!gotLock) { app.quit(); return; }
   const store = storeMod.create(app.getPath('userData'));
   backend = backendWin.create({ store, shell });
   await backend.init();
@@ -153,9 +159,13 @@ app.whenReady().then(async () => {
     },
     async icon(exe) { try { return (await app.getFileIcon(exe, { size: 'large' })).toDataURL(); } catch (e) { return null; } },
     async relaunchAdmin() {
-      const args = app.isPackaged ? '' : '"' + app.getAppPath() + '"';
-      const r = await backendWin.ps('relaunchAdmin', { exe: process.execPath, args });
-      if (r && r.ok) setTimeout(() => app.quit(), 300);
+      // Version portable : process.execPath pointe vers un dossier temporaire supprimé à la fermeture → vrai .exe.
+      const exe = process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
+      const args = (app.isPackaged ? '' : '"' + app.getAppPath() + '" ') + '--elevated';
+      app.releaseSingleInstanceLock(); // sinon la nouvelle instance (admin) se ferme aussitôt
+      const r = await backendWin.ps('relaunchAdmin', { exe, args });
+      if (r && r.ok) setTimeout(quit, 200);
+      else gotLock = app.requestSingleInstanceLock(); // UAC refusé : on garde la main
       return r;
     },
     openBackups: () => shell.openPath(path.join(app.getPath('userData'), 'backups'))

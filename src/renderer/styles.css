@@ -307,3 +307,10 @@ svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1
 .intro-sweep { display: none; }
 .intro-logo img { animation: logoGlow 2.4s 1s ease-in-out infinite; }
 @keyframes logoGlow { 50% { filter: brightness(1.18) drop-shadow(0 0 18px rgba(31, 232, 196, .35)); } }
+
+/* Textes longs dans les cartes (identifiants de démarrage, chemins) : coupés avec « … », complet au survol. */
+.opt > span { min-width: 0; flex: 1; }
+.opt small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.opt > .sw { flex: none; }
+.app-h > div { min-width: 0; }
+.app-h h4 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
