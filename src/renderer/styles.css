@@ -444,7 +444,7 @@ svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1
 
 /* Accueil : profils et liste des changements */
 .home-presets .preset { position: relative; }
-.pbadge { position: absolute; top: -9px; right: 14px; padding: 2px 8px; border-radius: 5px; font: 800 italic 10.5px/1.3 var(--disp); letter-spacing: .5px; text-transform: uppercase; background: var(--grad); color: var(--ink); }
+.pbadge { position: absolute; top: 7px; right: 12px; transform: skewX(12deg); padding: 2px 8px; border-radius: 5px; font: 800 italic 10.5px/1.3 var(--disp); letter-spacing: .5px; text-transform: uppercase; background: var(--grad); color: var(--ink); }
 .pbadge.cur { background: #1b2533; color: #2fe6c8; box-shadow: inset 0 0 0 1px rgba(47, 230, 200, .5); }
 .pdiff { margin-top: 12px; padding: 16px 18px; }
 .pdiff-h { display: flex; align-items: center; gap: 16px; justify-content: space-between; }
@@ -493,3 +493,8 @@ svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1
 .wz-svc { display: grid; gap: 8px; max-height: 260px; overflow: auto; }
 .wz-svc > div { padding: 9px 11px; border-radius: 8px; background: var(--panel2, rgba(255,255,255,.03)); font-size: 13px; }
 .wz-svc small { display: block; color: #8696a7; margin-top: 3px; font-size: 12px; line-height: 1.4; }
+
+/* ---------- Analyse adaptée au PC ---------- */
+.card.chk.info .chk-ic { color: #9cc7ff; background: rgba(110, 170, 255, .1); }
+.pd-adapt { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--c1) !important; }
+.pd-adapt svg { width: 13px; height: 13px; flex: none; }

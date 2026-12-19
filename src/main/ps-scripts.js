@@ -26,12 +26,15 @@ const S = {
 $cpu=Get-CimInstance Win32_Processor | Select-Object -First 1
 $cs=Get-CimInstance Win32_ComputerSystem
 $os=Get-CimInstance Win32_OperatingSystem
-$gpus=@(Get-CimInstance Win32_VideoController | ForEach-Object { @{name=[string]$_.Name; driver=[string]$_.DriverVersion; hz=$_.CurrentRefreshRate; w=$_.CurrentHorizontalResolution; h=$_.CurrentVerticalResolution} })
+$gpus=@(Get-CimInstance Win32_VideoController | ForEach-Object { $age=-1; if($_.DriverDate){ $age=[int]((Get-Date)-$_.DriverDate).TotalDays }; @{name=[string]$_.Name; driver=[string]$_.DriverVersion; hz=$_.CurrentRefreshRate; maxHz=$_.MaxRefreshRate; drvAge=$age; w=$_.CurrentHorizontalResolution; h=$_.CurrentVerticalResolution} })
 $vram=@(Get-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}\\0*' | Where-Object { $_.'HardwareInformation.qwMemorySize' } | ForEach-Object { @{name=[string]$_.DriverDesc; bytes=[int64]$_.'HardwareInformation.qwMemorySize'} })
 $disks=@(Get-PhysicalDisk | ForEach-Object { @{name=[string]$_.FriendlyName; media=[string]$_.MediaType; bus=[string]$_.BusType; size=[int64]$_.Size} })
 $c=Get-PSDrive ($env:SystemDrive.Substring(0,1))
 $mods=@(Get-CimInstance Win32_PhysicalMemory)
-J @{modules=$mods.Count; ramMhz=[int](($mods | Measure-Object -Property ConfiguredClockSpeed -Maximum).Maximum); ramFree=([int64]$os.FreePhysicalMemory*1024); cpu=([string]$cpu.Name).Trim(); cores=$cpu.NumberOfCores; threads=$cpu.NumberOfLogicalProcessors; mhz=$cpu.MaxClockSpeed; gpus=$gpus; vram=$vram; ram=[int64]$cs.TotalPhysicalMemory; maker=[string]$cs.Manufacturer; model=[string]$cs.Model; os=[string]$os.Caption; build=[string]$os.BuildNumber; ver=[string](Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion').DisplayVersion; uptime=[int]((Get-Date)-$os.LastBootUpTime).TotalMinutes; disks=$disks; cFree=[int64]$c.Free; cUsed=[int64]$c.Used; laptop=[bool](Get-CimInstance Win32_Battery)}`,
+$sm=''; try { $dn=(Get-Partition -DriveLetter $env:SystemDrive.Substring(0,1) | Get-Disk).Number; $sm=[string](Get-PhysicalDisk | Where-Object { $_.DeviceId -eq [string]$dn } | Select-Object -First 1).MediaType } catch {}
+$vbs=0; try { $dg=Get-CimInstance -Namespace root\\Microsoft\\Windows\\DeviceGuard -ClassName Win32_DeviceGuard; if(@($dg.SecurityServicesRunning) -contains 2){ $vbs=2 } elseif($dg.VirtualizationBasedSecurityStatus -eq 2){ $vbs=1 } } catch {}
+$bat=@(Get-CimInstance Win32_Battery)
+J @{modules=$mods.Count; ramMhz=[int](($mods | Measure-Object -Property ConfiguredClockSpeed -Maximum).Maximum); ramFree=([int64]$os.FreePhysicalMemory*1024); cpu=([string]$cpu.Name).Trim(); cores=$cpu.NumberOfCores; threads=$cpu.NumberOfLogicalProcessors; mhz=$cpu.MaxClockSpeed; gpus=$gpus; vram=$vram; ram=[int64]$cs.TotalPhysicalMemory; maker=[string]$cs.Manufacturer; model=[string]$cs.Model; os=[string]$os.Caption; build=[string]$os.BuildNumber; ver=[string](Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion').DisplayVersion; uptime=[int]((Get-Date)-$os.LastBootUpTime).TotalMinutes; disks=$disks; cFree=[int64]$c.Free; cUsed=[int64]$c.Used; laptop=[bool]$bat.Count; onBattery=[bool](@($bat | Where-Object { $_.BatteryStatus -eq 1 }).Count); batPct=[int]($bat | Select-Object -First 1).EstimatedChargeRemaining; sysMedia=$sm; vbs=$vbs; ramType=[int]($mods | Select-Object -First 1).SMBIOSMemoryType}`,
 
   startupList: `
 $L=New-Object System.Collections.ArrayList

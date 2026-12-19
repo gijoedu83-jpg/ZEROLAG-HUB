@@ -94,9 +94,9 @@
     { kind: 'muicache', key: 'HKEY_CURRENT_USER\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache', name: 'C:\\Temp\\setup_x64.exe.FriendlyAppName', detail: 'C:\\Temp\\setup_x64.exe' }
   ];
   const PSM = {
-    sysinfo: () => ({ modules: 2, ramMhz: 6000, ramFree: 17.2 * GB, cpu: 'AMD Ryzen 7 7800X3D 8-Core Processor', cores: 8, threads: 16, mhz: 4201, ram: 34359738368, maker: 'Micro-Star International', model: 'MS-7D76',
-      gpus: [{ name: 'NVIDIA GeForce RTX 4070 SUPER', driver: '32.0.15.6614', hz: 165, w: 2560, h: 1440 }], vram: [{ name: 'NVIDIA GeForce RTX 4070 SUPER', bytes: 12884901888 }],
-      os: 'Microsoft Windows 11 Famille', build: '26100', ver: '24H2', uptime: 2875, laptop: false,
+    sysinfo: () => ({ modules: 2, ramMhz: 4800, ramFree: 17.2 * GB, cpu: 'AMD Ryzen 7 7800X3D 8-Core Processor', cores: 8, threads: 16, mhz: 4201, ram: 34359738368, maker: 'Micro-Star International', model: 'MS-7D76',
+      gpus: [{ name: 'NVIDIA GeForce RTX 4070 SUPER', driver: '32.0.15.6614', hz: 60, maxHz: 165, drvAge: 410, w: 2560, h: 1440 }], vram: [{ name: 'NVIDIA GeForce RTX 4070 SUPER', bytes: 12884901888 }],
+      os: 'Microsoft Windows 11 Famille', build: '26100', ver: '24H2', uptime: 2875, laptop: false, onBattery: false, sysMedia: 'SSD', vbs: 2, ramType: 34,
       disks: [{ name: 'Samsung SSD 990 PRO 2TB', media: 'SSD', bus: 'NVMe', size: 2000398934016 }, { name: 'ST2000DM008', media: 'HDD', bus: 'SATA', size: 2000398934016 }],
       cFree: 412 * GB, cUsed: 1450 * GB }),
     startupList: () => startup.map(s => Object.assign({}, s, { enabled: (() => { const v = REG[s.hive + '\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\' + ({ run: 'Run', run32: 'Run32', folder: 'StartupFolder' })[s.src] + '|' + s.name]; return v ? !(parseInt(v.data.slice(0, 2), 16) & 1) : s.enabled; })() })),

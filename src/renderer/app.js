@@ -105,7 +105,7 @@
   }
 
   function presetActive() {
-    for (const p of C.PRESETS) if (Object.keys(p.values).every(id => { const t = C.byId(id), v = eff(id); return !valOk(S.states[id]) || (t.kind === 'choice' ? v === p.values[id] : !!v === p.values[id]); })) return p.id;
+    for (const p of C.PRESETS) { const pv = adapt(p).values; if (Object.keys(pv).every(id => { const t = C.byId(id), v = eff(id); return !valOk(S.states[id]) || (t.kind === 'choice' ? v === pv[id] : !!v === pv[id]); })) return p.id; }
     return 'custom';
   }
   function presetsHtml() {
@@ -144,12 +144,13 @@
   function gains(useEff) {
     const g = { f: 0, l: 0, r: 0 }, max = { f: 0, l: 0, r: 0 };
     for (const t of C.TWEAKS) {
+      const w = hwW(t); if (!w) continue;
       const gm = t.kind === 'choice' ? t.gain[t.gain.length - 1] : t.gain;
-      for (const k in g) max[k] += gm[k];
+      for (const k in g) max[k] += gm[k] * w;
       const v = useEff ? eff(t.id) : S.states[t.id];
       if (!valOk(S.states[t.id])) continue;
       const gv = t.kind === 'choice' ? (v >= 0 ? t.gain[v] : null) : (v ? t.gain : null);
-      if (gv) for (const k in g) g[k] += gv[k];
+      if (gv) for (const k in g) g[k] += gv[k] * w;
     }
     return { g, max };
   }
@@ -159,13 +160,21 @@
     for (let i = 0; i < N; i++) bar += '<i class="' + (i < Math.min(a, b) ? 'on' + (green ? ' g' : '') : i < Math.max(a, b) && b > a ? 'ghost' : '') + '"></i>';
     return '<div class="meter"><div class="meter-h"><span>' + label + '</span><b>' + Math.round(next / max * 100) + ' %</b></div><div class="meter-bar">' + bar + '</div></div>';
   }
+  function hwSum(pr) {
+    const s = S.sys, a = [];
+    a.push(pr.dgpu ? (pr.main.name || '').replace(/^(NVIDIA|AMD|Intel\(R\))\s*(GeForce\s*)?/i, '') : 'graphique intégré');
+    a.push(Math.round((s.ram || 0) / GB) + ' Go');
+    if (pr.laptop) a.push('portable'); if (pr.hdd) a.push('disque dur'); if (pr.weakCpu) a.push(s.threads + ' threads');
+    return a.join(', ');
+  }
   function sidePanel(sub) {
     const a = gains(false), b = gains(true);
     if (sub === 'services') return svcSide();
     const n = Object.keys(S.pending).length;
     const inSub = C.TWEAKS.filter(t => t.sub === sub);
     const changed = inSub.filter(t => valOk(S.states[t.id]) && isOn(t, S.states[t.id])).length;
-    let h = '<div class="card"><h3>Impact estimé</h3><div class="sub">Optimisation par rapport au maximum possible.</div>' +
+    const pr = pcProf();
+    let h = '<div class="card"><h3>Impact estimé</h3><div class="sub">' + (pr ? 'Calculé pour votre PC (' + esc(hwSum(pr)) + ') : chaque réglage compte selon votre matériel. Estimation, pas une mesure.' : 'Optimisation par rapport au maximum possible. Lancez l’analyse sur l’Accueil pour l’adapter à votre PC.') + '</div>' +
       meter('Fluidité en jeu', a.g.f, b.g.f, a.max.f) + meter('Latence', a.g.l, b.g.l, a.max.l, true) + meter('Réactivité de Windows', a.g.r, b.g.r, a.max.r) + '</div>';
     h += '<div class="card"><h3>Cette section</h3><div class="kv"><span>Optimisations actives</span><b>' + changed + ' / ' + inSub.length + '</b></div>' +
       '<div class="kv"><span>Sauvegarde avant modification</span><b>Automatique</b></div>' + (S.sys ? '<div class="kv"><span>Processeur</span><b>' + esc(S.sys.cores + ' cœurs / ' + S.sys.threads + ' threads') + '</b></div><div class="kv"><span>Écran</span><b>' + esc(((S.sys.gpus || [])[0] || {}).hz || '?') + ' Hz</b></div>' : '') + '</div>';
@@ -341,17 +350,62 @@
 
   /* ---------- Accueil : analyse du PC, Boost, jeux ---------- */
   function presetPending(p) {
-    let skipped = 0;
-    for (const id in p.values) { const t = C.byId(id); if (!valOk(S.states[id])) continue; if (t.admin && !S.info.admin) { if (p.values[id] !== S.states[id]) skipped++; continue; }
-      if (p.values[id] === S.states[id]) delete S.pending[id]; else S.pending[id] = p.values[id]; }
-    for (const id in S.pending) if (!(id in p.values) && C.byId(id).sub) delete S.pending[id];
+    let skipped = 0; const pv = adapt(p).values;
+    for (const id in pv) { const t = C.byId(id); if (!valOk(S.states[id])) continue; if (t.admin && !S.info.admin) { if (pv[id] !== S.states[id]) skipped++; continue; }
+      if (pv[id] === S.states[id]) delete S.pending[id]; else S.pending[id] = pv[id]; }
+    for (const id in S.pending) if (!(id in pv) && C.byId(id) && C.byId(id).sub !== 'services') delete S.pending[id];
     return skipped;
   }
   const homePreset = () => C.PRESETS.find(p => p.id === S.homePreset) || recoPreset();
   const recoPreset = () => C.PRESETS.find(p => p.id === (S.sys && S.sys.laptop ? 'perf' : 'compet')) || C.PRESETS[C.PRESETS.length - 1];
+  /* ---------- Profil matériel (analyse adaptée à chaque PC) ---------- */
+  function pcProf() {
+    const s = S.sys; if (!s) return null;
+    const g = s.gpus || [], ram = s.ram || 0;
+    const dgpu = g.some(x => /nvidia|radeon\s*(rx|pro|r9)|arc\s*[ab]\d/i.test(x.name));
+    const hagsOk = g.some(x => /rtx|gtx\s*1[06]\d\d|rx\s*[5-9]\d{3}|arc\s*[ab]\d/i.test(x.name));
+    const main = g.find(x => /nvidia|radeon|arc/i.test(x.name)) || g[0] || {};
+    const mhz = s.ramMhz || 0, rt = s.ramType || 0;
+    return {
+      dgpu, igpu: !dgpu, hagsOk, main,
+      lowRam: ram > 0 && ram <= 8.6 * GB, ramPct: ram && s.ramFree ? Math.round((1 - s.ramFree / ram) * 100) : null,
+      hdd: /hdd/i.test(s.sysMedia || ''), ssd: /ssd/i.test(s.sysMedia || ''),
+      weakCpu: (s.threads || 8) <= 4, hybrid: /i[3579]-1[2-4]\d{3}|core\(tm\)\s*ultra|core ultra/i.test(s.cpu || ''),
+      laptop: !!s.laptop, onBat: !!s.onBattery,
+      hzLow: main.hz && main.maxHz && main.hz <= 75 && main.maxHz >= main.hz + 20 ? main.maxHz : 0,
+      xmp: !s.laptop && mhz > 0 && ((rt === 26 || (!rt && mhz < 3000)) ? mhz <= 2400 : (rt === 34 || mhz >= 4000) ? mhz <= 4800 : false) ? mhz : 0,
+      drvOld: dgpu && main.drvAge > 300 ? main.drvAge : 0,
+      vbs: s.vbs || 0
+    };
+  }
+  /* Valeurs d'un profil ajustées au matériel (+ raisons affichées). */
+  function adapt(p) {
+    const pr = pcProf(), values = Object.assign({}, p.values), notes = [];
+    if (!pr || p.id === 'eco') return { values, notes };
+    if (pr.laptop && values.powerPlan === 2) { values.powerPlan = 1; notes.push('portable : Hautes performances au lieu de Performances ultimes'); }
+    if (pr.laptop && values.powerThrottling) { delete values.powerThrottling; notes.push('portable : bridage d’énergie laissé à Windows (autonomie)'); }
+    if (!pr.hagsOk && 'hags' in values) { delete values.hags; notes.push('planification GPU non utile sur cette carte graphique'); }
+    if ((pr.igpu || pr.weakCpu) && p.id === 'perf') { values.visualFx = true; notes.push('effets visuels allégés (' + (pr.igpu ? 'graphique intégré' : 'processeur ' + S.sys.threads + ' threads') + ')'); }
+    if (pr.lowRam && p.id === 'equilibre') { values.bgApps = true; notes.push('applis en arrière-plan coupées (8 Go de RAM)'); }
+    return { values, notes };
+  }
+  /* Poids d'un réglage sur CE PC (impact estimé) : un réglage compte plus là où il agit le plus. */
+  function hwW(t) {
+    const pr = pcProf(); if (!pr) return 1;
+    switch (t.id) {
+      case 'hags': return pr.hagsOk ? 1 : 0;
+      case 'visualFx': case 'transparency': return pr.igpu || pr.weakCpu ? 1.8 : pr.dgpu ? 0.6 : 1;
+      case 'powerPlan': return pr.laptop ? (pr.onBat ? 0.4 : 1.4) : pr.hybrid ? 1.2 : 1;
+      case 'powerThrottling': return pr.hybrid || pr.laptop ? 1.6 : 0.5;
+      case 'bgApps': case 'widgets': case 'startupDelay': case 'deliveryOpt': case 'telemetry': return pr.lowRam ? 1.8 : pr.hdd ? 1.5 : pr.weakCpu ? 1.4 : 0.8;
+      case 'gameDvr': return pr.igpu ? 1.5 : 1;
+      case 'menuDelay': return pr.hdd ? 1.2 : 1;
+      default: return 1;
+    }
+  }
   function missingReco() {
-    const p = homePreset(); let n = 0, adm = 0;
-    for (const id in p.values) { const t = C.byId(id), st = S.states[id]; if (!valOk(st)) continue; const same = t.kind === 'choice' ? st === p.values[id] : !!st === p.values[id]; if (same) continue; if (t.admin && !S.info.admin) adm++; else n++; }
+    const p = homePreset(), pv = adapt(p).values; let n = 0, adm = 0;
+    for (const id in pv) { const t = C.byId(id), st = S.states[id]; if (!valOk(st)) continue; const same = t.kind === 'choice' ? st === pv[id] : !!st === pv[id]; if (same) continue; if (t.admin && !S.info.admin) adm++; else n++; }
     return { n, adm, p };
   }
   async function analyze() {
@@ -382,8 +436,20 @@
     if (S.regN !== undefined && S.regN !== null) L.push({ id: 'reg', ok: !S.regN, icon: 'reg', t: 'Registre', d: S.regN ? S.regN + ' entrée' + (S.regN > 1 ? 's' : '') + ' orpheline' + (S.regN > 1 ? 's' : '') + ' (programmes supprimés)' : 'Aucune entrée orpheline', go: 'entretien:reparation', w: S.regN ? 5 : 0 });
     if (S.sys) {
       const tot = S.sys.cFree + S.sys.cUsed, pc = tot ? S.sys.cFree / tot : 1;
-      L.push({ id: 'disk', ok: pc >= 0.12, icon: 'disk', t: 'Espace sur C:', d: fmtB(S.sys.cFree) + ' libres (' + Math.round(pc * 100) + ' %)' + (pc < 0.12 ? ' : Windows ralentit sous 10 %' : ''), go: 'entretien:disques', w: pc < 0.12 ? 10 : 0 });
+      L.push({ id: 'disk', ok: pc >= 0.12, icon: 'disk', t: 'Espace sur C:', d: fmtB(S.sys.cFree) + ' libres (' + Math.round(pc * 100) + ' %)' + (pc < 0.12 ? (/ssd/i.test(S.sys.sysMedia || '') ? ' : un SSD presque plein ralentit nettement' : ' : Windows ralentit sous 10 %') : ''), go: 'entretien:disques', w: pc < 0.12 ? 10 : 0 });
       L.push({ id: 'uptime', ok: S.sys.uptime <= 4320, icon: 'refresh', t: 'Dernier redémarrage', d: S.sys.uptime > 4320 ? 'Il y a ' + Math.floor(S.sys.uptime / 1440) + ' jours : redémarrez pour libérer la mémoire' : 'Récent', go: 'systeme:infos', w: S.sys.uptime > 4320 ? 5 : 0 });
+    }
+    const pr = pcProf();
+    if (pr) {
+      const s = S.sys;
+      if (pr.hzLow) L.push({ id: 'hz', ok: false, icon: 'gear', t: 'Fréquence de l’écran', d: 'Réglé à ' + pr.main.hz + ' Hz alors que l’écran semble accepter ' + pr.hzLow + ' Hz : image plus fluide et moins de latence en le changeant', run: 'displaySettings', w: 8 });
+      if (pr.ramPct !== null && pr.ramPct >= 85) L.push({ id: 'ramsat', ok: false, icon: 'chart', t: 'Mémoire saturée', d: 'RAM utilisée à ' + pr.ramPct + ' % : fermez les applications gourmandes (Moniteur) ou utilisez le Boost', go: 'systeme:moniteur', w: 6 });
+      else if (pr.lowRam) L.push({ id: 'lowram', ok: false, icon: 'chart', t: 'Mémoire limitée', d: Math.round(s.ram / GB) + ' Go de RAM : le Boost (fermeture des applis) et l’arrêt des applis en arrière-plan comptent beaucoup', go: 'boost', w: 3 });
+      if (pr.hdd) L.push({ id: 'hdd', ok: false, icon: 'disk', t: 'Windows sur disque dur', d: 'Un SSD est le plus gros gain possible (démarrage, chargements). Gardez SysMain actif et défragmentez régulièrement', go: 'entretien:disques', w: 6 });
+      if (pr.xmp) L.push({ id: 'xmp', ok: false, icon: 'chart', t: 'Vitesse de la mémoire', d: 'RAM à ' + pr.xmp + ' MHz (vitesse de base) : si vos barrettes sont vendues plus rapides, activez le profil XMP/EXPO dans le BIOS', go: 'systeme:infos', w: 4 });
+      if (pr.drvOld) L.push({ id: 'drv', ok: false, icon: 'refresh', t: 'Pilote graphique', d: 'Installé il y a ' + Math.round(pr.drvOld / 30) + ' mois : mettez-le à jour (NVIDIA App / AMD Adrenalin) pour les correctifs des jeux récents', go: 'boost', w: 3 });
+      if (pr.onBat) L.push({ id: 'bat', ok: false, icon: 'plug', t: 'Sur batterie', d: 'Branchez le secteur pour jouer : sur batterie, Windows bride le processeur et la carte graphique', go: 'optim:alim', w: 0 });
+      if (pr.vbs === 2) L.push({ id: 'vbs', info: true, ok: true, icon: 'lock', t: 'Intégrité de la mémoire active', d: 'Protection de Windows (coût de 0 à 5 % en jeu selon les PC). ZeroLag Hub ne la désactive pas : c’est votre choix, dans Sécurité Windows › Isolation du noyau' });
     }
     if (!S.info.admin) L.push({ id: 'admin', ok: false, icon: 'lock', t: 'Mode administrateur', d: 'Certains réglages et nettoyages demandent les droits administrateur', act: 'relaunch', w: 0 });
     return L;
@@ -396,7 +462,7 @@
   function vHome() {
     const done = !!S.analysis, L = done ? checks() : [];
     const sc = done ? Math.max(0, Math.round(100 - L.reduce((t, x) => t + (x.w || 0), 0))) : null;
-    const todo = L.filter(x => !x.ok && x.id !== 'admin').length;
+    const todo = L.filter(x => !x.ok && x.id !== 'admin' && x.id !== 'bat').length;
     const m = done ? missingReco() : { n: 0 };
     const clean = L.find(x => x.id === 'clean');
     let h = '<div class="home-top"><div class="card home-an">' +
@@ -411,8 +477,8 @@
       '<div class="home-btns"><button class="btn pri" data-act="boost">' + icon('bolt') + (live ? 'Arrêter le Boost' : 'Activer le Boost') + '</button><button class="btn out" data-go="boost">' + icon('gear') + 'Réglages</button></div></div></div>';
     h += '<div class="mini" id="mini">' + miniHtml() + '</div>';
     if (done) {
-      h += '<div class="group" style="margin-top:22px">Résultat de l’analyse</div><div class="checks">' + L.map(x => '<div class="card chk' + (x.ok ? ' ok' : ' warn') + '"><span class="chk-ic">' + icon(x.ok ? 'ok' : x.icon) + '</span><div class="chk-t"><b>' + esc(x.t) + '</b><small>' + esc(x.d) + '</small></div>' +
-        (x.ok ? '' : x.act ? '<button class="btn out sm" data-act="' + x.act + '">Relancer</button>' : '<button class="btn out sm" data-go="' + x.go + '">Voir</button>') + '</div>').join('') + '</div>';
+      h += '<div class="group" style="margin-top:22px">Résultat de l’analyse</div><div class="checks">' + L.map(x => '<div class="card chk' + (x.info ? ' info' : x.ok ? ' ok' : ' warn') + '"><span class="chk-ic">' + icon(x.ok && !x.info ? 'ok' : x.icon) + '</span><div class="chk-t"><b>' + esc(x.t) + '</b><small>' + esc(x.d) + '</small></div>' +
+        (x.ok ? '' : x.run ? '<button class="btn out sm" data-run="' + x.run + '">Régler</button>' : x.act ? '<button class="btn out sm" data-act="' + x.act + '">Relancer</button>' : '<button class="btn out sm" data-go="' + x.go + '">Voir</button>') + '</div>').join('') + '</div>';
     }
     h += homeProfiles();
     const games = (S.games || []).map((g, i) => ({ g, i, at: ((S.settings.played || {})[g.exe]) || 0 })).sort((a, b) => b.at - a.at || a.g.name.localeCompare(b.g.name, 'fr'));
@@ -423,10 +489,10 @@
   }
   /* Profils dans l'Accueil : choix, liste exacte des changements (tous onglets), puis application. */
   function presetDiff(p) {
-    const out = [];
-    for (const id in p.values) {
+    const out = [], pv = adapt(p).values;
+    for (const id in pv) {
       const t = C.byId(id), st = S.states[id]; if (!t || !valOk(st)) continue;
-      const want = p.values[id], same = t.kind === 'choice' ? st === want : !!st === want; if (same) continue;
+      const want = pv[id], same = t.kind === 'choice' ? st === want : !!st === want; if (same) continue;
       const lab = v => t.kind === 'choice' ? (t.options[v] || '?') : v ? 'Optimisé' : 'Réglage Windows';
       out.push({ t, from: lab(st), to: lab(want), lock: t.admin && !S.info.admin, sub: (C.TABS.find(x => x.id === 'optim').subs.find(x => x.id === t.sub) || {}).label });
     }
@@ -439,7 +505,7 @@
       (p.id === reco.id ? '<em class="pbadge">Conseillé</em>' : act === p.id ? '<em class="pbadge cur">Actuel</em>' : '') + '</button>').join('') +
       '<button class="preset custom" data-go="optim:jeu"><span><b>Personnalisé</b><small>Réglage par réglage</small></span>' + (act === 'custom' ? '<em class="pbadge cur">Actuel</em>' : '') + '</button></div>';
     const d = presetDiff(sel), ok = d.filter(x => !x.lock), lk = d.filter(x => x.lock);
-    h += '<div class="card pdiff"><div class="pdiff-h"><div><b>' + esc(sel.label) + ' : ' + (ok.length ? ok.length + ' réglage' + (ok.length > 1 ? 's' : '') + ' à modifier' : 'déjà appliqué') + '</b><small>' + (lk.length ? lk.length + ' réglage(s) demandent les droits administrateur. ' : '') + 'Chaque valeur est sauvegardée avant modification et peut être rétablie.</small></div>' +
+    h += '<div class="card pdiff"><div class="pdiff-h"><div><b>' + esc(sel.label) + ' : ' + (ok.length ? ok.length + ' réglage' + (ok.length > 1 ? 's' : '') + ' à modifier' : 'déjà appliqué') + '</b><small>' + (lk.length ? lk.length + ' réglage(s) demandent les droits administrateur. ' : '') + 'Chaque valeur est sauvegardée avant modification et peut être rétablie.</small>' + (adapt(sel).notes.length ? '<small class="pd-adapt">' + icon('gear') + 'Adapté à ce PC : ' + esc(adapt(sel).notes.join(' · ')) + '</small>' : '') + '</div>' +
       (ok.length ? '<button class="btn pri" data-act="applyHomePreset">' + icon('ok') + 'Appliquer ce profil (' + ok.length + ')</button>' : '') + '</div>' +
       (d.length ? '<div class="pdiff-sum">' + [...new Set(d.map(x => x.sub))].map(sb => '<span>' + esc(sb) + ' <b>' + d.filter(x => x.sub === sb).length + '</b></span>').join('') + '<button class="btn out sm" data-act="pdToggle">' + (S.pdOpen ? 'Masquer le détail' : 'Voir le détail') + '</button></div>' : '') +
       (d.length && S.pdOpen ? '<div class="pdiff-l">' + d.map(x => '<div class="' + (x.lock ? 'lk' : '') + '"><span class="pd-sub">' + esc(x.sub || '') + '</span><b>' + esc(x.t.title) + '</b><span class="pd-v">' + esc(x.from) + ' → <i>' + esc(x.to) + '</i>' + (x.lock ? ' · admin' : '') + '</span></div>').join('') + '</div>' : '') + '</div>';
