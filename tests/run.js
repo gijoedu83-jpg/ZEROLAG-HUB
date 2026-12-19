@@ -31,7 +31,7 @@ function fakeBackend(admin) {
       if (f === 'sc.exe') {
         if (!(a[1] in svc)) return { code: 1060, out: '' };
         if (a[0] === 'qc') return { code: 0, out: 'START_TYPE : ' + svc[a[1]] + '  X' };
-        if (a[0] === 'config') svc[a[1]] = { disabled: 4, auto: 2, demand: 3 }[a[3]];
+        if (a[0] === 'config') svc[a[1]] = { disabled: 4, auto: 2, 'delayed-auto': 2, demand: 3 }[a[3]];
       }
       return { code: 0, out: '' };
     },
@@ -108,6 +108,28 @@ function fakeBackend(admin) {
   await E.boost(false);
   eq(b.getPlan(), C.POWER.balanced, 'boost arrêté : plan rétabli');
   ok(E.history().length > 5, 'historique rempli');
+
+  console.log('Profil d’origine et valeurs Windows');
+  const b3 = fakeBackend(true), E3 = createEngine(b3);
+  b3.R['HKCU\\Control Panel\\Desktop|MenuShowDelay'] = { type: 'REG_SZ', data: '200' };
+  b3.svc.MapsBroker = 3;
+  await E3.snapshot();
+  await E3.apply(C.PRESETS[3].values ? Object.keys(C.PRESETS[3].values).map(id => ({ id, value: C.PRESETS[3].values[id] })) : []);
+  ok(b3.getPlan() !== C.POWER.balanced && b3.svc.DiagTrack === 4, 'profil Compétitif appliqué');
+  let rr = await E3.restoreOriginal();
+  ok(rr.ok && !rr.partial, 'restauration complète');
+  eq(b3.R['HKCU\\Control Panel\\Desktop|MenuShowDelay'], { type: 'REG_SZ', data: '200' }, 'valeur personnelle d’origine retrouvée (200, pas 400)');
+  eq([b3.getPlan(), b3.svc.DiagTrack], [C.POWER.balanced, 2], 'alimentation et service d’origine');
+  ok(!b3.R['HKCU\\System\\GameConfigStore|GameDVR_Enabled'], 'valeur absente à l’origine supprimée');
+  const st3 = await E3.states();
+  ok(C.TWEAKS.filter(t => t.kind === 'toggle' && t.id !== 'gameMode' && t.id !== 'hibernate').every(t => st3[t.id] === false), 'plus aucune optimisation active');
+  eq((await E3.snapshot()).existing, true, 'la photo d’origine n’est jamais écrasée');
+  await E3.apply([{ id: 'menuDelay', value: true }]);
+  rr = await E3.windowsDefaults();
+  eq(b3.R['HKCU\\Control Panel\\Desktop|MenuShowDelay'], { type: 'REG_SZ', data: '400' }, 'défaut Windows (400)');
+  eq(b3.svc.MapsBroker, 2, 'service remis à son défaut Windows');
+  const b4 = fakeBackend(false), E4 = createEngine(b4); await E4.snapshot();
+  rr = await E4.restoreOriginal(); ok(rr.partial && rr.skipped > 0, 'sans admin : restauration partielle signalée');
 
   console.log('reg.exe');
   const out = '\r\nHKEY_CURRENT_USER\\Control Panel\\Mouse\r\n    MouseSpeed    REG_SZ    1\r\n    GPU Priority    REG_DWORD    0x8\r\n    Vide    REG_SZ    \r\n    Mask    REG_BINARY    9e1e0780\r\n    Big    REG_DWORD    0xffffffff\r\n';

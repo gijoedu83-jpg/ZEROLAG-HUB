@@ -114,6 +114,7 @@
   const eng = E.createEngine(backend);
   const api = {
     info: async () => ({ version: '0.1.0', admin: ADMIN, platform: 'win32', mock: true }),
+    snapshot: f => eng.snapshot(f), restoreOriginal: () => eng.restoreOriginal(), windowsDefaults: () => eng.windowsDefaults(), original: async () => eng.original(),
     states: ids => eng.states(ids), apply: c => eng.apply(c), action: (i, p, x) => eng.action(i, p, x),
     startupList: () => eng.startupList(), startupSet: (i, o) => eng.startupSet(i, o),
     detectApps: () => eng.detectApps(), closeApp: id => eng.closeApp(id), games: () => eng.games(),

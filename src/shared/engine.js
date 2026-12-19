@@ -174,6 +174,7 @@
       return out;
     }
     async function apply(changes) {
+      await snapshot();
       const res = [];
       for (const ch of changes) {
         const t = find(ch.id);
@@ -198,6 +199,58 @@
       else if (a.open) { await b.open(a.open); r = { ok: true, msg: 'Outil Windows ouvert.' }; }
       if (phase !== 'scan' && r && r.ok !== false) log(id, a.title, phase === 'fix' ? 'corrigé' : 'exécuté');
       return r;
+    }
+
+
+    /* ---- profil d'origine du PC (photo prise au 1er lancement, avant toute optimisation) ---- */
+    async function snapshot(force) {
+      const cur = S.get('original');
+      if (cur && !force) return { at: cur.at, existing: true };
+      const snap = { at: Date.now(), reg: [], plan: null, svc: {}, dns: null, startup: [] };
+      const seen = new Set();
+      for (const t of C.TWEAKS) for (const o of (t.ops || [])) {
+        const key = o.k + '|' + o.n; if (seen.has(key)) continue; seen.add(key);
+        snap.reg.push({ k: o.k, n: o.n, prev: await b.regGet(o.k, o.n) });
+      }
+      try { const r = await b.run('powercfg.exe', ['/getactivescheme']); snap.plan = ((r.out || '').match(GUID) || [null])[0]; } catch (e) {}
+      for (const t of C.TWEAKS.filter(x => x.handler === 'svc')) for (const s of t.services) { try { snap.svc[s] = await H.svc.startType(s); } catch (e) {} }
+      try { snap.dns = await b.ps('dnsGet'); } catch (e) {}
+      try { snap.startup = ((await b.ps('startupList')) || []).map(x => ({ hive: x.hive, src: x.src, name: x.name, enabled: x.enabled })); } catch (e) {}
+      try { const h = await b.regGet('HKLM\\SYSTEM\\CurrentControlSet\\Control\\Power', 'HibernateEnabled'); snap.hib = h ? Number(h.data) : null; } catch (e) {}
+      S.set('original', snap);
+      log('snapshot', 'Profil d’origine du PC', 'enregistré');
+      return { at: snap.at, existing: false };
+    }
+    function clearTweakBackups() { const bk = backups(); for (const id in bk) if (C.byId(id)) delete bk[id]; S.set('backups', bk); }
+    async function restoreOriginal() {
+      const snap = S.get('original');
+      if (!snap) return { ok: false, msg: 'Aucun profil d’origine enregistré' };
+      const adm = b.isAdmin(); let done = 0, skipped = 0; const errs = [];
+      const tryDo = async (fn, needAdm) => { if (needAdm && !adm) { skipped++; return; } try { await fn(); done++; } catch (e) { errs.push(e.message); } };
+      for (const r of snap.reg) await tryDo(() => r.prev ? b.regSet(r.k, r.n, r.prev.type, r.prev.data) : b.regDel(r.k, r.n), /^HKLM/.test(r.k));
+      if (snap.plan) await tryDo(async () => { const x = await b.run('powercfg.exe', ['/setactive', snap.plan]); if (x.code !== 0) throw new Error('mode d’alimentation'); });
+      for (const s in snap.svc) if (snap.svc[s]) await tryDo(() => b.run('sc.exe', ['config', s, 'start=', snap.svc[s]]), true);
+      if (snap.hib !== null && snap.hib !== undefined) await tryDo(() => b.run('powercfg.exe', ['/hibernate', snap.hib ? 'on' : 'off']), true);
+      if (snap.dns && snap.dns.length) { const st = (snap.dns[0].static || '').split(/[ ,]+/).filter(Boolean); await tryDo(() => b.ps('dnsSet', { servers: st }), true); }
+      for (const x of snap.startup || []) await tryDo(() => b.regSet(x.hive + APPROVED[x.src], x.name, 'REG_BINARY', (x.enabled ? '02' : '03') + '0000000000000000000000'), x.hive === 'HKLM');
+      if (!skipped) clearTweakBackups();
+      log('restore', 'Restauration du PC d’origine', skipped ? 'partielle' : 'effectuée');
+      return { ok: !errs.length, done, skipped, errs: errs.slice(0, 5), partial: skipped > 0 };
+    }
+    async function windowsDefaults() {
+      const adm = b.isAdmin(); let done = 0, skipped = 0; const errs = [];
+      const tryDo = async (fn, needAdm) => { if (needAdm && !adm) { skipped++; return; } try { await fn(); done++; } catch (e) { errs.push(e.message); } };
+      for (const t of C.TWEAKS) {
+        const hk = t.admin;
+        if (t.ops) await tryDo(async () => { for (const o of t.ops) { if (o.d !== undefined) await b.regSet(o.k, o.n, o.t, o.d); else await b.regDel(o.k, o.n); } }, hk);
+        else if (t.handler === 'powerPlan') await tryDo(() => H.powerPlan.set(t, 0));
+        else if (t.handler === 'hibernate') await tryDo(() => H.hibernate.set(t, false), true);
+        else if (t.handler === 'dns') await tryDo(() => b.ps('dnsSet', { servers: [] }), true);
+        else if (t.handler === 'svc') await tryDo(async () => { for (const s of t.services) if ((await H.svc.startType(s)) !== null) await b.run('sc.exe', ['config', s, 'start=', t.svcDefault[s]]); }, true);
+      }
+      if (!skipped) clearTweakBackups();
+      log('defaults', 'Valeurs par défaut de Windows', skipped ? 'partielles' : 'appliquées');
+      return { ok: !errs.length, done, skipped, errs: errs.slice(0, 5), partial: skipped > 0 };
     }
 
     /* ---- démarrage ---- */
@@ -286,7 +339,7 @@
       return { ok: true, steps };
     }
 
-    return { states, apply, action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame, exeStates,
+    return { snapshot, restoreOriginal, windowsDefaults, original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, states, apply, action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame, exeStates,
       boost, boostConfig, boostState: () => S.get('boostState') || null,
       history: () => S.get('history') || [], backups,
       settings(p) { if (p) S.set('settings', Object.assign({}, S.get('settings'), p)); return Object.assign({ intro: true, restoreFirst: true }, S.get('settings')); },

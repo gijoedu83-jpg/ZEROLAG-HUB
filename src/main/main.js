@@ -42,6 +42,10 @@ app.whenReady().then(async () => {
   /* Méthodes autorisées depuis l'interface (liste fermée). */
   const API = {
     info: () => ({ version: app.getVersion(), admin: backend.isAdmin(), platform: process.platform, mock: false }),
+    snapshot: force => engine.snapshot(force),
+    restoreOriginal: () => engine.restoreOriginal(),
+    windowsDefaults: () => engine.windowsDefaults(),
+    original: () => engine.original(),
     states: ids => engine.states(ids),
     apply: changes => engine.apply(changes),
     action: (id, phase, params) => engine.action(id, phase, params),

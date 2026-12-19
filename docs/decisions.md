@@ -1,5 +1,7 @@
 # Décisions (la plus récente en haut)
 
+- 19/12 — Demande de l’utilisateur : profil d’origine enregistré au 1er lancement + restauration en un clic + retour aux valeurs Windows (`snapshot`/`restoreOriginal`/`windowsDefaults` dans engine.js). La photo d’origine n’est jamais remplacée automatiquement.
+
 - 19/12 — **Electron** (interface web, testable en aperçu, captures) plutôt que WPF/Tauri ; logique système dans un moteur commun testé hors Windows avec un registre simulé.
 - 19/12 — Installation **par utilisateur** sans droits admin (NSIS oneClick, `perMachine:false`) + version portable ; l'app démarre en mode standard (`asInvoker`) et propose « Relancer en admin » pour les réglages système (pas d'élévation forcée).
 - 19/12 — Registre via `reg.exe`, PowerShell 5.1 en `-Command` sans construction suspecte (règles dans CLAUDE.md), aucune connexion réseau de l'app.

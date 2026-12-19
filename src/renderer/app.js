@@ -168,6 +168,7 @@
     h += '<div style="display:flex;flex-direction:column;gap:6px;align-items:flex-start">';
     h += '<button class="btn" data-act="diff"' + (n ? '' : ' disabled') + '>Voir les modifications <span class="n">(' + n + ')</span></button>';
     h += '<button class="btn ghost" data-act="resetSub" data-sub="' + sub + '">Rétablir Windows pour cette section</button>';
+    h += '<button class="btn ghost" data-go="systeme:reglages">Restaurer mon PC d’origine…</button>';
     if (n) h += '<button class="btn ghost warn" data-act="cancelPending">Annuler les modifications en attente</button>';
     return h + '</div>';
   }
@@ -300,6 +301,10 @@
     return '<h1 class="h1">Réglages</h1><div class="cols"><div>' +
       opt('intro', 'Animation d’ouverture', 'Logo animé au lancement de ZeroLag Hub.') +
       opt('restoreFirst', 'Point de restauration avant la 1re modification', 'Recommandé : photo de Windows prise automatiquement (en administrateur).') +
+      '<div class="group" style="margin-top:24px">Restauration</div>' +
+      '<div class="row"><div><div class="row-t">Restaurer mon PC d’origine</div><div class="row-d">Remet exactement les réglages relevés au premier lancement de ZeroLag Hub' + (S.original ? ' (le ' + new Date(S.original.at).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' }) + ')' : '') + ' : registre, mode d’alimentation, services, DNS, programmes au démarrage.</div></div><button class="btn" data-act="restoreOriginal"' + (S.original ? '' : ' disabled') + '>' + icon('refresh') + 'Restaurer</button></div>' +
+      '<div class="row"><div><div class="row-t">Valeurs par défaut de Windows</div><div class="row-d">Remet les réglages d’usine de Windows pour tout ce que gère ZeroLag Hub, même si le PC était déjà modifié avant.</div></div><button class="btn" data-act="windowsDefaults">' + icon('shield') + 'Rétablir</button></div>' +
+      '<div class="row"><div><div class="row-t">Point de restauration Windows</div><div class="row-d">Sécurité ultime : retour complet de Windows depuis « Récupération » des paramètres Windows.</div></div><button class="btn" data-run="restorePoint">' + icon('save') + 'Créer</button></div>' +
       '<div class="group" style="margin-top:24px">Sécurité</div><div class="row"><div><div class="row-t">Tout est réversible</div><div class="row-d">Chaque valeur est sauvegardée avant d’être modifiée ; désactiver une optimisation remet exactement la valeur d’origine. Le registre corrigé est exporté en .reg.</div></div></div>' +
       '</div><aside class="side"><div class="card"><h3>ZeroLag Hub</h3><div class="kv"><span>Version</span><b>' + esc(S.info.version) + '</b></div><div class="kv"><span>Mode</span><b>' + (S.info.admin ? 'Administrateur' : 'Standard') + '</b></div><div class="sub" style="margin:10px 0 0">Aucune donnée n’est envoyée sur internet. Polices Exo 2 (licence OFL).</div></div></aside></div>';
   }
@@ -496,6 +501,16 @@
       case 'addGame': { const r = await api('addGame'); if (r.ok) { S.games = await api('games'); for (const g of S.games) S.gst[g.exe] = await api('exeStates', g.exe); render(); } return; }
       case 'boost': return toggleBoost();
       case 'openBackups': return api('openBackups');
+      case 'restoreOriginal': case 'windowsDefaults': {
+        const orig = d.act === 'restoreOriginal';
+        if (!(await confirmDlg(orig ? 'Restaurer le PC d’origine' : 'Valeurs par défaut de Windows', orig ? 'Toutes les optimisations seront annulées et le PC retrouvera ses réglages d’avant ZeroLag Hub. Continuer ?' : 'Tous les réglages gérés par ZeroLag Hub reviendront aux valeurs d’usine de Windows. Continuer ?', orig ? 'Restaurer' : 'Rétablir'))) return;
+        el.classList.add('busy');
+        const r = await api(d.act);
+        S.pending = {}; await refreshStates(); S.startup = null; el.classList.remove('busy'); render();
+        if (r.partial) toast('Restauration partielle', r.skipped + ' réglage(s) système demandent les droits administrateur : relancez en admin puis recommencez.', 'warn');
+        else toast(orig ? 'PC d’origine restauré' : 'Valeurs Windows rétablies', 'Redémarrez le PC pour que tout soit pris en compte.' + (r.errs && r.errs.length ? ' Erreurs : ' + r.errs.join(' · ') : ''), r.ok ? '' : 'warn');
+        return;
+      }
     }
   });
   $('#cta').addEventListener('click', () => (Object.keys(S.pending).length ? applyPending() : toggleBoost()));
@@ -515,7 +530,9 @@
     intro.addEventListener('click', () => intro.classList.add('out'));
     step(15, 'Connexion à Windows…');
     S.info = await api('info');
-    step(40, 'Lecture des optimisations…');
+    step(30, 'Sauvegarde du profil d’origine…');
+    try { await api('snapshot'); S.original = await api('original'); } catch (e) {}
+    step(45, 'Lecture des optimisations…');
     await refreshStates();
     step(70, 'Analyse du matériel…');
     try { S.sys = await api('sysinfo'); } catch (e) {}

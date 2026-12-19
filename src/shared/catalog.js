@@ -130,10 +130,10 @@
         { k: HKLM + '\\SOFTWARE\\Policies\\Microsoft\\Dsh', n: 'AllowNewsAndInterests', t: 'REG_DWORD', v: 0 }] },
     { id: 'telemetry', sub: 'fond', group: 'Services', kind: 'toggle', handler: 'svc', title: 'Couper la télémétrie',
       desc: 'Arrête le service d’envoi de données de diagnostic (DiagTrack).',
-      admin: true, services: ['DiagTrack'], gain: { f: 0, l: 0, r: 1 } },
+      admin: true, services: ['DiagTrack'], svcDefault: { DiagTrack: 'auto' }, gain: { f: 0, l: 0, r: 1 } },
     { id: 'svcExtra', sub: 'fond', group: 'Services', kind: 'toggle', handler: 'svc', title: 'Services inutiles en jeu',
       desc: 'Cartes hors connexion, mode démo magasin, fax : désactivés.',
-      admin: true, services: ['MapsBroker', 'RetailDemo', 'Fax'], gain: { f: 0, l: 0, r: 1 } },
+      admin: true, services: ['MapsBroker', 'RetailDemo', 'Fax'], svcDefault: { MapsBroker: 'delayed-auto', RetailDemo: 'demand', Fax: 'demand' }, gain: { f: 0, l: 0, r: 1 } },
 
     /* ---------- Démarrage ---------- */
     { id: 'startupDelay', sub: 'demarrage', group: 'Ouverture de session', kind: 'toggle', title: 'Supprimer le délai des programmes au démarrage',
