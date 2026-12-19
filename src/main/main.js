@@ -57,7 +57,7 @@ async function quit() {
 }
 /* Notification de l'app (pas celle de Windows) : petite fenêtre sans cadre en bas à droite, au-dessus du jeu
  * (fenêtré / plein écran sans bordure), sans prendre le focus ; détruite après quelques secondes → rien ne reste en mémoire. */
-let toastWin = null;
+let toastWin = null, quickPrev = null;
 function notify(title, body, kind) {
   try {
     if (toastWin && !toastWin.isDestroyed()) toastWin.destroy();
@@ -90,7 +90,8 @@ async function toggleBoost() {
 }
 async function quickClean() {
   let freed = 0;
-  for (const id of ['tempClean', 'shaderClean', 'thumbClean']) { try { const r = await engine.action(id); freed += (r && r.freed) || 0; } catch (e) {} }
+  const sel = (engine.settings().cleanSel || require('../shared/catalog').CLEAN_DEF).filter(id => id !== 'wuClean' || backend.isAdmin());
+  for (const id of sel) { try { const r = await engine.action(id); freed += (r && r.freed) || 0; } catch (e) {} }
   notify('Nettoyage rapide', (freed / 1048576 >= 1024 ? (freed / 1073741824).toFixed(1).replace('.', ',') + ' Go' : Math.round(freed / 1048576) + ' Mo') + ' libérés.');
   refreshUi();
 }
@@ -173,6 +174,16 @@ app.whenReady().then(async () => {
     exeStates: exe => engine.exeStates(exe),
     boost: async on => { const r = await engine.boost(on); applySettings(); return r; },
     monitor: () => engine.monitor(),
+    /* Mini-moniteur de l'Accueil : processeur et mémoire lus par Node (aucun PowerShell), carte graphique seulement si demandé. */
+    async quickStats(withGpu) {
+      const os = require('os');
+      const t = os.cpus().reduce((a, c) => { const x = c.times; a.idle += x.idle; a.all += x.user + x.nice + x.sys + x.idle + x.irq; return a; }, { idle: 0, all: 0 });
+      const prev = quickPrev; quickPrev = t;
+      const cpu = prev && t.all > prev.all ? Math.round(100 * (1 - (t.idle - prev.idle) / (t.all - prev.all))) : null;
+      const r = { cpu, ramTotal: os.totalmem(), ramUsed: os.totalmem() - os.freemem() };
+      if (withGpu) { try { const g = await backendWin.ps('gpuQuick'); if (g) { r.gpu = g.gpu; r.vram = g.vram; } } catch (e) {} }
+      return r;
+    },
     killProc: name => engine.killProc(name),
     boostConfig: cfg => engine.boostConfig(cfg),
     boostState: () => engine.boostState(),

@@ -115,8 +115,8 @@
   }
   function recoTitle() {
     if (!S.sys) return 'Optimisez Windows pour le <em>jeu</em>';
-    if (S.sys.laptop) return 'Profil <em>Performances</em> conseillé pour votre portable';
-    return 'Profil <em>Compétitif</em> conseillé pour votre ' + esc(shortGpu() || 'PC');
+    if (S.sys.laptop) return 'Optimisation <em>jeu</em> de votre portable';
+    return 'Optimisation <em>jeu</em> pour votre ' + esc(shortGpu() || 'PC');
   }
   function control(t) {
     const v = eff(t.id), cur = S.states[t.id];
@@ -176,7 +176,9 @@
   function vOptim() {
     const list = C.TWEAKS.filter(t => t.sub === S.sub);
     const groups = [...new Set(list.map(t => t.group))];
-    const head = S.sub === 'jeu' ? '<h1 class="h1">' + recoTitle() + '</h1>' + presetsHtml() : '<h1 class="h1">' + esc(C.TABS.find(t => t.id === 'optim').subs.find(s => s.id === S.sub).label) + '</h1>' + presetsHtml();
+    const act = presetActive(), pl = act === 'custom' ? 'Personnalisé' : (C.PRESETS.find(p => p.id === act) || {}).label;
+    const bar = '<div class="hint-bar">' + icon('gear') + '<span>Profil actuel : <b>' + esc(pl) + '</b>. Ici, vous réglez chaque option une à une.</span><button class="btn out sm" data-go="accueil">Changer de profil</button></div>';
+    const head = '<h1 class="h1">' + (S.sub === 'jeu' ? recoTitle() : esc(C.TABS.find(t => t.id === 'optim').subs.find(s => s.id === S.sub).label)) + '</h1>' + bar;
     return head + '<div class="cols"><div>' + groups.map(g => '<div class="group">' + esc(g) + '</div>' + list.filter(t => t.group === g).map(rowHtml).join('')).join('') +
       (S.sub === 'demarrage' ? '' : '') + '</div><aside class="side">' + sidePanel(S.sub) + '</aside></div>';
   }
@@ -214,12 +216,14 @@
     return h + '</div><aside class="side"><div class="card"><h3>Conseil</h3><div class="sub" style="margin:0">Gardez actifs l’antivirus, les pilotes audio et graphiques (« Système / pilote »). Les lanceurs de jeux, Discord ou Spotify peuvent être ouverts à la demande.</div></div></aside></div>';
   }
 
+  /* Nettoyages cochés pour « Tout nettoyer » / « Tout optimiser » (choix conservés). */
+  const cleanSel = () => (S.settings.cleanSel || C.CLEAN_DEF).filter(id => id !== 'wuClean' || S.info.admin);
   function vMaint() {
     const list = C.ACTIONS.filter(a => a.sub === S.sub);
     let h = '';
     if (S.sub === 'nettoyage') {
-      const tot = list.reduce((s, a) => s + ((S.scans[a.id] && S.scans[a.id].bytes) || 0), 0);
-      h += '<div class="bar-top"><div><h1 class="h1">Nettoyage</h1></div><span class="grow"></span><div class="total"><b>' + (Object.keys(S.scans).length ? fmtB(tot) : '…') + '</b><span>récupérables</span></div>' +
+      const sel = cleanSel(), tot = list.filter(a => sel.includes(a.id)).reduce((s, a) => s + ((S.scans[a.id] && S.scans[a.id].bytes) || 0), 0);
+      h += '<div class="bar-top"><div><h1 class="h1">Nettoyage</h1></div><span class="grow"></span><div class="total"><b>' + (Object.keys(S.scans).length ? fmtB(tot) : '…') + '</b><span>sélectionnés</span></div>' +
         '<button class="btn pri" data-act="cleanAll"' + (S.busy.cleanAll ? ' disabled' : '') + '>' + icon('trash') + 'Tout nettoyer</button></div>';
     } else h += '<h1 class="h1">' + esc(C.TABS.find(t => t.id === 'entretien').subs.find(s => s.id === S.sub).label) + '</h1>';
     h += '<div class="grid">' + list.map(a => {
@@ -228,7 +232,8 @@
       if (a.scan) left = sc ? '<div class="size' + (sc.bytes ? '' : ' zero') + '">' + fmtB(sc.bytes) + '</div>' : '<div class="size zero">…</div>';
       if (r) left = '<div class="res' + (r.ok === false ? ' bad' : '') + '">' + esc(r.msg) + '</div>';
       const lbl = a.fix ? 'Analyser' : a.console ? 'Lancer' : a.open ? 'Ouvrir' : a.scan ? 'Nettoyer' : 'Exécuter';
-      return '<div class="card act"><div class="act-h"><span class="ico">' + icon(a.icon) + '</span><div><h4>' + esc(a.title) + '</h4><p>' + esc(a.desc) + '</p></div></div>' +
+      const inc = a.scan && S.sub === 'nettoyage' ? '<button class="incl' + (cleanSel().includes(a.id) ? ' on' : '') + (lock ? ' locked' : '') + '" data-ckclean="' + a.id + '" title="Inclure dans « Tout nettoyer » et « Tout optimiser » (choix conservé)"><i>' + icon('ok') + '</i>Tout nettoyer</button>' : '';
+      return '<div class="card act">' + inc + '<div class="act-h"><span class="ico">' + icon(a.icon) + '</span><div><h4>' + esc(a.title) + '</h4><p>' + esc(a.desc) + '</p>' + (a.note ? '<p class="note">' + esc(a.note) + '</p>' : '') + '</div></div>' +
         '<div style="display:flex;gap:6px">' + (a.admin ? '<span class="badge adm">' + (S.info.admin ? 'Admin' : '🔒 Admin') + '</span>' : '') + (a.reboot ? '<span class="badge rb">Redémarrage</span>' : '') + (a.console ? '<span class="badge">Fenêtre séparée</span>' : '') + (a.ext ? '<span class="badge">Outil Windows</span>' : '') + '</div>' +
         '<div class="act-f">' + (left || '<span></span>') + '<button class="btn' + (busy ? ' busy' : '') + (lock ? ' locked' : '') + '" data-run="' + a.id + '">' + (busy ? 'En cours' : lbl) + '</button></div></div>';
     }).join('') + '</div>';
@@ -254,6 +259,10 @@
   function vGames() {
     let h = '<div class="bar-top"><h1 class="h1">Vos <em>jeux</em></h1><span class="grow"></span><button class="btn" data-act="addGame">' + icon('plus') + 'Ajouter un jeu</button></div>';
     h += '<p class="lead">Jeux Steam et Epic trouvés automatiquement. Réglages appliqués au programme du jeu, annulables à tout moment.</p>';
+    h += '<div class="legend">' +
+      '<div><b>' + icon('chip') + 'GPU dédié</b><span>Windows lance le jeu sur la carte graphique la plus puissante (utile surtout sur portable avec deux cartes graphiques).</span></div>' +
+      '<div><b>' + icon('image') + 'Plein écran classique</b><span>Désactive les « optimisations plein écran » de Windows pour ce jeu : à essayer si l’image saccade ou si le jeu se fige en Alt+Tab.</span></div>' +
+      '<div><b>' + icon('bolt') + 'Priorité haute permanente</b><span>Le jeu démarre toujours en priorité haute, même sans Boost. Admin requis. Différent du Boost, qui ne la donne que pendant la partie.</span></div></div>';
     if (!S.games) return h + '<div class="empty">Recherche des jeux installés…</div>';
     if (!S.games.length) return h + '<div class="empty">Aucun jeu trouvé. Ajoutez le .exe de votre jeu.</div>';
     return h + '<div class="games">' + S.games.map((g, i) => {
@@ -274,9 +283,10 @@
     for (const id in S.pending) if (!(id in p.values) && C.byId(id).sub) delete S.pending[id];
     return skipped;
   }
+  const homePreset = () => C.PRESETS.find(p => p.id === S.homePreset) || recoPreset();
   const recoPreset = () => C.PRESETS.find(p => p.id === (S.sys && S.sys.laptop ? 'perf' : 'compet')) || C.PRESETS[C.PRESETS.length - 1];
   function missingReco() {
-    const p = recoPreset(); let n = 0, adm = 0;
+    const p = homePreset(); let n = 0, adm = 0;
     for (const id in p.values) { const t = C.byId(id), st = S.states[id]; if (!valOk(st)) continue; const same = t.kind === 'choice' ? st === p.values[id] : !!st === p.values[id]; if (same) continue; if (t.admin && !S.info.admin) adm++; else n++; }
     return { n, adm, p };
   }
@@ -300,7 +310,7 @@
     const L = [];
     const m = missingReco();
     L.push({ id: 'optim', ok: !m.n, icon: 'gear', t: 'Optimisations de Windows', d: m.n ? m.n + ' réglage' + (m.n > 1 ? 's' : '') + ' du profil ' + m.p.label + ' à appliquer' + (m.adm ? ' (+ ' + m.adm + ' en administrateur)' : '') : 'Profil ' + m.p.label + ' appliqué' + (m.adm ? ' · ' + m.adm + ' réglage(s) en administrateur' : ''), go: 'optim:jeu', w: Math.min(25, m.n * 1.5) });
-    const clean = ['tempClean', 'shaderClean', 'thumbClean'].concat(S.info.admin ? ['wuClean'] : []).reduce((t, id) => t + ((S.scans[id] && S.scans[id].bytes) || 0), 0);
+    const clean = cleanSel().reduce((t, id) => t + ((S.scans[id] && S.scans[id].bytes) || 0), 0);
     L.push({ id: 'clean', ok: clean < 500 * MB, icon: 'trash', t: 'Fichiers inutiles', d: clean >= 500 * MB ? fmtB(clean) + ' récupérables (temporaires, caches)' : 'Rien d’important à nettoyer', go: 'entretien:nettoyage', w: clean > 5 * GB ? 8 : clean > 500 * MB ? 4 : 0 });
     const heavy = (S.startup || []).filter(x => x.enabled).map(x => C.APPS.find(a => a.heavy && (a.run.test(x.name) || a.procs.some(p => String(x.cmd || '').toLowerCase().indexOf(p.toLowerCase()) >= 0)))).filter(Boolean);
     const hn = [...new Set(heavy.map(a => a.name))];
@@ -335,23 +345,78 @@
     h += '<div class="card home-boost' + (live ? ' live' : '') + '"><div class="boost-top"><div class="boost-state"><i></i>' + (live ? 'Boost actif' : 'Boost inactif') + '</div>' + (S.settings.autoBoost ? '<span class="auto-chip on">' + icon('bolt') + 'Automatique</span>' : '<span class="auto-chip">Manuel</span>') + '</div>' +
       '<h3>Mode jeu</h3><p>' + (live ? 'Votre PC est en configuration jeu.' : S.settings.autoBoost ? 'S’active tout seul au lancement d’un jeu de votre liste.' : 'Activez-le avant de jouer, ou lancez un jeu ci-dessous.') + '</p>' +
       '<div class="home-btns"><button class="btn pri" data-act="boost">' + icon('bolt') + (live ? 'Arrêter le Boost' : 'Activer le Boost') + '</button><button class="btn out" data-go="boost">' + icon('gear') + 'Réglages</button></div></div></div>';
+    h += '<div class="mini" id="mini">' + miniHtml() + '</div>';
     if (done) {
       h += '<div class="group" style="margin-top:22px">Résultat de l’analyse</div><div class="checks">' + L.map(x => '<div class="card chk' + (x.ok ? ' ok' : ' warn') + '"><span class="chk-ic">' + icon(x.ok ? 'ok' : x.icon) + '</span><div class="chk-t"><b>' + esc(x.t) + '</b><small>' + esc(x.d) + '</small></div>' +
         (x.ok ? '' : x.act ? '<button class="btn out sm" data-act="' + x.act + '">Relancer</button>' : '<button class="btn out sm" data-go="' + x.go + '">Voir</button>') + '</div>').join('') + '</div>';
     }
+    h += homeProfiles();
     const games = (S.games || []).map((g, i) => ({ g, i, at: ((S.settings.played || {})[g.exe]) || 0 })).sort((a, b) => b.at - a.at || a.g.name.localeCompare(b.g.name, 'fr'));
     h += '<div class="bar-top" style="margin-top:22px"><div class="group" style="margin:0;padding:0">Jouer avec Boost</div><span class="grow"></span><button class="btn out sm" data-go="apps:jeux">' + icon('plus') + 'Gérer les jeux</button></div>';
     h += !S.games ? '<div class="empty">Recherche de vos jeux…</div>' : !games.length ? '<div class="empty">Aucun jeu trouvé. Ajoutez-en dans Applications › Jeux.</div>' :
       '<div class="home-games">' + games.slice(0, 8).map(({ g, i, at }) => { const ic = S.icons[g.exe]; return '<button class="card hg" data-play="' + i + '" title="Lancer ' + esc(g.name) + ' avec le Boost"><span class="game-ic"' + (ic ? ' style="background-image:url(' + ic + ')"' : '') + '>' + (ic ? '' : esc(g.name[0])) + '</span><span class="hg-t"><b>' + esc(g.name) + '</b><small>' + esc(g.store) + (at ? ' · joué le ' + new Date(at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '') + '</small></span><span class="hg-play">' + icon('play') + '</span></button>'; }).join('') + '</div>';
     return h;
   }
+  /* Profils dans l'Accueil : choix, liste exacte des changements (tous onglets), puis application. */
+  function presetDiff(p) {
+    const out = [];
+    for (const id in p.values) {
+      const t = C.byId(id), st = S.states[id]; if (!t || !valOk(st)) continue;
+      const want = p.values[id], same = t.kind === 'choice' ? st === want : !!st === want; if (same) continue;
+      const lab = v => t.kind === 'choice' ? (t.options[v] || '?') : v ? 'Optimisé' : 'Réglage Windows';
+      out.push({ t, from: lab(st), to: lab(want), lock: t.admin && !S.info.admin, sub: (C.TABS.find(x => x.id === 'optim').subs.find(x => x.id === t.sub) || {}).label });
+    }
+    return out;
+  }
+  function homeProfiles() {
+    const sel = homePreset(), reco = recoPreset(), act = presetActive();
+    let h = '<div class="bar-top" style="margin-top:22px"><div class="group" style="margin:0;padding:0">Profil d’optimisation</div><span class="grow"></span><span class="row-d">Un profil règle tous les onglets d’Optimisation (jeu, alimentation, visuel, réseau, arrière-plan).</span></div>';
+    h += '<div class="presets home-presets">' + C.PRESETS.map(p => '<button class="preset' + (sel.id === p.id ? ' on' : '') + '" data-hpreset="' + p.id + '"><i class="wm"></i><span><b>' + esc(p.label) + '</b><small>' + esc(p.hint) + '</small></span>' +
+      (p.id === reco.id ? '<em class="pbadge">Conseillé</em>' : act === p.id ? '<em class="pbadge cur">Actuel</em>' : '') + '</button>').join('') +
+      '<button class="preset custom" data-go="optim:jeu"><span><b>Personnalisé</b><small>Réglage par réglage</small></span>' + (act === 'custom' ? '<em class="pbadge cur">Actuel</em>' : '') + '</button></div>';
+    const d = presetDiff(sel), ok = d.filter(x => !x.lock), lk = d.filter(x => x.lock);
+    h += '<div class="card pdiff"><div class="pdiff-h"><div><b>' + esc(sel.label) + ' : ' + (ok.length ? ok.length + ' réglage' + (ok.length > 1 ? 's' : '') + ' à modifier' : 'déjà appliqué') + '</b><small>' + (lk.length ? lk.length + ' réglage(s) demandent les droits administrateur. ' : '') + 'Chaque valeur est sauvegardée avant modification et peut être rétablie.</small></div>' +
+      (ok.length ? '<button class="btn pri" data-act="applyHomePreset">' + icon('ok') + 'Appliquer ce profil (' + ok.length + ')</button>' : '') + '</div>' +
+      (d.length ? '<div class="pdiff-sum">' + [...new Set(d.map(x => x.sub))].map(sb => '<span>' + esc(sb) + ' <b>' + d.filter(x => x.sub === sb).length + '</b></span>').join('') + '<button class="btn out sm" data-act="pdToggle">' + (S.pdOpen ? 'Masquer le détail' : 'Voir le détail') + '</button></div>' : '') +
+      (d.length && S.pdOpen ? '<div class="pdiff-l">' + d.map(x => '<div class="' + (x.lock ? 'lk' : '') + '"><span class="pd-sub">' + esc(x.sub || '') + '</span><b>' + esc(x.t.title) + '</b><span class="pd-v">' + esc(x.from) + ' → <i>' + esc(x.to) + '</i>' + (x.lock ? ' · admin' : '') + '</span></div>').join('') + '</div>' : '') + '</div>';
+    return h;
+  }
+  async function applyHomePreset() {
+    const p = homePreset(); presetPending(p);
+    if (!Object.keys(S.pending).length) return toast('Rien à modifier', 'Le profil ' + p.label + ' est déjà appliqué.');
+    await applyPending(); if (S.analysis) await analyze();
+  }
+  /* Mini-moniteur : mesure seulement quand l'Accueil est affiché et la fenêtre visible ; mise à jour de la bande seule. */
+  function miniHtml() {
+    const q = S.quick || {}, vt = vramTotal();
+    const cell = (t, v, pct, sub) => { const p = Math.max(0, Math.min(100, Math.round(pct || 0))); return '<div class="mini-c' + (p >= 90 ? ' hot' : p >= 75 ? ' warm' : '') + '"><span>' + t + '</span><b>' + v + '</b><i><i style="width:' + p + '%"></i></i><small>' + sub + '</small></div>'; };
+    return cell('Processeur', q.cpu == null ? '…' : q.cpu + ' %', q.cpu, (S.sys ? S.sys.threads + ' threads' : '')) +
+      cell('Mémoire vive', q.ramUsed ? fmtB(q.ramUsed) : '…', q.ramTotal ? q.ramUsed / q.ramTotal * 100 : 0, q.ramTotal ? 'sur ' + fmtB(q.ramTotal) : '') +
+      cell('Carte graphique', q.gpu == null ? '…' : q.gpu + ' %', q.gpu, 'utilisation 3D') +
+      cell('Mémoire vidéo', q.vram == null ? '…' : fmtB(q.vram), vt && q.vram ? q.vram / vt * 100 : 0, vt ? 'sur ' + fmtB(vt) : '') +
+      '<button class="mini-go" data-go="systeme:moniteur" title="Moniteur détaillé">' + icon('chart') + '</button>';
+  }
+  let miniBusy = false;
+  async function miniLoop() {
+    if (miniBusy) return; miniBusy = true; let n = 0;
+    try {
+      while (S.tab === 'accueil' && !S.search) {
+        if (!document.hidden) {
+          try { const r = await api('quickStats', n % 3 === 0); S.quick = Object.assign({}, S.quick, r); if (r.cpu == null) { await new Promise(x => setTimeout(x, 500)); Object.assign(S.quick, await api('quickStats', false)); } } catch (e) {}
+          const el = document.getElementById('mini'); if (el) el.innerHTML = miniHtml();
+          n++;
+        }
+        await new Promise(r => setTimeout(r, 2000));
+      }
+    } finally { miniBusy = false; }
+  }
   async function optimizeAll() {
     const m = missingReco();
-    const ids = ['tempClean', 'shaderClean', 'thumbClean'].concat(S.info.admin ? ['wuClean'] : []);
+    const ids = cleanSel();
     const clean = ids.reduce((t, id) => t + ((S.scans[id] && S.scans[id].bytes) || 0), 0);
     const lines = [];
     if (m.n) lines.push('Appliquer ' + m.n + ' réglage' + (m.n > 1 ? 's' : '') + ' du profil ' + m.p.label + ' (sauvegardés, annulables)');
-    if (clean >= 50 * MB) lines.push('Nettoyer ' + fmtB(clean) + ' de fichiers temporaires et de caches');
+    if (clean >= 50 * MB) lines.push('Nettoyer ' + fmtB(clean) + ' : ' + ids.map(id => (C.ACTIONS.find(a => a.id === id) || {}).title).join(', ').toLowerCase());
     if (!lines.length) return toast('Rien à optimiser', 'Votre PC est déjà prêt.');
     const ok = await modal('Tout optimiser', '<ul class="mod-list">' + lines.map(l => '<li>' + esc(l) + '</li>').join('') + '</ul><p class="row-d">Le démarrage de Windows et le registre restent à votre choix (boutons « Voir »).' + (m.adm ? ' ' + m.adm + ' réglage(s) demandent les droits administrateur.' : '') + '</p>',
       [{ label: 'Annuler', value: false, cls: 'ghost' }, { label: 'Optimiser', value: true, cls: 'pri' }]);
@@ -526,6 +591,7 @@
       if ((S.tab === 'apps' || S.tab === 'boost') && !S.apps) { if (!S.startup) S.startup = await api('startupList'); S.apps = await api('detectApps'); render(); }
       if (S.tab === 'apps' && S.sub === 'jeux' && !S.games) { S.games = await api('games'); for (const g of S.games) S.gst[g.exe] = await api('exeStates', g.exe); render(); }
       if (S.tab === 'systeme' && S.sub === 'moniteur') monLoop();
+      if (S.tab === 'accueil') miniLoop();
       if (S.tab === 'boost' && !S.cands) { S.cands = await api('closeCandidates'); render(); }
       if (S.tab === 'boost' && !S.games) { S.games = await api('games'); render(); }
       if (S.tab === 'systeme' && S.sub === 'historique') { S.history = await api('history'); render(); }
@@ -622,12 +688,13 @@
     S.busy[a.id] = false; render();
   }
   async function cleanAll() {
-    const ids = ['tempClean', 'shaderClean', 'thumbClean'].concat(S.info.admin ? ['wuClean'] : []);
+    const ids = cleanSel();
+    if (!ids.length) return toast('Aucun nettoyage coché', 'Cochez « Tout nettoyer » sur les cartes voulues.', 'warn');
     S.busy.cleanAll = true;
     let freed = 0;
     for (const id of ids) { S.busy[id] = true; render(); try { const r = await api('action', id); freed += r.freed || 0; S.results[id] = { ok: true, msg: fmtB(r.freed) + ' libérés' }; S.scans[id] = await api('action', id, 'scan'); } catch (e) {} S.busy[id] = false; }
     S.busy.cleanAll = false; render();
-    toast(fmtB(freed) + ' libérés', 'La corbeille n’a pas été vidée (à faire séparément).');
+    toast(fmtB(freed) + ' libérés', ids.includes('recycleClean') ? '' : 'Seuls les nettoyages cochés ont été faits.');
   }
   async function showDiff() {
     const rows = Object.keys(S.pending).map(id => { const t = C.byId(id), fmt = v => t.kind === 'choice' ? (v < 0 ? 'Personnalisé' : t.options[v]) : v ? 'Activé' : 'Désactivé'; return '<div class="diff"><span>' + esc(t.title) + '</span><s>' + fmt(S.states[id]) + '</s>' + icon('right') + '<b>' + fmt(S.pending[id]) + '</b></div>'; }).join('');
@@ -680,6 +747,8 @@
       else toast('Impossible', r.msg, 'bad');
       return render();
     }
+    if (d.hpreset) { S.homePreset = d.hpreset; return render(); }
+    if (d.ckclean) { const l = new Set(S.settings.cleanSel || C.CLEAN_DEF); l.has(d.ckclean) ? l.delete(d.ckclean) : l.add(d.ckclean); S.settings = await api('settings', { cleanSel: [...l] }); return render(); }
     if (d.bclose && S.cands) { const cfg = S.boostCfg || await api('boostConfig'); const a = S.cands.find(x => x.id === d.bclose) || {}; const r = await api('setClose', d.bclose, (cfg.close || []).indexOf(d.bclose) < 0, { name: a.name, exe: a.exe, path: a.path }); if (r && r.ok === false) toast(r.msg, '', 'warn'); else S.boostCfg = r; if (S.apps) S.apps.forEach(x => { x.boostClose = (S.boostCfg.close || []).indexOf(x.id) >= 0; }); return render(); }
     if (d.bclose) { const cfg = S.boostCfg || await api('boostConfig'); const l = new Set(cfg.close || []); l.has(d.bclose) ? l.delete(d.bclose) : l.add(d.bclose); S.boostCfg = await api('boostConfig', { close: [...l] }); if (S.apps) S.apps.forEach(a => { a.boostClose = l.has(a.id); }); return render(); }
     if (d.msort) { S.monSort = d.msort; return render(); }
@@ -719,6 +788,8 @@
       case 'boost': return toggleBoost();
       case 'analyze': return analyze();
       case 'optimizeAll': return optimizeAll();
+      case 'applyHomePreset': return applyHomePreset();
+      case 'pdToggle': S.pdOpen = !S.pdOpen; return render();
       case 'monSys': S.monSys = !S.monSys; return render();
       case 'openBackups': return api('openBackups');
       case 'restoreOriginal': case 'windowsDefaults': {
@@ -761,7 +832,7 @@
     S.boostCfg = await api('boostConfig');
     step(100, 'Prêt');
     render(true);
-    setTimeout(() => { if (S.tab === 'accueil' && !S.analysis) analyze(); }, 600); // analyse automatique à l'ouverture (lecture seule)
+    setTimeout(() => { if (S.tab === 'accueil') { miniLoop(); if (!S.analysis) analyze(); } }, 600); // analyse automatique à l'ouverture (lecture seule)
     const wait = Math.max(0, 2400 - (Date.now() - t0));
     setTimeout(() => intro.classList.add('out'), skipIntro ? 0 : wait);
     document.documentElement.dataset.ready = '1';

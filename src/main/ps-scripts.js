@@ -57,6 +57,9 @@ foreach($x in Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPU
 $L=New-Object System.Collections.ArrayList
 foreach($x in Get-CimInstance Win32_PerfFormattedData_PerfProc_Process){ $id=[int]$x.IDProcess; if($id -le 0 -or $id -eq $PID){ continue }; $c=[double]$x.PercentProcessorTime/$cores; $m=[int64]$x.WorkingSetPrivate; $v=[int64]$vm[$id]; if($c -lt 0.5 -and $m -lt 20MB -and $v -le 0){ continue }; $q=$gp[$id]; $n=$(if($q){ $q.ProcessName } else { ($x.Name -split '#')[0] }); [void]$L.Add(@{i=$id; n=[string]$n; c=[math]::Round($c,1); m=$m; v=$v; g=[int]$gu[$id]; p=$(if($q){ [string]$q.Path } else { '' })}) }
 J @{cpu=[int]$cpu; cores=$cores; ramTotal=([int64]$os.TotalVisibleMemorySize*1024); ramFree=([int64]$os.FreePhysicalMemory*1024); vramUsed=$vt; procs=$L}`,
+  gpuQuick: String.raw`$u=0; foreach($x in Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine){ if($x.Name -match 'engtype_3D'){ $u+=[int]$x.UtilizationPercentage } }
+$v=[int64]0; foreach($x in Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory){ $v+=[int64]$x.DedicatedUsage }
+J @{gpu=[math]::Min(100,$u); vram=$v}`,
   setPriority: '$r=@(); Get-Process -Name $P.n | ForEach-Object { $r+=[string]$_.PriorityClass; $_.PriorityClass=$P.c }; J @{ok=($r.Count -gt 0); prev=$r}',
   memFree: '$o=Get-CimInstance Win32_OperatingSystem; J @{free=([int64]$o.FreePhysicalMemory*1024); total=([int64]$o.TotalVisibleMemorySize*1024)}',
   appProcs: 'J @(Get-Process | Where-Object { $_.Path } | ForEach-Object { @{n=$_.ProcessName; path=[string]$_.Path; desc=[string]$_.Description; win=($_.MainWindowHandle -ne 0)} })',

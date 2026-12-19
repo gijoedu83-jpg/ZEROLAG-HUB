@@ -161,9 +161,10 @@
   ];
 
   /* Actions d'entretien. run = commande directe ; ps = script PowerShell (processus principal) ; console = fenêtre visible ; open = lien/outil Windows. */
+  const CLEAN_DEF = ['tempClean', 'shaderClean', 'thumbClean', 'wuClean'];
   const ACTIONS = [
     { id: 'tempClean', sub: 'nettoyage', title: 'Fichiers temporaires', desc: 'Vide les dossiers Temp de l’utilisateur et de Windows (fichiers en cours d’utilisation ignorés).', ps: 'tempClean', scan: 'tempScan', icon: 'trash' },
-    { id: 'shaderClean', sub: 'nettoyage', title: 'Cache des shaders', desc: 'DirectX, NVIDIA et AMD. À faire après une mise à jour du pilote ou en cas de saccades.', ps: 'shaderClean', scan: 'shaderScan', icon: 'chip' },
+    { id: 'shaderClean', sub: 'nettoyage', title: 'Cache des shaders', desc: 'Effets graphiques déjà compilés par DirectX et le pilote NVIDIA / AMD, gardés pour charger les jeux plus vite.', note: 'Le vider libère de la place et corrige saccades ou plantages après une mise à jour du pilote. Ensuite, chaque jeu recompile ses shaders au 1er lancement (chargement plus long, quelques saccades), puis tout redevient normal. Les caches rangés dans le dossier d’un jeu ne sont pas touchés.', ps: 'shaderClean', scan: 'shaderScan', icon: 'chip' },
     { id: 'recycleClean', sub: 'nettoyage', title: 'Corbeille', desc: 'Vide la corbeille de tous les disques.', ps: 'recycleClean', scan: 'recycleScan', icon: 'bin', confirm: 'Vider définitivement la corbeille ?' },
     { id: 'wuClean', sub: 'nettoyage', title: 'Cache de Windows Update', desc: 'Supprime les mises à jour déjà installées et téléchargées.', ps: 'wuClean', scan: 'wuScan', admin: true, icon: 'update' },
     { id: 'thumbClean', sub: 'nettoyage', title: 'Cache des miniatures', desc: 'Les miniatures de l’Explorateur seront recréées.', ps: 'thumbClean', scan: 'thumbScan', icon: 'image' },
@@ -229,7 +230,7 @@
     ];
   }
 
-  const C = { TABS, TWEAKS, PRESETS, ACTIONS, APPS, exeTweaks,
+  const C = { TABS, TWEAKS, PRESETS, ACTIONS, APPS, exeTweaks, CLEAN_DEF,
     POWER: { balanced: '381b4222-f694-41f0-9685-ff5bb260df2e', high: '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c', ultimate: 'e9a42b02-d5df-448d-aa00-03f14749eb61' },
     byId: id => TWEAKS.find(t => t.id === id) };
   if (typeof module !== 'undefined' && module.exports) module.exports = C; else root.ZL_CATALOG = C;

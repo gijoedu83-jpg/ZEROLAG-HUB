@@ -424,3 +424,55 @@ svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1
 /* Barre principale à 6 onglets : taille adaptée à la largeur de la fenêtre (1040 px minimum) */
 .main-nav button { font-size: clamp(14px, 1.32vw, 17.5px); padding: 9px clamp(8px, .85vw, 13px) 8px; }
 @media (max-width: 1180px) { .chip-admin { font-size: 0; gap: 0; padding: 0 10px; } .chip-admin svg { margin: 0; } }
+
+/* Nettoyage : case « Tout nettoyer » par carte, note détaillée */
+.card.act { position: relative; }
+.incl { position: absolute; top: 14px; right: 14px; display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; color: #8796a8; background: none; padding: 3px 6px; border-radius: 6px; }
+.incl i { width: 16px; height: 16px; border-radius: 4px; display: grid; place-items: center; box-shadow: inset 0 0 0 1.5px var(--line2); }
+.incl svg { width: 12px; height: 12px; fill: none; stroke: transparent; stroke-width: 3; }
+.incl.on { color: #2fe6c8; } .incl.on i { background: var(--grad); box-shadow: none; } .incl.on svg { stroke: var(--ink); }
+.incl:hover { background: rgba(255, 255, 255, .04); }
+.card.act .act-h { padding-right: 104px; }
+.act-h p.note { margin-top: 6px; font-size: 12px; color: #8796a8; font-style: italic; }
+
+/* Applications › Jeux : légende des réglages par jeu */
+.legend { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0 0 16px; }
+.legend > div { padding: 12px 14px; border-radius: 10px; background: rgba(255, 255, 255, .025); box-shadow: inset 0 0 0 1px var(--line); }
+.legend b { display: flex; align-items: center; gap: 7px; font-size: 13px; color: #eef4f9; margin-bottom: 4px; }
+.legend b svg { width: 15px; height: 15px; fill: none; stroke: #2fe6c8; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.legend span { font-size: 12px; line-height: 1.45; color: #a9b6c4; }
+
+/* Accueil : profils et liste des changements */
+.home-presets .preset { position: relative; }
+.pbadge { position: absolute; top: -9px; right: 14px; padding: 2px 8px; border-radius: 5px; font: 800 italic 10.5px/1.3 var(--disp); letter-spacing: .5px; text-transform: uppercase; background: var(--grad); color: var(--ink); }
+.pbadge.cur { background: #1b2533; color: #2fe6c8; box-shadow: inset 0 0 0 1px rgba(47, 230, 200, .5); }
+.pdiff { margin-top: 12px; padding: 16px 18px; }
+.pdiff-h { display: flex; align-items: center; gap: 16px; justify-content: space-between; }
+.pdiff-h b { display: block; font-size: 15px; color: #eef4f9; }
+.pdiff-h small { display: block; margin-top: 2px; font-size: 12.5px; color: #8796a8; }
+.pdiff-l { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 18px; margin-top: 14px; }
+.pdiff-l > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); column-gap: 10px; padding: 7px 0; border-top: 1px solid rgba(255, 255, 255, .04); font-size: 13px; }
+.pdiff-l .pd-sub { grid-row: span 2; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: #8796a8; padding-top: 2px; }
+.pdiff-l b { color: #dfe8f1; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pd-v { font-size: 12px; color: #8796a8; } .pd-v i { font-style: normal; color: #2fe6c8; font-weight: 700; }
+.pdiff-l .lk { opacity: .55; }
+.hint-bar { display: flex; align-items: center; gap: 12px; padding: 10px 14px; margin: -6px 0 16px; border-radius: 10px; background: rgba(47, 230, 200, .05); box-shadow: inset 0 0 0 1px rgba(47, 230, 200, .18); font-size: 13px; color: #b9c6d4; }
+.hint-bar > svg { width: 17px; height: 17px; fill: none; stroke: #2fe6c8; stroke-width: 2; flex: none; }
+.hint-bar span { flex: 1; } .hint-bar b { color: #eef4f9; }
+.pdiff-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.pdiff-sum span { padding: 4px 10px; border-radius: 6px; background: rgba(255, 255, 255, .04); font-size: 12px; color: #a9b6c4; }
+.pdiff-sum span b { color: #2fe6c8; margin-left: 2px; }
+.pdiff-sum .btn { margin-left: auto; }
+
+/* Accueil : mini-moniteur */
+.mini { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) 44px; gap: 10px; margin-top: 12px; }
+.mini-c { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px 8px; padding: 10px 14px; border-radius: 10px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+.mini-c > span { font-size: 11px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: #8796a8; }
+.mini-c > b { font: 900 italic 17px/1 var(--disp); color: #eef4f9; }
+.mini-c > i { grid-column: 1 / -1; display: block; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .06); overflow: hidden; margin-top: 4px; }
+.mini-c > i > i { display: block; height: 100%; background: linear-gradient(90deg, #19d3f0, #39f08a); transition: width .5s; }
+.mini-c.warm > i > i { background: linear-gradient(90deg, #ffd24d, #ffb44d); } .mini-c.hot > i > i { background: linear-gradient(90deg, #ff8a4d, #ff5d6c); }
+.mini-c > small { grid-column: 1 / -1; font-size: 11px; color: #6f7e90; }
+.mini-go { border-radius: 10px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); display: grid; place-items: center; color: #2fe6c8; }
+.mini-go:hover { box-shadow: inset 0 0 0 1px rgba(47, 230, 200, .5); }
+.mini-go svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
