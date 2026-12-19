@@ -105,7 +105,8 @@
         async startType(name) {
           const r = await b.run('sc.exe', ['qc', name]);
           if (r.code !== 0) return null; // service absent
-          const m = (r.out || '').match(/START_TYPE\s*:\s*(\d)\s+(\w+)(\s+\(DELAYED\))?/i);
+          // Libellés traduits selon la langue de Windows (START_TYPE / TYPE_DEMARRAGE…) : on lit la valeur, toujours en anglais.
+          const m = (r.out || '').match(/:\s*(\d)\s+(BOOT_START|SYSTEM_START|AUTO_START|DEMAND_START|DISABLED)(\s+\([^)]*\))?/i);
           if (!m) return null;
           return m[1] === '2' && m[3] ? 'delayed-auto' : ({ 0: 'boot', 1: 'system', 2: 'auto', 3: 'demand', 4: 'disabled' })[m[1]];
         },
@@ -168,7 +169,8 @@
 
     async function states(ids) {
       const out = {};
-      for (const t of (ids ? ids.map(find).filter(Boolean) : C.TWEAKS)) {
+      // Les services (onglet Services, ~25 appels sc.exe) ne sont lus qu’à l’ouverture de l’onglet : svcList().
+      for (const t of (ids ? ids.map(find).filter(Boolean) : C.TWEAKS.filter(x => x.sub !== 'services'))) {
         try { out[t.id] = await state(t); } catch (e) { out[t.id] = { err: e.message }; }
       }
       return out;
@@ -349,6 +351,18 @@
       const m = String(r.out || '').match(/\b[1-7]\s+(RUNNING|STOPPED|START_PENDING|STOP_PENDING|PAUSED|CONTINUE_PENDING|PAUSE_PENDING)\b/);
       return m ? m[1] : null;
     }
+    /* Onglet Services : type de démarrage + en cours, pour chaque service listé (start null = absent de ce PC). */
+    async function svcList() {
+      const out = [];
+      for (const t of C.TWEAKS.filter(x => x.sub === 'services')) {
+        const n = t.services[0];
+        let start = null, run = false;
+        try { start = await H.svc.startType(n); if (start !== null) run = (await svcState(n)) === 'RUNNING'; } catch (e) {}
+        out.push({ id: t.id, name: n, start, run, saved: !!(backups()[t.id]) });
+      }
+      return out;
+    }
+    async function svcHw() { try { return await b.ps('svcHw'); } catch (e) { return {}; } }
     async function svcPause(names) {
       const out = [];
       for (const n of names) if (await svcState(n) === 'RUNNING') { const r = await b.run('sc.exe', ['stop', n]); if (r.code === 0) out.push(n); }
@@ -478,7 +492,7 @@
       return { ok: true, steps };
     }
 
-    return { snapshot, restoreOriginal, windowsDefaults, original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, states, apply, action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame, exeStates,
+    return { svcList, svcHw, snapshot, restoreOriginal, windowsDefaults, original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, states, apply, action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame, exeStates,
       cachedGames: () => S.get('gamesCache') || [], boost, boostGame, markGame, clearGame, boostConfig, closeCandidates, setClose, addCloseExe, monitor, killProc, isSysProc, boostState: () => S.get('boostState') || null,
       history: () => S.get('history') || [], backups,
       settings(p) { if (p) S.set('settings', Object.assign({}, S.get('settings'), p)); return Object.assign({ intro: true, restoreFirst: true, tray: true, autoBoost: true, autostart: false, bgAlert: true, boostNotify: true }, S.get('settings')); },

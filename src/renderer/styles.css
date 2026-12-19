@@ -476,3 +476,20 @@ svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1
 .mini-go { border-radius: 10px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); display: grid; place-items: center; color: #2fe6c8; }
 .mini-go:hover { box-shadow: inset 0 0 0 1px rgba(47, 230, 200, .5); }
 .mini-go svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+
+/* ---------- Optimisation › Services ---------- */
+.badge.sv { color: #aab8c7; }
+.badge.sv.run { color: var(--good, #3ee08f); background: rgba(62, 224, 143, .1); }
+.badge.sv.off { color: #7d8a99; background: rgba(125, 138, 153, .12); }
+.card.wiz h3 { display: flex; align-items: center; gap: 8px; }
+.card.wiz h3 svg { width: 16px; height: 16px; color: var(--c1); }
+.card.wiz .btn { width: 100%; justify-content: center; margin-top: 4px; }
+.wz-prog { display: grid; gap: 6px; margin-bottom: 14px; font: 600 12px/1 var(--disp); color: #8696a7; position: relative; }
+.wz-prog::after { content: ''; height: 4px; border-radius: 3px; background: var(--panel3); }
+.wz-prog i { position: absolute; left: 0; bottom: 0; height: 4px; border-radius: 3px; background: linear-gradient(90deg, var(--c1), var(--c2, var(--c1))); z-index: 1; }
+.wz-q { font: 700 17px/1.35 var(--disp); margin: 0 0 10px; color: #eaf2fa; }
+.wz-hint { font-size: 12.5px; color: #8696a7; margin-bottom: 10px; padding: 7px 10px; border-radius: 7px; background: rgba(255, 255, 255, .03); }
+.wz-hint.ok { color: var(--c1); background: rgba(18, 210, 255, .07); }
+.wz-svc { display: grid; gap: 8px; max-height: 260px; overflow: auto; }
+.wz-svc > div { padding: 9px 11px; border-radius: 8px; background: var(--panel2, rgba(255,255,255,.03)); font-size: 13px; }
+.wz-svc small { display: block; color: #8696a7; margin-top: 3px; font-size: 12px; line-height: 1.4; }

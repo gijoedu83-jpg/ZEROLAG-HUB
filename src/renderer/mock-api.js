@@ -24,7 +24,8 @@
     'HKCU\\System\\GameConfigStore|GameDVR_Enabled': { type: 'REG_DWORD', data: 1 }
   };
   const saveReg = () => store.set('_reg', REG);
-  const SVC = store.get('_svc') || { DiagTrack: 2, MapsBroker: 2, RetailDemo: 3, Fax: 3 };
+  const SVC = Object.assign({ DiagTrack: 2, MapsBroker: 2, RetailDemo: 3, Fax: 3, Spooler: 2, stisvc: 3, bthserv: 3, BTAGService: 3, WbioSrvc: 3, SCardSvr: 3, ScDeviceEnum: 3, SCPolicySvc: 3,
+    TermService: 3, UmRdpService: 3, SessionEnv: 3, XblAuthManager: 3, XblGameSave: 3, XboxNetApiSvc: 3, lfsvc: 3, PhoneSvc: 3, WpcMonSvc: 3, WerSvc: 3, wisvc: 3, icssvc: 3, SensorService: 3, SensorDataService: 3 }, store.get('_svc') || {});
   const NAMES = { 0: 'BOOT_START', 1: 'SYSTEM_START', 2: 'AUTO_START', 3: 'DEMAND_START', 4: 'DISABLED' };
   let plan = store.get('_plan') || C.POWER.balanced;
   let dns = store.get('_dns') || '';
@@ -48,8 +49,8 @@
         if (args[0] === '/hibernate') { REG['HKLM\\SYSTEM\\CurrentControlSet\\Control\\Power|HibernateEnabled'] = { type: 'REG_DWORD', data: args[1] === 'off' ? 0 : 1 }; saveReg(); return { code: 0, out: '' }; }
       }
       if (file === 'sc.exe' && ['query', 'stop', 'start'].includes(args[0])) {
-        const RUN = store.get('_run') || { WSearch: 1, wuauserv: 1, UsoSvc: 1, DoSvc: 1, TrustedInstaller: 0 };
-        if (!(args[1] in RUN)) return { code: 1060, out: '' };
+        const RUN = Object.assign({ WSearch: 1, wuauserv: 1, UsoSvc: 1, DoSvc: 1, TrustedInstaller: 0, Spooler: 1, bthserv: 1, XblAuthManager: 1, lfsvc: 1 }, store.get('_run') || {});
+        if (!(args[1] in RUN) && !(args[1] in SVC)) return { code: 1060, out: '' };
         if (args[0] === 'query') return { code: 0, out: '        STATE              : ' + (RUN[args[1]] ? '4  RUNNING' : '1  STOPPED') };
         RUN[args[1]] = args[0] === 'start' ? 1 : 0; store.set('_run', RUN); return { code: 0, out: '' };
       }
@@ -127,6 +128,7 @@
     tempScan: () => ({ bytes: sizes.tempScan }), shaderScan: () => ({ bytes: sizes.shaderScan }), recycleScan: () => ({ bytes: sizes.recycleScan }),
     wuScan: () => ({ bytes: sizes.wuScan }), thumbScan: () => ({ bytes: sizes.thumbScan }),
     tempClean: clean('tempScan'), shaderClean: clean('shaderScan'), recycleClean: clean('recycleScan'), wuClean: clean('wuScan'), thumbClean: clean('thumbScan'),
+    svcHw: () => ({ bluetooth: 2, biometric: 0, smartcard: 0, scanner: 0, sensor: 0, printer: 1 }),
     regScan: () => ({ items: regItems, checked: 412, places: 9, ms: 640 }),
     regFix: p => { const n = (p.items || []).length; regItems = regItems.filter(i => !(p.items || []).some(x => x.key === i.key && x.name === i.name)); store.set('_regItems', regItems); return { ok: true, fixed: n, total: n, backup: '%APPDATA%\\ZeroLag Hub\\backups' }; },
     restorePoint: () => ({ ok: true, code: 'CREATED' }), restartExplorer: () => ({ ok: true }), ipRenew: () => ({ ok: true }), optimizeC: () => ({ ok: true })
@@ -137,7 +139,7 @@
     info: async () => ({ version: '0.1.0', admin: ADMIN, platform: 'win32', mock: true }),
     snapshot: f => eng.snapshot(f), restoreOriginal: () => eng.restoreOriginal(), windowsDefaults: () => eng.windowsDefaults(), original: async () => eng.original(),
     states: ids => eng.states(ids), apply: c => eng.apply(c), action: (i, p, x) => eng.action(i, p, x),
-    startupList: () => eng.startupList(), startupSet: (i, o) => eng.startupSet(i, o),
+    svcList: () => eng.svcList(), svcHw: () => eng.svcHw(), startupList: () => eng.startupList(), startupSet: (i, o) => eng.startupSet(i, o),
     detectApps: () => eng.detectApps(), closeApp: id => eng.closeApp(id), games: () => eng.games(),
     removeGame: e => eng.removeGame(e), exeStates: e => eng.exeStates(e),
     boost: on => eng.boost(on), quickStats: async g => Object.assign({ cpu: Math.round(8 + Math.random() * 10), ramTotal: 34359738368, ramUsed: Math.round((14 + Math.random()) * 1073741824) }, g ? { gpu: Math.round(Math.random() * 6), vram: Math.round(1.9 * 1073741824) } : {}), closeCandidates: () => eng.closeCandidates(), setClose: (i, o, m) => eng.setClose(i, o, m), addCloseApp: async () => eng.addCloseExe('C:\\Users\\Joueur\\AppData\\Local\\Programs\\Stremio\\stremio.exe'), monitor: () => eng.monitor(), killProc: n => eng.killProc(n), boostConfig: c => eng.boostConfig(c), boostState: async () => eng.boostState(),

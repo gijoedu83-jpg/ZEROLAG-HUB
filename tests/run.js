@@ -41,7 +41,7 @@ function fakeBackend(admin) {
       }
       if (f === 'sc.exe') {
         if (!(a[1] in svc)) return { code: 1060, out: '' };
-        if (a[0] === 'qc') return { code: 0, out: 'START_TYPE : ' + svc[a[1]] + '  X' };
+        if (a[0] === 'qc') return { code: 0, out: '        TYPE_DEMARRAGE     : ' + svc[a[1]] + '   ' + ({ 2: 'AUTO_START', 3: 'DEMAND_START', 4: 'DISABLED' })[svc[a[1]]] }; // libellé français
         if (a[0] === 'config') svc[a[1]] = { disabled: 4, auto: 2, 'delayed-auto': 2, demand: 3 }[a[3]];
       }
       return { code: 0, out: '' };
@@ -182,7 +182,7 @@ function fakeBackend(admin) {
   eq([b3.getPlan(), b3.svc.DiagTrack], [C.POWER.balanced, 2], 'alimentation et service d’origine');
   ok(!b3.R['HKCU\\System\\GameConfigStore|GameDVR_Enabled'], 'valeur absente à l’origine supprimée');
   const st3 = await E3.states();
-  ok(C.TWEAKS.filter(t => t.kind === 'toggle' && t.id !== 'gameMode' && t.id !== 'hibernate').every(t => st3[t.id] === false), 'plus aucune optimisation active');
+  ok(C.TWEAKS.filter(t => t.kind === 'toggle' && t.id !== 'gameMode' && t.id !== 'hibernate' && t.sub !== 'services').every(t => st3[t.id] === false), 'plus aucune optimisation active');
   eq((await E3.snapshot()).existing, true, 'la photo d’origine n’est jamais écrasée');
   await E3.apply([{ id: 'menuDelay', value: true }]);
   rr = await E3.windowsDefaults();
@@ -208,6 +208,26 @@ function fakeBackend(admin) {
     ok(s.length < 30000, n + ' : longueur de ligne de commande');
   }
   ok(/FromBase64String\('[A-Za-z0-9+/=]+'\)/.test(PS.build('regFix', { items: [] })), 'paramètres en base64');
+
+  console.log('Services (onglet)');
+  const SV = C.TWEAKS.filter(t => t.sub === 'services');
+  ok(SV.length >= 20, 'services listés (' + SV.length + ')');
+  for (const t of SV) { ok(t.handler === 'svc' && t.admin && t.services.length === 1 && t.svcDefault[t.services[0]], 'service bien défini ' + t.id); ok(C.SVC_Q[t.q], 'question pour ' + t.id); ok(!/WSearch|SysMain|Winmgmt|RpcSs|Dhcp|Dnscache|EventLog|BFE|mpssvc|WinDefend|wuauserv|AudioSrv|Schedule|CryptSvc|LanmanWorkstation|nsi|Netman|WlanSvc|Power|PlugPlay/.test(t.services[0]), 'service sensible exclu ' + t.id); }
+  for (const k in C.SVC_Q) { ok(SV.some(t => t.q === k), 'question utilisée ' + k); if (C.SVC_Q[k].hw) ok(['printer', 'scanner', 'bluetooth', 'biometric', 'smartcard', 'sensor'].includes(C.SVC_Q[k].hw), 'indice matériel ' + k); }
+  ok(PS.names.includes('svcHw') && !/"/.test(PS.S.svcHw), 'script svcHw');
+  const b5 = fakeBackend(true); Object.assign(b5.svc, { Spooler: 2, bthserv: 3 }); b5.runSt.Spooler = 1; const E5 = createEngine(b5);
+  const st5 = await E5.states();
+  ok(!Object.keys(st5).some(id => id.startsWith('svc_')), 'services non lus par défaut (lenteur)');
+  const l5 = await E5.svcList();
+  const sp = l5.find(x => x.id === 'svc_Spooler'), bt = l5.find(x => x.id === 'svc_bthserv'), ab = l5.find(x => x.id === 'svc_wisvc');
+  ok(sp.start === 'auto' && sp.run && bt.start === 'demand' && !bt.run && ab.start === null, 'svcList : type, en cours, absent');
+  await E5.apply([{ id: 'svc_Spooler', value: true }]);
+  ok(b5.svc.Spooler === 4 && b5.runSt.Spooler === 0, 'service désactivé et arrêté');
+  ok((await E5.svcList()).find(x => x.id === 'svc_Spooler').saved, 'réglage d’avant enregistré');
+  await E5.apply([{ id: 'svc_Spooler', value: false }]);
+  ok(b5.svc.Spooler === 2, 'service rétabli à l’identique (automatique)');
+  await E5.apply([{ id: 'svc_wisvc', value: true }]);
+  ok(!('wisvc' in b5.svc), 'service absent ignoré');
 
   console.log('\n' + pass + ' réussis, ' + fail + ' échecs');
   process.exitCode = fail ? 1 : 0;

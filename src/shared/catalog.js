@@ -17,7 +17,7 @@
     { id: 'accueil', label: 'Accueil', subs: [{ id: 'accueil', label: 'Accueil' }] },
     { id: 'optim', label: 'Optimisation', subs: [
       { id: 'jeu', label: 'Jeu' }, { id: 'alim', label: 'Alimentation' }, { id: 'visuel', label: 'Visuel' },
-      { id: 'reseau', label: 'Réseau' }, { id: 'fond', label: 'Arrière-plan' }, { id: 'demarrage', label: 'Démarrage' }] },
+      { id: 'reseau', label: 'Réseau' }, { id: 'fond', label: 'Arrière-plan' }, { id: 'services', label: 'Services' }, { id: 'demarrage', label: 'Démarrage' }] },
     { id: 'entretien', label: 'Entretien', subs: [
       { id: 'nettoyage', label: 'Nettoyage' }, { id: 'reparation', label: 'Réparation' },
       { id: 'net', label: 'Réseau' }, { id: 'disques', label: 'Disques' }] },
@@ -136,6 +136,31 @@
       desc: 'Cartes hors connexion, mode démo magasin, fax : désactivés.',
       admin: true, services: ['MapsBroker', 'RetailDemo', 'Fax'], svcDefault: { MapsBroker: 'delayed-auto', RetailDemo: 'demand', Fax: 'demand' }, gain: { f: 0, l: 0, r: 1 } },
 
+    /* ---------- Services : désactivés seulement si inutiles à l’utilisateur (assistant), rétablis à l’identique. Services critiques jamais listés. */
+    { id: 'svc_Spooler', sub: 'services', group: 'Impression', kind: 'toggle', handler: 'svc', title: 'Spouleur d’impression', desc: 'Envoie les documents aux imprimantes, y compris « Imprimer en PDF ». Inutile si vous n’imprimez jamais.', admin: true, services: ['Spooler'], svcDefault: { Spooler: 'auto' }, q: 'print', gain: { f: 0, l: 0, r: 0 } },
+    { id: 'svc_stisvc', sub: 'services', group: 'Impression', kind: 'toggle', handler: 'svc', title: 'Acquisition d’images (WIA)', desc: 'Pilote les scanners et certains appareils photo branchés en USB.', admin: true, services: ['stisvc'], svcDefault: { stisvc: 'demand' }, q: 'scan', gain: { f: 0, l: 0, r: 0 } },
+    { id: 'svc_bthserv', sub: 'services', group: 'Bluetooth', kind: 'toggle', handler: 'svc', title: 'Prise en charge Bluetooth', desc: 'Connexion des casques, manettes, souris et téléphones Bluetooth.', admin: true, services: ['bthserv'], svcDefault: { bthserv: 'demand' }, q: 'bt', gain: { f: 0, l: 0, r: 0 } },
+    { id: 'svc_BTAGService', sub: 'services', group: 'Bluetooth', kind: 'toggle', handler: 'svc', title: 'Passerelle audio Bluetooth', desc: 'Micro et appels avec un casque Bluetooth.', admin: true, services: ['BTAGService'], svcDefault: { BTAGService: 'demand' }, q: 'bt', gain: { f: 0, l: 0, r: 0 } },
+    { id: 'svc_WbioSrvc', sub: 'services', group: 'Connexion', kind: 'toggle', handler: 'svc', title: 'Biométrie Windows', desc: 'Windows Hello par visage ou empreinte digitale.', admin: true, services: ['WbioSrvc'], svcDefault: { WbioSrvc: 'demand' }, q: 'bio', gain: { f: 0, l: 0, r: 0 } },
+    { id: 'svc_SCardSvr', sub: 'services', group: 'Connexion', kind: 'toggle', handler: 'svc', title: 'Carte à puce', desc: 'Lecteurs de cartes à puce (carte d’entreprise, carte d’identité).', admin: true, services: ['SCardSvr'], svcDefault: { SCardSvr: 'demand' }, q: 'smartcard', gain: { f: 0, l: 0, r: 0 } },
+    { id: 'svc_ScDeviceEnum', sub: 'services', group: 'Connexion', kind: 'toggle', handler: 'svc', title: 'Énumération des cartes à puce', desc: 'Détection des lecteurs de cartes à puce.', admin: true, services: ['ScDeviceEnum'], svcDefault: { ScDeviceEnum: 'demand' }, q: 'smartcard', gain: { f: 0, l: 0, r: 0 } },
+    { id: 'svc_SCPolicySvc', sub: 'services', group: 'Connexion', kind: 'toggle', handler: 'svc', title: 'Retrait de carte à puce', desc: 'Verrouille le PC quand on retire la carte à puce.', admin: true, services: ['SCPolicySvc'], svcDefault: { SCPolicySvc: 'demand' }, q: 'smartcard', gain: { f: 0, l: 0, r: 0 } },
+    { id: 'svc_TermService', sub: 'services', group: 'Accès à distance', kind: 'toggle', handler: 'svc', title: 'Bureau à distance', desc: 'Permet de prendre le contrôle de ce PC depuis un autre (Bureau à distance Microsoft).', admin: true, services: ['TermService'], svcDefault: { TermService: 'demand' }, q: 'rdp', gain: { f: 0, l: 0, r: 0 } },
+    { id: 'svc_UmRdpService', sub: 'services', group: 'Accès à distance', kind: 'toggle', handler: 'svc', title: 'Redirection Bureau à distance', desc: 'Imprimantes, lecteurs et presse-papiers pendant une session Bureau à distance.', admin: true, services: ['UmRdpService'], svcDefault: { UmRdpService: 'demand' }, q: 'rdp', gain: { f: 0, l: 0, r: 0 } },
+    { id: 'svc_SessionEnv', sub: 'services', group: 'Accès à distance', kind: 'toggle', handler: 'svc', title: 'Configuration Bureau à distance', desc: 'Prépare les sessions Bureau à distance.', admin: true, services: ['SessionEnv'], svcDefault: { SessionEnv: 'demand' }, q: 'rdp', gain: { f: 0, l: 0, r: 0 } },
+    { id: 'svc_XblAuthManager', sub: 'services', group: 'Xbox', kind: 'toggle', handler: 'svc', title: 'Authentification Xbox Live', desc: 'Connexion au compte Xbox : nécessaire au Game Pass et aux jeux du Microsoft Store.', admin: true, services: ['XblAuthManager'], svcDefault: { XblAuthManager: 'demand' }, q: 'xbox', gain: { f: 0, l: 0, r: 0 } },
+    { id: 'svc_XblGameSave', sub: 'services', group: 'Xbox', kind: 'toggle', handler: 'svc', title: 'Sauvegardes Xbox Live', desc: 'Synchronise les sauvegardes des jeux Xbox / Game Pass dans le cloud.', admin: true, services: ['XblGameSave'], svcDefault: { XblGameSave: 'demand' }, q: 'xbox', gain: { f: 0, l: 0, r: 0 } },
+    { id: 'svc_XboxNetApiSvc', sub: 'services', group: 'Xbox', kind: 'toggle', handler: 'svc', title: 'Réseau Xbox Live', desc: 'Fonctions en ligne des jeux Xbox / Game Pass.', admin: true, services: ['XboxNetApiSvc'], svcDefault: { XboxNetApiSvc: 'demand' }, q: 'xbox', gain: { f: 0, l: 0, r: 0 } },
+    { id: 'svc_lfsvc', sub: 'services', group: 'Confidentialité', kind: 'toggle', handler: 'svc', title: 'Géolocalisation', desc: 'Donne votre position aux applications (Météo, Cartes, Localiser mon appareil).', admin: true, services: ['lfsvc'], svcDefault: { lfsvc: 'demand' }, q: 'geo', gain: { f: 0, l: 0, r: 0 } },
+    { id: 'svc_PhoneSvc', sub: 'services', group: 'Confidentialité', kind: 'toggle', handler: 'svc', title: 'Téléphonie', desc: 'Appels et état du téléphone pour les applications qui le demandent.', admin: true, services: ['PhoneSvc'], svcDefault: { PhoneSvc: 'demand' }, q: 'phone', gain: { f: 0, l: 0, r: 0 } },
+    { id: 'svc_WpcMonSvc', sub: 'services', group: 'Confidentialité', kind: 'toggle', handler: 'svc', title: 'Contrôle parental', desc: 'Limites de temps et filtres de Microsoft Family.', admin: true, services: ['WpcMonSvc'], svcDefault: { WpcMonSvc: 'demand' }, q: 'family', gain: { f: 0, l: 0, r: 0 } },
+    { id: 'svc_WerSvc', sub: 'services', group: 'Confidentialité', kind: 'toggle', handler: 'svc', title: 'Rapport d’erreurs Windows', desc: 'Envoie les rapports de plantage à Microsoft.', admin: true, services: ['WerSvc'], svcDefault: { WerSvc: 'demand' }, q: 'wer', gain: { f: 0, l: 0, r: 0 } },
+    { id: 'svc_wisvc', sub: 'services', group: 'Confidentialité', kind: 'toggle', handler: 'svc', title: 'Programme Windows Insider', desc: 'Versions d’essai de Windows (programme Insider).', admin: true, services: ['wisvc'], svcDefault: { wisvc: 'demand' }, q: 'insider', gain: { f: 0, l: 0, r: 0 } },
+    { id: 'svc_icssvc', sub: 'services', group: 'Réseau', kind: 'toggle', handler: 'svc', title: 'Point d’accès mobile', desc: 'Partage la connexion Internet du PC en Wi-Fi.', admin: true, services: ['icssvc'], svcDefault: { icssvc: 'demand' }, q: 'hotspot', gain: { f: 0, l: 0, r: 0 } },
+    { id: 'svc_SensorService', sub: 'services', group: 'Capteurs', kind: 'toggle', handler: 'svc', title: 'Capteurs', desc: 'Rotation automatique de l’écran, luminosité automatique (tablettes, 2-en-1).', admin: true, services: ['SensorService'], svcDefault: { SensorService: 'demand' }, q: 'sensors', gain: { f: 0, l: 0, r: 0 } },
+    { id: 'svc_SensrSvc', sub: 'services', group: 'Capteurs', kind: 'toggle', handler: 'svc', title: 'Surveillance des capteurs', desc: 'Ajuste l’écran selon la lumière ambiante.', admin: true, services: ['SensrSvc'], svcDefault: { SensrSvc: 'demand' }, q: 'sensors', gain: { f: 0, l: 0, r: 0 } },
+    { id: 'svc_SensorDataService', sub: 'services', group: 'Capteurs', kind: 'toggle', handler: 'svc', title: 'Données des capteurs', desc: 'Transmet les données des capteurs aux applications.', admin: true, services: ['SensorDataService'], svcDefault: { SensorDataService: 'demand' }, q: 'sensors', gain: { f: 0, l: 0, r: 0 } },
+
     /* ---------- Démarrage ---------- */
     { id: 'startupDelay', sub: 'demarrage', group: 'Ouverture de session', kind: 'toggle', title: 'Supprimer le délai des programmes au démarrage',
       desc: 'Windows lance les programmes de démarrage sans attendre 10 secondes.',
@@ -161,6 +186,23 @@
   ];
 
   /* Actions d'entretien. run = commande directe ; ps = script PowerShell (processus principal) ; console = fenêtre visible ; open = lien/outil Windows. */
+  /* Questions de l’assistant « Optimisation des services » : Oui = garder, Non = désactiver, Je ne sais pas = ne rien changer. hw = matériel à détecter (indice). */
+  const SVC_Q = {
+    print: { q: 'Imprimez-vous depuis ce PC, y compris avec « Imprimer en PDF » ?', hw: 'printer' },
+    scan: { q: 'Utilisez-vous un scanner (ou une imprimante qui scanne) ?', hw: 'scanner' },
+    bt: { q: 'Utilisez-vous des appareils Bluetooth (casque, manette, souris, téléphone) ?', hw: 'bluetooth' },
+    bio: { q: 'Utilisez-vous Windows Hello par visage ou empreinte digitale ?', hw: 'biometric' },
+    smartcard: { q: 'Vous connectez-vous avec une carte à puce (carte d’entreprise, carte d’identité) ?', hw: 'smartcard' },
+    rdp: { q: 'Prenez-vous le contrôle de ce PC à distance avec le Bureau à distance de Microsoft ?' },
+    xbox: { q: 'Jouez-vous à des jeux Xbox, Game Pass ou du Microsoft Store sur ce PC ?' },
+    geo: { q: 'Des applications utilisent-elles votre position (Météo, Cartes, Localiser mon appareil) ?' },
+    phone: { q: 'Passez-vous des appels depuis ce PC avec une application de téléphonie ?' },
+    family: { q: 'Utilisez-vous le contrôle parental Microsoft Family sur ce PC ?' },
+    wer: { q: 'Voulez-vous continuer à envoyer les rapports de plantage à Microsoft ?' },
+    insider: { q: 'Participez-vous au programme Windows Insider (versions d’essai) ?' },
+    hotspot: { q: 'Partagez-vous la connexion Internet de ce PC en Wi-Fi (point d’accès mobile) ?' },
+    sensors: { q: 'Votre écran tourne-t-il ou règle-t-il sa luminosité tout seul (tablette, PC 2-en-1) ?', hw: 'sensor' }
+  };
   const CLEAN_DEF = ['tempClean', 'shaderClean', 'thumbClean', 'wuClean'];
   const ACTIONS = [
     { id: 'tempClean', sub: 'nettoyage', title: 'Fichiers temporaires', desc: 'Vide les dossiers Temp de l’utilisateur et de Windows (fichiers en cours d’utilisation ignorés).', ps: 'tempClean', scan: 'tempScan', icon: 'trash' },
@@ -230,7 +272,7 @@
     ];
   }
 
-  const C = { TABS, TWEAKS, PRESETS, ACTIONS, APPS, exeTweaks, CLEAN_DEF,
+  const C = { TABS, TWEAKS, PRESETS, ACTIONS, APPS, exeTweaks, CLEAN_DEF, SVC_Q,
     POWER: { balanced: '381b4222-f694-41f0-9685-ff5bb260df2e', high: '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c', ultimate: 'e9a42b02-d5df-448d-aa00-03f14749eb61' },
     byId: id => TWEAKS.find(t => t.id === id) };
   if (typeof module !== 'undefined' && module.exports) module.exports = C; else root.ZL_CATALOG = C;

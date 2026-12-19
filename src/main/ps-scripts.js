@@ -60,6 +60,10 @@ J @{cpu=[int]$cpu; cores=$cores; ramTotal=([int64]$os.TotalVisibleMemorySize*102
   gpuQuick: String.raw`$u=0; foreach($x in Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine){ if($x.Name -match 'engtype_3D'){ $u+=[int]$x.UtilizationPercentage } }
 $v=[int64]0; foreach($x in Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory){ $v+=[int64]$x.DedicatedUsage }
 J @{gpu=[math]::Min(100,$u); vram=$v}`,
+  svcHw: String.raw`$bt=@(Get-PnpDevice -Class Bluetooth -PresentOnly -ErrorAction SilentlyContinue).Count; $bio=@(Get-PnpDevice -Class Biometric -PresentOnly -ErrorAction SilentlyContinue).Count
+$sc=@(Get-PnpDevice -Class SmartCardReader -PresentOnly -ErrorAction SilentlyContinue).Count; $img=@(Get-PnpDevice -Class Image -PresentOnly -ErrorAction SilentlyContinue).Count
+$sen=@(Get-PnpDevice -Class Sensor -PresentOnly -ErrorAction SilentlyContinue).Count; $pr=@(Get-Printer -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch 'Microsoft|OneNote|Fax|PDF|XPS' }).Count
+J @{bluetooth=$bt; biometric=$bio; smartcard=$sc; scanner=$img; sensor=$sen; printer=$pr}`,
   setPriority: '$r=@(); Get-Process -Name $P.n | ForEach-Object { $r+=[string]$_.PriorityClass; $_.PriorityClass=$P.c }; J @{ok=($r.Count -gt 0); prev=$r}',
   memFree: '$o=Get-CimInstance Win32_OperatingSystem; J @{free=([int64]$o.FreePhysicalMemory*1024); total=([int64]$o.TotalVisibleMemorySize*1024)}',
   appProcs: 'J @(Get-Process | Where-Object { $_.Path } | ForEach-Object { @{n=$_.ProcessName; path=[string]$_.Path; desc=[string]$_.Description; win=($_.MainWindowHandle -ne 0)} })',

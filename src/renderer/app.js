@@ -21,7 +21,7 @@
   };
   const icon = n => '<svg viewBox="0 0 24 24">' + (IC[n] || IC.gear) + '</svg>';
 
-  const S = { tab: 'accueil', sub: 'accueil', info: {}, states: {}, pending: {}, sys: null, startup: null, apps: null, games: null, gst: {},
+  const S = { tab: 'accueil', sub: 'accueil', info: {}, states: {}, pending: {}, svc: null, hw: null, sys: null, startup: null, apps: null, games: null, gst: {},
     scans: {}, results: {}, history: [], boost: null, boostCfg: null, settings: {}, search: '', busy: {}, icons: {} };
 
   /* ---------- outils ---------- */
@@ -93,7 +93,7 @@
     let h;
     if (S.search) h = vSearch();
     else if (S.tab === 'accueil') h = vHome();
-    else if (S.tab === 'optim') h = S.sub === 'demarrage' ? vStartup() : vOptim();
+    else if (S.tab === 'optim') h = S.sub === 'demarrage' ? vStartup() : S.sub === 'services' ? vServices() : vOptim();
     else if (S.tab === 'entretien') h = vMaint();
     else if (S.tab === 'apps') h = S.sub === 'jeux' ? vGames() : vApps();
     else if (S.tab === 'boost') h = vBoost();
@@ -121,6 +121,7 @@
   function control(t) {
     const v = eff(t.id), cur = S.states[t.id];
     const lock = t.admin && !S.info.admin;
+    if (t.sub === 'services' && !S.svc) { ensureSvc(); return '<span class="badge">Lecture…</span>'; }
     if (!valOk(cur)) return '<span class="badge err" title="' + esc(cur && cur.err) + '">Indisponible</span>';
     if (t.kind === 'choice') {
       const i = v < 0 ? -1 : v;
@@ -133,6 +134,7 @@
     const v = eff(t.id), pend = t.id in S.pending;
     const b = [];
     if (valOk(S.states[t.id]) && isOn(t, v)) b.push('<i class="dot"></i>');
+    if (t.sub === 'services' && S.svc && S.svc[t.id] && S.svc[t.id].start) b.push(svcBadge(S.svc[t.id]));
     if (t.admin) b.push('<span class="badge adm">' + (S.info.admin ? 'Admin' : '🔒 Admin') + '</span>');
     if (t.reboot) b.push('<span class="badge rb">Redémarrage</span>');
     if (t.session) b.push('<span class="badge rb">Reconnexion</span>');
@@ -159,6 +161,7 @@
   }
   function sidePanel(sub) {
     const a = gains(false), b = gains(true);
+    if (sub === 'services') return svcSide();
     const n = Object.keys(S.pending).length;
     const inSub = C.TWEAKS.filter(t => t.sub === sub);
     const changed = inSub.filter(t => valOk(S.states[t.id]) && isOn(t, S.states[t.id])).length;
@@ -181,6 +184,67 @@
     const head = '<h1 class="h1">' + (S.sub === 'jeu' ? recoTitle() : esc(C.TABS.find(t => t.id === 'optim').subs.find(s => s.id === S.sub).label)) + '</h1>' + bar;
     return head + '<div class="cols"><div>' + groups.map(g => '<div class="group">' + esc(g) + '</div>' + list.filter(t => t.group === g).map(rowHtml).join('')).join('') +
       (S.sub === 'demarrage' ? '' : '') + '</div><aside class="side">' + sidePanel(S.sub) + '</aside></div>';
+  }
+  /* ---------- Optimisation › Services ---------- */
+  const SVC_ST = { auto: 'Automatique', 'delayed-auto': 'Automatique (différé)', demand: 'Manuel', disabled: 'Désactivé', boot: 'Démarrage', system: 'Système' };
+  function svcBadge(x) {
+    if (x.start === 'disabled') return '<span class="badge sv off">Désactivé</span>';
+    return '<span class="badge sv' + (x.run ? ' run' : '') + '" title="Type de démarrage : ' + esc(SVC_ST[x.start] || x.start) + '">' + (x.run ? 'En cours · ' : '') + esc(SVC_ST[x.start] || x.start) + '</span>';
+  }
+  async function loadSvc() {
+    S.svcLoading = true;
+    try {
+      const l = await api('svcList'); S.svc = {};
+      for (const x of l) { S.svc[x.id] = x; S.states[x.id] = x.start === null ? { err: 'Absent de ce PC' } : x.start === 'disabled'; }
+      for (const id in S.pending) if (S.pending[id] === S.states[id]) delete S.pending[id];
+    } finally { S.svcLoading = false; }
+  }
+  function ensureSvc() { if (!S.svc && !S.svcLoading) loadSvc().then(() => render()).catch(e => toast('Lecture des services impossible', e.message, 'bad')); }
+  const svcPresent = () => C.TWEAKS.filter(t => t.sub === 'services' && S.svc && S.svc[t.id] && S.svc[t.id].start !== null);
+  function vServices() {
+    let h = '<h1 class="h1">Services <em>Windows</em></h1><p class="lead">Chaque service est expliqué. Interrupteur allumé = service désactivé : il ne démarre plus et ne consomme plus rien. Son réglage d’avant est enregistré et rétabli à l’identique quand vous l’éteignez. Les services essentiels ou sensibles de Windows ne sont jamais proposés.</p>';
+    if (!S.svc) { ensureSvc(); return h + '<div class="cols"><div><div class="card"><div class="sub" style="margin:0">Lecture des services de ce PC…</div></div></div><aside class="side">' + svcSide() + '</aside></div>'; }
+    const list = svcPresent(), groups = [...new Set(list.map(t => t.group))];
+    const absent = C.TWEAKS.filter(t => t.sub === 'services').length - list.length;
+    return h + '<div class="cols"><div>' + groups.map(g => '<div class="group">' + esc(g) + '</div>' + list.filter(t => t.group === g).map(rowHtml).join('')).join('') +
+      (absent ? '<div class="sub" style="margin-top:12px">' + absent + ' service' + (absent > 1 ? 's' : '') + ' absent' + (absent > 1 ? 's' : '') + ' de ce PC (non affiché' + (absent > 1 ? 's' : '') + ').</div>' : '') +
+      '</div><aside class="side">' + svcSide() + '</aside></div>';
+  }
+  function svcSide() {
+    const n = Object.keys(S.pending).length, list = S.svc ? svcPresent() : [];
+    const off = list.filter(t => S.states[t.id] === true).length, run = list.filter(t => S.svc[t.id].run).length;
+    let h = '<div class="card wiz"><h3>' + icon('bolt') + 'Optimisation des services</h3><div class="sub">Quelques questions sur votre usage (Oui / Non / Je ne sais pas). Seuls les services inutiles pour vous sont désactivés ; « Je ne sais pas » ne change rien.</div>' +
+      '<button class="btn pri" data-act="svcWizard"' + (S.svc ? '' : ' disabled') + '>Commencer</button>' + (S.info.admin ? '' : '<div class="sub" style="margin:8px 0 0">🔒 Droits administrateur requis.</div>') + '</div>';
+    h += '<div class="card"><h3>Ce PC</h3><div class="kv"><span>Services listés</span><b>' + (S.svc ? list.length : '…') + '</b></div><div class="kv"><span>En cours</span><b>' + (S.svc ? run : '…') + '</b></div><div class="kv"><span>Désactivés par vous</span><b>' + (S.svc ? off : '…') + '</b></div></div>';
+    h += '<div class="side-btns">';
+    h += '<button class="btn" data-act="diff"' + (n ? '' : ' disabled') + '>Voir les modifications <span class="n">(' + n + ')</span></button>';
+    h += '<button class="btn out" data-act="resetSub" data-sub="services">' + icon('refresh') + 'Réactiver tous ces services</button>';
+    h += '<button class="btn out" data-go="systeme:reglages">' + icon('save') + 'Restaurer mon PC d’origine…</button>';
+    if (n) h += '<button class="btn out warn" data-act="cancelPending">' + icon('x') + 'Annuler les modifications en attente</button>';
+    return h + '</div>';
+  }
+  async function svcWizard() {
+    if (!S.info.admin) return needAdmin();
+    if (!S.svc) await loadSvc();
+    if (!S.hw) S.hw = await api('svcHw');
+    const qs = Object.keys(C.SVC_Q).map(k => ({ k, q: C.SVC_Q[k], tw: svcPresent().filter(t => t.q === k && eff(t.id) === false) })).filter(x => x.tw.length);
+    if (!qs.length) { toast('Rien à optimiser', 'Les services concernés sont déjà désactivés ou absents de ce PC.'); return; }
+    const off = [], keep = [];
+    for (let i = 0; i < qs.length; i++) {
+      const x = qs[i], hw = x.q.hw && S.hw ? S.hw[x.q.hw] : undefined;
+      const hint = hw === undefined ? '' : '<div class="wz-hint' + (hw ? ' ok' : '') + '">' + (hw ? hw + ' appareil' + (hw > 1 ? 's' : '') + ' de ce type détecté' + (hw > 1 ? 's' : '') + ' sur ce PC.' : 'Aucun appareil de ce type détecté sur ce PC.') + '</div>';
+      const body = '<div class="wz-prog"><span>Question ' + (i + 1) + ' / ' + qs.length + '</span><i style="width:' + Math.round((i + 1) / qs.length * 100) + '%"></i></div><p class="wz-q">' + esc(x.q.q) + '</p>' + hint +
+        '<div class="wz-svc">' + x.tw.map(t => '<div><b>' + esc(t.title) + '</b>' + (S.svc[t.id].run ? ' <span class="badge sv run">En cours</span>' : '') + '<small>' + esc(t.desc) + '</small></div>').join('') + '</div>';
+      const r = await modal('Optimisation des services', body, [{ label: 'Arrêter', value: 'stop', cls: 'ghost' }, { label: 'Je ne sais pas', value: 'skip', cls: 'out' }, { label: 'Non, désactiver', value: 'no', cls: 'out' }, { label: 'Oui, garder', value: 'yes', cls: 'pri' }]);
+      if (r === 'stop' || r === null) return;
+      if (r === 'no') off.push(...x.tw); else if (r === 'yes') keep.push(...x.tw);
+    }
+    if (!off.length) { toast('Aucun service désactivé', 'Vos réponses ne demandent aucun changement.'); return; }
+    const ok = await modal('Récapitulatif', '<p>Ces services seront arrêtés et désactivés. Leur réglage actuel est enregistré : vous pourrez les réactiver à l’identique dans cet onglet.</p><div class="wz-svc">' + off.map(t => '<div><b>' + esc(t.title) + '</b><small>' + esc(t.group) + '</small></div>').join('') + '</div>',
+      [{ label: 'Annuler', value: false, cls: 'ghost' }, { label: 'Désactiver ' + off.length + ' service' + (off.length > 1 ? 's' : ''), value: true, cls: 'pri' }]);
+    if (!ok) return;
+    for (const t of off) S.pending[t.id] = true;
+    await applyPending();
   }
   /* Noms lisibles des programmes de démarrage courants (le nom technique reste au survol). */
   const ST_NAMES = { securityhealth: 'Sécurité Windows', rtkauduservice: 'Audio Realtek', rthdvcpl: 'Audio Realtek', wavessvc: 'Audio Waves', igfxtray: 'Graphiques Intel', iastoricon: 'Intel Rapid Storage',
@@ -583,7 +647,12 @@
   }
 
   /* ---------- chargements ---------- */
-  async function refreshStates() { S.states = await api('states'); for (const id in S.pending) if (S.pending[id] === S.states[id]) delete S.pending[id]; }
+  async function refreshStates(svcToo) {
+    const st = await api('states');
+    if (S.svc) for (const id in S.svc) st[id] = S.svc[id].start === null ? { err: 'Absent de ce PC' } : S.svc[id].start === 'disabled';
+    S.states = st; for (const id in S.pending) if (S.pending[id] === S.states[id]) delete S.pending[id];
+    if (svcToo && S.svc) await loadSvc();
+  }
   async function loadFor() {
     try {
       if (S.tab === 'optim' && S.sub === 'demarrage' && !S.startup) { S.startup = await api('startupList'); render(); }
@@ -627,7 +696,7 @@
       const res = await api('apply', changes);
       const ok = res.filter(r => r.ok), ko = res.filter(r => !r.ok);
       S.pending = {};
-      await refreshStates();
+      await refreshStates(changes.some(c => String(c.id).startsWith('svc_')));
       const rb = ok.map(r => C.byId(r.id)).filter(t => t && (t.reboot || t.session));
       toast(ok.length + ' modification' + (ok.length > 1 ? 's' : '') + ' appliquée' + (ok.length > 1 ? 's' : ''), rb.length ? 'Effet complet après redémarrage ou reconnexion : ' + rb.map(t => t.title).join(', ') : 'Effet immédiat.');
       if (ko.length) toast(ko.length + ' échec(s)', ko.map(r => (C.byId(r.id) || {}).title + ' : ' + r.err).join(' · '), 'bad');
@@ -772,6 +841,7 @@
     if (d.play !== undefined) return play(+d.play);
     if (d.rmgame !== undefined) { await api('removeGame', S.games[+d.rmgame].exe); S.games = await api('games'); return render(); }
     switch (d.act) {
+      case 'svcWizard': return svcWizard();
       case 'relaunch': { const r = await api('relaunchAdmin'); if (!r.ok) toast('Relance refusée', r.msg || '', 'warn'); return; }
       case 'diff': return showDiff();
       case 'cancelPending': S.pending = {}; return render();
@@ -797,7 +867,7 @@
         if (!(await confirmDlg(orig ? 'Restaurer le PC d’origine' : 'Valeurs par défaut de Windows', orig ? 'Toutes les optimisations seront annulées et le PC retrouvera ses réglages d’avant ZeroLag Hub. Continuer ?' : 'Tous les réglages gérés par ZeroLag Hub reviendront aux valeurs d’usine de Windows. Continuer ?', orig ? 'Restaurer' : 'Rétablir'))) return;
         el.classList.add('busy');
         const r = await api(d.act);
-        S.pending = {}; await refreshStates(); S.startup = null; el.classList.remove('busy'); render();
+        S.pending = {}; await refreshStates(true); S.startup = null; el.classList.remove('busy'); render();
         if (r.partial) toast('Restauration partielle', r.skipped + ' réglage(s) système demandent les droits administrateur : relancez en admin puis recommencez.', 'warn');
         else toast(orig ? 'PC d’origine restauré' : 'Valeurs Windows rétablies', 'Redémarrez le PC pour que tout soit pris en compte.' + (r.errs && r.errs.length ? ' Erreurs : ' + r.errs.join(' · ') : ''), r.ok ? '' : 'warn');
         return;

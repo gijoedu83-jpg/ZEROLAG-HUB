@@ -23,6 +23,11 @@ const URL = 'file://' + path.resolve(__dirname, '..', 'src', 'renderer', 'index.
   await page.click('[data-act=applyHomePreset]'); await page.waitForTimeout(800);
   await page.click('[data-tab=optim]'); await shot('01-optimisation');
   await page.click('[data-sub=alim]'); await shot('03-alimentation');
+  await page.click('[data-sub=services]'); await page.waitForSelector('[data-act=svcWizard]:not([disabled])', { timeout: 15000 }); await shot('03b-services');
+  await page.click('[data-act=svcWizard]'); await page.waitForSelector('#modal .wz-q', { timeout: 8000 }); await shot('03c-services-question');
+  await page.click('#modal [data-i="2"]'); await page.waitForTimeout(250); await page.click('#modal [data-i="3"]'); await page.waitForTimeout(250);
+  while (await page.$('#modal .wz-q')) { await page.click('#modal [data-i="1"]'); await page.waitForTimeout(200); }
+  await shot('03d-services-recap'); await page.click('#modal [data-i="1"]'); await page.waitForTimeout(2500); await shot('03e-services-applique');
   await page.click('[data-sub=demarrage]'); await page.waitForTimeout(600); await shot('04-demarrage');
   await page.click('[data-tab=entretien]'); await page.waitForTimeout(800); await shot('05-entretien');
   await page.click('[data-sub=reparation]'); await shot('06-reparation');
