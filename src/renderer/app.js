@@ -951,7 +951,7 @@
       if ((S.tab === 'apps' && S.sub === 'jeux') || S.tab === 'accueil' || S.tab === 'boost') jobs.push(getGames().then(() => render()));
       if (S.tab === 'systeme' && S.sub === 'moniteur') monLoop();
       if (S.tab === 'accueil') miniLoop();
-      if (S.tab === 'boost' && !S.cands) jobs.push(api('closeCandidates').then(r => { S.cands = r; render(); }));
+      if (S.tab === 'boost') jobs.push(getCands().then(() => render())); // liste affichée tout de suite si préchargée, puis remise à jour
       if (S.tab === 'systeme' && S.sub === 'historique') jobs.push(api('history').then(r => { S.history = r; render(); }));
       await Promise.all(jobs);
     } catch (e) { toast('Lecture impossible', e.message, 'bad'); }
@@ -965,11 +965,12 @@
     if (!S.games) S.games = await api('games');
     await Promise.all(S.games.filter(g => !S.gst[g.exe]).map(async g => { S.gst[g.exe] = await api('exeStates', g.exe); }));
   }));
+  const getCands = () => share('cands', async () => { S.cands = await api('closeCandidates'); });
   /* Préchargement discret : après le démarrage, les onglets les plus lents sont lus un par un en arrière-plan,
      pour s'ouvrir sans attente. Rien n'est modifié ; arrêté si la fenêtre est cachée ou si un Boost est actif. */
   async function prefetch() {
     const steps = [getGames, getApps, () => (S.vols ? null : api('volumes').then(r => { S.vols = r; })), () => (S.idx ? null : api('idxState').then(r => { S.idx = r; })),
-      () => (S.svc || S.svcLoading ? null : loadSvc()), () => (Date.now() - (S.scanAt || 0) > 60000 ? scanAll() : null)];
+      () => (S.svc || S.svcLoading ? null : loadSvc()), () => (S.cands ? null : getCands()), () => (Date.now() - (S.scanAt || 0) > 60000 ? scanAll() : null)];
     for (const f of steps) {
       if (document.hidden || S.boost) return;
       try { await f(); if (!S.search && $('#modal').hidden) render(); } catch (e) {}
