@@ -14,6 +14,7 @@ const PS = require('../src/main/ps-scripts');
 const NATIVE = ['browsers'];
 
 let pass = 0, fail = 0;
+let procsExtra = [];
 let pfSt = { auto: false, set: [{ n: 'C:\\pagefile.sys', i: 1024, m: 2048 }], use: [] };
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  ÉCHEC : ' + m); } };
 const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), m + ' (obtenu ' + JSON.stringify(a) + ', attendu ' + JSON.stringify(b) + ')');
@@ -49,7 +50,7 @@ function fakeBackend(admin) {
       }
       return { code: 0, out: '' };
     },
-    async ps(name, p) { psLog.push([name, p]); if (name === 'dnsGet') return [{ idx: 1, static: '' }]; if (name === 'pfGet') return pfSt; if (name === 'pfAuto') { pfSt = { auto: true, set: [], use: [{ n: 'C:\\pagefile.sys', a: 8192 }] }; return { ok: true }; } if (name === 'pfRestore') { pfSt = { auto: !!p.auto, set: p.set || [], use: [] }; return { ok: true }; } if (name === 'memFree') return { free: memFree, total: 16 }; if (name === 'setPriority') return { ok: true, prev: ['Normal'] }; if (name === 'monitor') return MON; if (name === 'processes') return [{ n: 'Discord', path: 'C:\\D\\Discord.exe' }, { n: 'claude', path: 'C:\\U\\claude.exe' }]; if (name === 'appProcs') return [{ n: 'claude', path: 'C:\\U\\claude.exe', desc: 'Claude' }, { n: 'msedgewebview2', path: 'C:\\P\\w.exe', desc: 'WebView' }, { n: 'explorer', path: 'C:\\Windows\\explorer.exe', desc: 'Explorateur' }, { n: 'Discord', path: 'C:\\D\\Discord.exe', desc: 'Discord' }]; return { ok: true }; },
+    async ps(name, p) { psLog.push([name, p]); if (name === 'dnsGet') return [{ idx: 1, static: '' }]; if (name === 'pfGet') return pfSt; if (name === 'pfAuto') { pfSt = { auto: true, set: [], use: [{ n: 'C:\\pagefile.sys', a: 8192 }] }; return { ok: true }; } if (name === 'pfRestore') { pfSt = { auto: !!p.auto, set: p.set || [], use: [] }; return { ok: true }; } if (name === 'wlanScan') return { names: p.on ? p.names : ['Wi-Fi'] }; if (name === 'processes' && procsExtra.length) return procsExtra; if (name === 'memFree') return { free: memFree, total: 16 }; if (name === 'setPriority') return { ok: true, prev: ['Normal'] }; if (name === 'monitor') return MON; if (name === 'processes') return [{ n: 'Discord', path: 'C:\\D\\Discord.exe' }, { n: 'claude', path: 'C:\\U\\claude.exe' }]; if (name === 'appProcs') return [{ n: 'claude', path: 'C:\\U\\claude.exe', desc: 'Claude' }, { n: 'msedgewebview2', path: 'C:\\P\\w.exe', desc: 'WebView' }, { n: 'explorer', path: 'C:\\Windows\\explorer.exe', desc: 'Explorateur' }, { n: 'Discord', path: 'C:\\D\\Discord.exe', desc: 'Discord' }]; return { ok: true }; },
     console() {}, async open() {}
   };
 }
@@ -148,6 +149,25 @@ function fakeBackend(admin) {
     b.R['HKLM\\HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0|ProcessorNameString'] = { type: 'REG_SZ', data: 'AMD Ryzen 7 7800X3D 8-Core Processor' };
     await e.boost(true); ok(b.getPlan() !== p0, 'Ryzen 7 X3D (un seul bloc) : Performances ultimes appliquées'); await e.boost(false);
     eq(b.getPlan(), p0, 'mode d’alimentation rétabli après le Boost');
+  }
+  console.log('Boost : Wi-Fi, enregistrement en continu, synchronisation cloud');
+  {
+    const b = fakeBackend(true), e = createEngine(b);
+    const DK = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR|HistoricalCaptureEnabled';
+    b.R[DK] = { type: 'REG_DWORD', data: 1 };
+    procsExtra = [{ n: 'OneDrive', path: 'C:\\OD\\OneDrive.exe', mem: 1 }, { n: 'explorer', path: 'C:\\Windows\\explorer.exe', mem: 1 }];
+    psLog.length = 0;
+    const r = await e.boost(true); const st = e.boostState();
+    eq(st.wlan, ['Wi-Fi'], 'Wi-Fi : recherche de réseaux coupée sur la carte connectée');
+    eq(Number(b.R[DK].data), 0, 'enregistrement en continu en pause pendant le Boost');
+    ok(st.closed.some(c => c.id === 'onedrive'), 'OneDrive fermé pendant le Boost (synchronisation cloud)');
+    await e.boost(false);
+    ok(psLog.some(([n, p]) => n === 'wlanScan' && p.on === true && p.names[0] === 'Wi-Fi'), 'Wi-Fi : recherche rétablie à l’arrêt');
+    eq(b.R[DK], { type: 'REG_DWORD', data: 1 }, 'enregistrement en continu rétabli');
+    b.R[DK] = { type: 'REG_DWORD', data: 0 }; await e.boost(true); ok(!e.boostState().dvr, 'enregistrement déjà coupé : rien n’est touché'); await e.boost(false);
+    const b2 = fakeBackend(false), e2 = createEngine(b2); psLog.length = 0; await e2.boost(true);
+    ok(!psLog.some(([n]) => n === 'wlanScan'), 'Wi-Fi : rien sans droits admin'); await e2.boost(false);
+    procsExtra = [];
   }
   console.log('Moteur : jeux et boost');
   const exe = 'C:\\Jeux\\cs2.exe';

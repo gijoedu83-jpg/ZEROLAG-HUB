@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **20/12** : Boost : ajout synchronisation cloud suspendue, recherche Wi-Fi coupée (pics de ping), enregistrement en continu en pause ; tous rétablis à l’arrêt. Refusés car placebo ou risqués : nettoyeurs de RAM, résolution du minuteur, Nagle, priorité des interruptions, antivirus, SysMain.
 - **20/12** : Boost sans placebo : plus de « mode jeu » (déjà actif dans Windows) ; Ryzen 9 X3D à deux blocs : jamais Performances ultimes ni élevées (Boost et profils), le mode Équilibré est requis par le pilote AMD.
 - **20/12** : Pas de fonction placebo. Retirés car sans effet en jeu : priorité MMCSS des jeux, SystemResponsiveness, NetworkThrottlingIndex (valeur d’origine remise si déjà appliqués). DNS gardé mais jamais conseillé (ni profils ni « Conseillé »). Réparation du registre gardée mais jamais conseillée (hors bilan, hors profils). Aucun service qui peut casser des jeux (Xbox) n’est proposé par l’assistant.
 - **20/12** : Ajouts réels : écran sur la carte mère, XMP/EXPO, fichier d’échange (réglage réversible, hors profils), Ne pas déranger pendant le Boost (activé par défaut), espace du disque des jeux.

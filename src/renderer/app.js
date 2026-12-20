@@ -871,7 +871,7 @@
   }
 
   function vBoost() {
-    const cfg = S.boostCfg || { plan: true, priority: true, memCheck: true, pauseSearch: true, pauseUpdate: true, dnd: true, relaunch: true, close: [] };
+    const cfg = S.boostCfg || { plan: true, priority: true, memCheck: true, pauseSearch: true, pauseUpdate: true, dnd: true, wifi: true, dvr: true, sync: true, relaunch: true, close: [] };
     const live = !!S.boost;
     let h = '<div class="boost-hero' + (live ? ' live' : '') + '"><i class="bg"></i><div><div class="boost-top"><div class="boost-state"><i></i>' + (live ? 'Boost actif' : 'Boost inactif') + '</div>' + (S.settings.autoBoost ? '<span class="auto-chip on">' + icon('bolt') + 'Automatique</span>' : '<span class="auto-chip">Manuel</span>') + '</div><h2>BOOST</h2><p>' +
       (live ? 'Votre PC est en configuration jeu. Arrêtez le Boost après la partie pour tout remettre comme avant.' : 'Coup de pouce pendant la partie : applications gourmandes fermées, jeu prioritaire, mises à jour en pause. Tout est rétabli à l’arrêt. (Le profil, lui, règle Windows une fois pour toutes.)') +
@@ -889,6 +889,9 @@
       opt('pauseSearch', 'Mettre l’indexation en pause' + (S.info.admin ? '' : ' <span class="badge adm">Admin</span>'), 'Arrête la recherche Windows (indexation) pendant le jeu, relancée à l’arrêt. Évite les pics disque et processeur.') +
       opt('pauseUpdate', 'Mettre Windows Update en pause' + (S.info.admin ? '' : ' <span class="badge adm">Admin</span>'), 'Pas de téléchargement ni d’installation pendant la partie (sauf installation déjà en cours). Relancé à l’arrêt.') +
       opt('dnd', 'Ne pas déranger', 'Les bannières de notification de Windows (mails, messages, rappels) ne s’affichent plus pendant la partie. Rétabli à l’arrêt.') +
+      opt('sync', 'Suspendre la synchronisation cloud', 'OneDrive, Dropbox et Google Drive sont fermés pendant la partie s’ils tournent (plus d’envoi ni de téléchargement de fichiers), puis relancés à l’arrêt.') +
+      opt('wifi', 'Wi-Fi : couper la recherche de réseaux' + (S.info.admin ? '' : ' <span class="badge adm">Admin</span>'), 'En Wi-Fi, Windows cherche d’autres réseaux environ chaque minute, ce qui provoque des pics de ping. Coupé pendant la partie, rétabli à l’arrêt. Si le Wi-Fi décroche, il se reconnecte à l’arrêt du Boost. Sans effet en câble.') +
+      opt('dvr', 'Mettre en pause l’enregistrement en continu', 'Si l’option « Enregistrer ce qui s’est passé » de la Xbox Game Bar est active, elle est coupée pendant la partie (quelques % de carte graphique), puis rétablie. Agit sur les jeux lancés après le Boost.') +
       opt('relaunch', 'Relancer les applications fermées à l’arrêt', 'Discord, Spotify… reviennent après la partie.');
     h += '<div class="group" style="margin-top:24px">Applications à fermer</div><div class="row-d" style="padding:0 16px 12px">Choisissez les applications fermées au lancement du Boost. Toutes les applications ouvertes sont proposées (Microsoft Store compris) ; une application fermée en ce moment s’ajoute avec « Ajouter ». Vos choix sont retenus.</div><div class="chips" style="padding:0 16px">';
     const apps = S.cands || [];

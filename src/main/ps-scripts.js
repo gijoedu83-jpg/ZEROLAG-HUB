@@ -94,6 +94,10 @@ $em=Join-Path $env:ProgramData 'Epic\\EpicGamesLauncher\\Data\\Manifests'
 Get-ChildItem -LiteralPath $em -Filter *.item | ForEach-Object { $j=Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 | ConvertFrom-Json; if($j.LaunchExecutable -and $j.InstallLocation -and ($j.AppCategories -contains 'games')){ [void]$G.Add(@{name=[string]$j.DisplayName; exe=(Join-Path $j.InstallLocation $j.LaunchExecutable); store='Epic'}) } }
 J @($G)`,
 
+  /* Boost : recherche de réseaux Wi-Fi en arrière-plan ($P.on = $false : coupée sur les cartes Wi-Fi connectées ; $true : rétablie sur $P.names). */
+  wlanScan: `$n=@(); if($P.on){ $n=@($P.names) } else { $n=@(Get-NetAdapter -Physical | Where-Object { $_.Status -eq 'Up' -and ($_.NdisPhysicalMedium -eq 9 -or $_.PhysicalMediaType -match '802\\.11') } | ForEach-Object { [string]$_.Name }) }
+$ok=@(); foreach($x in $n){ if($x){ $v=if($P.on){'yes'}else{'no'}; netsh wlan set autoconfig ('enabled='+$v) ('interface='+$x) | Out-Null; if($LASTEXITCODE -eq 0){ $ok+=$x } } }
+J @{names=$ok}`,
   /* Fichier d'échange : lecture, gestion automatique par Windows, retour aux réglages sauvegardés ($P.auto, $P.set). */
   pfGet: `$cs=Get-CimInstance Win32_ComputerSystem
 J @{auto=[bool]$cs.AutomaticManagedPagefile; set=@(Get-CimInstance Win32_PageFileSetting | ForEach-Object { @{n=[string]$_.Name; i=[int]$_.InitialSize; m=[int]$_.MaximumSize} }); use=@(Get-CimInstance Win32_PageFileUsage | ForEach-Object { @{n=[string]$_.Name; a=[int]$_.AllocatedBaseSize} })}`,

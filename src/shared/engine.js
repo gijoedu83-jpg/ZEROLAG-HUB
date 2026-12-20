@@ -382,6 +382,7 @@
       if (ns.freed && (ns.freed.ram > 50 * 1048576 || ns.freed.vram > 50 * 1048576)) out.push(fmtSz(ns.freed.ram) + ' RAM' + (ns.freed.vram > 50 * 1048576 ? ' et ' + fmtSz(ns.freed.vram) + ' VRAM' : '') + ' libérés');
       if (ns.paused.length) out.push('indexation/mises à jour en pause');
       if (ns.toast) out.push('notifications en pause');
+      if (ns.wlan) out.push('Wi-Fi sans recherche');
       const low = steps.find(x => /^Mémoire faible/.test(x)); if (low) out.push(low);
       return out.join(' · ') || 'PC en configuration jeu';
     }
@@ -497,7 +498,8 @@
     }
 
     /* ---- Boost (réglages temporaires pendant la partie) ---- */
-    const BOOST_DEF = { plan: true, close: [], priority: true, memCheck: true, pauseSearch: true, pauseUpdate: true, dnd: true, relaunch: true };
+    const BOOST_DEF = { plan: true, close: [], priority: true, memCheck: true, pauseSearch: true, pauseUpdate: true, dnd: true, wifi: true, dvr: true, sync: true, relaunch: true };
+    const DVR = ['HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR', 'HistoricalCaptureEnabled'];
     const TOAST = ['HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\PushNotifications', 'ToastEnabled'];
     const LOW_MEM = 0.15; // alerte si moins de 15 % de mémoire libre
     function boostConfig(cfg) {
@@ -534,9 +536,11 @@
           try { ns.plan = await H.powerPlan.get(t); if (ns.plan !== 2) { await H.powerPlan.set(t, 2); } steps.push('Performances ultimes'); }
           catch (e) { steps.push('Alimentation : ' + e.message); }
         }
-        if (cfg.close && cfg.close.length) {
+        // Synchronisation cloud (OneDrive, Dropbox, Google Drive) : fermée pendant la partie si elle tourne, relancée à l'arrêt
+        const toClose = [...new Set((cfg.close || []).concat(cfg.sync ? C.APPS.filter(a => a.cat === 'Cloud').map(a => a.id) : []))];
+        if (toClose.length) {
           const procs = (await b.ps('processes')) || [];
-          for (const id of cfg.close) {
+          for (const id of toClose) {
             const a = closeEntry(id); if (!a) continue;
             const p = procs.find(x => a.procs.some(n => n.toLowerCase() === String(x.n).toLowerCase() + '.exe'));
             if (!p) continue;
@@ -560,6 +564,13 @@
             }
           }
         }
+        if (cfg.wifi) { // pics de ping : recherche de réseaux Wi-Fi coupée pendant la partie (carte Wi-Fi connectée seulement)
+          if (!b.isAdmin()) steps.push('Recherche Wi-Fi : droits administrateur requis');
+          else { try { const r = await b.ps('wlanScan', { on: false }); const n = (r && r.names) || []; if (n.length) { ns.wlan = n; steps.push('Recherche de réseaux Wi-Fi en pause'); } } catch (e) {} }
+        }
+        if (cfg.dvr) { // enregistrement en continu de la Game Bar : en pause seulement s'il était actif
+          try { const cur = await b.regGet(DVR[0], DVR[1]); if (cur && Number(cur.data) === 1) { await b.regSet(DVR[0], DVR[1], 'REG_DWORD', 0); ns.dvr = cur; steps.push('Enregistrement en arrière-plan en pause'); } } catch (e) {}
+        }
         if (cfg.dnd) { // Ne pas déranger : bannières de notification de Windows coupées pendant la partie, valeur d'origine gardée
           try { const cur = await b.regGet(TOAST[0], TOAST[1]); ns.toast = { prev: cur }; if (!cur || Number(cur.data) !== 0) await b.regSet(TOAST[0], TOAST[1], 'REG_DWORD', 0); steps.push('Notifications Windows en pause'); } catch (e) {}
         }
@@ -574,6 +585,8 @@
       if (st.plan !== null && st.plan !== undefined && st.plan >= 0 && st.plan !== 2) { try { await H.powerPlan.set(C.byId('powerPlan'), st.plan); steps.push('Alimentation restaurée'); } catch (e) {} }
       for (const n of st.paused || []) { try { await b.run('sc.exe', ['start', n]); } catch (e) {} }
       if ((st.paused || []).length) steps.push('Indexation / Windows Update relancés');
+      if (st.wlan && st.wlan.length) { try { await b.ps('wlanScan', { on: true, names: st.wlan }); steps.push('Recherche Wi-Fi rétablie'); } catch (e) {} }
+      if (st.dvr) { try { await b.regSet(DVR[0], DVR[1], st.dvr.type, st.dvr.data); steps.push('Enregistrement en arrière-plan rétabli'); } catch (e) {} }
       if (st.toast) { try { const p = st.toast.prev; if (p) await b.regSet(TOAST[0], TOAST[1], p.type, p.data); else await b.regDel(TOAST[0], TOAST[1]); steps.push('Notifications Windows rétablies'); } catch (e) {} }
       for (const p of st.prio || []) { try { await b.ps('setPriority', { n: p.n, c: p.prev || 'Normal' }); } catch (e) {} }
       if (cfg.relaunch) for (const c of st.closed || []) if (c.path) { try { await b.open(c.path); } catch (e) {} }
