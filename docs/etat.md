@@ -37,3 +37,4 @@
 - **Indexation (20/12)** : état lu automatiquement. **À vérifier sur Windows réel** : `idxState` (win-smoke), format des règles (jokers `*`) en mode Amélioré.
 - **Désinstaller + moniteur disques/réseau (20/12, attend « fusionne »)**. **À vérifier sur Windows réel** : lancement des désinstalleurs (MSI, Inno, Squirrel/Discord), compteurs disques/réseau (win-smoke `monitor disques/réseau`), temps de la 1re mesure.
 - **Fusion 20/12** : `main` = 8593230 (bouton incandescent, nettoyage navigateurs + caches Windows, défauts du nettoyage, disques par lecteur, indexation, désinstaller, moniteur disques/réseau). Compilation lancée à la main : exécution 50607389842 réussie (test Windows compris), artefact ZeroLag-Hub-Windows. À tester par l'utilisateur sur son PC.
+- **Fusion 20/12 (2)** : `main` = 2a77f3b (confirmation spécifique Discord / désinstalleurs directs). Compilation 50619490614 réussie, artefact ZeroLag-Hub-Windows.
