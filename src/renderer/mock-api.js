@@ -159,8 +159,6 @@
     states: async ids => { const r = await eng.states(ids); if (!ids) { const c = JSON.parse(sessionStorage.getItem('zl.cache') || '{}'); c.states = r; sessionStorage.setItem('zl.cache', JSON.stringify(c)); } return r; }, apply: c => eng.apply(c), action: (i, p, x) => eng.action(i, p, x),
     openProcs: () => eng.openProcs(), addGameProc: exe => eng.addGameProc(exe),
     health: () => eng.health(),
-    speedLast: () => eng.speedLast(),
-    speedTest: async () => { await wait(2500); const r = { ok: true, at: Date.now(), ping: 14 + Math.round(Math.random() * 6), jitter: 2.4, down: 412e6 + Math.round(Math.random() * 3e7), up: 38e6 }; return { r, hist: eng.speedSave(r) }; },
     uninstallApp: id => eng.uninstallApp(id), idxState: () => eng.idxState(), volumes: () => eng.volumes(), volAction: (l, k, m) => eng.volAction(l, k, m),
     svcList: () => eng.svcList(), svcHw: () => eng.svcHw(), startupList: () => eng.startupList(), startupSet: (i, o) => eng.startupSet(i, o),
     detectApps: () => eng.detectApps(), closeApp: id => eng.closeApp(id), games: () => eng.games(),

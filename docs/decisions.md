@@ -1,5 +1,8 @@
 # Décisions (la plus récente en haut)
 
+- 20/12 — **Test de débit supprimé** (à la demande de l'utilisateur) : `speedtest.js`, carte de Réseau, API et stockage retirés. Retour à la règle **aucune connexion en ligne** (test `hors ligne` dans run.js : aucun fetch/http/WebSocket dans src). Annule la décision « Test de débit intégré » ci-dessous.
+- 20/12 — Optimisation › Services : l'**optimisation guidée des services** est conseillée avec **tout profil sauf Windows** : « 1 » sur le sous-onglet Services + étiquette standard « Conseillé » dans l'encart, jusqu'à ce que l'assistant soit mené au bout (`settings.svcWizAt` ; Arrêter/Annuler ne compte pas).
+
 - 20/12 — Option de jeu « Priorité haute permanente » : étiquette **standard** des autres onglets (`badge adm` : « 🔒 Admin » sans droits, « Admin » avec) dans le titre du cadre explicatif, pas sur la ligne du jeu (l'interrupteur grisé garde une infobulle).
 
 - 20/12 — Recherche en fenêtre étroite (< 1240 px) : champ de 280 px aligné à droite sur la ligne des sous-onglets (même taille qu'en grande fenêtre), plus de pleine largeur.

@@ -669,13 +669,6 @@ svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1
 .io.wait .mbar i { width: 0; }
 .reco-apply { margin: 0 0 10px; }
 .pcost { display: block; margin-top: 4px; color: var(--warn); }
-/* ---------- test de débit (Optimisation › Réseau) ---------- */
-.speed .sp-g { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; margin: 6px 0 10px; }
-.speed .sp-g span { display: block; color: var(--mut); font-size: 12px; font-weight: 600; }
-.speed .sp-g b { font: 800 italic 20px/1.2 var(--disp); }
-.speed .sp-was { display: block; color: var(--mut2); font-size: 11.5px; } .speed .sp-was.good { color: var(--c2); } .speed .sp-was.bad { color: var(--warn); }
-.speed .sp-at { margin: 0 0 10px; } .speed .sp-tip { margin: 0 0 10px; color: var(--warn); font-size: 12.5px; }
-.speed .btn { width: 100%; } .speed .sp-note { margin: 10px 0 0; font-size: 11.5px; }
 /* ---------- recherche en loupe (en-tête) + statut administrateur dans la barre du bas ---------- */
 .top .search { margin-left: auto; width: 38px; height: 38px; padding: 0; justify-content: center; cursor: pointer; border-radius: 10px; transition: width .25s ease; }
 .top .search input { width: 0; flex: 0 0 0; padding: 0; }
@@ -717,3 +710,4 @@ body.srch .subbar .search.open input { flex: 1; }
 
 /* Étiquette standard dans le titre d’un cadre explicatif */
 .legend b .badge { font-size: 11px; line-height: 1; margin-left: 8px; vertical-align: 1px; }
+.card.wiz h3 .badge.reco { flex: none; margin-left: auto; font-style: normal; }

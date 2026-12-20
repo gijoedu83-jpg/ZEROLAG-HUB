@@ -61,7 +61,7 @@
     $('#subNav').innerHTML = S.search ? '<button class="on">Résultats</button>' : tab.subs.length < 2 ? '' : tab.subs.map(s => {
       let n = '';
       // Compteur = réglages conseillés qui restent à faire (rien quand tout est fait).
-      if (S.tab === 'optim') { const c = recoList().filter(x => x.t.sub === s.id).length; if (c) n = '<span class="count reco" title="' + c + ' réglage' + (c > 1 ? 's' : '') + ' conseillé' + (c > 1 ? 's' : '') + ' à faire">' + c + '</span>'; }
+      if (S.tab === 'optim') { const c = recoList().filter(x => x.t.sub === s.id).length + (s.id === 'services' && svcReco() ? 1 : 0); if (c) n = '<span class="count reco" title="' + c + ' réglage' + (c > 1 ? 's' : '') + ' conseillé' + (c > 1 ? 's' : '') + ' à faire">' + c + '</span>'; }
       return '<button data-sub="' + s.id + '" class="' + (S.sub === s.id ? 'on' : '') + '">' + esc(s.label) + n + '</button>';
     }).join('');
     const tr = [];
@@ -178,30 +178,7 @@
   }
   function sidePanel(sub) {
     if (sub === 'services') return svcSide();
-    if (sub === 'reseau') return speedCard() + sidePanelBody(sub);
     return sidePanelBody(sub);
-  }
-  /* Test de débit (Optimisation › Réseau) : lancé à la main, seule connexion en ligne de l'app. */
-  const mbps = v => (v >= 1e9 ? (v / 1e9).toFixed(2).replace('.', ',') + ' Gb/s' : Math.round(v / 1e6) + ' Mb/s');
-  function speedCard() {
-    if (!S.speedHist && !S.speedLoading) { S.speedLoading = true; Promise.resolve(api('speedLast')).then(h => { S.speedHist = h || []; render(); }).catch(() => { S.speedHist = []; }); }
-    const h = S.speedHist || [], r = h[0], p = h[1];
-    const cmp = (a, b2, f, lowGood) => (b2 === undefined ? '' : ' <small class="sp-was' + ((lowGood ? a < b2 : a > b2) ? ' good' : a === b2 ? '' : ' bad') + '">avant ' + f(b2) + '</small>');
-    let c = '<div class="card speed"><h3>Test de débit</h3>';
-    if (r) c += '<div class="sp-g"><div><span>↓ Réception</span><b>' + mbps(r.down) + '</b>' + cmp(r.down, p && p.down, mbps) + '</div><div><span>↑ Envoi</span><b>' + mbps(r.up) + '</b>' + cmp(r.up, p && p.up, mbps) + '</div>' +
-      '<div><span>Ping</span><b>' + r.ping + ' ms</b>' + cmp(r.ping, p && p.ping, v => v + ' ms', true) + '</div><div><span>Gigue</span><b>' + String(r.jitter).replace('.', ',') + ' ms</b>' + cmp(r.jitter, p && p.jitter, v => String(v).replace('.', ',') + ' ms', true) + '</div></div>' +
-      '<div class="sub sp-at">Mesuré le ' + new Date(r.at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + '</div>' +
-      (r.ping > 60 || r.jitter > 15 ? '<div class="sp-tip">Pour jouer en ligne : ' + (r.jitter > 15 ? 'la gigue est élevée (ping irrégulier). ' : 'le ping est élevé. ') + 'Préférez le câble au Wi-Fi et évitez les téléchargements pendant la partie.</div>' : '');
-    else c += '<div class="sub">Mesure la réception, l’envoi, le ping et sa régularité (gigue). Testez avant puis après un changement de réglage pour comparer.</div>';
-    c += (S.speedRun ? '<button class="btn pri busy" disabled>' + icon('refresh') + 'Test en cours… (15 s)</button>' : '<button class="btn pri" data-act="speedTest">' + icon('chart') + (r ? 'Relancer le test' : 'Lancer le test') + '</button>') +
-      '<div class="sub sp-note">Échange des données de test avec speed.cloudflare.com, uniquement quand vous cliquez. Rien sur vous ni sur ce PC n’est envoyé.</div></div>';
-    return c;
-  }
-  async function speedTest() {
-    if (S.speedRun) return; S.speedRun = true; render();
-    try { const x = await api('speedTest'); if (x.r && x.r.ok) S.speedHist = x.hist; else toast('Test de débit', (x.r && x.r.msg) || 'Test impossible.', 'warn'); }
-    catch (e) { toast('Test de débit', 'Test impossible : ' + e.message, 'warn'); }
-    S.speedRun = false; render();
   }
   function sidePanelBody(sub) {
     const a = gains(false), b = gains(true);
@@ -273,10 +250,13 @@
       (absent ? '<div class="sub" style="margin-top:12px">' + absent + ' service' + (absent > 1 ? 's' : '') + ' absent' + (absent > 1 ? 's' : '') + ' de ce PC (non affiché' + (absent > 1 ? 's' : '') + ').</div>' : '') +
       '</div><aside class="side">' + svcSide() + '</aside></div>';
   }
+  /* Optimisation guidée des services : conseillée avec tout profil sauf Windows (réglages d'origine), tant qu'elle n'a pas été menée au bout. */
+  const svcReco = () => !(S.settings && S.settings.svcWizAt) && homePreset().id !== 'eco';
+  async function svcWizDone() { try { S.settings = await api('settings', { svcWizAt: Date.now() }); } catch (e) {} }
   function svcSide() {
     const n = Object.keys(S.pending).length, list = S.svc ? svcPresent() : [];
     const off = list.filter(t => S.states[t.id] === true).length, run = list.filter(t => S.svc[t.id].run).length;
-    let h = '<div class="card wiz"><h3>' + icon('bolt') + 'Optimisation des services guidée</h3><div class="sub">Quelques questions sur votre usage (Oui / Non / Je ne sais pas). Seuls les services inutiles pour vous sont désactivés ; « Je ne sais pas » ne change rien.</div>' +
+    let h = '<div class="card wiz"><h3>' + icon('bolt') + 'Optimisation des services guidée' + (svcReco() ? ' <span class="badge reco" title="Conseillé avec tout profil sauf Windows">Conseillé</span>' : '') + '</h3><div class="sub">Quelques questions sur votre usage (Oui / Non / Je ne sais pas). Seuls les services inutiles pour vous sont désactivés ; « Je ne sais pas » ne change rien.</div>' +
       (S.hwBusy ? '<button class="btn pri busy" disabled>' + icon('refresh') + 'Détection de votre matériel…</button>' : '<button class="btn pri" data-act="svcWizard"' + (S.svc ? '' : ' disabled') + '>Commencer</button>') + (S.info.admin ? '' : '<div class="sub" style="margin:8px 0 0">🔒 Droits administrateur requis.</div>') + '</div>';
     h += '<div class="card"><h3>Ce PC</h3><div class="kv"><span>Services listés</span><b>' + (S.svc ? list.length : '…') + '</b></div><div class="kv"><span>En cours</span><b>' + (S.svc ? run : '…') + '</b></div><div class="kv"><span>Désactivés par vous</span><b>' + (S.svc ? off : '…') + '</b></div></div>';
     h += '<div class="side-btns">';
@@ -294,7 +274,7 @@
       try { if (!S.svc) await loadSvc(); if (!S.hw) S.hw = await (S.hwP || api('svcHw')); } catch (e) { S.hw = null; } finally { S.hwBusy = false; render(); }
     }
     const qs = Object.keys(C.SVC_Q).map(k => ({ k, q: C.SVC_Q[k], tw: svcPresent().filter(t => t.q === k && eff(t.id) === false) })).filter(x => x.tw.length);
-    if (!qs.length) { toast('Rien à optimiser', 'Les services concernés sont déjà désactivés ou absents de ce PC.'); return; }
+    if (!qs.length) { await svcWizDone(); render(); toast('Rien à optimiser', 'Les services concernés sont déjà désactivés ou absents de ce PC.'); return; }
     const off = [], keep = [];
     for (let i = 0; i < qs.length; i++) {
       const x = qs[i], hw = x.q.hw && S.hw ? S.hw[x.q.hw] : undefined;
@@ -305,12 +285,12 @@
       if (r === 'stop' || r === null) return;
       if (r === 'no') off.push(...x.tw); else if (r === 'yes') keep.push(...x.tw);
     }
-    if (!off.length) { toast('Aucun service désactivé', 'Vos réponses ne demandent aucun changement.'); return; }
+    if (!off.length) { await svcWizDone(); render(); toast('Aucun service désactivé', 'Vos réponses ne demandent aucun changement.'); return; }
     const ok = await modal('Récapitulatif', '<p>Ces services seront arrêtés et désactivés. Leur réglage actuel est enregistré : vous pourrez les réactiver à l’identique dans cet onglet.</p><div class="wz-svc">' + off.map(t => '<div><b>' + esc(t.title) + '</b><small>' + esc(t.group) + '</small></div>').join('') + '</div>',
       [{ label: 'Annuler', value: false, cls: 'ghost' }, { label: 'Désactiver ' + off.length + ' service' + (off.length > 1 ? 's' : ''), value: true, cls: 'pri' }]);
     if (!ok) return;
     for (const t of off) S.pending[t.id] = true;
-    await applyPending();
+    await svcWizDone(); await applyPending();
   }
   /* Noms lisibles des programmes de démarrage courants (le nom technique reste au survol). */
   const ST_NAMES = { securityhealth: 'Sécurité Windows', rtkauduservice: 'Audio Realtek', rthdvcpl: 'Audio Realtek', wavessvc: 'Audio Waves', igfxtray: 'Graphiques Intel', iastoricon: 'Intel Rapid Storage',
@@ -1192,7 +1172,6 @@
       case 'recoAll': S.recoOnly = false; return render();
       case 'recoOnly': S.recoOnly = true; return render();
       case 'applyRecoSub': return applyRecoSub();
-      case 'speedTest': return speedTest();
       case 'pdToggle': S.pdOpen = !S.pdOpen; return render();
       case 'monSys': S.monSys = !S.monSys; return render();
       case 'openBackups': return api('openBackups');

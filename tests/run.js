@@ -330,27 +330,11 @@ function fakeBackend(admin) {
   if (bad) process.exitCode = 1;
 })();
 
-/* Test de débit : seule connexion en ligne, vers speed.cloudflare.com uniquement, données aléatoires en mémoire. */
-(async () => {
-  const ST = require('../src/main/speedtest');
-  let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('  ÉCHEC : ' + m); } };
-  const urls = []; let upBytes = 0;
-  const fake = async (url, opt) => {
-    urls.push(url); const m = url.match(/bytes=(\d+)/), n = m ? +m[1] : 0;
-    if (opt && opt.body) upBytes += opt.body.length;
-    await new Promise(r => setTimeout(r, 2));
-    return { ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(n) };
-  };
-  const r = await ST.run({ fetch: fake, budgetMs: 1e9 });
-  ok(r.ok && r.down > 0 && r.up > 0 && r.ping >= 0 && typeof r.jitter === 'number', 'résultat complet ' + JSON.stringify(r));
-  ok(urls.every(u => u.startsWith('https://speed.cloudflare.com/')), 'seul speed.cloudflare.com est contacté');
-  ok(upBytes <= 2.6e7, 'envoi limité à ~25 Mo (' + upBytes + ')');
-  const dl = urls.reduce((t, u) => t + (+((u.match(/bytes=(\d+)/) || [])[1] || 0)), 0);
-  ok(dl <= 1.05e8, 'réception limitée à ~100 Mo (' + dl + ')');
-  const e = await ST.run({ fetch: async () => { throw new Error('bloqué'); } });
-  ok(!e.ok && /connexion bloquée/.test(e.msg), 'connexion bloquée gérée');
-  const app = require('fs').readFileSync(require('path').join(__dirname, '../src/renderer/app.js'), 'utf8');
-  ok(!/\bfetch\(|XMLHttpRequest|WebSocket/.test(app), 'aucune connexion depuis l’interface');
-  console.log(bad ? 'test de débit : ' + bad + ' échec(s)' : 'test de débit : OK');
+/* Aucune connexion en ligne : ni l'interface, ni le processus principal, ni le moteur ne contactent internet. */
+(() => {
+  const fs = require('fs'), path = require('path'); let bad = 0;
+  const files = ['src/renderer/app.js', 'src/renderer/mock-api.js', 'src/shared/engine.js', 'src/shared/catalog.js', ...fs.readdirSync(path.join(__dirname, '../src/main')).filter(f => f.endsWith('.js')).map(f => 'src/main/' + f)];
+  for (const f of files) { const s = fs.readFileSync(path.join(__dirname, '..', f), 'utf8'); if (/\bfetch\(|XMLHttpRequest|WebSocket|require\(['"]https?['"]\)|net\.request|https:\/\/speed/.test(s)) { bad++; console.log('  ÉCHEC : connexion en ligne dans ' + f); } }
+  console.log(bad ? 'hors ligne : ' + bad + ' échec(s)' : 'hors ligne : OK');
   if (bad) process.exitCode = 1;
 })();

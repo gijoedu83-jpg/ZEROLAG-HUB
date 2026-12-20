@@ -177,9 +177,7 @@ app.whenReady().then(async () => {
     svcList: () => engine.svcList(),
     svcHw: () => engine.svcHw(),
     health: () => engine.health(),
-    speedLast: () => engine.speedLast(),
     // Seule connexion en ligne de l'app, à la demande (cœur de l'app ; l'interface reste sans accès extérieur).
-    speedTest: async () => { const r = await require('./speedtest').run(); return { r, hist: engine.speedSave(r) }; },
     uninstallApp: id => engine.uninstallApp(id), idxState: () => engine.idxState(), volumes: () => engine.volumes(), volAction: (l, k, m) => engine.volAction(l, k, m),
     apply: changes => engine.apply(changes),
     action: (id, phase, params) => engine.action(id, phase, params),
