@@ -32,6 +32,9 @@
 - 19/12 — « Réparation du registre » limitée aux entrées orphelines vérifiables (démarrage, App Paths, préférences par exe, MuiCache), export .reg avant suppression.
 - 19/12 — Police Exo 2 (OFL) intégrée ; couleurs du logo.
 
+## 2026-12-20 — Disques : tous les lecteurs
+- Entretien › Disques : section des lecteurs internes (`volumes` : lettre, nom, SSD / disque dur, bus, espace libre, état Windows « À vérifier »). Par lecteur : **TRIM** (SSD, `Optimize-Volume -ReTrim`, résultat dans l'app) ou **Défragmenter** (disque dur / inconnu : `defrag X: /O /U /V` dans une fenêtre, car trop long pour l'app), **Analyser** (`chkdsk X: /scan`, fenêtre), ouvrir dans l'Explorateur. Admin requis sauf ouvrir. Lettre vérifiée (`^[A-Z]$`). Anciennes cartes « disque système » masquées ; Indexation et Assistant de stockage sous « Outils Windows ».
+
 ## 2026-12-20 — Nettoyages cochés par défaut
 - Par défaut (sans risque) : Fichiers temporaires, Miniatures, Navigateurs (mode Cache), Windows Update et Distribution (admin, sautés sans droits). Décochés : Shaders (saccades au 1er lancement), Rapports d'erreurs (diagnostic), Corbeille (définitif). Choix déjà modifiés conservés.
 - Nettoyage rapide (clic droit, sans confirmation) : navigateurs toujours en mode Cache, quel que soit le mode choisi.

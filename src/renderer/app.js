@@ -302,13 +302,14 @@
   const cleanSel = () => (S.settings.cleanSel || C.CLEAN_DEF).filter(id => S.info.admin || !(C.ACTIONS.find(a => a.id === id) || {}).admin);
   const bMode = () => C.BROWSER_MODES.find(m => m.id === (S.settings.browserMode || 'cache')) || C.BROWSER_MODES[0];
   function vMaint() {
-    const list = C.ACTIONS.filter(a => a.sub === S.sub);
+    const list = C.ACTIONS.filter(a => a.sub === S.sub && !a.hidden);
     let h = '';
     if (S.sub === 'nettoyage') {
       const sel = cleanSel(), tot = list.filter(a => sel.includes(a.id)).reduce((s, a) => s + ((S.scans[a.id] && S.scans[a.id].bytes) || 0), 0);
       h += '<div class="bar-top"><div><h1 class="h1">Nettoyage</h1></div><span class="grow"></span><div class="total"><b>' + (Object.keys(S.scans).length ? fmtB(tot) : '…') + '</b><span>sélectionnés</span></div>' +
         '<button class="btn pri" data-act="cleanAll"' + (S.busy.cleanAll ? ' disabled' : '') + '>' + icon('trash') + 'Tout nettoyer</button></div>';
     } else h += '<h1 class="h1">' + esc(C.TABS.find(t => t.id === 'entretien').subs.find(s => s.id === S.sub).label) + '</h1>';
+    if (S.sub === 'disques') h += volsHtml() + '<h3 class="sec-t">Outils Windows</h3>';
     h += '<div class="grid' + (S.sub === 'nettoyage' ? ' even' : '') + '">' + list.map(a => {
       const sc = S.scans[a.id], r = S.results[a.id], busy = S.busy[a.id], lock = a.admin && !S.info.admin;
       let left = '';
@@ -321,6 +322,34 @@
         '<div class="act-f">' + (left || '<span></span>') + '<button class="btn' + (busy ? ' busy' : '') + (lock ? ' locked' : '') + '" data-run="' + a.id + '">' + (busy ? 'En cours' : lbl) + '</button></div></div>';
     }).join('') + '</div>';
     return h;
+  }
+
+  /* Lecteurs : tous les disques internes, avec optimisation (TRIM / défragmentation), analyse et ouverture */
+  function volsHtml() {
+    if (!S.vols) return '<div class="empty">Lecture des lecteurs…</div>';
+    if (!S.vols.length) return '<div class="empty">Aucun lecteur interne trouvé.</div>';
+    const lock = S.info.admin ? '' : ' locked';
+    return '<div class="vols">' + S.vols.map(v => {
+      const used = v.size ? Math.round((v.size - v.free) / v.size * 100) : 0, low = v.size && v.free / v.size < 0.1, k = 'vol' + v.l;
+      const kind = v.media === 'SSD' ? 'SSD' : v.media === 'HDD' ? 'Disque dur' : 'Disque';
+      const health = v.health === 'Healthy' ? '' : '<span class="badge adm" title="État signalé par Windows : ' + esc(v.health || 'inconnu') + '">À vérifier</span>';
+      const r = S.results[k], b = S.busy[k];
+      return '<div class="card vol"><div class="vol-h"><span class="vol-l">' + esc(v.l) + ':</span><div class="vol-t"><b>' + esc(v.label || 'Disque local') + '</b><small>' + kind + (v.bus ? ' ' + esc(v.bus) : '') + (v.sys ? ' · Windows' : '') + '</small></div>' + health + '</div>' +
+        '<div class="vol-bar' + (low ? ' low' : '') + '"><i style="width:' + used + '%"></i></div><div class="vol-s"><span>' + fmtB(v.free) + ' libres</span><span>sur ' + fmtB(v.size) + '</span></div>' +
+        (r ? '<div class="res' + (r.ok === false ? ' bad' : '') + '">' + esc(r.msg) + '</div>' : '') +
+        '<div class="vol-a"><button class="btn' + lock + (b ? ' busy' : '') + '" data-vol="' + v.l + '" data-vk="optimize" title="' + (v.media === 'SSD' ? 'TRIM : rapide, garde le SSD performant' : 'Défragmentation (longue sur un disque dur), dans une fenêtre séparée') + '">' + (b ? 'En cours' : v.media === 'SSD' ? 'TRIM' : 'Défragmenter') + '</button>' +
+        '<button class="btn' + lock + '" data-vol="' + v.l + '" data-vk="check" title="CHKDSK en ligne : recherche les erreurs sans redémarrer">Analyser</button>' +
+        '<button class="btn ghost" data-vol="' + v.l + '" data-vk="open" title="Ouvrir dans l’Explorateur">' + icon('folder') + '</button></div></div>';
+    }).join('') + '</div>';
+  }
+  async function volRun(l, k) {
+    const v = (S.vols || []).find(x => x.l === l); if (!v) return;
+    if (k !== 'open' && !S.info.admin) return needAdmin();
+    const key = 'vol' + l;
+    if (k === 'optimize' && v.media === 'SSD') { S.busy[key] = true; render(); }
+    try { const r = await api('volAction', l, k, v.media); if (k !== 'open') S.results[key] = { ok: r.ok !== false, msg: r.ok === false ? (r.msg || 'Échec') : r.msg }; }
+    catch (e) { S.results[key] = { ok: false, msg: e.message }; }
+    S.busy[key] = false; render();
   }
 
   /* Choix du mode des navigateurs + détail par navigateur */
@@ -778,6 +807,7 @@
     try {
       if (S.tab === 'optim' && S.sub === 'demarrage' && !S.startup) { S.startup = await api('startupList'); render(); }
       if (S.tab === 'entretien' && S.sub === 'nettoyage') await scanAll();
+      if (S.tab === 'entretien' && S.sub === 'disques' && !S.vols) { S.vols = await api('volumes'); render(); }
       if ((S.tab === 'apps' || S.tab === 'boost') && !S.apps) { if (!S.startup) S.startup = await api('startupList'); S.apps = await api('detectApps'); render(); }
       if (S.tab === 'apps' && S.sub === 'jeux' && !S.games) { S.games = await api('games'); for (const g of S.games) S.gst[g.exe] = await api('exeStates', g.exe); render(); }
       if (S.tab === 'systeme' && S.sub === 'moniteur') monLoop();
@@ -944,6 +974,7 @@
       return render();
     }
     if (d.hpreset) { S.homePreset = d.hpreset; return render(); }
+    if (d.vol) return volRun(d.vol, d.vk);
     if (d.bmode) { S.settings = await api('settings', { browserMode: d.bmode }); S.scans.browserClean = null; render(); try { S.scans.browserClean = await api('action', 'browserClean', 'scan'); } catch (e) {} return render(); }
     if (d.ckclean) { const l = new Set(S.settings.cleanSel || C.CLEAN_DEF); l.has(d.ckclean) ? l.delete(d.ckclean) : l.add(d.ckclean); S.settings = await api('settings', { cleanSel: [...l] }); return render(); }
     if (d.bclose && S.cands) { const cfg = S.boostCfg || await api('boostConfig'); const a = S.cands.find(x => x.id === d.bclose) || {}; const r = await api('setClose', d.bclose, (cfg.close || []).indexOf(d.bclose) < 0, { name: a.name, exe: a.exe, path: a.path }); if (r && r.ok === false) toast(r.msg, '', 'warn'); else S.boostCfg = r; if (S.apps) S.apps.forEach(x => { x.boostClose = (S.boostCfg.close || []).indexOf(x.id) >= 0; }); return render(); }

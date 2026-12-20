@@ -146,6 +146,13 @@ J @{ok=$true; bytes=$tot; freed=$fr2; list=@($Out)}`,
 
   restartExplorer: "Stop-Process -Name explorer -Force; Start-Sleep -Milliseconds 1500; if(-not (Get-Process -Name explorer)){ Start-Process explorer.exe }; J @{ok=$true}",
   ipRenew: 'ipconfig /release | Out-Null; ipconfig /renew | Out-Null; J @{ok=$true}',
+  volumes: String.raw`$Vols=New-Object System.Collections.ArrayList; $sd=$env:SystemDrive.Substring(0,1)
+foreach($v in (Get-Volume | Where-Object { $_.DriveLetter -and $_.DriveType -eq 'Fixed' } | Sort-Object DriveLetter)){
+  $m=''; $bus=''; $part=Get-Partition -DriveLetter $v.DriveLetter
+  if($part){ $pd=Get-PhysicalDisk | Where-Object { $_.DeviceId -eq [string]$part.DiskNumber } | Select-Object -First 1; if($pd){ $m=[string]$pd.MediaType; $bus=[string]$pd.BusType } }
+  [void]$Vols.Add(@{l=[string]$v.DriveLetter; label=[string]$v.FileSystemLabel; fs=[string]$v.FileSystem; size=[int64]$v.Size; free=[int64]$v.SizeRemaining; health=[string]$v.HealthStatus; media=$m; bus=$bus; sys=([string]$v.DriveLetter -eq $sd)}) }
+J @($Vols)`,
+  volTrim: "try { Optimize-Volume -DriveLetter ([string]$P.l) -ReTrim -ErrorAction Stop; J @{ok=$true} } catch { J @{ok=$false; msg=$_.Exception.Message} }",
   optimizeC: "try { Optimize-Volume -DriveLetter $env:SystemDrive.Substring(0,1) -ErrorAction Stop; J @{ok=$true} } catch { J @{ok=$false; msg=$_.Exception.Message} }",
   restorePoint: `
 $before=(Get-ComputerRestorePoint | Sort-Object SequenceNumber | Select-Object -Last 1).SequenceNumber

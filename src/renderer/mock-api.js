@@ -133,6 +133,10 @@
       if (p.go) L.forEach((b, i) => { if (!b.open) { b.freed = b.bytes; b.bytes = 0; sizes['b' + i] = 0; } }); store.set('_sizes', sizes);
       return { ok: true, list: L, bytes: L.reduce((t, b) => t + b.bytes, 0), freed: L.reduce((t, b) => t + b.freed, 0) }; },
     doScan: () => ({ bytes: sizes.doScan }), werScan: () => ({ bytes: sizes.werScan }), doClean: clean('doScan'), werClean: clean('werScan'),
+    volumes: () => [{ l: 'C', label: 'Windows', fs: 'NTFS', size: 999 * GB, free: 412 * GB, health: 'Healthy', media: 'SSD', bus: 'NVMe', sys: true },
+      { l: 'D', label: 'Jeux', fs: 'NTFS', size: 1863 * GB, free: 214 * GB, health: 'Healthy', media: 'HDD', bus: 'SATA', sys: false },
+      { l: 'E', label: 'Données', fs: 'NTFS', size: 931 * GB, free: 37 * GB, health: 'Warning', media: 'SSD', bus: 'SATA', sys: false }],
+    volTrim: () => ({ ok: true }),
     svcHw: () => ({ bluetooth: 2, biometric: 0, smartcard: 0, scanner: 0, sensor: 0, printer: 1 }),
     regScan: () => ({ items: regItems, checked: 412, places: 9, ms: 640 }),
     regFix: p => { const n = (p.items || []).length; regItems = regItems.filter(i => !(p.items || []).some(x => x.key === i.key && x.name === i.name)); store.set('_regItems', regItems); return { ok: true, fixed: n, total: n, backup: '%APPDATA%\\ZeroLag Hub\\backups' }; },
@@ -145,6 +149,7 @@
     info: async () => ({ version: '0.2.0', admin: ADMIN, platform: 'win32', mock: true }),
     snapshot: f => eng.snapshot(f), restoreOriginal: () => eng.restoreOriginal(), windowsDefaults: () => eng.windowsDefaults(), original: async () => eng.original(),
     states: async ids => { const r = await eng.states(ids); if (!ids) { const c = JSON.parse(sessionStorage.getItem('zl.cache') || '{}'); c.states = r; sessionStorage.setItem('zl.cache', JSON.stringify(c)); } return r; }, apply: c => eng.apply(c), action: (i, p, x) => eng.action(i, p, x),
+    volumes: () => eng.volumes(), volAction: (l, k, m) => eng.volAction(l, k, m),
     svcList: () => eng.svcList(), svcHw: () => eng.svcHw(), startupList: () => eng.startupList(), startupSet: (i, o) => eng.startupSet(i, o),
     detectApps: () => eng.detectApps(), closeApp: id => eng.closeApp(id), games: () => eng.games(),
     removeGame: e => eng.removeGame(e), exeStates: e => eng.exeStates(e),

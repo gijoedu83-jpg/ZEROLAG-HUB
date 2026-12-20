@@ -233,8 +233,8 @@
     { id: 'ipRenew', sub: 'net', title: 'Renouveler l’adresse IP', desc: 'Coupe la connexion quelques secondes et redemande une adresse au routeur.', ps: 'ipRenew', icon: 'refresh', confirm: 'La connexion sera coupée quelques secondes. Continuer ?' },
     { id: 'arpClear', sub: 'net', title: 'Vider le cache ARP', desc: 'Efface la table des appareils du réseau local.', run: ['netsh.exe', ['interface', 'ip', 'delete', 'arpcache']], admin: true, icon: 'globe' },
 
-    { id: 'optimizeC', sub: 'disques', title: 'Optimiser le disque système', desc: 'TRIM pour un SSD, défragmentation pour un disque dur (choisi automatiquement).', ps: 'optimizeC', admin: true, icon: 'disk' },
-    { id: 'chkdsk', sub: 'disques', title: 'Analyser le disque système', desc: 'CHKDSK en ligne : recherche les erreurs sans redémarrer.', console: 'chkdsk C: /scan', admin: true, icon: 'search' },
+    { id: 'optimizeC', sub: 'disques', hidden: true, title: 'Optimiser le disque système', desc: 'TRIM pour un SSD, défragmentation pour un disque dur (choisi automatiquement).', ps: 'optimizeC', admin: true, icon: 'disk' },
+    { id: 'chkdsk', sub: 'disques', hidden: true, title: 'Analyser le disque système', desc: 'CHKDSK en ligne : recherche les erreurs sans redémarrer.', console: 'chkdsk C: /scan', admin: true, icon: 'search' },
     { id: 'gpuSettings', sub: 'boost', hidden: true, title: 'Réglages graphiques Windows', desc: 'Préférence de carte graphique par application.', open: 'ms-settings:display-advancedgraphics', icon: 'gear', ext: true },
     { id: 'indexOptions', sub: 'disques', title: 'Indexation des disques de jeux', desc: 'Windows indexe par défaut vos dossiers personnels seulement. Si la recherche « Améliorée » est active ou si un disque de jeux est indexé, retirez-le ici : moins d’activité disque et processeur pendant le jeu.', open: 'srchadmin', icon: 'search', ext: true },
     { id: 'displaySettings', sub: 'boost', hidden: true, title: 'Fréquence de l’écran', desc: 'Paramètres d’affichage avancés de Windows.', open: 'ms-settings:display-advanced', icon: 'gear', ext: true },

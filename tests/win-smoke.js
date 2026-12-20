@@ -27,6 +27,7 @@ const t = async (name, fn, check) => {
   await t('dnsGet', () => B.ps('dnsGet'), isArr);
   for (const s of ['tempScan', 'shaderScan', 'recycleScan', 'wuScan', 'thumbScan', 'doScan', 'werScan']) await t(s, () => B.ps(s), r => r && typeof r.bytes === 'number');
   for (const mode of ['cache', 'history', 'deep']) await t('browsers ' + mode, () => B.ps('browsers', { mode, go: false }), r => r && typeof r.bytes === 'number' && Array.isArray(r.list));
+  await t('volumes', () => B.ps('volumes'), r => Array.isArray(r) && r.length > 0 && r.some(v => v.sys) && r.every(v => /^[A-Z]$/.test(v.l) && v.size > 0));
   await t('regScan', () => B.ps('regScan'), r => r && isArr(r.items) && r.checked >= 0 && r.places === 9);
   await t('regGet', () => B.create({ store, shell: {} }).regGet('HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion', 'CurrentBuild'), r => r && r.type === 'REG_SZ' && /^\d+$/.test(r.data));
   await t('regGet absent', () => B.create({ store, shell: {} }).regGet('HKCU\\Software\\ZeroLagTest', 'Rien'), r => r === null);

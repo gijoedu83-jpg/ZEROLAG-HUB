@@ -363,6 +363,21 @@
       }
       return out;
     }
+    /* ---- lecteurs (tous les disques internes) ---- */
+    async function volumes() { try { const r = await b.ps('volumes'); return Array.isArray(r) ? r : r ? [r] : []; } catch (e) { return []; } }
+    async function volAction(l, kind, media) {
+      if (!/^[A-Z]$/.test(String(l))) throw new Error('Lecteur invalide');
+      if (kind === 'open') { await b.open(l + ':\\'); return { ok: true }; }
+      if (!b.isAdmin()) return { ok: false, code: 'ADMIN', msg: 'Droits administrateur requis' };
+      if (kind === 'optimize') {
+        // SSD : TRIM rapide, résultat dans l'app ; disque dur (ou inconnu) : défragmentation longue, dans une fenêtre avec sa progression
+        if (media === 'SSD') { const r = await b.ps('volTrim', { l }); if (r && r.ok) log('vol' + l, 'TRIM du lecteur ' + l + ':', 'exécuté'); return r && r.ok ? { ok: true, msg: 'TRIM effectué.' } : r; }
+        await b.console('defrag ' + l + ': /O /U /V'); log('vol' + l, 'Optimisation du lecteur ' + l + ':', 'lancée');
+        return { ok: true, msg: 'Optimisation ouverte dans une fenêtre séparée.' };
+      }
+      if (kind === 'check') { await b.console('chkdsk ' + l + ': /scan'); log('vol' + l, 'Analyse du lecteur ' + l + ':', 'lancée'); return { ok: true, msg: 'Analyse ouverte dans une fenêtre séparée.' }; }
+      throw new Error('Action inconnue');
+    }
     async function svcHw() { try { return await b.ps('svcHw'); } catch (e) { return {}; } }
     async function svcPause(names) {
       const out = [];
@@ -493,7 +508,7 @@
       return { ok: true, steps };
     }
 
-    return { svcList, svcHw, snapshot, restoreOriginal, windowsDefaults, original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, states, apply, action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame, exeStates,
+    return { svcList, svcHw, volumes, volAction, snapshot, restoreOriginal, windowsDefaults, original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, states, apply, action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame, exeStates,
       cachedGames: () => S.get('gamesCache') || [], boost, boostGame, markGame, clearGame, boostConfig, closeCandidates, setClose, addCloseExe, monitor, killProc, isSysProc, boostState: () => S.get('boostState') || null,
       history: () => S.get('history') || [], backups,
       settings(p) { if (p) S.set('settings', Object.assign({}, S.get('settings'), p)); return Object.assign({ intro: true, restoreFirst: true, tray: true, autoBoost: true, autostart: false, bgAlert: true, boostNotify: true }, S.get('settings')); },
