@@ -397,7 +397,7 @@
         st.map(s => { const i = (S.startup || []).findIndex(x => x.name === s.name && x.hive === s.hive && x.src === s.src); return '<div class="opt"><span>Lancement avec Windows<small title="' + esc(s.name + ' — ' + s.cmd) + '">' + esc(/^[\w.-]*[0-9A-F]{16,}/i.test(s.name) ? (s.cmd.split(/[\\/]/).pop().replace(/"/g, '').split(' ')[0] || 'Entrée de démarrage') : s.name) + '</small></span><button class="sw sm' + (s.enabled ? ' on' : '') + '" data-st="' + i + '" data-apps="1"></button></div>'; }).join('') +
         '<div class="opt"><span>Fermer pendant le Boost<small>Libère processeur et mémoire en jeu</small></span><button class="sw sm' + (a.boostClose ? ' on' : '') + '" data-bclose="' + a.id + '"></button></div>' +
         '<ul class="tips">' + a.tips.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>' +
-        '<div class="app-f">' + (a.running ? '<button class="btn" data-close="' + a.id + '">' + icon('x') + 'Fermer maintenant</button>' : '') + (a.installed ? '<button class="btn out" data-uninst="' + a.id + '" title="Ouvre le programme de désinstallation de ' + esc(a.name) + '">' + icon('trash') + 'Désinstaller</button>' : '') + '</div></div>';
+        '<div class="app-f">' + (a.installed ? '<button class="btn out" data-uninst="' + a.id + '" title="Ouvre le programme de désinstallation de ' + esc(a.name) + '">' + icon('trash') + 'Désinstaller</button>' : '') + (a.running ? '<button class="btn" data-close="' + a.id + '">' + icon('x') + 'Fermer maintenant</button>' : '') + '</div></div>';
     }).join('') + '</div>';
   }
 
