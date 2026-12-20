@@ -1244,12 +1244,13 @@
     const intro = $('#intro'), bar = intro.querySelector('.intro-load i'), msg = intro.querySelector('.intro-msg');
     const t0 = Date.now();
     S.settings = await api('settings');
-    const skipIntro = !S.settings.intro || /[?&]nointro/.test(location.search);
-    if (skipIntro) intro.classList.add('out');
+    const reload = /[?&]reload/.test(location.search); // réouverture sans données gardées : chargement sans attente du logo
+    const skipIntro = !S.settings.intro || reload || /[?&]nointro/.test(location.search);
+    if (skipIntro && !reload) intro.classList.add('out');
     const step = (p, m) => { bar.style.width = p + '%'; if (m) msg.textContent = m; };
     intro.addEventListener('click', () => intro.classList.add('out'));
     // Réouverture depuis l'icône : affichage immédiat avec les données gardées par le processus principal, mise à jour en fond.
-    const cache = skipIntro ? await api('bootCache').catch(() => null) : null;
+    const cache = skipIntro && !reload ? await api('bootCache').catch(() => null) : null;
     if (cache) {
       S.info = await api('info'); S.states = cache.states; S.sys = cache.sys || null; S.original = cache.original || null;
       S.boost = await api('boostState'); S.boostCfg = await api('boostConfig');
@@ -1260,7 +1261,7 @@
       return;
     }
     // Réouverture sans données gardées (fenêtre libérée) : logo + barre de chargement plutôt qu'une page vide.
-    if (skipIntro) { intro.style.transition = ''; intro.classList.remove('out'); }
+    if (skipIntro && !reload && /[?&]nointro/.test(location.search)) { intro.style.transition = ''; intro.classList.remove('out'); }
     step(15, 'Connexion à Windows…');
     S.info = await api('info');
     // Lectures en parallèle (chacune lance Windows PowerShell) ; aucune analyse : elle se lance à la main.

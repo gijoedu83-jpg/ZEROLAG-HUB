@@ -18,6 +18,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const HIDE_MS = 5 * 60000;
 let hideTimer = null;
+/* Mémoire de la fenêtre : réouverture instantanée depuis l'icône (quelques Ko, aucun travail en arrière-plan). */
+const uiCache = {};
 let win = null, engine = null, backend = null, tray = null, watcher = null, quitting = false, opened = 0;
 
 function createWindow() {
@@ -32,7 +34,11 @@ function createWindow() {
   });
   Menu.setApplicationMenu(null);
   // Réouverture depuis la zone de notification : sans l'animation d'intro.
-  win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'), opened++ || ELEVATED ? { query: { nointro: '1' } } : undefined); // relance en admin : pas d'intro
+  // Réouverture : sans intro si les données sont gardées (affichage immédiat) ; sinon écran de chargement dès le départ
+  // (avant : l'app vide s'affichait, puis le logo de chargement, puis l'app).
+  const q = ELEVATED || (opened && uiCache.states) ? { nointro: '1' } : opened ? { reload: '1' } : undefined;
+  opened++;
+  win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'), q ? { query: q } : undefined);
   win.once('ready-to-show', () => win.show());
   // Aucune navigation ni fenêtre externe depuis l'interface.
   win.webContents.on('will-navigate', e => e.preventDefault());
@@ -165,7 +171,6 @@ app.whenReady().then(async () => {
 
   /* Méthodes autorisées depuis l'interface (liste fermée). */
   /* Mémoire de la fenêtre : réouverture instantanée depuis l'icône (quelques Ko, aucun travail en arrière-plan). */
-  const uiCache = {};
   const API = {
     bootCache: () => (uiCache.states ? uiCache : null),
     info: () => ({ version: app.getVersion(), admin: backend.isAdmin(), platform: process.platform, mock: false }),

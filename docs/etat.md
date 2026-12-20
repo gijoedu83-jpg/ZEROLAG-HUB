@@ -71,3 +71,4 @@
 - **20/12** : bug double notification « N modifications appliquées » corrigé : un 2e clic pendant l'application relançait tout (verrou `S.applying`, bouton désactivé). Contrôle ajouté dans tests/preview.js. Non fusionné.
 - **20/12** : bouton « Personnalisé » de l'accueil qui s'éteignait au survol quand il est le profil actuel : corrigé (survol sombre seulement s'il n'est pas actuel). Non fusionné.
 - **20/12** : signature « by Gijoe » sous le titre (petit gris italique). Non fusionné.
+- **20/12** : réouverture après plus de 5 min dans la zone de notification sans données gardées : l'app vide s'affichait, puis le logo de chargement, puis l'app. Corrigé : le processus principal choisit (`nointro` si données gardées, sinon `reload` = logo de chargement dès le départ, sans attente de 4 s). Non vérifié sur Windows. Non fusionné. Effet reflet sur l'interrupteur « Automatique » : aperçu envoyé, en attente (non commité).
