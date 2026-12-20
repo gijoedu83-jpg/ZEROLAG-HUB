@@ -47,3 +47,4 @@
 - **20/12 — Fusion** : `main` = 564a619, compilation 50642853659 réussie (artefact ZeroLag-Hub-Windows : installateur .exe + portable .zip). À tester par l'utilisateur.\n
 - **20/12 — Point 4 (partie 1) : recherche en loupe + badge admin en bas (branche, attend « fusionne »)**. Recherche : actions cachées exclues des résultats (plantait sur une action sans sous-onglet visible). Reste du point 4 : proportions des deux cadres du haut de l'Accueil (aperçu à faire).
 - **20/12 — Accueil, cadres du haut** : proportions revues (aperçu validé). Avec la loupe de recherche et le statut admin en bas, **attend « fusionne »**.
+- **Fusion 20/12** : `main` = 11f2ce8 (test de débit, bilan de santé, loupe, statut admin, cadres de l'Accueil). Compilation 50644431891 réussie (test Windows compris), artefact ZeroLag-Hub-Windows 276 Mo (installateur + zip portable). À tester sur le PC de l'utilisateur.
