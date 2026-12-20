@@ -310,6 +310,9 @@
         '<button class="btn pri" data-act="cleanAll"' + (S.busy.cleanAll ? ' disabled' : '') + '>' + icon('trash') + 'Tout nettoyer</button></div>';
     } else h += '<h1 class="h1">' + esc(C.TABS.find(t => t.id === 'entretien').subs.find(s => s.id === S.sub).label) + '</h1>';
     if (S.sub === 'disques') h += volsHtml() + '<h3 class="sec-t">Outils Windows</h3>';
+    // Disques : outils Windows présentés comme les lecteurs (même carte)
+    if (S.sub === 'disques') return h + '<div class="vols">' + list.map(a => '<div class="card vol"><div class="vol-h"><span class="vol-l ico">' + icon(a.icon) + '</span><div class="vol-t"><b>' + esc(a.title) + '</b><small>Outil Windows</small></div></div>' +
+      '<p class="vol-note">' + esc(a.desc) + '</p>' + (S.results[a.id] ? '<div class="res' + (S.results[a.id].ok === false ? ' bad' : '') + '">' + esc(S.results[a.id].msg) + '</div>' : '') + '<div class="vol-a"><button class="btn" data-run="' + a.id + '">Ouvrir</button></div></div>').join('') + '</div>';
     h += '<div class="grid' + (S.sub === 'nettoyage' ? ' even' : '') + '">' + list.map(a => {
       const sc = S.scans[a.id], r = S.results[a.id], busy = S.busy[a.id], lock = a.admin && !S.info.admin;
       let left = '';

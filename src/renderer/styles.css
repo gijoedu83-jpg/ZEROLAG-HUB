@@ -635,3 +635,4 @@ svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1
 .sec-t { margin: 4px 0 12px; font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--mut); font-weight: 800; }
 .vol-a .btn { padding-left: 12px; padding-right: 12px; }
 .vol-note { margin: 0; font-size: 12px; line-height: 1.4; color: #8796a8; } .vol-note b { color: #b9c6d4; font-weight: 700; }
+.vol-l.ico svg { width: 21px; height: 21px; }
