@@ -292,7 +292,8 @@
     ];
   }
 
-  const C = { TABS, TWEAKS, RETIRED, PRESETS, ACTIONS, APPS, exeTweaks, CLEAN_DEF, BROWSER_MODES, SVC_Q,
+  const x3dDual = n => /ryzen\s*9\s*[79]9[05]0x3d/i.test(String(n || ''));
+  const C = { x3dDual, TABS, TWEAKS, RETIRED, PRESETS, ACTIONS, APPS, exeTweaks, CLEAN_DEF, BROWSER_MODES, SVC_Q,
     POWER: { balanced: '381b4222-f694-41f0-9685-ff5bb260df2e', high: '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c', ultimate: 'e9a42b02-d5df-448d-aa00-03f14749eb61' },
     byId: id => TWEAKS.find(t => t.id === id) };
   if (typeof module !== 'undefined' && module.exports) module.exports = C; else root.ZL_CATALOG = C;

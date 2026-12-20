@@ -493,6 +493,7 @@
     const pr = pcProf(), values = Object.assign({}, p.values), notes = [];
     if (!pr || p.id === 'eco') return { values, notes };
     if (pr.laptop && values.powerPlan === 2) { values.powerPlan = 1; notes.push('portable : Hautes performances au lieu de Performances ultimes'); }
+    if (C.x3dDual(S.sys && S.sys.cpu) && values.powerPlan) { values.powerPlan = 0; notes.push('Ryzen X3D : mode Équilibré gardé (le pilote AMD y place le jeu sur les cœurs à cache 3D)'); }
     if (pr.laptop && values.powerThrottling) { delete values.powerThrottling; notes.push('portable : bridage d’énergie laissé à Windows (autonomie)'); }
     if (!pr.hagsOk && 'hags' in values) { delete values.hags; notes.push('planification GPU non utile sur cette carte graphique'); }
     if ((pr.igpu || pr.weakCpu) && p.id === 'perf') { values.visualFx = true; notes.push('effets visuels allégés (' + (pr.igpu ? 'graphique intégré' : 'processeur ' + S.sys.threads + ' threads') + ')'); }
@@ -870,21 +871,20 @@
   }
 
   function vBoost() {
-    const cfg = S.boostCfg || { plan: true, gameMode: true, priority: true, memCheck: true, pauseSearch: true, pauseUpdate: true, dnd: true, relaunch: true, close: [] };
+    const cfg = S.boostCfg || { plan: true, priority: true, memCheck: true, pauseSearch: true, pauseUpdate: true, dnd: true, relaunch: true, close: [] };
     const live = !!S.boost;
     let h = '<div class="boost-hero' + (live ? ' live' : '') + '"><i class="bg"></i><div><div class="boost-top"><div class="boost-state"><i></i>' + (live ? 'Boost actif' : 'Boost inactif') + '</div>' + (S.settings.autoBoost ? '<span class="auto-chip on">' + icon('bolt') + 'Automatique</span>' : '<span class="auto-chip">Manuel</span>') + '</div><h2>BOOST</h2><p>' +
       (live ? 'Votre PC est en configuration jeu. Arrêtez le Boost après la partie pour tout remettre comme avant.' : 'Coup de pouce pendant la partie : applications gourmandes fermées, jeu prioritaire, mises à jour en pause. Tout est rétabli à l’arrêt. (Le profil, lui, règle Windows une fois pour toutes.)') +
       '</p></div><button class="cta' + (live ? ' live' : '') + '" data-act="boost"><span class="cta-in"><svg viewBox="0 0 24 24"><path d="M13.5 2L5 13.5h6L9.5 22 19 9.5h-6.2z"/></svg><b>' + (live ? 'ARRÊTER' : 'BOOST') + '</b></span></button></div>';
-    const prof = { plan: S.states.powerPlan === 2, gameMode: S.states.gameMode === true };
+    const x3d = C.x3dDual(S.sys && S.sys.cpu), prof = { plan: !x3d && S.states.powerPlan === 2 };
     const opt = (k, t, d) => '<div class="row"><div><div class="row-t">' + t + (prof[k] ? '<span class="badge prof">Déjà réglé par votre profil</span>' : '') + '</div><div class="row-d">' + (prof[k] ? 'Votre profil d’optimisation le règle déjà en permanence : le Boost n’y change rien.' : d) + '</div></div><button class="sw' + (cfg[k] ? ' on' : '') + '" data-bcfg="' + k + '"></button></div>';
     const nGames = (S.games || []).length;
     h += '<div class="cols"><div><div class="group">Déclenchement</div>' +
       '<div class="row hl"><div><div class="row-t">Boost automatique au lancement d’un jeu</div><div class="row-d">' + (S.settings.autoBoost ? 'Activé : dès qu’un jeu de la liste démarre, le Boost s’active ; à sa fermeture, tout est rétabli (contrôle léger toutes les 8 s).' + (S.games ? ' ' + nGames + ' jeu' + (nGames > 1 ? 'x' : '') + ' surveillé' + (nGames > 1 ? 's' : '') + '.' : '') : 'Désactivé : le Boost ne s’active qu’avec le bouton, « Jouer avec Boost » ou le clic droit sur l’icône.') + '</div></div><button class="sw' + (S.settings.autoBoost ? ' on' : '') + '" data-set="autoBoost"></button></div>' +
       '<div class="row"><div><div class="row-t">Jeux surveillés</div><div class="row-d">Steam et Epic sont détectés automatiquement ; ajoutez les autres jeux dans Applications › Jeux.</div></div><button class="btn out sm" data-go="apps:jeux">' + icon('play') + 'Gérer</button></div>' +
       '<div class="group" style="margin-top:24px">Pendant le Boost</div>' +
-      opt('plan', 'Passer en Performances ultimes', 'Le mode d’alimentation précédent est rétabli à l’arrêt.') +
-      opt('gameMode', 'Activer le mode jeu de Windows', 'Priorité au jeu, mises à jour suspendues.') +
-      opt('priority', 'Donner la priorité au jeu', 'Priorité « Élevée » sur le jeu lancé (jamais « Temps réel »). Moins de saccades quand Discord ou le navigateur tournent.') +
+      opt('plan', 'Passer en Performances ultimes', x3d ? 'Sans effet sur votre Ryzen X3D : il doit rester en Équilibré pour que le pilote AMD place le jeu sur les cœurs à cache 3D.' : 'Le processeur ne descend plus en fréquence ni ne met de cœurs en veille : images plus régulières. Le mode précédent est rétabli à l’arrêt.') +
+      opt('priority', 'Donner la priorité au jeu', 'Priorité « Élevée » sur le jeu lancé (jamais « Temps réel »). Utile surtout sur un processeur de 4 à 6 cœurs quand Discord, un navigateur ou un logiciel de streaming tournent ; sans effet notable sinon.') +
       opt('memCheck', 'Surveiller la mémoire vive', 'Prévient si moins de 15 % de mémoire est libre, pour fermer des applications avant de jouer.') +
       opt('pauseSearch', 'Mettre l’indexation en pause' + (S.info.admin ? '' : ' <span class="badge adm">Admin</span>'), 'Arrête la recherche Windows (indexation) pendant le jeu, relancée à l’arrêt. Évite les pics disque et processeur.') +
       opt('pauseUpdate', 'Mettre Windows Update en pause' + (S.info.admin ? '' : ' <span class="badge adm">Admin</span>'), 'Pas de téléchargement ni d’installation pendant la partie (sauf installation déjà en cours). Relancé à l’arrêt.') +

@@ -497,12 +497,12 @@
     }
 
     /* ---- Boost (réglages temporaires pendant la partie) ---- */
-    const BOOST_DEF = { plan: true, close: [], gameMode: true, priority: true, memCheck: true, pauseSearch: true, pauseUpdate: true, dnd: true, relaunch: true };
+    const BOOST_DEF = { plan: true, close: [], priority: true, memCheck: true, pauseSearch: true, pauseUpdate: true, dnd: true, relaunch: true };
     const TOAST = ['HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\PushNotifications', 'ToastEnabled'];
     const LOW_MEM = 0.15; // alerte si moins de 15 % de mémoire libre
     function boostConfig(cfg) {
       const saved = Object.assign({}, S.get('boost')); delete saved.flushDns; // vidage DNS retiré du Boost (reste dans Entretien)
-      const out = Object.assign({}, BOOST_DEF, saved, cfg || {}); delete out.flushDns;
+      const out = Object.assign({}, BOOST_DEF, saved, cfg || {}); delete out.flushDns; delete out.gameMode; // mode jeu : actif par défaut dans Windows, réglé dans Optimisation
       if (cfg) S.set('boost', out);
       return out;
     }
@@ -526,12 +526,14 @@
         const ns = { at: Date.now(), plan: null, closed: [], prio: [], paused: [] };
         let pre = null;
         try { pre = await monitor(); ns.before = sumUp(pre); } catch (e) {} // mesure avant Boost (comparaison dans le moniteur)
-        if (cfg.plan) {
+        // Ryzen X3D à deux blocs de cœurs : le pilote AMD place le jeu sur les cœurs à cache 3D seulement en mode Équilibré
+        let x3d = false; try { const c = await b.regGet('HKLM\\HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0', 'ProcessorNameString'); x3d = C.x3dDual(c && c.data); } catch (e) {}
+        if (cfg.plan && x3d) steps.push('Mode d’alimentation laissé en Équilibré (Ryzen X3D : nécessaire pour placer le jeu sur les bons cœurs)');
+        if (cfg.plan && !x3d) {
           const t = C.byId('powerPlan');
           try { ns.plan = await H.powerPlan.get(t); if (ns.plan !== 2) { await H.powerPlan.set(t, 2); } steps.push('Performances ultimes'); }
           catch (e) { steps.push('Alimentation : ' + e.message); }
         }
-        if (cfg.gameMode) { try { await apply([{ id: 'gameMode', value: true }]); steps.push('Mode jeu de Windows'); } catch (e) {} }
         if (cfg.close && cfg.close.length) {
           const procs = (await b.ps('processes')) || [];
           for (const id of cfg.close) {

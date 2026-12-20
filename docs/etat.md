@@ -81,3 +81,4 @@
   - Services Xbox : retirés de l'assistant, avertissement « peut empêcher certains jeux de se lancer ».
   - Ajouts : écran branché sur la carte mère (bilan), vitesse mémoire (référence des barrettes vs vitesse réelle), fichier d'échange (bilan + réglage réversible « Fichier d'échange géré par Windows », Arrière-plan › Mémoire, hors profils), Ne pas déranger pendant le Boost (ToastEnabled, rétabli à l'arrêt et après plantage), disque des jeux presque plein (< 30 Go ou < 10 %).
   - Tests : 625 + win-smoke (sysinfo pf/ramParts, pfGet).
+- **20/12 — Boost revu (non fusionné)** : mode jeu retiré du Boost (actif par défaut dans Windows, et le Boost le laissait activé en permanence) ; Ryzen 9 X3D à deux blocs (7900X3D, 7950X3D, 9900X3D, 9950X3D) : Performances ultimes jamais appliquées (Boost et profils, `C.x3dDual`), le pilote AMD a besoin du mode Équilibré ; textes honnêtes (priorité élevée utile surtout sur 4 à 6 cœurs). Tests 630.

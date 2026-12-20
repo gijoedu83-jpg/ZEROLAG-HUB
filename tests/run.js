@@ -136,6 +136,19 @@ function fakeBackend(admin) {
     await e.boost(false); eq(b.R[TK], { type: 'REG_DWORD', data: 1 }, 'notifications Windows rétablies');
     delete b.R[TK]; await e.boost(true); await e.boost(false); ok(!b.R[TK], 'valeur absente au départ : supprimée au retour');
   }
+  console.log('Boost : rien de placebo');
+  {
+    const b = fakeBackend(true), e = createEngine(b);
+    ok(!('gameMode' in e.boostConfig()), 'mode jeu retiré du Boost (actif par défaut dans Windows)');
+    b.R['HKLM\\HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0|ProcessorNameString'] = { type: 'REG_SZ', data: 'AMD Ryzen 9 7950X3D 16-Core Processor' };
+    const p0 = b.getPlan(); const r = await e.boost(true);
+    eq(b.getPlan(), p0, 'Ryzen 9 X3D : mode d’alimentation laissé en Équilibré pendant le Boost');
+    ok(r.steps.some(x => /X3D/.test(x)), 'Ryzen X3D : raison affichée');
+    await e.boost(false);
+    b.R['HKLM\\HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0|ProcessorNameString'] = { type: 'REG_SZ', data: 'AMD Ryzen 7 7800X3D 8-Core Processor' };
+    await e.boost(true); ok(b.getPlan() !== p0, 'Ryzen 7 X3D (un seul bloc) : Performances ultimes appliquées'); await e.boost(false);
+    eq(b.getPlan(), p0, 'mode d’alimentation rétabli après le Boost');
+  }
   console.log('Moteur : jeux et boost');
   const exe = 'C:\\Jeux\\cs2.exe';
   await E.apply([{ id: 'exe:gpu:' + exe, value: true }]);
