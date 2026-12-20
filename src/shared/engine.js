@@ -375,6 +375,7 @@
         await b.console('defrag ' + l + ': /O /U /V'); log('vol' + l, 'Optimisation du lecteur ' + l + ':', 'lancée');
         return { ok: true, msg: 'Optimisation ouverte dans une fenêtre séparée.' };
       }
+      if (kind === 'defrag') { await b.console('defrag ' + l + ': /D /U /V'); log('vol' + l, 'Défragmentation du lecteur ' + l + ':', 'lancée'); return { ok: true, msg: 'Défragmentation ouverte dans une fenêtre séparée.' }; }
       if (kind === 'check') { await b.console('chkdsk ' + l + ': /scan'); log('vol' + l, 'Analyse du lecteur ' + l + ':', 'lancée'); return { ok: true, msg: 'Analyse ouverte dans une fenêtre séparée.' }; }
       throw new Error('Action inconnue');
     }

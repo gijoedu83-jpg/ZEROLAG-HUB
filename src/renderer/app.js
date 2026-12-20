@@ -337,7 +337,8 @@
       return '<div class="card vol"><div class="vol-h"><span class="vol-l">' + esc(v.l) + ':</span><div class="vol-t"><b>' + esc(v.label || 'Disque local') + '</b><small>' + kind + (v.bus ? ' ' + esc(v.bus) : '') + (v.sys ? ' · Windows' : '') + '</small></div>' + health + '</div>' +
         '<div class="vol-bar' + (low ? ' low' : '') + '"><i style="width:' + used + '%"></i></div><div class="vol-s"><span>' + fmtB(v.free) + ' libres</span><span>sur ' + fmtB(v.size) + '</span></div>' +
         (r ? '<div class="res' + (r.ok === false ? ' bad' : '') + '">' + esc(r.msg) + '</div>' : '') +
-        '<div class="vol-a"><button class="btn' + lock + (b ? ' busy' : '') + '" data-vol="' + v.l + '" data-vk="optimize" title="' + (v.media === 'SSD' ? 'TRIM : rapide, garde le SSD performant' : 'Défragmentation (longue sur un disque dur), dans une fenêtre séparée') + '">' + (b ? 'En cours' : v.media === 'SSD' ? 'TRIM' : 'Défragmenter') + '</button>' +
+        '<div class="vol-a"><button class="btn' + lock + (b ? ' busy' : '') + '" data-vol="' + v.l + '" data-vk="optimize" title="' + (v.media === 'SSD' ? 'TRIM : rapide, garde le SSD performant' : (v.media === 'HDD' ? 'Défragmentation (longue sur un disque dur), dans une fenêtre séparée' : 'Type de disque inconnu : Windows choisit (TRIM pour un SSD, défragmentation pour un disque dur), dans une fenêtre séparée')) + '">' + (b ? 'En cours' : v.media === 'SSD' ? 'TRIM' : v.media === 'HDD' ? 'Défragmenter' : 'Optimiser') + '</button>' +
+        (v.media === 'SSD' ? '<button class="btn' + lock + '" data-vol="' + v.l + '" data-vk="defrag" title="Non recommandé sur un SSD : inutile et l’use un peu">Défragmenter</button>' : '') +
         '<button class="btn' + lock + '" data-vol="' + v.l + '" data-vk="check" title="CHKDSK en ligne : recherche les erreurs sans redémarrer">Analyser</button>' +
         '<button class="btn ghost" data-vol="' + v.l + '" data-vk="open" title="Ouvrir dans l’Explorateur">' + icon('folder') + '</button></div></div>';
     }).join('') + '</div>';
@@ -345,6 +346,7 @@
   async function volRun(l, k) {
     const v = (S.vols || []).find(x => x.l === l); if (!v) return;
     if (k !== 'open' && !S.info.admin) return needAdmin();
+    if (k === 'defrag' && !(await confirmDlg('Défragmenter un SSD ?', 'Non recommandé : un SSD lit toutes ses données à la même vitesse, la défragmentation ne le rend pas plus rapide et l’use un peu (écritures inutiles). Le TRIM suffit à garder ses performances.', 'Défragmenter quand même'))) return;
     const key = 'vol' + l;
     if (k === 'optimize' && v.media === 'SSD') { S.busy[key] = true; render(); }
     try { const r = await api('volAction', l, k, v.media); if (k !== 'open') S.results[key] = { ok: r.ok !== false, msg: r.ok === false ? (r.msg || 'Échec') : r.msg }; }
