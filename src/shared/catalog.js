@@ -208,7 +208,7 @@
     { id: 'cache', label: 'Cache', d: 'Rien n’est perdu. Mots de passe et favoris jamais touchés.' },
     { id: 'history', label: '+ Historique', d: 'Plus les pages visitées et téléchargements (Firefox : cache).', c: 'Efface aussi les pages visitées et la liste des téléchargements (pour Firefox, le cache seulement).' },
     { id: 'deep', label: 'Complet', d: 'Plus les cookies : vous serez déconnecté des sites.', c: 'Efface aussi les cookies et données des sites : vous serez déconnecté des sites. Mots de passe, favoris et extensions ne sont pas touchés.' }];
-  const CLEAN_DEF = ['tempClean']; // par défaut : fichiers temporaires seulement (l'utilisateur coche le reste, choix conservé)
+  const CLEAN_DEF = ['tempClean', 'thumbClean', 'browserClean', 'wuClean', 'doClean']; // sans risque (navigateurs : mode Cache ; admin : sautés sans droits). Shaders, rapports, corbeille : au choix
   const ACTIONS = [
     { id: 'tempClean', sub: 'nettoyage', title: 'Fichiers temporaires', desc: 'Vide les dossiers Temp de l’utilisateur et de Windows (fichiers en cours d’utilisation ignorés).', ps: 'tempClean', scan: 'tempScan', icon: 'trash' },
     { id: 'shaderClean', sub: 'nettoyage', title: 'Cache des shaders', desc: 'Effets graphiques précompilés par DirectX et le pilote.', note: 'Utile après une mise à jour du pilote (saccades). Les jeux les recompilent au 1er lancement.', ps: 'shaderClean', scan: 'shaderScan', icon: 'chip' },

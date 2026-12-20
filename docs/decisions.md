@@ -32,6 +32,10 @@
 - 19/12 — « Réparation du registre » limitée aux entrées orphelines vérifiables (démarrage, App Paths, préférences par exe, MuiCache), export .reg avant suppression.
 - 19/12 — Police Exo 2 (OFL) intégrée ; couleurs du logo.
 
+## 2026-12-20 — Nettoyages cochés par défaut
+- Par défaut (sans risque) : Fichiers temporaires, Miniatures, Navigateurs (mode Cache), Windows Update et Distribution (admin, sautés sans droits). Décochés : Shaders (saccades au 1er lancement), Rapports d'erreurs (diagnostic), Corbeille (définitif). Choix déjà modifiés conservés.
+- Nettoyage rapide (clic droit, sans confirmation) : navigateurs toujours en mode Cache, quel que soit le mode choisi.
+
 ## 2026-12-20 — Nettoyage : navigateurs (3 modes) et caches Windows
 - Navigateurs : Chrome, Edge, Brave, Vivaldi, Opera / Opera GX (tous profils), Firefox. Modes : **Cache** (défaut : cache, cache du code, GPU, service workers), **+ Historique** (pages visitées, téléchargements ; Firefox : cache seulement car l'historique partage le fichier des favoris), **Complet** (+ cookies et données des sites → déconnexion, confirmation). Jamais : mots de passe, favoris, extensions, réglages, saisie automatique. Navigateur ouvert = ignoré et signalé. Mode conservé (`browserMode`).
 - Nouvelles cartes : Cache de distribution Windows (Optimisation de la distribution, admin) ; Rapports d'erreurs et vidages (WER, CrashDumps, Minidump, LiveKernelReports, MEMORY.DMP). Toutes décochées de « Tout nettoyer » par défaut.
