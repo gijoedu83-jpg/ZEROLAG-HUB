@@ -455,7 +455,7 @@
     h += '<div class="legend">' +
       '<div><b>' + icon('chip') + 'GPU dédié</b><span>Windows lance le jeu sur la carte graphique la plus puissante (utile surtout sur portable avec deux cartes graphiques).</span></div>' +
       '<div><b>' + icon('image') + 'Plein écran classique</b><span>Désactive les « optimisations plein écran » de Windows pour ce jeu : à essayer si l’image saccade ou si le jeu se fige en Alt+Tab.</span></div>' +
-      '<div><b>' + icon('bolt') + 'Priorité haute permanente' + (S.info.admin ? '' : '<em class="adm-tag" title="Cliquez sur « Relancer en admin » en bas, à côté de la version.">' + icon('lock') + 'Admin requis</em>') + '</b><span>Le jeu démarre toujours en priorité haute, même sans Boost. Admin requis. Différent du Boost, qui ne la donne que pendant la partie.</span></div></div>';
+      '<div><b>' + icon('bolt') + 'Priorité haute permanente' + ' <span class="badge adm">' + (S.info.admin ? 'Admin' : '🔒 Admin') + '</span>' + '</b><span>Le jeu démarre toujours en priorité haute, même sans Boost. Admin requis. Différent du Boost, qui ne la donne que pendant la partie.</span></div></div>';
     if (!S.games) return h + '<div class="empty">Recherche des jeux installés…</div>';
     if (!S.games.length) return h + '<div class="empty">Aucun jeu trouvé. Ajoutez le .exe de votre jeu.</div>';
     return h + '<div class="games">' + S.games.map((g, i) => {

@@ -712,8 +712,8 @@ body.srch .subbar .search.open input { flex: 1; }
 /* Détail du profil : boutons côte à côte */
 .pdiff-h .home-btns { flex: none; flex-wrap: nowrap; align-self: center; }
 
-/* Option de jeu verrouillée : étiquette « Admin » */
-.adm-tag { display: inline-flex; align-items: center; gap: 4px; margin-left: 2px; padding: 2px 7px; border-radius: 6px; font-size: 10.5px !important; font-weight: 700; line-height: 1.3; font-style: normal; margin-left: 8px; vertical-align: 2px; letter-spacing: .3px; text-transform: uppercase; color: #ffb547; background: rgba(255, 181, 71, .12); box-shadow: inset 0 0 0 1px rgba(255, 181, 71, .35); }
-.adm-tag svg, b .adm-tag svg { width: 11px !important; height: 11px !important; margin: 0 !important; fill: none; stroke: currentColor; stroke-width: 2.2; }
 .game-opts label.locked { opacity: 1; color: #6b7785; }
 .game-opts label.locked .sw { opacity: .45; }
+
+/* Étiquette standard dans le titre d’un cadre explicatif */
+.legend b .badge { font-size: 11px; line-height: 1; margin-left: 8px; vertical-align: 1px; }

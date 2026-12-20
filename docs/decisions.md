@@ -1,6 +1,6 @@
 # Décisions (la plus récente en haut)
 
-- 20/12 — Options de jeu demandant les droits admin (Priorité haute permanente) : sans admin, étiquette orange « 🔒 Admin requis » dans le cadre explicatif « Priorité haute permanente » (pas sur la ligne du jeu, où l'interrupteur grisé garde une infobulle).
+- 20/12 — Option de jeu « Priorité haute permanente » : étiquette **standard** des autres onglets (`badge adm` : « 🔒 Admin » sans droits, « Admin » avec) dans le titre du cadre explicatif, pas sur la ligne du jeu (l'interrupteur grisé garde une infobulle).
 
 - 20/12 — Recherche en fenêtre étroite (< 1240 px) : champ de 280 px aligné à droite sur la ligne des sous-onglets (même taille qu'en grande fenêtre), plus de pleine largeur.
 
