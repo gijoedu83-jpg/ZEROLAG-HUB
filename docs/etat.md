@@ -64,3 +64,4 @@
 - **20/12 — Boutons de fenêtre réparés, en-tête 88 px**. À vérifier sur Windows. **Attend « fusionne »** (avec la relance admin accélérée).
 - Compilation `main` 50653999862 (bdd54f7) réussie. **20/12 — Étiquettes des profils sur le bord haut**. **Attend « fusionne »** (avec boutons de fenêtre, en-tête 88 px, relance admin).
 - **20/12 — Détail du profil allégé**. **Attend « fusionne »**.
+- **Fusion 20/12 (4)** : `main` = 2bb858e (boutons de fenêtre, en-tête 88 px, relance admin accélérée, étiquettes des profils, détail du profil allégé). Compilation 50655302240 : voir résultat ci-dessus. À tester sur le PC de l'utilisateur (boutons de fenêtre, temps de relance admin, Chrome).
