@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **20/12** : Signature « by Gijoe » sous le titre de l’app, discrète (gris, italique, 10,5 px).
 - **20/12** : Appliquer (profil ou barre du bas) est verrouillé pendant l’application : un double clic ne relance plus tout.
 - **20/12** : Applis en arrière-plan : ajout de la stratégie officielle LetAppsRunInBackground (Windows 11 a retiré l’interrupteur général) ; réglage passé en Admin.
 - **20/12** : Accueil, cadres Santé / Boost : on garde la disposition actuelle (alignement des boutons et interrupteur « Auto » en haut à droite refusés).

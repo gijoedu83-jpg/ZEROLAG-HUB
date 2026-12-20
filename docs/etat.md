@@ -70,3 +70,4 @@
 - **20/12** : « Bloquer les applications en arrière-plan » renforcé pour Windows 11 : stratégie `HKLM\\...\\Policies\\Microsoft\\Windows\\AppPrivacy\\LetAppsRunInBackground = 2` en plus de `GlobalUserDisabled` (supprimée au retour arrière). Le réglage demande désormais les droits admin. Non fusionné.
 - **20/12** : bug double notification « N modifications appliquées » corrigé : un 2e clic pendant l'application relançait tout (verrou `S.applying`, bouton désactivé). Contrôle ajouté dans tests/preview.js. Non fusionné.
 - **20/12** : bouton « Personnalisé » de l'accueil qui s'éteignait au survol quand il est le profil actuel : corrigé (survol sombre seulement s'il n'est pas actuel). Non fusionné.
+- **20/12** : signature « by Gijoe » sous le titre (petit gris italique). Non fusionné.
