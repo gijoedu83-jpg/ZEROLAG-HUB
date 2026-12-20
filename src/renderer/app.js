@@ -299,7 +299,8 @@
   }
 
   /* Nettoyages cochés pour « Tout nettoyer » / « Tout optimiser » (choix conservés). */
-  const cleanSel = () => (S.settings.cleanSel || C.CLEAN_DEF).filter(id => id !== 'wuClean' || S.info.admin);
+  const cleanSel = () => (S.settings.cleanSel || C.CLEAN_DEF).filter(id => S.info.admin || !(C.ACTIONS.find(a => a.id === id) || {}).admin);
+  const bMode = () => C.BROWSER_MODES.find(m => m.id === (S.settings.browserMode || 'cache')) || C.BROWSER_MODES[0];
   function vMaint() {
     const list = C.ACTIONS.filter(a => a.sub === S.sub);
     let h = '';
@@ -315,11 +316,24 @@
       if (r) left = '<div class="res' + (r.ok === false ? ' bad' : '') + '">' + esc(r.msg) + '</div>';
       const lbl = a.fix ? 'Analyser' : a.console ? 'Lancer' : a.open ? 'Ouvrir' : a.scan ? 'Nettoyer' : 'Exécuter';
       const inc = a.scan && S.sub === 'nettoyage' ? '<button class="incl' + (cleanSel().includes(a.id) ? ' on' : '') + (lock ? ' locked' : '') + '" data-ckclean="' + a.id + '" title="Inclure dans « Tout nettoyer » et « Tout optimiser » (choix conservé)"><i>' + icon('ok') + '</i>Tout nettoyer</button>' : '';
-      return '<div class="card act">' + inc + '<div class="act-h"><span class="ico">' + icon(a.icon) + '</span><div><h4>' + esc(a.title) + '</h4><p>' + esc(a.desc) + '</p>' + (a.note ? '<p class="note">' + esc(a.note) + '</p>' : '') + '</div></div>' +
+      return '<div class="card act' + (a.modes ? ' wide' : '') + '">' + inc + '<div class="act-h"><span class="ico">' + icon(a.icon) + '</span><div><h4>' + esc(a.title) + '</h4><p>' + esc(a.desc) + '</p>' + (a.note ? '<p class="note">' + esc(a.note) + '</p>' : '') + '</div></div>' + (a.modes ? browserBox(sc) : '') +
         '<div style="display:flex;gap:6px">' + (a.admin ? '<span class="badge adm">' + (S.info.admin ? 'Admin' : '🔒 Admin') + '</span>' : '') + (a.reboot ? '<span class="badge rb">Redémarrage</span>' : '') + (a.console ? '<span class="badge">Fenêtre séparée</span>' : '') + (a.ext ? '<span class="badge">Outil Windows</span>' : '') + '</div>' +
         '<div class="act-f">' + (left || '<span></span>') + '<button class="btn' + (busy ? ' busy' : '') + (lock ? ' locked' : '') + '" data-run="' + a.id + '">' + (busy ? 'En cours' : lbl) + '</button></div></div>';
     }).join('') + '</div>';
     return h;
+  }
+
+  /* Choix du mode des navigateurs + détail par navigateur */
+  function browserBox(sc) {
+    const m = bMode();
+    const seg = '<div class="bmodes">' + C.BROWSER_MODES.map(x => '<button class="' + (x.id === m.id ? 'on' : '') + (x.id === 'deep' ? ' warn' : '') + '" data-bmode="' + x.id + '">' + esc(x.label) + '</button>').join('') + '</div>';
+    const list = sc && sc.list ? (sc.list.length ? '<div class="blist">' + sc.list.map(b => '<span class="' + (b.open ? 'open' : '') + '" title="' + (b.open ? 'Ouvert : fermez-le pour le nettoyer' + (b.n === 'Edge' ? ' (Edge peut rester ouvert en arrière-plan : « Démarrage rapide » dans ses paramètres)' : '') : '') + '"><b>' + esc(b.n) + '</b>' + (b.open ? 'ouvert, ignoré' : fmtB(b.bytes)) + '</span>').join('') + '</div>' : '<div class="blist"><span>Aucun navigateur compatible trouvé</span></div>') : '';
+    return seg + '<p class="bmode-d' + (m.id === 'deep' ? ' warn' : '') + '">' + esc(m.d) + ' Mots de passe, favoris et extensions ne sont jamais touchés.</p>' + list;
+  }
+  async function browserConfirm() {
+    const m = bMode();
+    if (m.id === 'cache') return true;
+    return confirmDlg('Navigateurs : ' + m.label.replace('+ ', 'cache + ').toLowerCase(), m.d + ' Continuer ?');
   }
 
   function vApps() {
@@ -828,6 +842,7 @@
     const a = C.ACTIONS.find(x => x.id === id);
     if (a.admin && !S.info.admin) return needAdmin();
     if (a.confirm && !(await confirmDlg(a.title, a.confirm))) return;
+    if (a.modes && !(await browserConfirm())) return;
     if (a.fix) return regFlow(a);
     S.busy[id] = true; S.results[id] = null; render();
     try {
@@ -835,6 +850,7 @@
       let msg = r.msg || 'Terminé.';
       if (r.freed !== undefined) msg = fmtB(r.freed) + ' libérés' + (r.left > 1024 * 1024 ? ' · ' + fmtB(r.left) + ' en cours d’utilisation' : '');
       if (id === 'restorePoint') msg = r.ok ? 'Point de restauration créé.' : r.code === 'LIMIT' ? 'Windows limite à un point par 24 h.' : (r.msg || 'Échec');
+      if (r.list) { const o = r.list.filter(b => b.open).map(b => b.n); if (o.length) msg = fmtB(r.freed) + ' libérés · ignoré' + (o.length > 1 ? 's' : '') + ' (ouvert' + (o.length > 1 ? 's' : '') + ') : ' + o.join(', '); }
       if (r.code === 'ADMIN') msg = 'Droits administrateur requis';
       S.results[id] = { ok: r.ok !== false, msg };
       if (a.scan) S.scans[id] = await api('action', id, 'scan');
@@ -869,6 +885,7 @@
   async function cleanAll() {
     const ids = cleanSel();
     if (!ids.length) return toast('Aucun nettoyage coché', 'Cochez « Tout nettoyer » sur les cartes voulues.', 'warn');
+    if (ids.includes('browserClean') && !(await browserConfirm())) return;
     S.busy.cleanAll = true;
     let freed = 0;
     for (const id of ids) { S.busy[id] = true; render(); try { const r = await api('action', id); freed += r.freed || 0; S.results[id] = { ok: true, msg: fmtB(r.freed) + ' libérés' }; S.scans[id] = await api('action', id, 'scan'); } catch (e) {} S.busy[id] = false; }
@@ -927,6 +944,7 @@
       return render();
     }
     if (d.hpreset) { S.homePreset = d.hpreset; return render(); }
+    if (d.bmode) { S.settings = await api('settings', { browserMode: d.bmode }); S.scans.browserClean = null; render(); try { S.scans.browserClean = await api('action', 'browserClean', 'scan'); } catch (e) {} return render(); }
     if (d.ckclean) { const l = new Set(S.settings.cleanSel || C.CLEAN_DEF); l.has(d.ckclean) ? l.delete(d.ckclean) : l.add(d.ckclean); S.settings = await api('settings', { cleanSel: [...l] }); return render(); }
     if (d.bclose && S.cands) { const cfg = S.boostCfg || await api('boostConfig'); const a = S.cands.find(x => x.id === d.bclose) || {}; const r = await api('setClose', d.bclose, (cfg.close || []).indexOf(d.bclose) < 0, { name: a.name, exe: a.exe, path: a.path }); if (r && r.ok === false) toast(r.msg, '', 'warn'); else S.boostCfg = r; if (S.apps) S.apps.forEach(x => { x.boostClose = (S.boostCfg.close || []).indexOf(x.id) >= 0; }); return render(); }
     if (d.bclose) { const cfg = S.boostCfg || await api('boostConfig'); const l = new Set(cfg.close || []); l.has(d.bclose) ? l.delete(d.bclose) : l.add(d.bclose); S.boostCfg = await api('boostConfig', { close: [...l] }); if (S.apps) S.apps.forEach(a => { a.boostClose = l.has(a.id); }); return render(); }

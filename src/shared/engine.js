@@ -193,7 +193,8 @@
       if (!a) throw new Error('Action inconnue');
       if (a.admin && phase !== 'scan' && !b.isAdmin()) return { ok: false, code: 'ADMIN', msg: 'Droits administrateur requis' };
       let r;
-      if (phase === 'scan') r = a.scan ? await b.ps(a.scan) : null;
+      if (a.modes) params = Object.assign({ mode: (S.get('settings') || {}).browserMode || 'cache', go: phase !== 'scan' }, params);
+      if (phase === 'scan') r = a.scan ? await b.ps(a.scan, params) : null;
       else if (phase === 'fix') r = await b.ps(a.fix, params);
       else if (a.run) { const o = await b.run(a.run[0], a.run[1]); r = { ok: o.code === 0, msg: (o.out || '').trim().split(/\r?\n/).filter(Boolean).slice(-2).join(' ') }; }
       else if (a.ps) r = await b.ps(a.ps, params);

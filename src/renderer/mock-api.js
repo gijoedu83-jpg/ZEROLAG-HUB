@@ -74,6 +74,7 @@
 
   const GB = 1024 ** 3, MB = 1024 ** 2;
   const sizes = store.get('_sizes') || { tempScan: 3.4 * GB, shaderScan: 1.9 * GB, recycleScan: 640 * MB, wuScan: 2.7 * GB, thumbScan: 210 * MB };
+  for (const [k, v] of Object.entries({ b0: 820 * MB, b1: 460 * MB, b2: 310 * MB, doScan: 1.3 * GB, werScan: 540 * MB })) if (!(k in sizes)) sizes[k] = v;
   const clean = k => () => { const f = sizes[k]; sizes[k] = Math.round(f * 0.04); store.set('_sizes', sizes); return { ok: true, freed: f - sizes[k], left: sizes[k] }; };
   const startup = store.get('_startup') || [
     { name: 'Discord', cmd: 'C:\\Users\\Joueur\\AppData\\Local\\Discord\\Update.exe --processStart Discord.exe', hive: 'HKCU', src: 'run', enabled: true },
@@ -128,6 +129,10 @@
     tempScan: () => ({ bytes: sizes.tempScan }), shaderScan: () => ({ bytes: sizes.shaderScan }), recycleScan: () => ({ bytes: sizes.recycleScan }),
     wuScan: () => ({ bytes: sizes.wuScan }), thumbScan: () => ({ bytes: sizes.thumbScan }),
     tempClean: clean('tempScan'), shaderClean: clean('shaderScan'), recycleClean: clean('recycleScan'), wuClean: clean('wuScan'), thumbClean: clean('thumbScan'),
+    browsers: p => { const k = { cache: 1, history: 1.08, deep: 1.25 }[p.mode] || 1; const L = [['Chrome', 'chrome'], ['Edge', 'msedge'], ['Firefox', 'firefox']].map(([n], i) => ({ n, open: n === 'Edge', bytes: Math.round(sizes['b' + i] * k), hist: n !== 'Firefox', freed: 0 }));
+      if (p.go) L.forEach((b, i) => { if (!b.open) { b.freed = b.bytes; b.bytes = 0; sizes['b' + i] = 0; } }); store.set('_sizes', sizes);
+      return { ok: true, list: L, bytes: L.reduce((t, b) => t + b.bytes, 0), freed: L.reduce((t, b) => t + b.freed, 0) }; },
+    doScan: () => ({ bytes: sizes.doScan }), werScan: () => ({ bytes: sizes.werScan }), doClean: clean('doScan'), werClean: clean('werScan'),
     svcHw: () => ({ bluetooth: 2, biometric: 0, smartcard: 0, scanner: 0, sensor: 0, printer: 1 }),
     regScan: () => ({ items: regItems, checked: 412, places: 9, ms: 640 }),
     regFix: p => { const n = (p.items || []).length; regItems = regItems.filter(i => !(p.items || []).some(x => x.key === i.key && x.name === i.name)); store.set('_regItems', regItems); return { ok: true, fixed: n, total: n, backup: '%APPDATA%\\ZeroLag Hub\\backups' }; },

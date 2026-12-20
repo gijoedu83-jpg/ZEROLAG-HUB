@@ -32,6 +32,11 @@
 - 19/12 — « Réparation du registre » limitée aux entrées orphelines vérifiables (démarrage, App Paths, préférences par exe, MuiCache), export .reg avant suppression.
 - 19/12 — Police Exo 2 (OFL) intégrée ; couleurs du logo.
 
+## 2026-12-20 — Nettoyage : navigateurs (3 modes) et caches Windows
+- Navigateurs : Chrome, Edge, Brave, Vivaldi, Opera / Opera GX (tous profils), Firefox. Modes : **Cache** (défaut : cache, cache du code, GPU, service workers), **+ Historique** (pages visitées, téléchargements ; Firefox : cache seulement car l'historique partage le fichier des favoris), **Complet** (+ cookies et données des sites → déconnexion, confirmation). Jamais : mots de passe, favoris, extensions, réglages, saisie automatique. Navigateur ouvert = ignoré et signalé. Mode conservé (`browserMode`).
+- Nouvelles cartes : Cache de distribution Windows (Optimisation de la distribution, admin) ; Rapports d'erreurs et vidages (WER, CrashDumps, Minidump, LiveKernelReports, MEMORY.DMP). Toutes décochées de « Tout nettoyer » par défaut.
+- Filtre admin de « Tout nettoyer » / nettoyage rapide généralisé (toute action admin, plus seulement Windows Update).
+
 ## 2026-12-19 — Bouton BOOST incandescent, nettoyage par défaut
 - Bouton BOOST : incandescence (braise cyan/vert de gauche à droite, déplacements et opacité seulement) en boucle au repos ; à l'activation, un passage unique (0,95 s) dévoile le bouton « ARRÊTER / LE BOOST » juste derrière la braise, au fur et à mesure, même taille 250×56. Arrêtée pendant un Boost et quand des modifications attendent.
 - Entretien › Nettoyage : seul « Fichiers temporaires » coché par défaut (choix utilisateur conservé). Texte du cache des shaders raccourci.

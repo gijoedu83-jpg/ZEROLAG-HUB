@@ -203,13 +203,21 @@
     hotspot: { q: 'Partagez-vous la connexion Internet de ce PC en Wi-Fi (point d’accès mobile) ?' },
     sensors: { q: 'Votre écran tourne-t-il ou règle-t-il sa luminosité tout seul (tablette, PC 2-en-1) ?', hw: 'sensor' }
   };
+  /* Modes du nettoyage des navigateurs (défaut : cache seul). Mots de passe, favoris, extensions : jamais. */
+  const BROWSER_MODES = [
+    { id: 'cache', label: 'Cache', d: 'Copies des sites visités. Rien n’est perdu, les sites rechargent un peu plus lentement la 1re fois.' },
+    { id: 'history', label: '+ Historique', d: 'Efface aussi les pages visitées et la liste des téléchargements (Firefox : cache seulement).' },
+    { id: 'deep', label: 'Complet', d: 'Efface aussi les cookies et données des sites : vous serez déconnecté des sites.' }];
   const CLEAN_DEF = ['tempClean']; // par défaut : fichiers temporaires seulement (l'utilisateur coche le reste, choix conservé)
   const ACTIONS = [
     { id: 'tempClean', sub: 'nettoyage', title: 'Fichiers temporaires', desc: 'Vide les dossiers Temp de l’utilisateur et de Windows (fichiers en cours d’utilisation ignorés).', ps: 'tempClean', scan: 'tempScan', icon: 'trash' },
     { id: 'shaderClean', sub: 'nettoyage', title: 'Cache des shaders', desc: 'Effets graphiques précompilés par DirectX et le pilote.', note: 'Utile après une mise à jour du pilote (saccades). Les jeux les recompilent au 1er lancement.', ps: 'shaderClean', scan: 'shaderScan', icon: 'chip' },
     { id: 'recycleClean', sub: 'nettoyage', title: 'Corbeille', desc: 'Vide la corbeille de tous les disques.', ps: 'recycleClean', scan: 'recycleScan', icon: 'bin', confirm: 'Vider définitivement la corbeille ?' },
     { id: 'wuClean', sub: 'nettoyage', title: 'Cache de Windows Update', desc: 'Supprime les mises à jour déjà installées et téléchargées.', ps: 'wuClean', scan: 'wuScan', admin: true, icon: 'update' },
+    { id: 'doClean', sub: 'nettoyage', title: 'Cache de distribution Windows', desc: 'Mises à jour gardées pour les partager avec d’autres PC (Optimisation de la distribution).', ps: 'doClean', scan: 'doScan', admin: true, icon: 'refresh' },
+    { id: 'werClean', sub: 'nettoyage', title: 'Rapports d’erreurs et vidages', desc: 'Rapports de plantage et fichiers de vidage mémoire de Windows.', note: 'À garder seulement si vous enquêtez sur un plantage.', ps: 'werClean', scan: 'werScan', icon: 'wrench' },
     { id: 'thumbClean', sub: 'nettoyage', title: 'Cache des miniatures', desc: 'Les miniatures de l’Explorateur seront recréées.', ps: 'thumbClean', scan: 'thumbScan', icon: 'image' },
+    { id: 'browserClean', sub: 'nettoyage', title: 'Navigateurs internet', desc: 'Chrome, Edge, Firefox, Brave, Opera / Opera GX, Vivaldi. Un navigateur ouvert est ignoré.', ps: 'browsers', scan: 'browsers', icon: 'globe', modes: true },
     { id: 'cleanmgr', sub: 'nettoyage', title: 'Nettoyage de disque Windows', desc: 'Ouvre l’outil Windows pour les nettoyages avancés.', open: 'cleanmgr', icon: 'disk', ext: true },
 
     { id: 'regScan', sub: 'reparation', title: 'Réparation du registre', desc: 'Repère les entrées orphelines (démarrage, chemins, préférences d’applications supprimées) et les retire après sauvegarde .reg.', ps: 'regScan', fix: 'regFix', icon: 'reg' },
@@ -273,7 +281,7 @@
     ];
   }
 
-  const C = { TABS, TWEAKS, PRESETS, ACTIONS, APPS, exeTweaks, CLEAN_DEF, SVC_Q,
+  const C = { TABS, TWEAKS, PRESETS, ACTIONS, APPS, exeTweaks, CLEAN_DEF, BROWSER_MODES, SVC_Q,
     POWER: { balanced: '381b4222-f694-41f0-9685-ff5bb260df2e', high: '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c', ultimate: 'e9a42b02-d5df-448d-aa00-03f14749eb61' },
     byId: id => TWEAKS.find(t => t.id === id) };
   if (typeof module !== 'undefined' && module.exports) module.exports = C; else root.ZL_CATALOG = C;
