@@ -1,5 +1,7 @@
 # Décisions (la plus récente en haut)
 
+- 20/12 — Recherche en fenêtre étroite (< 1240 px) : champ de 280 px aligné à droite sur la ligne des sous-onglets (même taille qu'en grande fenêtre), plus de pleine largeur.
+
 - 20/12 — Détail du profil (Accueil) : le titre compte **tous** les réglages à modifier (comme les pastilles par onglet) ; sans droits admin, « Dont N demandant les droits administrateur… », boutons « Relancer en admin » + « Appliquer X sur Y ».
 
 - 20/12 — Accueil : cadres « Santé du PC » / « Boost » en proportions 1,3 / 1 (grande fenêtre, texte de l'analyse limité en largeur) ; sous 1240 px version compacte (cercle 96 px, titres et marges réduits) ; côte à côte jusqu'à 900 px, empilés en dessous.

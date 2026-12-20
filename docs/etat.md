@@ -49,3 +49,4 @@
 - **20/12 — Accueil, cadres du haut** : proportions revues (aperçu validé). Avec la loupe de recherche et le statut admin en bas, **attend « fusionne »**.
 - **Fusion 20/12** : `main` = 11f2ce8 (test de débit, bilan de santé, loupe, statut admin, cadres de l'Accueil). Compilation 50644431891 réussie (test Windows compris), artefact ZeroLag-Hub-Windows 276 Mo (installateur + zip portable). À tester sur le PC de l'utilisateur.
 - **20/12 — Compte des réglages du profil corrigé** (titre = total, admin précisé, bouton Relancer en admin). Message « Droits administrateur requis » pointe vers la barre du bas. **Attend « fusionne »**.
+- **20/12 — Recherche étroite** : champ 280 px aligné à droite. **Attend « fusionne »** (avec le compte des réglages du profil).
