@@ -1,6 +1,6 @@
 # Décisions (la plus récente en haut)
 
-- 20/12 — Détail du profil allégé : « Chaque valeur est sauvegardée… » et « Aucun ajustement nécessaire… » passent en infobulle du bouton Appliquer ; ligne admin courte (« N demandent les droits administrateur. ») ; inconvénients raccourcis (« À savoir : … », orange) ; « Adapté à ce PC » affiché seulement s'il y a un ajustement.
+- 20/12 — Détail du profil allégé : « Aucun ajustement nécessaire… » passe en infobulle du bouton Appliquer ; ligne admin courte (« N demandent les droits administrateur. ») ; inconvénients raccourcis (« À savoir : … ») en infobulle du bouton Appliquer ; **« Chaque valeur est sauvegardée et peut être rétablie. » reste affiché** (préféré par l'utilisateur au message orange) ; « Adapté à ce PC » affiché seulement s'il y a un ajustement.
 
 - 20/12 — Profils de l'Accueil : étiquettes **Actuel / Conseillé posées à cheval sur le bord haut** de la vignette (côte à côte si les deux), elles ne recouvrent plus le nom (débordaient en fenêtre moyenne). Filigrane du logo rogné par un conteneur `.wmc`.
 
