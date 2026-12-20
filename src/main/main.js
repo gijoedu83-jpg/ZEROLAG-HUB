@@ -176,6 +176,7 @@ app.whenReady().then(async () => {
     states: async ids => { const r = await engine.states(ids); if (!ids) uiCache.states = r; return r; },
     svcList: () => engine.svcList(),
     svcHw: () => engine.svcHw(),
+    health: () => engine.health(),
     uninstallApp: id => engine.uninstallApp(id), idxState: () => engine.idxState(), volumes: () => engine.volumes(), volAction: (l, k, m) => engine.volAction(l, k, m),
     apply: changes => engine.apply(changes),
     action: (id, phase, params) => engine.action(id, phase, params),

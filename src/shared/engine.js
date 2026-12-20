@@ -391,6 +391,13 @@
       if (kind === 'check') { await b.console('chkdsk ' + l + ': /scan'); log('vol' + l, 'Analyse du lecteur ' + l + ':', 'lancée'); return { ok: true, msg: 'Analyse ouverte dans une fenêtre séparée.' }; }
       throw new Error('Action inconnue');
     }
+    /* Bilan de santé : 4 lectures en parallèle, chacune facultative (null si indisponible). */
+    async function health() {
+      const one = n => b.ps(n).catch(() => null);
+      const [disks, ev, sys, net] = await Promise.all([one('hlDisks'), one('hlEvents'), one('hlSys'), one('hlNet')]);
+      const arr = x => (Array.isArray(x) ? x : x ? [x] : []);
+      return { disks: disks ? arr(disks.list) : null, events: ev, sys: sys ? Object.assign({}, sys, { pnp: arr(sys.pnp) }) : null, net: net ? { list: arr(net.list), signal: net.signal } : null };
+    }
     async function idxState() { try { return await b.ps('idxState'); } catch (e) { return null; } }
     async function svcHw() { try { return await b.ps('svcHw'); } catch (e) { return {}; } }
     async function svcPause(names) {
@@ -540,7 +547,7 @@
       return { ok: true, steps };
     }
 
-    return { openProcs, addGameProc, svcList, svcHw, volumes, volAction, idxState, uninstallApp, snapshot, restoreOriginal, windowsDefaults, original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, states, apply, action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame, exeStates,
+    return { health, openProcs, addGameProc, svcList, svcHw, volumes, volAction, idxState, uninstallApp, snapshot, restoreOriginal, windowsDefaults, original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, states, apply, action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame, exeStates,
       cachedGames: () => S.get('gamesCache') || [], boost, boostGame, markGame, clearGame, boostConfig, closeCandidates, setClose, addCloseExe, monitor, killProc, isSysProc, boostState: () => S.get('boostState') || null,
       history: () => S.get('history') || [], backups,
       settings(p) { if (p) S.set('settings', Object.assign({}, S.get('settings'), p)); return Object.assign({ intro: true, restoreFirst: true, tray: true, autoBoost: true, autostart: false, bgAlert: true, boostNotify: true }, S.get('settings')); },

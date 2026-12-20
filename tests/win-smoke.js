@@ -29,6 +29,10 @@ const t = async (name, fn, check) => {
   for (const mode of ['cache', 'history', 'deep']) await t('browsers ' + mode, () => B.ps('browsers', { mode, go: false }), r => r && typeof r.bytes === 'number' && Array.isArray(r.list));
   await t('volumes', () => B.ps('volumes'), r => Array.isArray(r) && r.length > 0 && r.some(v => v.sys) && r.every(v => /^[A-Z]$/.test(v.l) && v.size > 0));
   await t('monitor disques/réseau', () => B.ps('monitor'), r => r && Array.isArray(r.disks) && r.disks.length > 0 && Array.isArray(r.net));
+  await t('hlDisks', () => B.ps('hlDisks'), r => r && r.ok);
+  await t('hlEvents', () => B.ps('hlEvents'), r => r && r.ok && typeof r.bsod === 'number');
+  await t('hlSys', () => B.ps('hlSys'), r => r && r.ok && typeof r.reboot === 'boolean');
+  await t('hlNet', () => B.ps('hlNet'), r => r && r.ok);
   await t('idxState', () => B.ps('idxState'), r => r && r.ok && Array.isArray(r.inc) && Array.isArray(r.exc));
   await t('regScan', () => B.ps('regScan'), r => r && isArr(r.items) && r.checked >= 0 && r.places === 9);
   await t('regGet', () => B.create({ store, shell: {} }).regGet('HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion', 'CurrentBuild'), r => r && r.type === 'REG_SZ' && /^\d+$/.test(r.data));

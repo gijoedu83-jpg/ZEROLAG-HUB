@@ -127,6 +127,32 @@ foreach($v in (Get-Volume | Where-Object { $_.DriveLetter -and $_.DriveType -eq 
   [void]$Vols.Add(@{l=[string]$v.DriveLetter; label=[string]$v.FileSystemLabel; fs=[string]$v.FileSystem; size=[int64]$v.Size; free=[int64]$v.SizeRemaining; health=[string]$v.HealthStatus; media=$m; bus=$bus; sys=([string]$v.DriveLetter -eq $sd)}) }
 J @($Vols)`,
   /* Indexation Windows : emplacements inclus / exclus (lecture seule) */
+  /* Bilan de santé (lecture seule) : disques (fiabilité), plantages, périphériques, système, réseau local. */
+  trimOn: "fsutil behavior set DisableDeleteNotify 0 | Out-Null; J @{ok=$true; msg='TRIM réactivé'}",
+  hlDisks: String.raw`$Out=New-Object System.Collections.ArrayList
+foreach($d in Get-PhysicalDisk){ $rc=$d | Get-StorageReliabilityCounter
+  [void]$Out.Add(@{n=[string]$d.FriendlyName; m=[string]$d.MediaType; h=[string]$d.HealthStatus; wear=$(if($rc){$rc.Wear}else{$null}); temp=$(if($rc){$rc.Temperature}else{$null}); tmax=$(if($rc){$rc.TemperatureMax}else{$null}); rerr=$(if($rc){$rc.ReadErrorsUncorrected}else{$null})}) }
+J @{ok=$true; list=@($Out)}`,
+  hlEvents: String.raw`$t0=(Get-Date).AddDays(-30)
+$bsod=@(Get-WinEvent -FilterHashtable @{LogName='System'; Id=1001; ProviderName='Microsoft-Windows-WER-SystemErrorReporting'; StartTime=$t0}).Count
+$pw=@(Get-WinEvent -FilterHashtable @{LogName='System'; Id=41; ProviderName='Microsoft-Windows-Kernel-Power'; StartTime=$t0}).Count
+J @{ok=$true; bsod=[int]$bsod; power=[int]$pw}`,
+  hlSys: String.raw`$pnp=@(Get-CimInstance Win32_PnPEntity | Where-Object { $_.ConfigManagerErrorCode -and @(22,45) -notcontains [int]$_.ConfigManagerErrorCode } | ForEach-Object { @{n=[string]$_.Name; c=[int]$_.ConfigManagerErrorCode} })
+$rb=(Test-Path -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired') -or (Test-Path -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending')
+$mp=Get-MpComputerStatus; $av=$null
+if($mp){ $av=@{mode=[string]$mp.AMRunningMode; rt=[bool]$mp.RealTimeProtectionEnabled; age=[int]$mp.AntivirusSignatureAge} }
+$adm=([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+$rp=$null
+if($adm){ $pts=@(Get-ComputerRestorePoint | Sort-Object SequenceNumber); $lastp=$null; if($pts.Count){ $lastp=[int]((Get-Date)-$pts[-1].ConvertToDateTime($pts[-1].CreationTime)).TotalDays }; $rp=@{n=$pts.Count; days=$lastp} }
+$bd=Get-CimInstance -Namespace root/wmi -ClassName BatteryStaticData | Select-Object -First 1
+$bf=Get-CimInstance -Namespace root/wmi -ClassName BatteryFullChargedCapacity | Select-Object -First 1
+$bat=$null; if($bd -and $bf -and $bd.DesignedCapacity){ $bat=@{design=[int64]$bd.DesignedCapacity; full=[int64]$bf.FullChargedCapacity} }
+$tr=(Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem').DisableDeleteNotification
+J @{ok=$true; pnp=$pnp; reboot=[bool]$rb; av=$av; rp=$rp; bat=$bat; trimOff=([int]$tr -eq 1); admin=[bool]$adm}`,
+  hlNet: String.raw`$Ad=New-Object System.Collections.ArrayList
+foreach($a in Get-NetAdapter -Physical | Where-Object { $_.Status -eq 'Up' }){ [void]$Ad.Add(@{n=[string]$a.InterfaceDescription; sp=[int64]$a.ReceiveLinkSpeed; wifi=[bool](([string]$a.PhysicalMediaType + ' ' + [string]$a.InterfaceDescription) -match '802\.11|Wireless|Wi-Fi|WLAN')}) }
+$sig=$null; foreach($ln in (netsh wlan show interfaces)){ if($ln -match '^\s*Signal\s*:\s*(\d+)\s*%'){ $sig=[int]$Matches[1] } }
+J @{ok=$true; list=@($Ad); signal=$sig}`,
   idxState: String.raw`$base='HKLM:\SOFTWARE\Microsoft\Windows Search\CrawlScopeManager\Windows\SystemIndex'
 $inc=New-Object System.Collections.ArrayList; $exc=New-Object System.Collections.ArrayList
 foreach($k in @('DefaultRules','WorkingSetRules')){ foreach($r in Get-ChildItem -LiteralPath (Join-Path $base $k)){ $pr=Get-ItemProperty -LiteralPath $r.PSPath; $u=[string]$pr.URL

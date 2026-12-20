@@ -517,7 +517,8 @@
         (S.games ? Promise.resolve() : api('games').then(r => { S.games = r; })),
         api('action', 'regScan', 'scan').then(r => { S.regN = r && Array.isArray(r.items) ? r.items.length : Array.isArray(r) ? r.length : 0; }).catch(() => { S.regN = null; }),
         api('sysinfo').then(r => { S.sys = r; }).catch(() => {}),
-        api('volumes').then(r => { S.vols = r; }).catch(() => {})
+        api('volumes').then(r => { S.vols = r; }).catch(() => {}),
+        api('health').then(r => { S.health = r; }).catch(() => { S.health = null; })
       ]);
       S.analysis = Date.now();
     } catch (e) { toast('Analyse incomplète', e.message, 'warn'); }
@@ -566,12 +567,66 @@
       if (pr.onBat) L.push({ id: 'bat', ok: false, icon: 'plug', t: 'Sur batterie', d: 'Branchez le secteur pour jouer : sur batterie, Windows bride le processeur et la carte graphique', go: 'optim:alim', w: 0 });
       if (pr.vbs === 2) L.push({ id: 'vbs', info: true, ok: true, icon: 'lock', t: 'Intégrité de la mémoire active', d: 'Protection de Windows (coût de 0 à 5 % en jeu selon les PC). ZeroLag Hub ne la désactive pas : c’est votre choix, dans Sécurité Windows › Isolation du noyau' });
     }
+    healthChecks(L);
     if (!S.info.admin) L.push({ id: 'admin', ok: false, icon: 'lock', t: 'Mode administrateur', d: 'Certains nettoyages et réparations demandent les droits administrateur', act: 'relaunch', w: 0 });
     return L;
   }
+  /* Bilan de santé : disques physiques, plantages, périphériques, mises à jour, antivirus, restauration, batterie, TRIM, réseau local. */
+  function healthChecks(L) {
+    const H = S.health; if (!H) return;
+    const nv = (id, icon, t) => L.push({ id, info: true, ok: true, icon, t, d: 'Non vérifié : droits administrateur requis', act: 'relaunch' });
+    if (H.disks) {
+      const known = H.disks.filter(d => d.temp || d.wear || d.rerr !== null && d.rerr !== undefined);
+      let bad = 0;
+      for (const d of H.disks) {
+        const ssd = /ssd/i.test(d.m || ''), nm = String(d.n || 'Disque').trim();
+        if (ssd && d.wear >= 80) { bad++; L.push({ id: 'wear' + nm, ok: false, icon: 'disk', t: nm + ' : usé à ' + d.wear + ' %', d: 'Le SSD approche de sa fin de vie : sauvegardez vos données et prévoyez son remplacement', go: 'entretien:disques', w: 8 }); }
+        const lim = d.tmax > 0 ? d.tmax - 5 : ssd ? 70 : 55;
+        if (d.temp > 0 && d.temp >= lim) { bad++; L.push({ id: 'temp' + nm, ok: false, icon: 'disk', t: nm + ' à ' + d.temp + ' °C', d: 'Température élevée : ventilation insuffisante ou boîtier trop chaud', go: 'entretien:disques', w: 4 }); }
+        if (d.rerr > 0) { bad++; L.push({ id: 'rerr' + nm, ok: false, icon: 'disk', t: nm + ' : erreurs de lecture', d: d.rerr + ' erreur' + (d.rerr > 1 ? 's' : '') + ' de lecture non corrigée' + (d.rerr > 1 ? 's' : '') + ' : sauvegardez vos données', go: 'entretien:disques', w: 8 }); }
+      }
+      if (!bad) { if (known.length) L.push({ id: 'phys', ok: true, icon: 'disk', t: 'Usure et température des disques', d: 'Normales' }); else if (!S.info.admin) nv('phys', 'disk', 'Usure et température des disques'); }
+    }
+    if (H.events) {
+      const b2 = H.events.bsod || 0, pw = H.events.power || 0;
+      if (b2) L.push({ id: 'bsod', ok: false, icon: 'x', t: b2 + ' écran' + (b2 > 1 ? 's' : '') + ' bleu' + (b2 > 1 ? 's' : '') + ' en 30 jours', d: 'Souvent un pilote ou la mémoire : mettez à jour les pilotes, et si ça continue, testez la mémoire (Diagnostic de mémoire Windows)', run: 'devMgr', w: Math.min(15, b2 * 5) });
+      if (pw) L.push({ id: 'power', ok: false, icon: 'plug', t: pw + ' arrêt' + (pw > 1 ? 's' : '') + ' brutal' + (pw > 1 ? 'aux' : '') + ' en 30 jours', d: 'Coupure de courant, bouton maintenu ou PC figé : si ce n’était pas vous, vérifiez l’alimentation et les températures', w: Math.min(8, pw * 2) });
+      if (!b2 && !pw) L.push({ id: 'crash', ok: true, icon: 'ok', t: 'Plantages', d: 'Aucun écran bleu ni arrêt brutal en 30 jours' });
+    }
+    const Y = H.sys;
+    if (Y) {
+      if (Y.pnp.length) L.push({ id: 'pnp', ok: false, icon: 'gear', t: Y.pnp.length + ' périphérique' + (Y.pnp.length > 1 ? 's' : '') + ' en erreur', d: Y.pnp.slice(0, 3).map(x => x.n).join(', ') + (Y.pnp.length > 3 ? '…' : '') + ' : pilote à réinstaller ou mettre à jour', run: 'devMgr', w: Math.min(9, Y.pnp.length * 3) });
+      else L.push({ id: 'pnp', ok: true, icon: 'gear', t: 'Périphériques', d: 'Aucun en erreur' });
+      if (Y.reboot) L.push({ id: 'reboot', ok: false, icon: 'refresh', t: 'Redémarrage en attente', d: 'Redémarrez pour terminer l’installation des mises à jour', run: 'winUpdate', w: 4 });
+      const av = Y.av;
+      if (av && /normal|edr/i.test(av.mode || '')) {
+        if (!av.rt) L.push({ id: 'av', ok: false, icon: 'lock', t: 'Protection en temps réel désactivée', d: 'L’antivirus de Windows ne surveille plus les fichiers : réactivez-la', run: 'winSecurity', w: 10 });
+        else if (av.age > 7) L.push({ id: 'av', ok: false, icon: 'lock', t: 'Antivirus pas à jour', d: 'Définitions vieilles de ' + av.age + ' jours : lancez Windows Update', run: 'winUpdate', w: 5 });
+        else L.push({ id: 'av', ok: true, icon: 'lock', t: 'Antivirus', d: 'Microsoft Defender actif et à jour' });
+      } else if (av && /passive/i.test(av.mode || '')) L.push({ id: 'av', ok: true, icon: 'lock', t: 'Antivirus', d: 'Un autre antivirus protège ce PC (Microsoft Defender en veille)' });
+      if (Y.rp) {
+        if (!Y.rp.n) L.push({ id: 'rp', ok: false, icon: 'save', t: 'Aucun point de restauration', d: 'Activez la protection du système sur C: pour pouvoir revenir en arrière après un problème', run: 'sysProtect', w: 4 });
+        else if (Y.rp.days > 60) L.push({ id: 'rp', ok: false, icon: 'save', t: 'Point de restauration ancien', d: 'Le dernier date de ' + Y.rp.days + ' jours : créez-en un (Entretien › Réparation)', go: 'entretien:reparation', w: 2 });
+        else L.push({ id: 'rp', ok: true, icon: 'save', t: 'Points de restauration', d: Y.rp.n + ' disponible' + (Y.rp.n > 1 ? 's' : '') });
+      } else if (!Y.admin) nv('rp', 'save', 'Points de restauration');
+      if (Y.bat && Y.bat.design > 0) {
+        const pc = Math.round(Y.bat.full / Y.bat.design * 100);
+        L.push({ id: 'batw', ok: pc >= 70, icon: 'plug', t: 'Batterie', d: pc + ' % de sa capacité d’origine' + (pc < 70 ? ' : autonomie réduite, remplacement à envisager' : ''), w: pc < 70 ? 3 : 0 });
+      }
+      const ssds = (S.vols || []).some(v => /ssd/i.test(v.media || '')) || (H.disks || []).some(d => /ssd/i.test(d.m || ''));
+      if (ssds && Y.trimOff) L.push({ id: 'trim', ok: false, icon: 'disk', t: 'TRIM désactivé', d: 'Les SSD ne sont plus informés des données effacées : ils ralentissent avec le temps', run: 'trimOn', w: 6 });
+    }
+    if (H.net && H.net.list.length) {
+      const eth = H.net.list.filter(a => !a.wifi), wifi = H.net.list.filter(a => a.wifi);
+      const slow = eth.filter(a => a.sp > 0 && a.sp <= 100e6);
+      if (slow.length) L.push({ id: 'eth', ok: false, icon: 'chart', t: 'Ethernet à ' + Math.round(slow[0].sp / 1e6) + ' Mb/s', d: 'Au lieu de 1 Gb/s habituellement : câble abîmé ou trop ancien, ou port de la box à vérifier', run: 'netStatus', w: 4 });
+      if (wifi.length && !eth.length && H.net.signal !== null && H.net.signal !== undefined && H.net.signal < 50) L.push({ id: 'wifi', ok: false, icon: 'chart', t: 'Signal Wi-Fi faible (' + H.net.signal + ' %)', d: 'Rapprochez-vous de la box ou passez en câble pour jouer : moins de latence et de coupures', run: 'netStatus', w: 3 });
+      if (!slow.length && !(wifi.length && !eth.length && H.net.signal < 50)) L.push({ id: 'net', ok: true, icon: 'chart', t: 'Connexion locale', d: eth.length ? 'Ethernet à ' + (eth[0].sp >= 1e9 ? (eth[0].sp / 1e9).toFixed(1).replace('.0', '').replace('.', ',') + ' Gb/s' : Math.round(eth[0].sp / 1e6) + ' Mb/s') : 'Wi-Fi' + (H.net.signal ? ', signal ' + H.net.signal + ' %' : '') });
+    }
+  }
   function checksHtml(L) {
     return '<div class="checks one">' + L.map(x => '<div class="card chk' + (x.info ? ' info' : x.ok ? ' ok' : ' warn') + '"><span class="chk-ic">' + icon(x.ok && !x.info ? 'ok' : x.icon) + '</span><div class="chk-t"><b>' + esc(x.t) + '</b><small>' + esc(x.d) + '</small></div>' +
-      (x.ok ? '' : x.run ? '<button class="btn out sm" data-run="' + x.run + '">Régler</button>' : x.act ? '<button class="btn out sm" data-act="' + x.act + '">Relancer</button>' : '<button class="btn out sm" data-go="' + x.go + '">Voir</button>') + '</div>').join('') + '</div>';
+      (x.ok ? '' : x.run ? '<button class="btn out sm" data-run="' + x.run + '">' + (x.run === 'trimOn' ? 'Réactiver' : x.run === 'displaySettings' ? 'Régler' : 'Ouvrir') + '</button>' : x.act ? '<button class="btn out sm" data-act="' + x.act + '">Relancer</button>' : x.go ? '<button class="btn out sm" data-go="' + x.go + '">Voir</button>' : '') + '</div>').join('') + '</div>';
   }
   async function anDetail() {
     const L = checks(), order = x => (x.ok ? (x.info ? 1 : 2) : 0);
@@ -588,7 +643,7 @@
   }
   function vHome() {
     const done = !!S.analysis, L = done ? checks() : [];
-    const sc = done ? Math.max(0, Math.round(100 - L.reduce((t, x) => t + (x.w || 0), 0))) : null;
+    const sc = done ? Math.round(100 * Math.exp(-L.reduce((t, x) => t + (x.w || 0), 0) / 70)) : null; // décroissance douce : plus de vérifications sans score écrasé
     const todo = L.filter(x => !x.ok && x.id !== 'admin' && x.id !== 'bat').length;
     const clean = L.find(x => x.id === 'clean');
     let h = '<div class="home-top"><div class="card home-an">' +
