@@ -1,5 +1,7 @@
 # Décisions (la plus récente en haut)
 
+- 20/12 — Accueil : cadres « Santé du PC » / « Boost » en proportions 1,3 / 1 (grande fenêtre, texte de l'analyse limité en largeur) ; sous 1240 px version compacte (cercle 96 px, titres et marges réduits) ; côte à côte jusqu'à 900 px, empilés en dessous.
+
 - 20/12 — En-tête : recherche en **loupe** à droite des onglets (clic ou Ctrl+F l'ouvre en champ de 280 px ; fenêtre < 1240 px : le champ prend la ligne des sous-onglets, masqués pendant la saisie). Statut **Administrateur** / « Relancer en admin » dans la barre du bas, à côté de la version.
 
 - 20/12 — **Test de débit intégré** (Optimisation › Réseau, colonne de droite) avec Cloudflare (speed.cloudflare.com). **Exception à la règle « aucune donnée en ligne »** : seule connexion de l'app, uniquement au clic, depuis le processus principal (`src/main/speedtest.js`, l'interface reste sans accès extérieur), données aléatoires en mémoire (jamais de fichier), ≤ ~100 Mo reçus / ~25 Mo envoyés. Résultat + précédent gardés pour comparer. Pas d'Ookla (licence) ni M-Lab (publie l'IP). Remplace la décision précédente « pas de test de débit ».

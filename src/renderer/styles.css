@@ -691,3 +691,20 @@ body.srch .subbar .search.open input { flex: 1; }
 .bottom #adminChip:empty { display: none; }
 .bottom .chip-admin { height: 28px; padding: 0 10px; font-size: 11px; gap: 6px; border-radius: 6px; }
 .bottom .chip-admin svg { width: 13px; height: 13px; margin: 0; }
+
+/* Accueil : proportions des deux cadres du haut (Santé du PC / Boost) */
+.home-top { grid-template-columns: minmax(0, 1.3fr) minmax(300px, 1fr); }
+.home-an-t p { max-width: 62ch; }
+@media (max-width: 1100px) { .home-top { grid-template-columns: minmax(0, 1.15fr) minmax(280px, 1fr); } }
+@media (max-width: 1240px) {
+  .home-an { gap: 18px; padding: 18px 20px; }
+  .home-score, .home-score svg.ring { width: 96px; height: 96px; }
+  .sc-n b { font-size: 30px; }
+  .sc-wait { width: 76px; height: 76px; }
+  .sc-wait svg { width: 28px; height: 28px; }
+  .home-an-t h2 { font-size: 22px; }
+  .home-boost { padding: 18px 20px; }
+  .home-boost h3 { font-size: 20px; }
+  .home-an-t p, .home-boost p { font-size: 13px; margin-bottom: 12px; }
+}
+@media (max-width: 900px) { .home-top { grid-template-columns: 1fr; } }
