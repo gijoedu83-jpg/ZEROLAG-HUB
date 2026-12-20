@@ -697,15 +697,16 @@
     const tag = id => (act === id ? '<em class="pbadge cur">Actuel</em>' : '') + (id === reco.id ? '<em class="pbadge">Conseillé</em>' : '');
     h += '<div class="presets home-presets">' + C.PRESETS.map(p => '<button class="preset' + (act === p.id ? ' cur' : '') + (sel.id === p.id && act !== p.id ? ' sel' : '') + '" data-hpreset="' + p.id + '" title="' + (act === p.id ? 'Profil appliqué sur ce PC' : 'Voir ce que ce profil changerait') + '"><i class="wm"></i><span><b>' + esc(p.label) + '</b><small>' + esc(p.hint) + '</small></span><span class="pbadges">' + tag(p.id) + '</span></button>').join('') +
       '<button class="preset custom' + (act === 'custom' ? ' cur' : '') + '" data-go="optim:jeu" title="Régler chaque option dans Optimisation"><i class="wm"></i><span><b>Personnalisé</b><small>Réglage par réglage</small></span><span class="pbadges">' + tag('custom') + '</span></button></div>';
-    const d = presetDiff(sel), ok = d.filter(x => !x.lock), lk = d.filter(x => x.lock);
-    h += '<div class="card pdiff"><div class="pdiff-h"><div><b>' + esc(sel.label) + ' : ' + (d.length ? d.length + ' réglage' + (d.length > 1 ? 's' : '') + ' à modifier' : 'déjà appliqué') + '</b><small>' + (lk.length ? (ok.length ? 'Dont ' : '') + lk.length + ' demandant les droits administrateur : ' + (ok.length ? 'seuls les ' + ok.length + ' autres seront appliqués' : 'aucun ne peut être appliqué') + ' sans relancer l’app en administrateur. ' : '') + 'Chaque valeur est sauvegardée et peut être rétablie.' + (sel.cost ? '<span class="pcost">' + esc(sel.cost) + '</span>' : '') + '</small>' + (adaptNote(sel) ? '<small class="pd-adapt">' + icon('gear') + esc(adaptNote(sel)) + '</small>' : '') + '</div>' +
-      '<div class="home-btns">' + (lk.length ? '<button class="btn out" data-act="relaunch">' + icon('lock') + 'Relancer en admin</button>' : '') + (ok.length ? '<button class="btn pri" data-act="applyHomePreset">' + icon('ok') + (lk.length ? 'Appliquer ' + ok.length + ' sur ' + d.length : 'Appliquer ce profil (' + ok.length + ')') + '</button>' : '') + '</div></div>' +
+    const skip = S.pdSkip || new Set(), d = presetDiff(sel), lk = d.filter(x => x.lock), ok = d.filter(x => !x.lock && !skip.has(x.t.id)), nSkip = d.filter(x => !x.lock && skip.has(x.t.id)).length;
+    h += '<div class="card pdiff"><div class="pdiff-h"><div><b>' + esc(sel.label) + ' : ' + (d.length ? d.length + ' réglage' + (d.length > 1 ? 's' : '') + ' à modifier' : 'déjà appliqué') + '</b><small>' + (lk.length ? (ok.length ? 'Dont ' : '') + lk.length + ' demandant les droits administrateur : ' + (d.length > lk.length ? 'seuls les ' + (d.length - lk.length) + ' autres peuvent être appliqués' : 'aucun ne peut être appliqué') + ' sans relancer l’app en administrateur. ' : '') + 'Chaque valeur est sauvegardée et peut être rétablie.' + (sel.cost ? '<span class="pcost">' + esc(sel.cost) + '</span>' : '') + '</small>' + (nSkip ? '<small class="pd-skip">' + nSkip + ' réglage' + (nSkip > 1 ? 's' : '') + ' décoché' + (nSkip > 1 ? 's' : '') + ' : une fois appliqué, votre PC sera en profil <b>Personnalisé</b>.</small>' : '') + (adaptNote(sel) ? '<small class="pd-adapt">' + icon('gear') + esc(adaptNote(sel)) + '</small>' : '') + '</div>' +
+      '<div class="home-btns">' + (lk.length ? '<button class="btn out" data-act="relaunch">' + icon('lock') + 'Relancer en admin</button>' : '') + (ok.length ? '<button class="btn pri" data-act="applyHomePreset">' + icon('ok') + (nSkip ? 'Appliquer ' + ok.length + ' réglage' + (ok.length > 1 ? 's' : '') : lk.length ? 'Appliquer ' + ok.length + ' sur ' + d.length : 'Appliquer ce profil (' + ok.length + ')') + '</button>' : '') + '</div></div>' +
       (d.length ? '<div class="pdiff-sum">' + [...new Set(d.map(x => x.sub))].map(sb => '<span>' + esc(sb) + ' <b>' + d.filter(x => x.sub === sb).length + '</b></span>').join('') + '<button class="btn out sm" data-act="pdToggle">' + (S.pdOpen ? 'Masquer le détail' : 'Voir le détail') + '</button></div>' : '') +
-      (d.length && S.pdOpen ? '<div class="pdiff-l">' + d.map(x => '<div class="' + (x.lock ? 'lk' : '') + '"><span class="pd-sub">' + esc(x.sub || '') + '</span><b>' + esc(x.t.title) + '</b><span class="pd-v">' + esc(x.from) + ' → <i>' + esc(x.to) + '</i>' + (x.lock ? ' · admin' : '') + '</span></div>').join('') + '</div>' : '') + '</div>';
+      (d.length && S.pdOpen ? '<div class="pdiff-l">' + d.map(x => '<div class="' + (x.lock ? 'lk' : skip.has(x.t.id) ? 'off' : '') + '">' + (x.lock ? '<span class="pd-ck lk" title="Droits administrateur requis">🔒</span>' : '<button class="incl pd-ck' + (skip.has(x.t.id) ? '' : ' on') + '" data-pdskip="' + x.t.id + '" title="Inclure ce réglage quand vous appliquez le profil"><i>' + icon('ok') + '</i></button>') + '<span class="pd-sub">' + esc(x.sub || '') + '</span><b>' + esc(x.t.title) + '</b><span class="pd-v">' + esc(x.from) + ' → <i>' + esc(x.to) + '</i>' + (x.lock ? ' · admin' : '') + '</span></div>').join('') + '</div>' : '') + '</div>';
     return h;
   }
   async function applyHomePreset() {
     const p = homePreset(); presetPending(p);
+    for (const id of S.pdSkip || []) delete S.pending[id];
     if (!Object.keys(S.pending).length) return toast('Rien à modifier', 'Le profil ' + p.label + ' est déjà appliqué.');
     await applyPending(); if (S.analysis) await analyze();
   }
@@ -1121,7 +1122,8 @@
       else toast('Impossible', r.msg, 'bad');
       return render();
     }
-    if (d.hpreset) { S.homePreset = d.hpreset; return render(); }
+    if (d.hpreset) { if (S.homePreset !== d.hpreset) S.pdSkip = null; S.homePreset = d.hpreset; return render(); }
+    if (d.pdskip) { const k = S.pdSkip = S.pdSkip || new Set(); k.has(d.pdskip) ? k.delete(d.pdskip) : k.add(d.pdskip); return render(); }
     if (d.vol) return volRun(d.vol, d.vk);
     if (d.uninst) { const a = (S.apps || []).find(x => x.id === d.uninst); if (!a) return;
       const txt = a.uninstDirect

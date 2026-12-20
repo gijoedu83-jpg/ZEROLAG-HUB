@@ -745,3 +745,10 @@ body.nosub:not(.srch) #app { grid-template-rows: 70px 0 1fr 70px; }
 .top { padding-right: 160px; }
 body[data-tab=accueil] .pdiff .pcost, body[data-tab=accueil] .pdiff .pd-adapt { font-size: 12px; }
 .top { height: 70px; }
+/* Détail du profil : case par réglage (décocher = ne pas appliquer → profil Personnalisé) */
+.pdiff-l > div { grid-template-columns: 22px 96px minmax(0, 1fr); }
+.pdiff-l .pd-ck { grid-row: span 2; position: static; padding: 0; align-self: start; margin-top: 1px; }
+.pdiff-l .pd-ck.lk { font-size: 11px; text-align: center; }
+.pdiff-l .off b, .pdiff-l .off .pd-v, .pdiff-l .off .pd-sub { opacity: .45; text-decoration: line-through; text-decoration-color: rgba(255, 255, 255, .25); }
+.pdiff .pd-skip { display: block; margin-top: 4px; color: var(--c1); }
+.pdiff .pd-skip b { display: inline; font-size: inherit; color: inherit; }

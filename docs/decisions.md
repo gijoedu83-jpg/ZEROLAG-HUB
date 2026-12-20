@@ -1,5 +1,7 @@
 # Décisions (la plus récente en haut)
 
+- 20/12 — Détail du profil (Accueil) : **une case par réglage** (cochée par défaut ; 🔒 si admin requis). Décocher = ce réglage n'est pas appliqué ; bouton « Appliquer N réglages » + mention « votre PC sera en profil Personnalisé ». Après application, le profil actuel devient automatiquement Personnalisé (détection existante). Les cases se réinitialisent en changeant de profil consulté (`S.pdSkip`, non conservé).
+
 - 20/12 — **Gain de place** : boutons de fenêtre dans l'en-tête (plus de bande de 30 px), ligne de sous-onglets masquée quand il n'y en a pas (Accueil, Boost…), barre du bas 70 px. Accueil : au plus 5 points dans le bilan puis « + N autres », profils, détail du profil et Nettoyage rapide resserrés. **Performances en direct inchangées** (infos sous les pourcentages, choix de l'utilisateur).
 
 - 20/12 — Accueil : barre **Nettoyage rapide** sous les cadres Santé du PC / Boost (pas dans le cadre de l'analyse, pour ne pas la croire liée) : liste des nettoyages cochés dans Entretien › Nettoyage, « Modifier la sélection », « Nettoyer » (= Tout nettoyer, mode navigateurs choisi + confirmation s'il touche historique/cookies). Si la sélection n'a jamais été modifiée : message unique « Avez-vous vérifié la sélection ? » (Oui = nettoie, Non = ouvre Nettoyage ; `settings.cleanAsked`). Le clic droit de l'icône garde ses navigateurs en mode Cache seul (pas de confirmation possible).
