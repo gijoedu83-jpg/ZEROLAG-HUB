@@ -177,8 +177,34 @@
     return a.join(', ');
   }
   function sidePanel(sub) {
-    const a = gains(false), b = gains(true);
     if (sub === 'services') return svcSide();
+    if (sub === 'reseau') return speedCard() + sidePanelBody(sub);
+    return sidePanelBody(sub);
+  }
+  /* Test de débit (Optimisation › Réseau) : lancé à la main, seule connexion en ligne de l'app. */
+  const mbps = v => (v >= 1e9 ? (v / 1e9).toFixed(2).replace('.', ',') + ' Gb/s' : Math.round(v / 1e6) + ' Mb/s');
+  function speedCard() {
+    if (!S.speedHist && !S.speedLoading) { S.speedLoading = true; Promise.resolve(api('speedLast')).then(h => { S.speedHist = h || []; render(); }).catch(() => { S.speedHist = []; }); }
+    const h = S.speedHist || [], r = h[0], p = h[1];
+    const cmp = (a, b2, f, lowGood) => (b2 === undefined ? '' : ' <small class="sp-was' + ((lowGood ? a < b2 : a > b2) ? ' good' : a === b2 ? '' : ' bad') + '">avant ' + f(b2) + '</small>');
+    let c = '<div class="card speed"><h3>Test de débit</h3>';
+    if (r) c += '<div class="sp-g"><div><span>↓ Réception</span><b>' + mbps(r.down) + '</b>' + cmp(r.down, p && p.down, mbps) + '</div><div><span>↑ Envoi</span><b>' + mbps(r.up) + '</b>' + cmp(r.up, p && p.up, mbps) + '</div>' +
+      '<div><span>Ping</span><b>' + r.ping + ' ms</b>' + cmp(r.ping, p && p.ping, v => v + ' ms', true) + '</div><div><span>Gigue</span><b>' + String(r.jitter).replace('.', ',') + ' ms</b>' + cmp(r.jitter, p && p.jitter, v => String(v).replace('.', ',') + ' ms', true) + '</div></div>' +
+      '<div class="sub sp-at">Mesuré le ' + new Date(r.at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + '</div>' +
+      (r.ping > 60 || r.jitter > 15 ? '<div class="sp-tip">Pour jouer en ligne : ' + (r.jitter > 15 ? 'la gigue est élevée (ping irrégulier). ' : 'le ping est élevé. ') + 'Préférez le câble au Wi-Fi et évitez les téléchargements pendant la partie.</div>' : '');
+    else c += '<div class="sub">Mesure la réception, l’envoi, le ping et sa régularité (gigue). Testez avant puis après un changement de réglage pour comparer.</div>';
+    c += (S.speedRun ? '<button class="btn pri busy" disabled>' + icon('refresh') + 'Test en cours… (15 s)</button>' : '<button class="btn pri" data-act="speedTest">' + icon('chart') + (r ? 'Relancer le test' : 'Lancer le test') + '</button>') +
+      '<div class="sub sp-note">Échange des données de test avec speed.cloudflare.com, uniquement quand vous cliquez. Rien sur vous ni sur ce PC n’est envoyé.</div></div>';
+    return c;
+  }
+  async function speedTest() {
+    if (S.speedRun) return; S.speedRun = true; render();
+    try { const x = await api('speedTest'); if (x.r && x.r.ok) S.speedHist = x.hist; else toast('Test de débit', (x.r && x.r.msg) || 'Test impossible.', 'warn'); }
+    catch (e) { toast('Test de débit', 'Test impossible : ' + e.message, 'warn'); }
+    S.speedRun = false; render();
+  }
+  function sidePanelBody(sub) {
+    const a = gains(false), b = gains(true);
     const n = Object.keys(S.pending).length;
     const inSub = C.TWEAKS.filter(t => t.sub === sub);
     const changed = inSub.filter(t => valOk(S.states[t.id]) && isOn(t, S.states[t.id])).length;
@@ -1166,6 +1192,7 @@
       case 'recoAll': S.recoOnly = false; return render();
       case 'recoOnly': S.recoOnly = true; return render();
       case 'applyRecoSub': return applyRecoSub();
+      case 'speedTest': return speedTest();
       case 'pdToggle': S.pdOpen = !S.pdOpen; return render();
       case 'monSys': S.monSys = !S.monSys; return render();
       case 'openBackups': return api('openBackups');

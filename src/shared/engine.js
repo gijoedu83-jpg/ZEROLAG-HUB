@@ -391,6 +391,9 @@
       if (kind === 'check') { await b.console('chkdsk ' + l + ': /scan'); log('vol' + l, 'Analyse du lecteur ' + l + ':', 'lancée'); return { ok: true, msg: 'Analyse ouverte dans une fenêtre séparée.' }; }
       throw new Error('Action inconnue');
     }
+    /* Test de débit : historique des 2 derniers résultats (comparaison avant / après un réglage). */
+    function speedLast() { return S.get('speed') || []; }
+    function speedSave(r) { if (r && r.ok) { S.set('speed', [r].concat(speedLast()).slice(0, 2)); log('speed', 'Test de débit', Math.round(r.down / 1e6) + ' / ' + Math.round(r.up / 1e6) + ' Mb/s, ping ' + r.ping + ' ms'); } return speedLast(); }
     /* Bilan de santé : 4 lectures en parallèle, chacune facultative (null si indisponible). */
     async function health() {
       const one = n => b.ps(n).catch(() => null);
@@ -547,7 +550,7 @@
       return { ok: true, steps };
     }
 
-    return { health, openProcs, addGameProc, svcList, svcHw, volumes, volAction, idxState, uninstallApp, snapshot, restoreOriginal, windowsDefaults, original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, states, apply, action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame, exeStates,
+    return { speedLast, speedSave, health, openProcs, addGameProc, svcList, svcHw, volumes, volAction, idxState, uninstallApp, snapshot, restoreOriginal, windowsDefaults, original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, states, apply, action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame, exeStates,
       cachedGames: () => S.get('gamesCache') || [], boost, boostGame, markGame, clearGame, boostConfig, closeCandidates, setClose, addCloseExe, monitor, killProc, isSysProc, boostState: () => S.get('boostState') || null,
       history: () => S.get('history') || [], backups,
       settings(p) { if (p) S.set('settings', Object.assign({}, S.get('settings'), p)); return Object.assign({ intro: true, restoreFirst: true, tray: true, autoBoost: true, autostart: false, bgAlert: true, boostNotify: true }, S.get('settings')); },
