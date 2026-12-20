@@ -1,5 +1,7 @@
 # Décisions (la plus récente en haut)
 
+- 20/12 — Détail du profil allégé : « Chaque valeur est sauvegardée… » et « Aucun ajustement nécessaire… » passent en infobulle du bouton Appliquer ; ligne admin courte (« N demandent les droits administrateur. ») ; inconvénients raccourcis (« À savoir : … », orange) ; « Adapté à ce PC » affiché seulement s'il y a un ajustement.
+
 - 20/12 — Profils de l'Accueil : étiquettes **Actuel / Conseillé posées à cheval sur le bord haut** de la vignette (côte à côte si les deux), elles ne recouvrent plus le nom (débordaient en fenêtre moyenne). Filigrane du logo rogné par un conteneur `.wmc`.
 
 - 20/12 — **Boutons de fenêtre inactifs** (réduire/agrandir/fermer) depuis leur passage dans l'en-tête : la zone de déplacement de l'en-tête, placée après eux dans la page, les recouvrait (Electron applique les zones dans l'ordre de la page). Boutons déplacés après le bas de fenêtre + test. **En-tête agrandi à 88 px** (trop réduit à 70 px).

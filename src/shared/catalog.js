@@ -178,9 +178,9 @@
       gameMode: true, gameDvr: false, hags: false, windowedOpt: false, gamesPriority: false, sysResp: false, mouseAccel: false,
       powerPlan: 0, powerThrottling: false, visualFx: false, transparency: false, menuDelay: false, netThrottle: false,
       deliveryOpt: false, bgApps: false, tipsAds: false, widgets: false, startupDelay: false, telemetry: false, svcExtra: false } },
-    { id: 'equilibre', label: 'Équilibré', hint: 'Sans inconvénient', cost: 'Aucun inconvénient au quotidien : seuls les widgets (actualités, météo) disparaissent.', values: EQUI },
-    { id: 'perf', label: 'Performances', hint: 'PC de jeu', cost: 'En plus : alimentation « Performances élevées » (consommation en hausse), barre des tâches opaque, applis du Store sans notifications une fois fermées.', values: PERF },
-    { id: 'compet', label: 'Compétitif', hint: 'Latence minimale', cost: 'En plus : alimentation « Performances ultimes » (consommation et chaleur en hausse), effets visuels de Windows coupés, souris sans accélération (sensation différente au bureau).', values: COMP }
+    { id: 'equilibre', label: 'Équilibré', hint: 'Sans inconvénient', cost: 'À savoir : les widgets (actualités, météo) disparaissent.', values: EQUI },
+    { id: 'perf', label: 'Performances', hint: 'PC de jeu', cost: 'À savoir : consommation en hausse, barre des tâches opaque.', values: PERF },
+    { id: 'compet', label: 'Compétitif', hint: 'Latence minimale', cost: 'À savoir : consommation et chaleur en hausse, effets visuels coupés, souris sans accélération.', values: COMP }
   ];
 
   /* Actions d'entretien. run = commande directe ; ps = script PowerShell (processus principal) ; console = fenêtre visible ; open = lien/outil Windows. */

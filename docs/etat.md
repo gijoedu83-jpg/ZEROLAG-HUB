@@ -63,3 +63,4 @@
 - **Fusion 20/12 (3)** : `main` = bdd54f7 (correctifs antivirus). **20/12 — Relance en admin accélérée** (sans intro, fenêtre cachée tout de suite, fltmc). À mesurer sur Windows. **Attend « fusionne »**.
 - **20/12 — Boutons de fenêtre réparés, en-tête 88 px**. À vérifier sur Windows. **Attend « fusionne »** (avec la relance admin accélérée).
 - Compilation `main` 50653999862 (bdd54f7) réussie. **20/12 — Étiquettes des profils sur le bord haut**. **Attend « fusionne »** (avec boutons de fenêtre, en-tête 88 px, relance admin).
+- **20/12 — Détail du profil allégé**. **Attend « fusionne »**.
