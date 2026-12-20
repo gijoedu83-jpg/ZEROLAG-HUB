@@ -61,7 +61,8 @@
     $('#subNav').innerHTML = S.search ? '<button class="on">Résultats</button>' : tab.subs.length < 2 ? '' : tab.subs.map(s => {
       let n = '';
       if (S.tab === 'optim' && s.id === 'conseils') { const c = recoList().length; if (c) n = '<span class="count reco">' + c + '</span>'; }
-      else if (S.tab === 'optim' && s.id !== 'demarrage') { const c = C.TWEAKS.filter(t => t.sub === s.id && valOk(S.states[t.id]) && isOn(t, eff(t.id))).length; if (c) n = '<span class="count">' + c + '</span>'; }
+      // Compteur = réglages conseillés qui restent à faire (rien quand tout est fait).
+      else if (S.tab === 'optim') { const c = recoList().filter(x => x.t.sub === s.id).length; if (c) n = '<span class="count reco" title="' + c + ' réglage' + (c > 1 ? 's' : '') + ' conseillé' + (c > 1 ? 's' : '') + ' à faire">' + c + '</span>'; }
       return '<button data-sub="' + s.id + '" class="' + (S.sub === s.id ? 'on' : '') + '">' + esc(s.label) + n + '</button>';
     }).join('');
     const tr = [];
@@ -134,12 +135,14 @@
       return '<div class="cyc' + (lock ? ' locked' : '') + '"><button data-cyc="' + t.id + '" data-d="-1" ' + (i <= 0 || lock ? 'disabled' : '') + '>' + icon('left') + '</button><div><div class="cyc-v">' + esc(i < 0 ? 'Personnalisé' : t.options[i]) + '</div><div class="cyc-dots">' +
         t.options.map((o, k) => '<i class="' + (k === i ? 'on' : '') + '"></i>').join('') + '</div></div><button data-cyc="' + t.id + '" data-d="1" ' + (i >= t.options.length - 1 || lock ? 'disabled' : '') + '>' + icon('right') + '</button></div>';
     }
-    return '<button class="sw' + (v ? ' on' : '') + (lock ? ' locked' : '') + '" data-tw="' + t.id + '" role="switch" aria-checked="' + !!v + '"></button>';
+    // Services : allumé = service actif (la valeur interne reste « désactivé = vrai »).
+    const on = t.sub === 'services' ? !v : !!v;
+    return '<button class="sw' + (on ? ' on' : '') + (lock ? ' locked' : '') + '" data-tw="' + t.id + '" role="switch" aria-checked="' + on + '"' + (t.sub === 'services' ? ' title="' + (on ? 'Service actif : cliquer pour le désactiver' : 'Service désactivé : cliquer pour le réactiver') + '"' : '') + '></button>';
   }
   function rowHtml(t) {
     const v = eff(t.id), pend = t.id in S.pending;
     const b = [];
-    if (valOk(S.states[t.id]) && isOn(t, v)) b.push('<span class="badge bact">Actif</span>');
+    if (t.sub !== 'services' && valOk(S.states[t.id]) && isOn(t, v)) b.push('<span class="badge bact">Actif</span>');
     if (recoIds().has(t.id)) b.push('<span class="badge reco" title="Le profil ' + esc(homePreset().label) + ' modifierait ce réglage">Conseillé</span>');
     if (t.sub === 'services' && S.svc && S.svc[t.id] && S.svc[t.id].start) b.push(svcBadge(S.svc[t.id]));
     if (t.admin) b.push('<span class="badge adm">' + (S.info.admin ? 'Admin' : '🔒 Admin') + '</span>');
@@ -217,10 +220,10 @@
       for (const id in S.pending) if (S.pending[id] === S.states[id]) delete S.pending[id];
     } finally { S.svcLoading = false; }
   }
-  function ensureSvc() { if (!S.svc && !S.svcLoading) loadSvc().then(() => render()).catch(e => toast('Lecture des services impossible', e.message, 'bad')); }
+  function ensureSvc() { if (S.info.admin && !S.hw && !S.hwP) S.hwP = api('svcHw').then(r => (S.hw = r)).catch(() => null); if (!S.svc && !S.svcLoading) loadSvc().then(() => render()).catch(e => toast('Lecture des services impossible', e.message, 'bad')); }
   const svcPresent = () => C.TWEAKS.filter(t => t.sub === 'services' && S.svc && S.svc[t.id] && S.svc[t.id].start !== null);
   function vServices() {
-    let h = '<h1 class="h1">Services <em>Windows</em></h1><p class="lead">Chaque service est expliqué. Interrupteur allumé = service désactivé : il ne démarre plus et ne consomme plus rien. Son réglage d’avant est enregistré et rétabli à l’identique quand vous l’éteignez. Les services essentiels ou sensibles de Windows ne sont jamais proposés.</p>';
+    let h = '<h1 class="h1">Services <em>Windows</em></h1><p class="lead">Chaque service est expliqué. Interrupteur allumé = service actif ; éteint = service désactivé : il ne démarre plus et ne consomme plus rien. Son réglage d’avant est enregistré et rétabli à l’identique quand vous le rallumez. Les services essentiels ou sensibles de Windows ne sont jamais proposés.</p>';
     if (!S.svc) { ensureSvc(); return h + '<div class="cols"><div><div class="card"><div class="sub" style="margin:0">Lecture des services de ce PC…</div></div></div><aside class="side">' + svcSide() + '</aside></div>'; }
     const list = svcPresent(), groups = [...new Set(list.map(t => t.group))];
     const absent = C.TWEAKS.filter(t => t.sub === 'services').length - list.length;
@@ -231,8 +234,8 @@
   function svcSide() {
     const n = Object.keys(S.pending).length, list = S.svc ? svcPresent() : [];
     const off = list.filter(t => S.states[t.id] === true).length, run = list.filter(t => S.svc[t.id].run).length;
-    let h = '<div class="card wiz"><h3>' + icon('bolt') + 'Optimisation des services</h3><div class="sub">Quelques questions sur votre usage (Oui / Non / Je ne sais pas). Seuls les services inutiles pour vous sont désactivés ; « Je ne sais pas » ne change rien.</div>' +
-      '<button class="btn pri" data-act="svcWizard"' + (S.svc ? '' : ' disabled') + '>Commencer</button>' + (S.info.admin ? '' : '<div class="sub" style="margin:8px 0 0">🔒 Droits administrateur requis.</div>') + '</div>';
+    let h = '<div class="card wiz"><h3>' + icon('bolt') + 'Optimisation des services guidée</h3><div class="sub">Quelques questions sur votre usage (Oui / Non / Je ne sais pas). Seuls les services inutiles pour vous sont désactivés ; « Je ne sais pas » ne change rien.</div>' +
+      (S.hwBusy ? '<button class="btn pri busy" disabled>' + icon('refresh') + 'Détection de votre matériel…</button>' : '<button class="btn pri" data-act="svcWizard"' + (S.svc ? '' : ' disabled') + '>Commencer</button>') + (S.info.admin ? '' : '<div class="sub" style="margin:8px 0 0">🔒 Droits administrateur requis.</div>') + '</div>';
     h += '<div class="card"><h3>Ce PC</h3><div class="kv"><span>Services listés</span><b>' + (S.svc ? list.length : '…') + '</b></div><div class="kv"><span>En cours</span><b>' + (S.svc ? run : '…') + '</b></div><div class="kv"><span>Désactivés par vous</span><b>' + (S.svc ? off : '…') + '</b></div></div>';
     h += '<div class="side-btns">';
     h += '<button class="btn" data-act="diff"' + (n ? '' : ' disabled') + '>Voir les modifications <span class="n">(' + n + ')</span></button>';
@@ -243,8 +246,11 @@
   }
   async function svcWizard() {
     if (!S.info.admin) return needAdmin();
-    if (!S.svc) await loadSvc();
-    if (!S.hw) S.hw = await api('svcHw');
+    if (S.hwBusy) return;
+    if (!S.svc || !S.hw) {
+      S.hwBusy = true; render();
+      try { if (!S.svc) await loadSvc(); if (!S.hw) S.hw = await (S.hwP || api('svcHw')); } catch (e) { S.hw = null; } finally { S.hwBusy = false; render(); }
+    }
     const qs = Object.keys(C.SVC_Q).map(k => ({ k, q: C.SVC_Q[k], tw: svcPresent().filter(t => t.q === k && eff(t.id) === false) })).filter(x => x.tw.length);
     if (!qs.length) { toast('Rien à optimiser', 'Les services concernés sont déjà désactivés ou absents de ce PC.'); return; }
     const off = [], keep = [];
@@ -253,7 +259,7 @@
       const hint = hw === undefined ? '' : '<div class="wz-hint' + (hw ? ' ok' : '') + '">' + (hw ? hw + ' appareil' + (hw > 1 ? 's' : '') + ' de ce type détecté' + (hw > 1 ? 's' : '') + ' sur ce PC.' : 'Aucun appareil de ce type détecté sur ce PC.') + '</div>';
       const body = '<div class="wz-prog"><span>Question ' + (i + 1) + ' / ' + qs.length + '</span><i style="width:' + Math.round((i + 1) / qs.length * 100) + '%"></i></div><p class="wz-q">' + esc(x.q.q) + '</p>' + hint +
         '<div class="wz-svc">' + x.tw.map(t => '<div><b>' + esc(t.title) + '</b>' + (S.svc[t.id].run ? ' <span class="badge sv run">En cours</span>' : '') + '<small>' + esc(t.desc) + '</small></div>').join('') + '</div>';
-      const r = await modal('Optimisation des services', body, [{ label: 'Arrêter', value: 'stop', cls: 'ghost' }, { label: 'Je ne sais pas', value: 'skip', cls: 'out' }, { label: 'Non, désactiver', value: 'no', cls: 'out' }, { label: 'Oui, garder', value: 'yes', cls: 'pri' }]);
+      const r = await modal('Optimisation des services guidée', body, [{ label: 'Arrêter', value: 'stop', cls: 'ghost' }, { label: 'Je ne sais pas', value: 'skip', cls: 'out' }, { label: 'Non, désactiver', value: 'no', cls: 'out' }, { label: 'Oui, garder', value: 'yes', cls: 'pri' }]);
       if (r === 'stop' || r === null) return;
       if (r === 'no') off.push(...x.tw); else if (r === 'yes') keep.push(...x.tw);
     }
@@ -402,7 +408,7 @@
   }
 
   function vGames() {
-    let h = '<div class="bar-top"><h1 class="h1">Vos <em>jeux</em></h1><span class="grow"></span><button class="btn" data-act="addGame">' + icon('plus') + 'Ajouter un jeu</button></div>';
+    let h = '<div class="bar-top"><h1 class="h1">Vos <em>jeux</em></h1><span class="grow"></span><button class="btn" data-act="addGameProc" title="Lancez le jeu, puis choisissez-le parmi les applications ouvertes">' + icon('plus') + 'Jeu ouvert</button><button class="btn out" data-act="addGame" title="Choisir le fichier .exe du jeu">' + icon('plus') + 'Fichier du jeu…</button></div>';
     h += '<p class="lead">Jeux Steam et Epic trouvés automatiquement. Réglages appliqués au programme du jeu, annulables à tout moment.</p>';
     h += '<div class="legend">' +
       '<div><b>' + icon('chip') + 'GPU dédié</b><span>Windows lance le jeu sur la carte graphique la plus puissante (utile surtout sur portable avec deux cartes graphiques).</span></div>' +
@@ -670,7 +676,7 @@
     let h = '<div class="bar-top"><h1 class="h1">Moniteur</h1><span class="grow"></span><span class="row-d">' + (m ? 'Mesure toutes les 3 s, seulement quand cet écran est ouvert' : 'Mesure en cours…') + '</span></div>';
     if (!m) { const q = S.quick || {};
       return h + '<div class="gauges">' + gauge('Processeur', q.cpu || 0, q.cpu != null ? q.cpu + ' %' : '…', 'mesure rapide') + gauge('Mémoire vive', q.ramTotal ? q.ramUsed / q.ramTotal * 100 : 0, q.ramUsed ? fmtB(q.ramUsed) : '…', q.ramTotal ? 'sur ' + fmtB(q.ramTotal) : '') +
-        gauge('Mémoire vidéo', 0, '…', '') + gauge('Carte graphique', 0, '…', '') + '</div><div class="card"><div class="row-d">Lecture des applications, des disques et du réseau (quelques secondes à l’ouverture : Windows prépare ses compteurs)…</div></div>'; }
+        gauge('Mémoire vidéo', 0, '—', '') + gauge('Carte graphique', 0, '—', '') + '</div>' + monWait(); }
     const vt = vramTotal();
     h += '<div class="gauges">' +
       gauge('Processeur', m.cpu, m.cpu + ' %', m.cores + ' threads') +
@@ -699,6 +705,17 @@
         '<span>' + (a.sys || a.self || a.game ? '' : '<button class="btn out sm" data-kill="' + esc(a.name) + '" title="Fermer ' + esc(a.name) + '">' + icon('x') + 'Fermer</button>') + '</span></div>').join('') +
       '</div><label class="mon-sys"><button class="sw sm' + (S.monSys ? ' on' : '') + '" data-act="monSys"></button>Afficher les processus Windows (non fermables ici)</label>';
     h += overlayGuide(m);
+    return h;
+  }
+  /* Moniteur en attente des compteurs de Windows : tous les cadres sont déjà là, remplis de « — ». */
+  function monWait() {
+    const io = (t, s2) => '<div class="io wait"><div class="io-h"><b>' + esc(t) + '</b><span>—</span></div><i class="mbar"><i></i></i><div class="io-s"><span>' + s2 + '</span></div></div>';
+    const vols = (S.vols || []).map(v => v.l + ':' + (v.label ? ' ' + v.label : ''));
+    let h = '<div class="io-g"><div class="card"><h3>Disques</h3><div class="io-l">' + (vols.length ? vols : ['Disques']).map(l => io(l, '↓ Lecture —</span><span>↑ Écriture —')).join('') + '</div></div>' +
+      '<div class="card"><h3>Réseau</h3><div class="io-l">' + io('Connexion', '↓ —</span><span>↑ —') + '</div></div></div>';
+    h += '<div class="card mon"><div class="mon-h"><span>Application</span><span class="th">Processeur</span><span class="th">Mémoire</span><span class="th">Mém. vidéo</span><span class="th">GPU</span><span></span></div>' +
+      [0, 1, 2, 3, 4].map(() => '<div class="mon-r wait"><span class="mon-n"><b>—</b></span><span>—</span><span>—</span><span>—</span><span>—</span><span></span></div>').join('') +
+      '<div class="row-d mon-wait">Lecture des applications, des disques et du réseau : quelques secondes à l’ouverture, le temps que Windows prépare ses compteurs.</div></div>';
     return h;
   }
   /* Disques (par lecteur) et réseau (par carte active) */
@@ -850,6 +867,7 @@
       if (S.tab === 'apps' && S.sub === 'jeux' && !S.games) { S.games = await api('games'); for (const g of S.games) S.gst[g.exe] = await api('exeStates', g.exe); render(); }
       if (S.tab === 'systeme' && S.sub === 'moniteur') monLoop();
       if (S.tab === 'accueil') miniLoop();
+      if (S.tab === 'accueil' && !S.games) { S.games = await api('games'); if (S.tab === 'accueil') render(); }
       if (S.tab === 'boost' && !S.cands) { S.cands = await api('closeCandidates'); render(); }
       if (S.tab === 'boost' && !S.games) { S.games = await api('games'); render(); }
       if (S.tab === 'systeme' && S.sub === 'historique') { S.history = await api('history'); render(); }
@@ -1060,6 +1078,18 @@
       case 'reloadCands': S.cands = null; render(); S.cands = await api('closeCandidates'); return render();
       case 'reloadApps': S.apps = null; S.startup = null; render(); return loadFor();
       case 'cleanAll': return cleanAll();
+      case 'addGameProc': {
+        let L; try { L = await api('openProcs'); } catch (e) { return toast('Lecture impossible', e.message, 'bad'); }
+        if (!L.length) return toast('Aucune application ouverte', 'Lancez le jeu, puis revenez ici.', 'warn');
+        const pick = await modal('Ajouter un jeu ouvert', '<p class="row-d">Lancez le jeu, puis choisissez-le dans la liste des applications ouvertes.</p><div class="procs">' +
+          L.map((p, i) => '<label class="proc"><input type="radio" name="gp" value="' + i + '"' + (i ? '' : ' checked') + '><span><b>' + esc(p.name) + '</b><small>' + esc(p.exe) + '</small></span></label>').join('') + '</div>',
+          [{ label: 'Annuler', value: null, cls: 'ghost' }, { label: 'Ajouter', value: m => { const r = m.querySelector('input[name=gp]:checked'); return r ? +r.value : null; }, cls: 'pri' }]);
+        if (pick === null || pick === undefined || !L[pick]) return;
+        const r = await api('addGameProc', L[pick].exe);
+        if (!r.ok) return toast('Ajout impossible', r.msg || '', 'warn');
+        toast('Jeu ajouté', L[pick].name);
+        S.games = await api('games'); for (const g of S.games) S.gst[g.exe] = await api('exeStates', g.exe); render(); return;
+      }
       case 'addGame': { const r = await api('addGame'); if (r.ok) { S.games = await api('games'); for (const g of S.games) S.gst[g.exe] = await api('exeStates', g.exe); render(); } return; }
       case 'boost': return toggleBoost();
       case 'analyze': return analyze();
@@ -1084,10 +1114,13 @@
   $('#ctaMore').addEventListener('click', e => { e.stopPropagation(); playMenu(); });
   $('#search').addEventListener('input', e => { S.search = e.target.value; render(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#modal').hidden) { $('#modal').hidden = true; $('#modal').innerHTML = ''; } else if (S.search) { S.search = ''; $('#search').value = ''; render(); } } if (e.ctrlKey && e.key === 'f') { e.preventDefault(); $('#search').focus(); } });
-  if (window.zlBridge) window.zlBridge.onWin(() => {});
+  // Fenêtre réaffichée (gardée en mémoire après fermeture) : réglages relus en fond, boucles relancées.
+  if (window.zlBridge) window.zlBridge.onWin(st => { if (st !== 'show' || !S.info) return; refreshStates().then(() => render()).catch(() => {}); api('boostState').then(b => { S.boost = b; render(); }).catch(() => {}); });
   if (window.zlBridge && window.zlBridge.onRefresh) window.zlBridge.onRefresh(async () => { S.boost = await api('boostState'); S.settings = await api('settings'); await refreshStates(); render(); });
 
   /* ---------- démarrage + intro ---------- */
+  // Réouverture : l'intro est masquée tout de suite (avant même la lecture des réglages), sans fondu.
+  if (/[?&]nointro/.test(location.search)) { const it = document.getElementById('intro'); if (it) { it.style.transition = 'none'; it.classList.add('out'); } }
   async function boot() {
     const intro = $('#intro'), bar = intro.querySelector('.intro-load i'), msg = intro.querySelector('.intro-msg');
     const t0 = Date.now();
@@ -1102,24 +1135,27 @@
       S.info = await api('info'); S.states = cache.states; S.sys = cache.sys || null; S.original = cache.original || null;
       S.boost = await api('boostState'); S.boostCfg = await api('boostConfig');
       render(true); document.documentElement.dataset.ready = '1';
-      setTimeout(() => { if (S.tab === 'accueil') miniLoop(); }, 300);
+      setTimeout(loadFor, 300);
       refreshStates().then(() => render()).catch(() => {});
       if (!S.sys) api('sysinfo').then(r => { S.sys = r; render(); }).catch(() => {});
       return;
     }
+    // Réouverture sans données gardées (fenêtre libérée) : logo + barre de chargement plutôt qu'une page vide.
+    if (skipIntro) { intro.style.transition = ''; intro.classList.remove('out'); }
     step(15, 'Connexion à Windows…');
     S.info = await api('info');
-    step(30, 'Sauvegarde du profil d’origine…');
-    try { await api('snapshot'); S.original = await api('original'); } catch (e) {}
-    step(45, 'Lecture des optimisations…');
-    await refreshStates();
-    step(70, 'Analyse du matériel…');
-    try { S.sys = await api('sysinfo'); } catch (e) {}
-    S.boost = await api('boostState');
-    S.boostCfg = await api('boostConfig');
+    // Lectures en parallèle (chacune lance Windows PowerShell) ; aucune analyse : elle se lance à la main.
+    step(35, 'Lecture de vos réglages…'); let n = 0;
+    const done = () => step(35 + (++n) * 15, n >= 4 ? 'Prêt' : null);
+    await Promise.all([
+      (async () => { try { await api('snapshot'); S.original = await api('original'); } catch (e) {} done(); })(),
+      refreshStates().then(done),
+      api('sysinfo').then(r => { S.sys = r; }).catch(() => {}).then(done),
+      (async () => { S.boost = await api('boostState'); S.boostCfg = await api('boostConfig'); done(); })()
+    ]);
     step(100, 'Prêt');
     render(true);
-    setTimeout(() => { if (S.tab === 'accueil') miniLoop(); }, 600); // l'analyse se lance à la main (bouton « Analyser mon PC »)
+    setTimeout(loadFor, 600); // l'analyse se lance à la main (bouton « Analyser mon PC »)
     const wait = Math.max(0, 4200 - (Date.now() - t0)); // logo visible environ 4 s
     setTimeout(() => intro.classList.add('out'), skipIntro ? 0 : wait);
     document.documentElement.dataset.ready = '1';

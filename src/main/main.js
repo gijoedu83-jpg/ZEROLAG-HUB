@@ -16,6 +16,8 @@ let gotLock = app.requestSingleInstanceLock();
 if (!gotLock && !ELEVATED) { app.quit(); process.exit(0); }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+const HIDE_MS = 5 * 60000;
+let hideTimer = null;
 let win = null, engine = null, backend = null, tray = null, watcher = null, quitting = false, opened = 0;
 
 function createWindow() {
@@ -37,16 +39,21 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.on('maximize', () => win.webContents.send('zl:win', 'max'));
   win.on('unmaximize', () => win.webContents.send('zl:win', 'restore'));
-  /* Économie en arrière-plan : fermer = détruire la fenêtre (le moteur d'affichage libère sa mémoire),
-     seul le processus principal reste (icône + détection des jeux). */
+  /* Économie en arrière-plan : fermer = cacher la fenêtre (réouverture instantanée, sans rechargement) ;
+     après 5 min cachée, elle est détruite (le moteur d'affichage libère sa mémoire) et seul le processus principal reste. */
   win.on('close', e => {
     if (quitting || !engine || !engine.settings().tray) return;
     e.preventDefault();
-    win.destroy();
+    win.hide();
+    clearTimeout(hideTimer);
+    const w = win;
+    hideTimer = setTimeout(() => { if (w && !w.isDestroyed() && !w.isVisible()) w.destroy(); }, HIDE_MS);
   });
+  win.on('show', () => { clearTimeout(hideTimer); win.webContents.send('zl:win', 'show'); });
   win.on('closed', () => { win = null; });
 }
 function showWindow() {
+  clearTimeout(hideTimer);
   if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } else createWindow();
 }
 async function quit() {
@@ -198,6 +205,7 @@ app.whenReady().then(async () => {
     settings: p => { const r = engine.settings(p); if (p) applySettings(); return r; },
     sysinfo: async () => (uiCache.sys = await engine.sysinfo()),
     closeCandidates: () => engine.closeCandidates(),
+    openProcs: () => engine.openProcs(), addGameProc: exe => engine.addGameProc(exe),
     setClose: (id, on, meta) => engine.setClose(id, on, meta),
     async addCloseApp() {
       const r = await dialog.showOpenDialog(win, { title: 'Application à fermer pendant le Boost', filters: [{ name: 'Programmes', extensions: ['exe'] }], properties: ['openFile'] });

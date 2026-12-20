@@ -654,3 +654,16 @@ svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1
 .io-s.big { font: 800 italic 17px/1.2 var(--disp); color: #eaf2f8; }
 .io-n { font-size: 11px; color: var(--mut2, #5d6b7a); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .app-f { gap: 8px; }
+
+/* ---------- bouton occupé (icône qui tourne) ---------- */
+.btn.busy svg { animation: zlspin 1s linear infinite; }
+/* ---------- Moniteur en attente ---------- */
+.io.wait .io-h span, .io.wait .io-s, .mon-r.wait span { color: var(--mut, #5e6c7d); }
+.mon-wait { padding: 10px 4px 2px; }
+/* ---------- ajout d'un jeu ouvert ---------- */
+.procs { display: grid; gap: 6px; max-height: 320px; overflow: auto; margin-top: 10px; }
+.proc { display: flex; gap: 10px; align-items: center; padding: 9px 12px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); cursor: pointer; }
+.proc:has(input:checked) { border-color: var(--c1); }
+.proc input { accent-color: var(--c1); }
+.proc span { display: grid; min-width: 0; } .proc small { color: var(--mut2); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.io.wait .mbar i { width: 0; }

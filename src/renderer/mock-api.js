@@ -152,6 +152,7 @@
     info: async () => ({ version: '0.2.0', admin: ADMIN, platform: 'win32', mock: true }),
     snapshot: f => eng.snapshot(f), restoreOriginal: () => eng.restoreOriginal(), windowsDefaults: () => eng.windowsDefaults(), original: async () => eng.original(),
     states: async ids => { const r = await eng.states(ids); if (!ids) { const c = JSON.parse(sessionStorage.getItem('zl.cache') || '{}'); c.states = r; sessionStorage.setItem('zl.cache', JSON.stringify(c)); } return r; }, apply: c => eng.apply(c), action: (i, p, x) => eng.action(i, p, x),
+    openProcs: () => eng.openProcs(), addGameProc: exe => eng.addGameProc(exe),
     uninstallApp: id => eng.uninstallApp(id), idxState: () => eng.idxState(), volumes: () => eng.volumes(), volAction: (l, k, m) => eng.volAction(l, k, m),
     svcList: () => eng.svcList(), svcHw: () => eng.svcHw(), startupList: () => eng.startupList(), startupSet: (i, o) => eng.startupSet(i, o),
     detectApps: () => eng.detectApps(), closeApp: id => eng.closeApp(id), games: () => eng.games(),

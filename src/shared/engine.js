@@ -405,6 +405,24 @@
       const a = C.APPS.find(x => x.id === id); if (a) return { name: a.name, procs: a.procs };
       const c = (S.get('closeCustom') || {})[id]; return c ? { name: c.name, procs: [c.exe + '.exe'] } : null;
     }
+    /* Ajouter un jeu par son processus : applications ouvertes avec une fenêtre, hors Windows et jeux déjà connus. */
+    async function openProcs() {
+      const procs = await b.ps('appProcs');
+      const games = new Set((S.get('gamesCache') || []).concat(S.get('customGames') || []).map(g => String(g.exe).toLowerCase()));
+      const out = [], seen = {};
+      for (const p of (Array.isArray(procs) ? procs : [])) {
+        const n = String(p.n || ''), k = n.toLowerCase(), path = String(p.path || '');
+        if (!n || !p.win || !/\.exe$/i.test(path) || seen[k] || games.has(path.toLowerCase()) || isSysProc(n, path) || HELPER.test(n)) continue;
+        seen[k] = 1;
+        out.push({ name: (p.desc && p.desc.length < 40 ? p.desc : n).trim(), exe: path });
+      }
+      return out.sort((a, b2) => a.name.localeCompare(b2.name, 'fr'));
+    }
+    async function addGameProc(exe) {
+      const p = (await openProcs()).find(x => x.exe.toLowerCase() === String(exe || '').toLowerCase());
+      if (!p) return { ok: false, msg: 'Cette application n’est plus ouverte.' };
+      return addGame(p.exe, p.name);
+    }
     async function closeCandidates() {
       const [apps, procs] = await Promise.all([detectApps(), b.ps('appProcs')]);
       const custom = S.get('closeCustom') || {};
@@ -522,7 +540,7 @@
       return { ok: true, steps };
     }
 
-    return { svcList, svcHw, volumes, volAction, idxState, uninstallApp, snapshot, restoreOriginal, windowsDefaults, original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, states, apply, action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame, exeStates,
+    return { openProcs, addGameProc, svcList, svcHw, volumes, volAction, idxState, uninstallApp, snapshot, restoreOriginal, windowsDefaults, original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, states, apply, action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame, exeStates,
       cachedGames: () => S.get('gamesCache') || [], boost, boostGame, markGame, clearGame, boostConfig, closeCandidates, setClose, addCloseExe, monitor, killProc, isSysProc, boostState: () => S.get('boostState') || null,
       history: () => S.get('history') || [], backups,
       settings(p) { if (p) S.set('settings', Object.assign({}, S.get('settings'), p)); return Object.assign({ intro: true, restoreFirst: true, tray: true, autoBoost: true, autostart: false, bgAlert: true, boostNotify: true }, S.get('settings')); },

@@ -1,5 +1,7 @@
 # Décisions (la plus récente en haut)
 
+- 20/12 — Fermer la fenêtre la **cache** ; elle n'est détruite qu'après 5 min cachée (réouverture instantanée, sans rechargement ni intro). Intro réservée au lancement à froid. Services : interrupteur allumé = service actif. Compteurs des sous-onglets d'Optimisation = réglages conseillés restant à faire. Assistant renommé « Optimisation des services guidée ». Ajout d'un jeu : « Jeu ouvert » (choix parmi les applications ouvertes) + « Fichier du jeu… ».
+
 - 20/12 — Bitdefender bloquait la ligne de commande PowerShell du nettoyage des navigateurs (« ligne de commande malveillante » : chemins de profils, cookies, historique = signature de voleur de données). Le nettoyage des navigateurs est désormais fait par l'application elle-même (`src/main/browsers.js`, Node) ; plus aucun script PowerShell ne nomme un profil de navigateur (test). Version portable = **.zip** (dossier prêt à l'emploi) au lieu du .exe auto-extractible (lent : ~90 Mo décompressés à chaque lancement, analysés par l'antivirus).
 
 - 19/12 — Analyse lancée à la main uniquement. Réglages conseillés regroupés dans Optimisation › Conseillés ; « Actif » / « Conseillé » écrits en toutes lettres (plus de voyant seul). Intro ≈ 4 s.
