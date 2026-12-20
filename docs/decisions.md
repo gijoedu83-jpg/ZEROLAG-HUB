@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **20/12** : Accueil, cadres Santé / Boost : on garde la disposition actuelle (alignement des boutons et interrupteur « Auto » en haut à droite refusés).
 - 20/12 — Chrome bloque de nouveau la compilation `main` 2bb858e alors que 1514dbe passait ; seul changement côté Windows : `fltmc.exe` pour vérifier les droits admin. **Test : fltmc retiré** (retour au script PowerShell isAdmin, jamais signalé par Bitdefender). Résultat : la compilation sans fltmc passe dans Chrome → **ne pas utiliser fltmc.exe**. Le verdict reste fragile sans signature (certificat à envisager).
 
 - 20/12 — Détail du profil allégé : « Aucun ajustement nécessaire… » passe en infobulle du bouton Appliquer ; ligne admin courte (« N demandent les droits administrateur. ») ; inconvénients raccourcis (« À savoir : … ») en infobulle du bouton Appliquer ; **« Chaque valeur est sauvegardée et peut être rétablie. » reste affiché** (préféré par l'utilisateur au message orange) ; « Adapté à ce PC » affiché seulement s'il y a un ajustement.
