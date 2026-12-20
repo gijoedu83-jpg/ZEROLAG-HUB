@@ -10,6 +10,7 @@ const C = require('../src/shared/catalog');
 const { createEngine } = require('../src/shared/engine');
 const reg = require('../src/main/reg');
 const PS = require('../src/main/ps-scripts');
+const NATIVE = ['browsers'];
 
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  ÉCHEC : ' + m); } };
@@ -63,7 +64,7 @@ function fakeBackend(admin) {
     if (t.ops && t.ops.some(o => /^HKLM/.test(o.k))) ok(t.admin, 'HKLM => admin ' + t.id);
   }
   for (const p of C.PRESETS) for (const id in p.values) ok(C.byId(id), 'profil ' + p.id + ' : ' + id + ' existe');
-  for (const a of C.ACTIONS) { ok(a.hidden || C.TABS.find(x => x.id === 'entretien').subs.some(s => s.id === a.sub), 'action sous-onglet ' + a.id); if (a.ps) ok(PS.names.includes(a.ps), 'script ' + a.ps + ' existe'); if (a.scan) ok(PS.names.includes(a.scan), 'script ' + a.scan); if (a.fix) ok(PS.names.includes(a.fix), 'script ' + a.fix); }
+  for (const a of C.ACTIONS) { ok(a.hidden || C.TABS.find(x => x.id === 'entretien').subs.some(s => s.id === a.sub), 'action sous-onglet ' + a.id); if (a.ps) ok(PS.names.includes(a.ps) || NATIVE.includes(a.ps), 'script ' + a.ps + ' existe'); if (a.scan) ok(PS.names.includes(a.scan) || NATIVE.includes(a.scan), 'script ' + a.scan); if (a.fix) ok(PS.names.includes(a.fix), 'script ' + a.fix); }
   for (const a of C.APPS) ok(a.m instanceof RegExp && a.procs.length && a.tips.length, 'appli ' + a.id);
 
   console.log('Moteur : bascule + sauvegarde/restauration');
@@ -290,5 +291,41 @@ function fakeBackend(admin) {
   for (const n of PS.names) for (const m of PS.S[n].match(/Get-Content[^|;)]*/g) || [])
     if (!/-Encoding UTF8/.test(m)) { bad++; console.log('  ÉCHEC : ' + n + ' : Get-Content sans -Encoding UTF8'); }
   console.log(bad ? 'encodage : ' + bad + ' échec(s)' : 'encodage des fichiers lus : OK');
+  if (bad) process.exitCode = 1;
+})();
+
+/* Bitdefender bloque une ligne de commande PowerShell qui vise les profils des navigateurs (comportement de voleur de données).
+   Le nettoyage des navigateurs est fait par l'application (browsers.js) : aucun script PowerShell ne doit les nommer. */
+(async () => {
+  const PS = require('../src/main/ps-scripts');
+  const BRW = require('../src/main/browsers');
+  const fs = require('fs'), os = require('os'), path = require('path');
+  let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('  ÉCHEC : ' + m); } };
+  for (const n of PS.names) ok(!/User Data|Cookies|cookies\.sqlite|Mozilla|Login Data|History/i.test(PS.build(n, {})), 'script ' + n + ' nomme un profil de navigateur');
+  ok(require('../src/main/backend-win').NATIVE.includes('browsers'), 'navigateurs traités sans PowerShell');
+  const T = fs.mkdtempSync(path.join(os.tmpdir(), 'zlb-')), L = path.join(T, 'L'), R = path.join(T, 'R');
+  const put = (p, n) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, Buffer.alloc(n)); };
+  const ch = path.join(L, 'Google', 'Chrome', 'User Data');
+  put(path.join(ch, 'Default', 'Cache', 'a'), 100); put(path.join(ch, 'Default', 'History'), 30); put(path.join(ch, 'Default', 'Network', 'Cookies'), 7);
+  put(path.join(ch, 'Default', 'Bookmarks'), 5); put(path.join(ch, 'Default', 'Login Data'), 9); put(path.join(ch, 'Profile 2', 'Code Cache', 'js', 'b'), 50);
+  put(path.join(ch, 'ShaderCache', 'c'), 20); put(path.join(L, 'Microsoft', 'Edge', 'User Data', 'Default', 'Cache', 'x'), 40);
+  put(path.join(L, 'Mozilla', 'Firefox', 'Profiles', 'p1', 'cache2', 'e'), 60); put(path.join(R, 'Mozilla', 'Firefox', 'Profiles', 'p1', 'cookies.sqlite'), 8);
+  const env = { LOCALAPPDATA: L, APPDATA: R };
+  const procs = BRW.parseTasklist('"msedge.exe","12","Console","1","10 Ko"\r\n"explorer.exe","3"');
+  ok(procs.has('msedge') && procs.has('explorer'), 'lecture de tasklist');
+  const by = r => Object.fromEntries(r.list.map(x => [x.n, x]));
+  let r = by(await BRW.scan({ mode: 'cache' }, { env, procs }));
+  ok(r.Chrome.bytes === 170 && r.Edge.bytes === 40 && r.Edge.open && r.Firefox.bytes === 60, 'mesure du cache ' + JSON.stringify(r));
+  ok(by(await BRW.scan({ mode: 'history' }, { env, procs })).Chrome.bytes === 200, 'mesure avec historique');
+  ok(by(await BRW.scan({ mode: 'deep' }, { env, procs })).Firefox.bytes === 68, 'mesure complète Firefox');
+  r = await BRW.scan({ mode: 'cache', go: true }, { env, procs });
+  ok(r.freed === 230 && fs.existsSync(path.join(ch, 'Default', 'Cache')) && !fs.existsSync(path.join(ch, 'Default', 'Cache', 'a')), 'nettoyage du cache ' + r.freed);
+  ok(fs.existsSync(path.join(ch, 'Default', 'History')) && fs.existsSync(path.join(ch, 'Default', 'Network', 'Cookies')), 'cache seul : historique et cookies gardés');
+  ok(fs.existsSync(path.join(L, 'Microsoft', 'Edge', 'User Data', 'Default', 'Cache', 'x')), 'navigateur ouvert ignoré');
+  await BRW.scan({ mode: 'deep', go: true }, { env, procs: new Set() });
+  ok(!fs.existsSync(path.join(ch, 'Default', 'History')) && !fs.existsSync(path.join(ch, 'Default', 'Network', 'Cookies')) && !fs.existsSync(path.join(R, 'Mozilla', 'Firefox', 'Profiles', 'p1', 'cookies.sqlite')), 'mode complet');
+  ok(fs.existsSync(path.join(ch, 'Default', 'Bookmarks')) && fs.existsSync(path.join(ch, 'Default', 'Login Data')), 'favoris et mots de passe jamais touchés');
+  fs.rmSync(T, { recursive: true, force: true });
+  console.log(bad ? 'navigateurs : ' + bad + ' échec(s)' : 'navigateurs sans PowerShell : OK');
   if (bad) process.exitCode = 1;
 })();

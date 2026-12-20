@@ -4,6 +4,7 @@ const { execFile, spawn } = require('child_process');
 const path = require('path');
 const reg = require('./reg');
 const PS = require('./ps-scripts');
+const BRW = require('./browsers');
 
 const SYS = process.env.SystemRoot || 'C:\\Windows';
 const sys32 = f => path.join(SYS, 'System32', f);
@@ -17,7 +18,16 @@ function run(file, args, opt) {
   });
 }
 
+/* Travaux faits par l'application elle-même (jamais en ligne de commande PowerShell) : voir browsers.js. */
+const NATIVE = {
+  async browsers(params) {
+    const t = await run('tasklist.exe', ['/FO', 'CSV', '/NH'], { timeout: 20000 });
+    return BRW.scan(params, { env: process.env, procs: BRW.parseTasklist(t.out) });
+  }
+};
+
 function ps(name, params) {
+  if (NATIVE[name]) return NATIVE[name](params);
   const script = PS.build(name, params);
   return new Promise((resolve, reject) => {
     execFile(PSEXE, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script],
@@ -59,4 +69,4 @@ function create({ store, shell }) {
   };
 }
 
-module.exports = { create, run, ps };
+module.exports = { create, run, ps, NATIVE: Object.keys(NATIVE) };

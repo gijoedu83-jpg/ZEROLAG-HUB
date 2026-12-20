@@ -15,7 +15,7 @@ jobs:
       - run: node tests/run.js
       - name: Test sur Windows réel (lecture seule)
         run: node tests/win-smoke.js
-      - name: Compilation (installateur + portable)
+      - name: Compilation (installateur + portable zip)
         run: npx electron-builder --win --x64 --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
@@ -24,4 +24,5 @@ jobs:
           name: ZeroLag-Hub-Windows
           path: |
             dist/*.exe
+            dist/*.zip
           retention-days: 14

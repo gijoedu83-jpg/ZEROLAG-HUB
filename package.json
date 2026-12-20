@@ -43,7 +43,7 @@
           ]
         },
         {
-          "target": "portable",
+          "target": "zip",
           "arch": [
             "x64"
           ]
@@ -51,7 +51,8 @@
       ],
       "icon": "build/icon.ico",
       "requestedExecutionLevel": "asInvoker",
-      "legalTrademarks": "ZeroLag Hub"
+      "legalTrademarks": "ZeroLag Hub",
+      "artifactName": "ZeroLag-Hub-Portable-${version}.${ext}"
     },
     "nsis": {
       "oneClick": true,
@@ -62,9 +63,6 @@
       "shortcutName": "ZeroLag Hub",
       "artifactName": "ZeroLag-Hub-Setup-${version}.${ext}",
       "deleteAppDataOnUninstall": false
-    },
-    "portable": {
-      "artifactName": "ZeroLag-Hub-Portable-${version}.${ext}"
     }
   }
 }

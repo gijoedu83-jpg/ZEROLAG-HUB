@@ -111,34 +111,6 @@ try {
   recycleClean: "$b=[int64]0; foreach($d in Get-PSDrive -PSProvider FileSystem){ $b+=(sz (Join-Path $d.Root '$Recycle.Bin')) }; Clear-RecycleBin -Force; J @{ok=$true; freed=$b}",
   wuScan: "J @{bytes=(sz (Join-Path $env:windir 'SoftwareDistribution\\Download'))}",
   wuClean: "$p=Join-Path $env:windir 'SoftwareDistribution\\Download'; $b=sz $p; Stop-Service -Name wuauserv,bits -Force; wipe $p; Start-Service -Name wuauserv,bits; $a=sz $p; J @{ok=$true; freed=[int64]($b-$a); left=$a}",
-  /* Navigateurs : $P.mode = cache | history | deep ; $P.go = nettoyer (sinon mesurer). Navigateur ouvert = ignoré.
-     Jamais touchés : mots de passe, favoris, extensions, réglages, saisie automatique. */
-  browsers: String.raw`$l=$env:LOCALAPPDATA; $r=$env:APPDATA; $m=[string]$P.mode; $go=[bool]$P.go
-$CC=@('Cache','Code Cache','GPUCache','DawnCache','DawnGraphiteCache','DawnWebGPUCache','Service Worker\CacheStorage','Service Worker\ScriptCache')
-$CH=@('History','History-journal','Visited Links','Top Sites','Top Sites-journal','Shortcuts','Shortcuts-journal')
-$CK=@('Network\Cookies','Network\Cookies-journal','Cookies','Cookies-journal','Local Storage','Session Storage','IndexedDB','Service Worker','databases','File System','WebStorage')
-$CR=@('ShaderCache','GrShaderCache','GraphiteDawnCache')
-$Brs=@(@{n='Chrome'; p='chrome'; u=(Join-Path $l 'Google\Chrome\User Data')}, @{n='Edge'; p='msedge'; u=(Join-Path $l 'Microsoft\Edge\User Data')},
- @{n='Brave'; p='brave'; u=(Join-Path $l 'BraveSoftware\Brave-Browser\User Data')}, @{n='Vivaldi'; p='vivaldi'; u=(Join-Path $l 'Vivaldi\User Data')},
- @{n='Opera'; p='opera'; u=(Join-Path $r 'Opera Software\Opera Stable'); c=(Join-Path $l 'Opera Software\Opera Stable')},
- @{n='Opera GX'; p='opera'; u=(Join-Path $r 'Opera Software\Opera GX Stable'); c=(Join-Path $l 'Opera Software\Opera GX Stable')})
-function subp($u,$all){ $o=@(); if(Test-Path -LiteralPath $u){ if($all -or (Test-Path -LiteralPath (Join-Path $u 'Preferences'))){ $o+=$u }; Get-ChildItem -LiteralPath $u -Directory -Force | Where-Object { $_.Name -eq 'Default' -or $_.Name -like 'Profile *' } | ForEach-Object { $o+=$_.FullName } }; $o }
-$Q=New-Object System.Collections.ArrayList
-foreach($b in $Brs){ if(-not (Test-Path -LiteralPath $b.u)){ continue }
-  $t=@(); foreach($x in $CR){ $t+=(Join-Path $b.u $x) }
-  $pp=@(subp $b.u $false); if($b.c){ $pp+=@(subp $b.c $true) }
-  foreach($pf in $pp){ foreach($x in $CC){ $t+=(Join-Path $pf $x) }; if($m -ne 'cache'){ foreach($x in $CH){ $t+=(Join-Path $pf $x) } }; if($m -eq 'deep'){ foreach($x in $CK){ $t+=(Join-Path $pf $x) } } }
-  [void]$Q.Add(@{n=$b.n; p=$b.p; t=$t; h=$true}) }
-$fl=Join-Path $l 'Mozilla\Firefox\Profiles'; $fr=Join-Path $r 'Mozilla\Firefox\Profiles'
-if(Test-Path -LiteralPath $fr){ $t=@()
-  foreach($pf in Get-ChildItem -LiteralPath $fl -Directory -Force){ foreach($x in @('cache2','startupCache','thumbnails','jumpListCache','shader-cache')){ $t+=(Join-Path $pf.FullName $x) } }
-  if($m -eq 'deep'){ foreach($pf in Get-ChildItem -LiteralPath $fr -Directory -Force){ foreach($x in @('cookies.sqlite','cookies.sqlite-wal','cookies.sqlite-shm','webappsstore.sqlite','storage\default')){ $t+=(Join-Path $pf.FullName $x) } } }
-  [void]$Q.Add(@{n='Firefox'; p='firefox'; t=$t; h=$false}) }
-$Out=New-Object System.Collections.ArrayList; $tot=[int64]0; $fr2=[int64]0
-foreach($x in $Q){ $op=[bool](Get-Process -Name $x.p); $s=sumDirs $x.t; $f=[int64]0
-  if($go -and -not $op){ foreach($d in $x.t){ wipe $d; if(Test-Path -LiteralPath $d -PathType Leaf){ Remove-Item -LiteralPath $d -Force } }; $a=sumDirs $x.t; $f=[int64]($s-$a); $s=$a }
-  $tot+=$s; $fr2+=$f; [void]$Out.Add(@{n=$x.n; bytes=$s; open=$op; freed=$f; hist=$x.h}) }
-J @{ok=$true; bytes=$tot; freed=$fr2; list=@($Out)}`,
   doScan: "J @{bytes=(sz (Join-Path $env:windir 'ServiceProfiles\\NetworkService\\AppData\\Local\\Microsoft\\Windows\\DeliveryOptimization\\Cache'))}",
   doClean: "$p=Join-Path $env:windir 'ServiceProfiles\\NetworkService\\AppData\\Local\\Microsoft\\Windows\\DeliveryOptimization\\Cache'; $b=sz $p; if(Get-Command Delete-DeliveryOptimizationCache){ Delete-DeliveryOptimizationCache -Force } else { Stop-Service -Name DoSvc -Force; wipe $p; Start-Service -Name DoSvc }; $a=sz $p; J @{ok=$true; freed=[int64]($b-$a); left=$a}",
   werScan: 'J @{bytes=(sumDirs (werDirs))}',
