@@ -35,6 +35,7 @@
 ## 2026-12-20 — Nettoyage : navigateurs (3 modes) et caches Windows
 - Navigateurs : Chrome, Edge, Brave, Vivaldi, Opera / Opera GX (tous profils), Firefox. Modes : **Cache** (défaut : cache, cache du code, GPU, service workers), **+ Historique** (pages visitées, téléchargements ; Firefox : cache seulement car l'historique partage le fichier des favoris), **Complet** (+ cookies et données des sites → déconnexion, confirmation). Jamais : mots de passe, favoris, extensions, réglages, saisie automatique. Navigateur ouvert = ignoré et signalé. Mode conservé (`browserMode`).
 - Nouvelles cartes : Cache de distribution Windows (Optimisation de la distribution, admin) ; Rapports d'erreurs et vidages (WER, CrashDumps, Minidump, LiveKernelReports, MEMORY.DMP). Toutes décochées de « Tout nettoyer » par défaut.
+- Nettoyage : toutes les cartes à la même taille (grille 3 × 3, `grid.even` = lignes égales) ; carte Navigateurs au format normal, textes courts (texte complet dans la confirmation).
 - Filtre admin de « Tout nettoyer » / nettoyage rapide généralisé (toute action admin, plus seulement Windows Update).
 
 ## 2026-12-19 — Bouton BOOST incandescent, nettoyage par défaut

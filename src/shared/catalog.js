@@ -205,9 +205,9 @@
   };
   /* Modes du nettoyage des navigateurs (défaut : cache seul). Mots de passe, favoris, extensions : jamais. */
   const BROWSER_MODES = [
-    { id: 'cache', label: 'Cache', d: 'Copies des sites visités. Rien n’est perdu, les sites rechargent un peu plus lentement la 1re fois.' },
-    { id: 'history', label: '+ Historique', d: 'Efface aussi les pages visitées et la liste des téléchargements (Firefox : cache seulement).' },
-    { id: 'deep', label: 'Complet', d: 'Efface aussi les cookies et données des sites : vous serez déconnecté des sites.' }];
+    { id: 'cache', label: 'Cache', d: 'Rien n’est perdu. Mots de passe et favoris jamais touchés.' },
+    { id: 'history', label: '+ Historique', d: 'Plus les pages visitées et téléchargements (Firefox : cache).', c: 'Efface aussi les pages visitées et la liste des téléchargements (pour Firefox, le cache seulement).' },
+    { id: 'deep', label: 'Complet', d: 'Plus les cookies : vous serez déconnecté des sites.', c: 'Efface aussi les cookies et données des sites : vous serez déconnecté des sites. Mots de passe, favoris et extensions ne sont pas touchés.' }];
   const CLEAN_DEF = ['tempClean']; // par défaut : fichiers temporaires seulement (l'utilisateur coche le reste, choix conservé)
   const ACTIONS = [
     { id: 'tempClean', sub: 'nettoyage', title: 'Fichiers temporaires', desc: 'Vide les dossiers Temp de l’utilisateur et de Windows (fichiers en cours d’utilisation ignorés).', ps: 'tempClean', scan: 'tempScan', icon: 'trash' },
@@ -217,7 +217,7 @@
     { id: 'doClean', sub: 'nettoyage', title: 'Cache de distribution Windows', desc: 'Mises à jour gardées pour les partager avec d’autres PC (Optimisation de la distribution).', ps: 'doClean', scan: 'doScan', admin: true, icon: 'refresh' },
     { id: 'werClean', sub: 'nettoyage', title: 'Rapports d’erreurs et vidages', desc: 'Rapports de plantage et fichiers de vidage mémoire de Windows.', note: 'À garder seulement si vous enquêtez sur un plantage.', ps: 'werClean', scan: 'werScan', icon: 'wrench' },
     { id: 'thumbClean', sub: 'nettoyage', title: 'Cache des miniatures', desc: 'Les miniatures de l’Explorateur seront recréées.', ps: 'thumbClean', scan: 'thumbScan', icon: 'image' },
-    { id: 'browserClean', sub: 'nettoyage', title: 'Navigateurs internet', desc: 'Chrome, Edge, Firefox, Brave, Opera / Opera GX, Vivaldi. Un navigateur ouvert est ignoré.', ps: 'browsers', scan: 'browsers', icon: 'globe', modes: true },
+    { id: 'browserClean', sub: 'nettoyage', title: 'Navigateurs internet', desc: 'Chrome, Edge, Firefox, Brave, Opera, Vivaldi. Navigateur ouvert ignoré.', ps: 'browsers', scan: 'browsers', icon: 'globe', modes: true },
     { id: 'cleanmgr', sub: 'nettoyage', title: 'Nettoyage de disque Windows', desc: 'Ouvre l’outil Windows pour les nettoyages avancés.', open: 'cleanmgr', icon: 'disk', ext: true },
 
     { id: 'regScan', sub: 'reparation', title: 'Réparation du registre', desc: 'Repère les entrées orphelines (démarrage, chemins, préférences d’applications supprimées) et les retire après sauvegarde .reg.', ps: 'regScan', fix: 'regFix', icon: 'reg' },
