@@ -58,12 +58,14 @@
   function renderChrome() {
     $('#mainNav').innerHTML = C.TABS.map(t => '<button data-tab="' + t.id + '" class="' + (S.tab === t.id && !S.search ? 'on' : '') + '">' + esc(t.label) + '</button>').join('');
     const tab = C.TABS.find(t => t.id === S.tab);
+    document.body.dataset.tab = S.tab;
     $('#subNav').innerHTML = S.search ? '<button class="on">Résultats</button>' : tab.subs.length < 2 ? '' : tab.subs.map(s => {
       let n = '';
       // Compteur = réglages conseillés qui restent à faire (rien quand tout est fait).
       if (S.tab === 'optim') { const c = recoList().filter(x => x.t.sub === s.id).length + (s.id === 'services' && svcReco() ? 1 : 0); if (c) n = '<span class="count reco" title="' + c + ' réglage' + (c > 1 ? 's' : '') + ' conseillé' + (c > 1 ? 's' : '') + ' à faire">' + c + '</span>'; }
       return '<button data-sub="' + s.id + '" class="' + (S.sub === s.id ? 'on' : '') + '">' + esc(s.label) + n + '</button>';
     }).join('');
+    document.body.classList.toggle('nosub', !$('#subNav').innerHTML);
     const tr = [];
     tr.push(S.info.admin ? '<span class="chip-admin ok">' + icon('shield') + 'Administrateur</span>' : '<button class="chip-admin no" data-act="relaunch">' + icon('lock') + 'Relancer en admin</button>');
     $('#adminChip').innerHTML = tr.join(''); // statut administrateur : barre du bas
@@ -656,7 +658,7 @@
       '<div class="home-score">' + (done ? scoreRing(sc) + '<div class="sc-n"><b>' + sc + '</b><small>/ 100</small></div>' : '<div class="sc-wait' + (S.analyzing ? ' spin' : '') + '">' + icon(S.analyzing ? 'refresh' : 'search') + '</div>') + '</div>' +
       '<div class="home-an-t"><div class="g-t">Santé du PC</div><h2>' + (S.analyzing ? 'Analyse en cours…' : !done ? 'Analysez votre PC' : !todo ? 'PC en bonne santé' : todo + ' point' + (todo > 1 ? 's' : '') + ' à améliorer') + '</h2>' +
       '<p>' + (S.analyzing ? 'Fichiers inutiles, disques, démarrage, mémoire, pilote graphique…' : !done ? 'Bilan de santé : fichiers inutiles, état et espace des disques, démarrage, mémoire, pilote graphique, registre. Rien n’est modifié pendant l’analyse.' : !todo ? 'Rien à entretenir pour le moment.' : 'Score indicatif. « Tout entretenir » fait le nettoyage recommandé ; le reste se règle avec les boutons du détail.') + '</p>' +
-      (done ? '<div class="an-chips">' + L.filter(x => !x.ok && !x.info).map(x => '<button class="an-chip" data-act="anDetail">' + icon(x.icon) + esc(x.t) + '</button>').join('') + '<button class="an-chip ok" data-act="anDetail">' + icon('ok') + L.filter(x => x.ok && !x.info).length + ' points OK</button></div>' : '') +
+      (done ? '<div class="an-chips">' + (bad => bad.slice(0, bad.length > 6 ? 5 : 6).map(x => '<button class="an-chip" data-act="anDetail">' + icon(x.icon) + esc(x.t) + '</button>').join('') + (bad.length > 6 ? '<button class="an-chip more" data-act="anDetail">+ ' + (bad.length - 5) + ' autres</button>' : ''))(L.filter(x => !x.ok && !x.info)) + '<button class="an-chip ok" data-act="anDetail">' + icon('ok') + L.filter(x => x.ok && !x.info).length + ' points OK</button></div>' : '') +
       '<div class="home-btns">' + (done && clean && !clean.ok ? '<button class="btn pri" data-act="optimizeAll">' + icon('bolt') + 'Tout entretenir</button>' : '') +
       (done ? '<button class="btn out" data-act="anDetail">' + icon('chart') + 'Détail de l’analyse</button><button class="btn out sq" data-act="analyze" title="Relancer l’analyse"' + (S.analyzing ? ' disabled' : '') + '>' + icon('refresh') + '</button>' :
         '<button class="btn pri" data-act="analyze"' + (S.analyzing ? ' disabled' : '') + '>' + icon('search') + 'Analyser mon PC</button>') +
@@ -669,11 +671,11 @@
     { const names = cleanSel().map(id => (C.ACTIONS.find(a => a.id === id) || {}).title).filter(Boolean);
       h += '<div class="card home-clean"><span class="hc-ic">' + icon('trash') + '</span><div class="hc-t"><b>Nettoyage rapide</b><span>' + (names.length ? esc(names.join(' · ')) : 'Aucun nettoyage coché') + '</span></div>' +
         '<button class="btn out sm" data-go="entretien:nettoyage">Modifier la sélection</button><button class="btn pri" data-act="homeClean"' + (S.busy.cleanAll || !names.length ? ' disabled' : '') + '>' + icon('trash') + (S.busy.cleanAll ? 'Nettoyage…' : 'Nettoyer') + '</button></div>'; }
-    h += '<div class="bar-top" style="margin-top:22px"><div class="group" style="margin:0;padding:0">Performances en direct</div><span class="grow"></span><span class="row-d">Mesuré seulement quand l’Accueil est affiché.</span></div>';
+    h += '<div class="bar-top hsec"><div class="group" style="margin:0;padding:0">Performances en direct</div><span class="grow"></span><span class="row-d">Mesuré seulement quand l’Accueil est affiché.</span></div>';
     h += '<div class="mini" id="mini">' + miniHtml() + '</div>';
     h += homeProfiles();
     const games = (S.games || []).map((g, i) => ({ g, i, at: ((S.settings.played || {})[g.exe]) || 0 })).sort((a, b) => b.at - a.at || a.g.name.localeCompare(b.g.name, 'fr'));
-    h += '<div class="bar-top" style="margin-top:22px"><div class="group" style="margin:0;padding:0">Jouer avec Boost</div><span class="grow"></span><button class="btn out sm" data-go="apps:jeux">' + icon('plus') + 'Gérer les jeux</button></div>';
+    h += '<div class="bar-top hsec"><div class="group" style="margin:0;padding:0">Jouer avec Boost</div><span class="grow"></span><button class="btn out sm" data-go="apps:jeux">' + icon('plus') + 'Gérer les jeux</button></div>';
     h += !S.games ? '<div class="empty">Recherche de vos jeux…</div>' : !games.length ? '<div class="empty">Aucun jeu trouvé. Ajoutez-en dans Applications › Jeux.</div>' :
       '<div class="home-games">' + games.slice(0, 8).map(({ g, i, at }) => { const ic = S.icons[g.exe]; return '<button class="card hg" data-play="' + i + '" title="Lancer ' + esc(g.name) + ' avec le Boost"><span class="game-ic"' + (ic ? ' style="background-image:url(' + ic + ')"' : '') + '>' + (ic ? '' : esc(g.name[0])) + '</span><span class="hg-t"><b>' + esc(g.name) + '</b><small>' + esc(g.store) + (at ? ' · joué le ' + new Date(at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '') + '</small></span><span class="hg-play">' + icon('play') + '</span></button>'; }).join('') + '</div>';
     return h;
@@ -691,12 +693,12 @@
   }
   function homeProfiles() {
     const sel = homePreset(), reco = recoPreset(), act = presetActive();
-    let h = '<div class="bar-top" style="margin-top:22px"><div class="group" style="margin:0;padding:0">Profil d’optimisation</div><span class="grow"></span><span class="row-d">Chaque profil reprend le précédent et va plus loin : Équilibré, puis Performances, puis Compétitif.</span></div>';
+    let h = '<div class="bar-top hsec"><div class="group" style="margin:0;padding:0">Profil d’optimisation</div><span class="grow"></span><span class="row-d">Chaque profil reprend le précédent et va plus loin : Équilibré, puis Performances, puis Compétitif.</span></div>';
     const tag = id => (act === id ? '<em class="pbadge cur">Actuel</em>' : '') + (id === reco.id ? '<em class="pbadge">Conseillé</em>' : '');
     h += '<div class="presets home-presets">' + C.PRESETS.map(p => '<button class="preset' + (act === p.id ? ' cur' : '') + (sel.id === p.id && act !== p.id ? ' sel' : '') + '" data-hpreset="' + p.id + '" title="' + (act === p.id ? 'Profil appliqué sur ce PC' : 'Voir ce que ce profil changerait') + '"><i class="wm"></i><span><b>' + esc(p.label) + '</b><small>' + esc(p.hint) + '</small></span><span class="pbadges">' + tag(p.id) + '</span></button>').join('') +
       '<button class="preset custom' + (act === 'custom' ? ' cur' : '') + '" data-go="optim:jeu" title="Régler chaque option dans Optimisation"><i class="wm"></i><span><b>Personnalisé</b><small>Réglage par réglage</small></span><span class="pbadges">' + tag('custom') + '</span></button></div>';
     const d = presetDiff(sel), ok = d.filter(x => !x.lock), lk = d.filter(x => x.lock);
-    h += '<div class="card pdiff"><div class="pdiff-h"><div><b>' + esc(sel.label) + ' : ' + (d.length ? d.length + ' réglage' + (d.length > 1 ? 's' : '') + ' à modifier' : 'déjà appliqué') + '</b><small>' + (lk.length ? (ok.length ? 'Dont ' : '') + lk.length + ' demandant les droits administrateur : ' + (ok.length ? 'seuls les ' + ok.length + ' autres seront appliqués' : 'aucun ne peut être appliqué') + ' sans relancer l’app en administrateur. ' : '') + 'Chaque valeur est sauvegardée avant modification et peut être rétablie.' + (sel.cost ? '<span class="pcost">' + esc(sel.cost) + '</span>' : '') + '</small>' + (adaptNote(sel) ? '<small class="pd-adapt">' + icon('gear') + esc(adaptNote(sel)) + '</small>' : '') + '</div>' +
+    h += '<div class="card pdiff"><div class="pdiff-h"><div><b>' + esc(sel.label) + ' : ' + (d.length ? d.length + ' réglage' + (d.length > 1 ? 's' : '') + ' à modifier' : 'déjà appliqué') + '</b><small>' + (lk.length ? (ok.length ? 'Dont ' : '') + lk.length + ' demandant les droits administrateur : ' + (ok.length ? 'seuls les ' + ok.length + ' autres seront appliqués' : 'aucun ne peut être appliqué') + ' sans relancer l’app en administrateur. ' : '') + 'Chaque valeur est sauvegardée et peut être rétablie.' + (sel.cost ? '<span class="pcost">' + esc(sel.cost) + '</span>' : '') + '</small>' + (adaptNote(sel) ? '<small class="pd-adapt">' + icon('gear') + esc(adaptNote(sel)) + '</small>' : '') + '</div>' +
       '<div class="home-btns">' + (lk.length ? '<button class="btn out" data-act="relaunch">' + icon('lock') + 'Relancer en admin</button>' : '') + (ok.length ? '<button class="btn pri" data-act="applyHomePreset">' + icon('ok') + (lk.length ? 'Appliquer ' + ok.length + ' sur ' + d.length : 'Appliquer ce profil (' + ok.length + ')') + '</button>' : '') + '</div></div>' +
       (d.length ? '<div class="pdiff-sum">' + [...new Set(d.map(x => x.sub))].map(sb => '<span>' + esc(sb) + ' <b>' + d.filter(x => x.sub === sb).length + '</b></span>').join('') + '<button class="btn out sm" data-act="pdToggle">' + (S.pdOpen ? 'Masquer le détail' : 'Voir le détail') + '</button></div>' : '') +
       (d.length && S.pdOpen ? '<div class="pdiff-l">' + d.map(x => '<div class="' + (x.lock ? 'lk' : '') + '"><span class="pd-sub">' + esc(x.sub || '') + '</span><b>' + esc(x.t.title) + '</b><span class="pd-v">' + esc(x.from) + ' → <i>' + esc(x.to) + '</i>' + (x.lock ? ' · admin' : '') + '</span></div>').join('') + '</div>' : '') + '</div>';
