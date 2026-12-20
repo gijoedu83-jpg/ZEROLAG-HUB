@@ -752,3 +752,6 @@ body[data-tab=accueil] .pdiff .pcost, body[data-tab=accueil] .pdiff .pd-adapt { 
 .pdiff-l .off b, .pdiff-l .off .pd-v, .pdiff-l .off .pd-sub { opacity: .45; text-decoration: line-through; text-decoration-color: rgba(255, 255, 255, .25); }
 .pdiff .pd-skip { display: block; margin-top: 4px; color: var(--c1); }
 .pdiff .pd-skip b { display: inline; font-size: inherit; color: inherit; }
+.top .search:not(.open) { gap: 0; }
+.top .search:not(.open) input { position: absolute; opacity: 0; pointer-events: none; }
+.top .search { position: relative; }

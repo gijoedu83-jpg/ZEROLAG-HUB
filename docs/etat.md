@@ -55,3 +55,4 @@
 - **20/12 — Barre « Nettoyage rapide » sur l'Accueil** (message unique Oui/Non). **Attend « fusionne »** avec : compte du profil, recherche étroite, étiquette Admin, suppression du test de débit, services guidés conseillés.
 - **20/12 — Gain de place** (en-tête, sous-onglets vides, Accueil resserré ; Performances en direct inchangées). **Attend « fusionne »** avec les corrections précédentes.
 - **20/12 — Cases par réglage dans le détail du profil** (profil sauf un réglage → Personnalisé). **Attend « fusionne »** avec les corrections précédentes.
+- **20/12 — Loupe** : picto centré (champ caché retiré du calcul) ; recherche vérifiée sur l'Accueil compact en grande et petite fenêtre. **Attend « fusionne »**.
