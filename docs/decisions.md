@@ -1,5 +1,7 @@
 # Décisions (la plus récente en haut)
 
+- 20/12 — Profils de l'Accueil : étiquettes **Actuel / Conseillé posées à cheval sur le bord haut** de la vignette (côte à côte si les deux), elles ne recouvrent plus le nom (débordaient en fenêtre moyenne). Filigrane du logo rogné par un conteneur `.wmc`.
+
 - 20/12 — **Boutons de fenêtre inactifs** (réduire/agrandir/fermer) depuis leur passage dans l'en-tête : la zone de déplacement de l'en-tête, placée après eux dans la page, les recouvrait (Electron applique les zones dans l'ordre de la page). Boutons déplacés après le bas de fenêtre + test. **En-tête agrandi à 88 px** (trop réduit à 70 px).
 
 - 20/12 — **Relance en admin plus rapide** (> 10 s signalé) : message « Relance en administrateur… » au clic ; ancienne fenêtre cachée dès l'accord UAC (fermeture 50 ms après) ; nouvelle instance sans intro ; droits admin lus par `fltmc.exe` (~50 ms) au lieu de PowerShell (~1 s), PowerShell en secours. Test Windows : fltmc = PowerShell.
