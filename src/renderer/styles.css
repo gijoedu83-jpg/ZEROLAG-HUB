@@ -608,3 +608,12 @@ svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1
 .blist span { font-size: 11.5px; color: #8796a8; background: rgba(255, 255, 255, .04); border-radius: 6px; padding: 3px 8px; }
 .blist b { color: #dfe8f2; margin-right: 6px; font-weight: 700; }
 .blist span.open { color: #ffb547; }
+
+/* Nettoyage compact : case seule (sans libellé), cartes plus basses */
+.grid.even .card.act { min-height: 0; gap: 8px; padding: 14px 16px; }
+.grid.even .card.act .act-h { padding-right: 26px; }
+.grid.even .incl { top: 12px; right: 12px; padding: 3px; }
+.grid.even .act-f { margin-top: auto; }
+.grid.even .bmodes { margin: 0; }
+.grid.even .bmode-d { margin: 0; }
+.grid.even .blist { margin: 0; }

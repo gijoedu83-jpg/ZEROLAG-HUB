@@ -217,7 +217,7 @@
     { id: 'doClean', sub: 'nettoyage', title: 'Cache de distribution Windows', desc: 'Mises à jour gardées pour les partager avec d’autres PC (Optimisation de la distribution).', ps: 'doClean', scan: 'doScan', admin: true, icon: 'refresh' },
     { id: 'werClean', sub: 'nettoyage', title: 'Rapports d’erreurs et vidages', desc: 'Rapports de plantage et fichiers de vidage mémoire de Windows.', note: 'À garder seulement si vous enquêtez sur un plantage.', ps: 'werClean', scan: 'werScan', icon: 'wrench' },
     { id: 'thumbClean', sub: 'nettoyage', title: 'Cache des miniatures', desc: 'Les miniatures de l’Explorateur seront recréées.', ps: 'thumbClean', scan: 'thumbScan', icon: 'image' },
-    { id: 'browserClean', sub: 'nettoyage', title: 'Navigateurs internet', desc: 'Chrome, Edge, Firefox, Brave, Opera, Vivaldi. Navigateur ouvert ignoré.', ps: 'browsers', scan: 'browsers', icon: 'globe', modes: true },
+    { id: 'browserClean', sub: 'nettoyage', title: 'Navigateurs internet', desc: '', ps: 'browsers', scan: 'browsers', icon: 'globe', modes: true },
     { id: 'cleanmgr', sub: 'nettoyage', title: 'Nettoyage de disque Windows', desc: 'Ouvre l’outil Windows pour les nettoyages avancés.', open: 'cleanmgr', icon: 'disk', ext: true },
 
     { id: 'regScan', sub: 'reparation', title: 'Réparation du registre', desc: 'Repère les entrées orphelines (démarrage, chemins, préférences d’applications supprimées) et les retire après sauvegarde .reg.', ps: 'regScan', fix: 'regFix', icon: 'reg' },

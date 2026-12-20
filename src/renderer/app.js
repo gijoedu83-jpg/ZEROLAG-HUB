@@ -315,8 +315,8 @@
       if (a.scan) left = sc ? '<div class="size' + (sc.bytes ? '' : ' zero') + '">' + fmtB(sc.bytes) + '</div>' : '<div class="size zero">…</div>';
       if (r) left = '<div class="res' + (r.ok === false ? ' bad' : '') + '">' + esc(r.msg) + '</div>';
       const lbl = a.fix ? 'Analyser' : a.console ? 'Lancer' : a.open ? 'Ouvrir' : a.scan ? 'Nettoyer' : 'Exécuter';
-      const inc = a.scan && S.sub === 'nettoyage' ? '<button class="incl' + (cleanSel().includes(a.id) ? ' on' : '') + (lock ? ' locked' : '') + '" data-ckclean="' + a.id + '" title="Inclure dans « Tout nettoyer » et « Tout optimiser » (choix conservé)"><i>' + icon('ok') + '</i>Tout nettoyer</button>' : '';
-      return '<div class="card act">' + inc + '<div class="act-h"><span class="ico">' + icon(a.icon) + '</span><div><h4>' + esc(a.title) + '</h4><p>' + esc(a.desc) + '</p>' + (a.note ? '<p class="note">' + esc(a.note) + '</p>' : '') + '</div></div>' + (a.modes ? browserBox(sc) : '') +
+      const inc = a.scan && S.sub === 'nettoyage' ? '<button class="incl' + (cleanSel().includes(a.id) ? ' on' : '') + (lock ? ' locked' : '') + '" data-ckclean="' + a.id + '" title="Inclure dans « Tout nettoyer » et « Tout optimiser » (choix conservé)" aria-label="Inclure dans Tout nettoyer"><i>' + icon('ok') + '</i></button>' : '';
+      return '<div class="card act">' + inc + '<div class="act-h"><span class="ico">' + icon(a.icon) + '</span><div><h4>' + esc(a.title) + '</h4>' + (a.desc ? '<p>' + esc(a.desc) + '</p>' : '') + (a.note ? '<p class="note">' + esc(a.note) + '</p>' : '') + '</div></div>' + (a.modes ? browserBox(sc) : '') +
         '<div style="display:flex;gap:6px">' + (a.admin ? '<span class="badge adm">' + (S.info.admin ? 'Admin' : '🔒 Admin') + '</span>' : '') + (a.reboot ? '<span class="badge rb">Redémarrage</span>' : '') + (a.console ? '<span class="badge">Fenêtre séparée</span>' : '') + (a.ext ? '<span class="badge">Outil Windows</span>' : '') + '</div>' +
         '<div class="act-f">' + (left || '<span></span>') + '<button class="btn' + (busy ? ' busy' : '') + (lock ? ' locked' : '') + '" data-run="' + a.id + '">' + (busy ? 'En cours' : lbl) + '</button></div></div>';
     }).join('') + '</div>';
@@ -326,9 +326,9 @@
   /* Choix du mode des navigateurs + détail par navigateur */
   function browserBox(sc) {
     const m = bMode();
-    const seg = '<div class="bmodes">' + C.BROWSER_MODES.map(x => '<button class="' + (x.id === m.id ? 'on' : '') + (x.id === 'deep' ? ' warn' : '') + '" data-bmode="' + x.id + '">' + esc(x.label) + '</button>').join('') + '</div>';
+    const seg = '<div class="bmodes">' + C.BROWSER_MODES.map(x => '<button class="' + (x.id === m.id ? 'on' : '') + (x.id === 'deep' ? ' warn' : '') + '" data-bmode="' + x.id + '" title="' + esc(x.d) + '">' + esc(x.label) + '</button>').join('') + '</div>';
     const list = sc && sc.list ? (sc.list.length ? '<div class="blist">' + sc.list.map(b => '<span class="' + (b.open ? 'open' : '') + '" title="' + (b.open ? 'Ouvert : fermez-le pour le nettoyer' + (b.n === 'Edge' ? ' (Edge peut rester ouvert en arrière-plan : « Démarrage rapide » dans ses paramètres)' : '') : '') + '"><b>' + esc(b.n) + '</b>' + (b.open ? 'ouvert, ignoré' : fmtB(b.bytes)) + '</span>').join('') + '</div>' : '<div class="blist"><span>Aucun navigateur compatible trouvé</span></div>') : '';
-    return seg + '<p class="bmode-d' + (m.id === 'deep' ? ' warn' : '') + '">' + esc(m.d) + '</p>' + list;
+    return seg + (m.id !== 'cache' ? '<p class="bmode-d' + (m.id === 'deep' ? ' warn' : '') + '">' + esc(m.d) + '</p>' : '') + list;
   }
   async function browserConfirm() {
     const m = bMode();
@@ -884,7 +884,7 @@
   }
   async function cleanAll() {
     const ids = cleanSel();
-    if (!ids.length) return toast('Aucun nettoyage coché', 'Cochez « Tout nettoyer » sur les cartes voulues.', 'warn');
+    if (!ids.length) return toast('Aucun nettoyage coché', 'Cochez la case (en haut à droite) des cartes voulues.', 'warn');
     if (ids.includes('browserClean') && !(await browserConfirm())) return;
     S.busy.cleanAll = true;
     let freed = 0;
