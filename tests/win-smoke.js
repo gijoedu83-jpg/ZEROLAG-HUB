@@ -14,7 +14,7 @@ const t = async (name, fn, check) => {
 (async () => {
   const isArr = r => Array.isArray(r);
   await t('isAdmin', () => B.ps('isAdmin'), r => typeof r === 'boolean');
-  { const viaPs = await B.ps('isAdmin'); await t('droits admin rapides (fltmc) = PowerShell', () => B.create({ store, shell: {} }).init(), r => r === viaPs); }
+  { const viaPs = await B.ps('isAdmin'); await t('droits admin (init) = PowerShell', () => B.create({ store, shell: {} }).init(), r => r === viaPs); }
   await t('sysinfo', () => B.ps('sysinfo'), r => r && r.cpu && r.ram > 0 && isArr(r.gpus));
   await t('startupList', () => B.ps('startupList'), isArr);
   await t('installed', () => B.ps('installed'), r => isArr(r) && r.length > 0);
