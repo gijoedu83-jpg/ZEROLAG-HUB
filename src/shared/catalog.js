@@ -15,14 +15,13 @@
 
   const TABS = [
     { id: 'accueil', label: 'Accueil', subs: [{ id: 'accueil', label: 'Accueil' }] },
-    { id: 'optim', label: 'Optimisation', subs: [{ id: 'conseils', label: 'Conseillés' }, 
+    { id: 'optim', label: 'Optimisation', subs: [
       { id: 'jeu', label: 'Jeu' }, { id: 'alim', label: 'Alimentation' }, { id: 'visuel', label: 'Visuel' },
       { id: 'reseau', label: 'Réseau' }, { id: 'fond', label: 'Arrière-plan' }, { id: 'services', label: 'Services' }, { id: 'demarrage', label: 'Démarrage' }] },
     { id: 'entretien', label: 'Entretien', subs: [
-      { id: 'nettoyage', label: 'Nettoyage' }, { id: 'reparation', label: 'Réparation' },
-      { id: 'net', label: 'Réseau' }, { id: 'disques', label: 'Disques' }] },
+      { id: 'nettoyage', label: 'Nettoyage' }, { id: 'disques', label: 'Disques' }, { id: 'reparation', label: 'Réparation' }] },
     { id: 'apps', label: 'Applications', subs: [
-      { id: 'detectees', label: 'Détectées' }, { id: 'jeux', label: 'Jeux' }] },
+      { id: 'jeux', label: 'Jeux' }, { id: 'detectees', label: 'Détectées' }] },
     { id: 'boost', label: 'Boost', subs: [{ id: 'boost', label: 'Boost' }] },
     { id: 'systeme', label: 'Système', subs: [
       { id: 'infos', label: 'Infos' }, { id: 'moniteur', label: 'Moniteur' }, { id: 'historique', label: 'Historique' }, { id: 'reglages', label: 'Réglages' }] }
@@ -169,20 +168,19 @@
   ];
 
   /* Profils : valeur voulue pour chaque optimisation (absente = non touchée). */
+  /* Profils cumulatifs : chaque niveau reprend le précédent et ajoute des réglages plus stricts (cost = ce que ça coûte). */
+  const BASE = { gameMode: true, gameDvr: true, windowedOpt: true, gamesPriority: true, sysResp: true, menuDelay: true, tipsAds: true, deliveryOpt: true, startupDelay: true };
+  const EQUI = Object.assign({}, BASE, { hags: true, widgets: true, powerPlan: 0 });
+  const PERF = Object.assign({}, EQUI, { powerPlan: 1, transparency: true, bgApps: true, telemetry: true, svcExtra: true });
+  const COMP = Object.assign({}, PERF, { powerPlan: 2, powerThrottling: true, visualFx: true, mouseAccel: true, netThrottle: true });
   const PRESETS = [
-    { id: 'eco', label: 'Windows', hint: 'Réglages d’origine', values: {
+    { id: 'eco', label: 'Windows', hint: 'Réglages d’origine', cost: '', values: {
       gameMode: true, gameDvr: false, hags: false, windowedOpt: false, gamesPriority: false, sysResp: false, mouseAccel: false,
       powerPlan: 0, powerThrottling: false, visualFx: false, transparency: false, menuDelay: false, netThrottle: false,
-      deliveryOpt: false, bgApps: false, tipsAds: false, widgets: false, startupDelay: false } },
-    { id: 'equilibre', label: 'Équilibré', hint: 'Sans risque, au quotidien', values: {
-      gameMode: true, gameDvr: true, windowedOpt: true, tipsAds: true, menuDelay: true, startupDelay: true, powerPlan: 0 } },
-    { id: 'perf', label: 'Performances', hint: 'PC de jeu', values: {
-      gameMode: true, gameDvr: true, windowedOpt: true, tipsAds: true, menuDelay: true, startupDelay: true,
-      powerPlan: 1, hags: true, gamesPriority: true, sysResp: true, bgApps: true, transparency: true, deliveryOpt: true, widgets: true } },
-    { id: 'compet', label: 'Compétitif', hint: 'Latence minimale', values: {
-      gameMode: true, gameDvr: true, windowedOpt: true, tipsAds: true, menuDelay: true, startupDelay: true,
-      powerPlan: 2, hags: true, gamesPriority: true, sysResp: true, bgApps: true, transparency: true, deliveryOpt: true, widgets: true,
-      mouseAccel: true, powerThrottling: true, visualFx: true, netThrottle: true, telemetry: true } }
+      deliveryOpt: false, bgApps: false, tipsAds: false, widgets: false, startupDelay: false, telemetry: false, svcExtra: false } },
+    { id: 'equilibre', label: 'Équilibré', hint: 'Sans inconvénient', cost: 'Aucun inconvénient au quotidien : seuls les widgets (actualités, météo) disparaissent.', values: EQUI },
+    { id: 'perf', label: 'Performances', hint: 'PC de jeu', cost: 'En plus : alimentation « Performances élevées » (consommation en hausse), barre des tâches opaque, applis du Store sans notifications une fois fermées.', values: PERF },
+    { id: 'compet', label: 'Compétitif', hint: 'Latence minimale', cost: 'En plus : alimentation « Performances ultimes » (consommation et chaleur en hausse), effets visuels de Windows coupés, souris sans accélération (sensation différente au bureau).', values: COMP }
   ];
 
   /* Actions d'entretien. run = commande directe ; ps = script PowerShell (processus principal) ; console = fenêtre visible ; open = lien/outil Windows. */
@@ -227,11 +225,11 @@
     { id: 'explorer', sub: 'reparation', title: 'Redémarrer l’Explorateur', desc: 'Relance la barre des tâches et le bureau sans redémarrer le PC.', ps: 'restartExplorer', icon: 'refresh' },
     { id: 'restorePoint', sub: 'reparation', title: 'Créer un point de restauration', desc: 'Photo de Windows avant de modifier quoi que ce soit (1 par 24 h imposé par Windows).', ps: 'restorePoint', admin: true, icon: 'save' },
 
-    { id: 'flushDns', sub: 'net', title: 'Vider le cache DNS', desc: 'Résout les sites ou serveurs injoignables après un changement réseau.', run: ['ipconfig.exe', ['/flushdns']], icon: 'globe' },
-    { id: 'winsock', sub: 'net', title: 'Réinitialiser Winsock', desc: 'Répare la pile réseau (connexion qui ne marche plus). Redémarrage requis.', run: ['netsh.exe', ['winsock', 'reset']], admin: true, reboot: true, icon: 'plug' },
-    { id: 'ipReset', sub: 'net', title: 'Réinitialiser TCP/IP', desc: 'Remet les réglages IP par défaut. Redémarrage requis.', run: ['netsh.exe', ['int', 'ip', 'reset']], admin: true, reboot: true, icon: 'plug' },
-    { id: 'ipRenew', sub: 'net', title: 'Renouveler l’adresse IP', desc: 'Coupe la connexion quelques secondes et redemande une adresse au routeur.', ps: 'ipRenew', icon: 'refresh', confirm: 'La connexion sera coupée quelques secondes. Continuer ?' },
-    { id: 'arpClear', sub: 'net', title: 'Vider le cache ARP', desc: 'Efface la table des appareils du réseau local.', run: ['netsh.exe', ['interface', 'ip', 'delete', 'arpcache']], admin: true, icon: 'globe' },
+    { id: 'flushDns', sub: 'reparation', title: 'Vider le cache DNS', desc: 'Résout les sites ou serveurs injoignables après un changement réseau.', run: ['ipconfig.exe', ['/flushdns']], icon: 'globe' },
+    { id: 'winsock', sub: 'reparation', title: 'Réinitialiser Winsock', desc: 'Répare la pile réseau (connexion qui ne marche plus). Redémarrage requis.', run: ['netsh.exe', ['winsock', 'reset']], admin: true, reboot: true, icon: 'plug' },
+    { id: 'ipReset', sub: 'reparation', title: 'Réinitialiser TCP/IP', desc: 'Remet les réglages IP par défaut. Redémarrage requis.', run: ['netsh.exe', ['int', 'ip', 'reset']], admin: true, reboot: true, icon: 'plug' },
+    { id: 'ipRenew', sub: 'reparation', title: 'Renouveler l’adresse IP', desc: 'Coupe la connexion quelques secondes et redemande une adresse au routeur.', ps: 'ipRenew', icon: 'refresh', confirm: 'La connexion sera coupée quelques secondes. Continuer ?' },
+    { id: 'arpClear', sub: 'reparation', title: 'Vider le cache ARP', desc: 'Efface la table des appareils du réseau local.', run: ['netsh.exe', ['interface', 'ip', 'delete', 'arpcache']], admin: true, icon: 'globe' },
 
     { id: 'optimizeC', sub: 'disques', hidden: true, title: 'Optimiser le disque système', desc: 'TRIM pour un SSD, défragmentation pour un disque dur (choisi automatiquement).', ps: 'optimizeC', admin: true, icon: 'disk' },
     { id: 'chkdsk', sub: 'disques', hidden: true, title: 'Analyser le disque système', desc: 'CHKDSK en ligne : recherche les erreurs sans redémarrer.', console: 'chkdsk C: /scan', admin: true, icon: 'search' },

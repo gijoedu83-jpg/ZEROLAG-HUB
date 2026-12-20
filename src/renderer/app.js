@@ -60,9 +60,8 @@
     const tab = C.TABS.find(t => t.id === S.tab);
     $('#subNav').innerHTML = S.search ? '<button class="on">Résultats</button>' : tab.subs.length < 2 ? '' : tab.subs.map(s => {
       let n = '';
-      if (S.tab === 'optim' && s.id === 'conseils') { const c = recoList().length; if (c) n = '<span class="count reco">' + c + '</span>'; }
       // Compteur = réglages conseillés qui restent à faire (rien quand tout est fait).
-      else if (S.tab === 'optim') { const c = recoList().filter(x => x.t.sub === s.id).length; if (c) n = '<span class="count reco" title="' + c + ' réglage' + (c > 1 ? 's' : '') + ' conseillé' + (c > 1 ? 's' : '') + ' à faire">' + c + '</span>'; }
+      if (S.tab === 'optim') { const c = recoList().filter(x => x.t.sub === s.id).length; if (c) n = '<span class="count reco" title="' + c + ' réglage' + (c > 1 ? 's' : '') + ' conseillé' + (c > 1 ? 's' : '') + ' à faire">' + c + '</span>'; }
       return '<button data-sub="' + s.id + '" class="' + (S.sub === s.id ? 'on' : '') + '">' + esc(s.label) + n + '</button>';
     }).join('');
     const tr = [];
@@ -98,7 +97,7 @@
     let h;
     if (S.search) h = vSearch();
     else if (S.tab === 'accueil') h = vHome();
-    else if (S.tab === 'optim') h = S.sub === 'demarrage' ? vStartup() : S.sub === 'services' ? vServices() : S.sub === 'conseils' ? vReco() : vOptim();
+    else if (S.tab === 'optim') h = S.sub === 'demarrage' ? vStartup() : S.sub === 'services' ? vServices() : vOptim();
     else if (S.tab === 'entretien') h = vMaint();
     else if (S.tab === 'apps') h = S.sub === 'jeux' ? vGames() : vApps();
     else if (S.tab === 'boost') h = vBoost();
@@ -181,7 +180,7 @@
     const a = gains(false), b = gains(true);
     if (sub === 'services') return svcSide();
     const n = Object.keys(S.pending).length;
-    const inSub = sub === 'conseils' ? recoList().map(x => x.t) : C.TWEAKS.filter(t => t.sub === sub);
+    const inSub = C.TWEAKS.filter(t => t.sub === sub);
     const changed = inSub.filter(t => valOk(S.states[t.id]) && isOn(t, S.states[t.id])).length;
     const pr = pcProf();
     let h = '<div class="card"><h3>Impact estimé</h3><div class="sub">' + (pr ? 'Calculé pour votre PC (' + esc(hwSum(pr)) + ') : chaque réglage compte selon votre matériel. Estimation, pas une mesure.' : 'Optimisation par rapport au maximum possible. Lancez l’analyse sur l’Accueil pour l’adapter à votre PC.') + '</div>' +
@@ -190,20 +189,36 @@
       '<div class="kv"><span>Sauvegarde avant modification</span><b>Automatique</b></div>' + (S.sys ? '<div class="kv"><span>Processeur</span><b>' + esc(S.sys.cores + ' cœurs / ' + S.sys.threads + ' threads') + '</b></div><div class="kv"><span>Écran</span><b>' + esc(((S.sys.gpus || [])[0] || {}).hz || '?') + ' Hz</b></div>' : '') + '</div>';
     h += '<div class="side-btns">';
     h += '<button class="btn" data-act="diff"' + (n ? '' : ' disabled') + '>Voir les modifications <span class="n">(' + n + ')</span></button>';
-    if (sub !== 'conseils') h += '<button class="btn out" data-act="resetSub" data-sub="' + sub + '">' + icon('refresh') + 'Rétablir Windows pour cette section</button>';
+    h += '<button class="btn out" data-act="resetSub" data-sub="' + sub + '">' + icon('refresh') + 'Rétablir Windows pour cette section</button>';
     h += '<button class="btn out" data-go="systeme:reglages">' + icon('save') + 'Restaurer mon PC d’origine…</button>';
     if (n) h += '<button class="btn out warn" data-act="cancelPending">' + icon('x') + 'Annuler les modifications en attente</button>';
     return h + '</div>';
   }
+  /* Filtre Tout / Conseillés seulement : commun à toutes les catégories d'Optimisation (Services compris). */
+  function recoFilter(n) {
+    return '<div class="bmodes rf"><button class="' + (S.recoOnly ? '' : 'on') + '" data-act="recoAll">Tout</button><button class="' + (S.recoOnly ? 'on' : '') + '" data-act="recoOnly">Conseillés seulement' + (n ? ' (' + n + ')' : '') + '</button></div>';
+  }
+  function recoRow(t) {
+    const x = recoList().find(y => y.t.id === t.id);
+    return x ? rowHtml(t).replace('</div></div>', ' <span class="pd-v">' + esc(x.from) + ' → <i>' + esc(x.to) + '</i></span></div></div>') : rowHtml(t);
+  }
+  function applyRecoSub() {
+    const pv = adapt(homePreset()).values;
+    for (const x of recoList()) if (x.t.sub === S.sub && !x.lock) S.pending[x.t.id] = pv[x.t.id];
+    render();
+  }
   function vOptim() {
-    const list = C.TWEAKS.filter(t => t.sub === S.sub);
+    const all = C.TWEAKS.filter(t => t.sub === S.sub), ri = recoIds();
+    const list = S.recoOnly ? all.filter(t => ri.has(t.id)) : all;
     const groups = [...new Set(list.map(t => t.group))];
     const act = presetActive(), pl = act === 'custom' ? 'Personnalisé' : (C.PRESETS.find(p => p.id === act) || {}).label;
     const nr = list.filter(t => recoIds().has(t.id)).length, hp = homePreset().label;
     const bar = '<div class="hint-bar">' + icon('gear') + '<span>Profil actuel : <b>' + esc(pl) + '</b>. ' + (nr ? '<b class="c-reco">' + nr + ' réglage' + (nr > 1 ? 's' : '') + ' conseillé' + (nr > 1 ? 's' : '') + '</b> ici pour le profil ' + esc(hp) + '.' : 'Rien de conseillé ici pour le profil ' + esc(hp) + '.') +
-      ' <span class="legend-i"><span class="badge bact">Actif</span> optimisé sur ce PC · <span class="badge reco">Conseillé</span> le profil le modifierait</span></span>' + (nr ? '<button class="btn out sm" data-go="optim:conseils">Voir tous les conseillés</button>' : '<button class="btn out sm" data-go="accueil">Changer de profil</button>') + '</div>';
-    const head = '<h1 class="h1">' + (S.sub === 'jeu' ? recoTitle() : esc(C.TABS.find(t => t.id === 'optim').subs.find(s => s.id === S.sub).label)) + '</h1>' + bar;
-    return head + '<div class="cols"><div>' + groups.map(g => '<div class="group">' + esc(g) + '</div>' + list.filter(t => t.group === g).map(rowHtml).join('')).join('') +
+      ' <span class="legend-i"><span class="badge bact">Actif</span> optimisé sur ce PC · <span class="badge reco">Conseillé</span> le profil le modifierait</span></span>' + '<button class="btn out sm" data-go="accueil">Changer de profil</button></div>';
+    const head = '<div class="bar-top"><h1 class="h1">' + (S.sub === 'jeu' ? recoTitle() : esc(C.TABS.find(t => t.id === 'optim').subs.find(s => s.id === S.sub).label)) + '</h1><span class="grow"></span>' + recoFilter(nr) + '</div>' + bar;
+    const nok = recoList().filter(x => x.t.sub === S.sub && !x.lock).length;
+    const empty = S.recoOnly && !list.length ? '<div class="empty">Rien de conseillé dans cette section pour le profil ' + esc(hp) + '.</div>' : '';
+    return head + '<div class="cols"><div>' + (S.recoOnly && nok ? '<div class="reco-apply"><button class="btn pri" data-act="applyRecoSub">' + icon('ok') + 'Appliquer ' + (nok > 1 ? 'ces ' + nok + ' réglages' : 'ce réglage') + '</button></div>' : '') + empty + groups.map(g => '<div class="group">' + esc(g) + '</div>' + list.filter(t => t.group === g).map(t => S.recoOnly ? recoRow(t) : rowHtml(t)).join('')).join('') +
       (S.sub === 'demarrage' ? '' : '') + '</div><aside class="side">' + sidePanel(S.sub) + '</aside></div>';
   }
   /* ---------- Optimisation › Services ---------- */
@@ -223,8 +238,9 @@
   function ensureSvc() { if (S.info.admin && !S.hw && !S.hwP) S.hwP = api('svcHw').then(r => (S.hw = r)).catch(() => null); if (!S.svc && !S.svcLoading) loadSvc().then(() => render()).catch(e => toast('Lecture des services impossible', e.message, 'bad')); }
   const svcPresent = () => C.TWEAKS.filter(t => t.sub === 'services' && S.svc && S.svc[t.id] && S.svc[t.id].start !== null);
   function vServices() {
-    let h = '<h1 class="h1">Services <em>Windows</em></h1><p class="lead">Chaque service est expliqué. Interrupteur allumé = service actif ; éteint = service désactivé : il ne démarre plus et ne consomme plus rien. Son réglage d’avant est enregistré et rétabli à l’identique quand vous le rallumez. Les services essentiels ou sensibles de Windows ne sont jamais proposés.</p>';
+    let h = '<div class="bar-top"><h1 class="h1">Services <em>Windows</em></h1><span class="grow"></span>' + recoFilter(0) + '</div><p class="lead">Chaque service est expliqué. Interrupteur allumé = service actif ; éteint = service désactivé : il ne démarre plus et ne consomme plus rien. Son réglage d’avant est enregistré et rétabli à l’identique quand vous le rallumez. Les services essentiels ou sensibles de Windows ne sont jamais proposés.</p>';
     if (!S.svc) { ensureSvc(); return h + '<div class="cols"><div><div class="card"><div class="sub" style="margin:0">Lecture des services de ce PC…</div></div></div><aside class="side">' + svcSide() + '</aside></div>'; }
+    if (S.recoOnly) return h + '<div class="cols"><div><div class="empty">Les services ne font partie d’aucun profil : chacun dépend de votre usage. Utilisez l’optimisation guidée à droite.</div></div><aside class="side">' + svcSide() + '</aside></div>';
     const list = svcPresent(), groups = [...new Set(list.map(t => t.group))];
     const absent = C.TWEAKS.filter(t => t.sub === 'services').length - list.length;
     return h + '<div class="cols"><div>' + groups.map(g => '<div class="group">' + esc(g) + '</div>' + list.filter(t => t.group === g).map(rowHtml).join('')).join('') +
@@ -490,21 +506,6 @@
     if (pr.hagsOk) why.push('carte graphique récente'); if (!pr.weakCpu) why.push('processeur ' + (S.sys.threads || '?') + ' threads'); if (!pr.lowRam) why.push(Math.round((S.sys.ram || 0) / GB) + ' Go de RAM');
     return 'Aucun ajustement nécessaire pour ce PC (' + why.join(', ') + ') : profil standard.';
   }
-  /* Optimisation › Conseillés : tous les réglages que le profil choisi modifierait, tous onglets confondus. */
-  function vReco() {
-    const p = homePreset(), d = recoList(), ok = d.filter(x => !x.lock), subs = [...new Set(d.map(x => x.t.sub))];
-    let h = '<div class="bar-top"><h1 class="h1">Réglages <em>conseillés</em></h1><span class="grow"></span>' + (ok.length ? '<button class="btn pri" data-act="applyHomePreset">' + icon('ok') + 'Appliquer les ' + ok.length + ' réglages</button>' : '') + '</div>';
-    h += '<p class="lead">Profil <b>' + esc(p.label) + '</b> (choisi dans l’Accueil) : ' + (d.length ? 'voici les ' + d.length + ' réglage' + (d.length > 1 ? 's' : '') + ' qu’il modifierait sur ce PC, tous onglets confondus. Vous pouvez aussi les activer un par un.' : 'tout est déjà appliqué.') + (adaptNote(p) ? ' ' + esc(adaptNote(p)) : '') + '</p>';
-    if (d.some(x => x.lock)) h += '<div class="hint-bar">' + icon('lock') + '<span>' + d.filter(x => x.lock).length + ' réglage(s) demandent les droits administrateur.</span><button class="btn out sm" data-act="relaunch">Relancer en admin</button></div>';
-    h += '<div class="cols"><div>' + (d.length ? subs.map(sb => '<div class="group">' + esc(C.TABS.find(x => x.id === 'optim').subs.find(x => x.id === sb).label) + '</div>' + d.filter(x => x.t.sub === sb).map(x => rowHtml(x.t).replace('</div></div>', ' <span class="pd-v">' + esc(x.from) + ' → <i>' + esc(x.to) + '</i></span></div></div>')).join('')).join('') :
-      '<div class="empty">Tous les réglages du profil ' + esc(p.label) + ' sont appliqués.</div>') + '</div><aside class="side">' + sidePanel('conseils') + '</aside></div>';
-    return h;
-  }
-  function missingReco() {
-    const p = homePreset(), pv = adapt(p).values; let n = 0, adm = 0;
-    for (const id in pv) { const t = C.byId(id), st = S.states[id]; if (!valOk(st)) continue; const same = t.kind === 'choice' ? st === pv[id] : !!st === pv[id]; if (same) continue; if (t.admin && !S.info.admin) adm++; else n++; }
-    return { n, adm, p };
-  }
   async function analyze() {
     if (S.analyzing) return; S.analyzing = true; render();
     try {
@@ -515,25 +516,42 @@
         (S.apps ? Promise.resolve() : api('detectApps').then(r => { S.apps = r; })),
         (S.games ? Promise.resolve() : api('games').then(r => { S.games = r; })),
         api('action', 'regScan', 'scan').then(r => { S.regN = r && Array.isArray(r.items) ? r.items.length : Array.isArray(r) ? r.length : 0; }).catch(() => { S.regN = null; }),
-        api('sysinfo').then(r => { S.sys = r; }).catch(() => {})
+        api('sysinfo').then(r => { S.sys = r; }).catch(() => {}),
+        api('volumes').then(r => { S.vols = r; }).catch(() => {})
       ]);
       S.analysis = Date.now();
     } catch (e) { toast('Analyse incomplète', e.message, 'warn'); }
     S.analyzing = false; if (S.tab === 'accueil') render();
   }
+  /* Analyse = bilan de santé du PC (entretien, composants). Elle ne parle jamais des réglages : c'est le rôle des profils. */
+  const CLEAN_LBL = { tempClean: 'Fichiers temporaires', recycleClean: 'Corbeille', browserClean: 'Navigateurs', wuClean: 'Windows Update', doClean: 'Distribution Windows', werClean: 'Rapports d’erreurs', thumbClean: 'Miniatures', shaderClean: 'Shaders' };
+  function cleanPlan() {
+    const ids = cleanSel(), bytes = id => (S.scans[id] && S.scans[id].bytes) || 0;
+    const recycle = bytes('recycleClean') >= GB ? ['recycleClean'] : [];
+    const all = ids.concat(recycle.filter(id => !ids.includes(id))).filter(id => bytes(id) > 0);
+    return { ids: all, total: all.reduce((t, id) => t + bytes(id), 0), parts: all.filter(id => bytes(id) >= 100 * MB).sort((x, y) => bytes(y) - bytes(x)).map(id => (CLEAN_LBL[id] || id) + ' ' + fmtB(bytes(id))) };
+  }
   function checks() {
     const L = [];
-    const m = missingReco();
-    L.push({ id: 'optim', ok: !m.n, icon: 'gear', t: 'Optimisations de Windows', d: m.n ? m.n + ' réglage' + (m.n > 1 ? 's' : '') + ' du profil ' + m.p.label + ' à appliquer' + (m.adm ? ' (+ ' + m.adm + ' en administrateur)' : '') : 'Profil ' + m.p.label + ' appliqué' + (m.adm ? ' · ' + m.adm + ' réglage(s) en administrateur' : ''), go: 'optim:conseils', w: Math.min(25, m.n * 1.5) });
-    const clean = cleanSel().reduce((t, id) => t + ((S.scans[id] && S.scans[id].bytes) || 0), 0);
-    L.push({ id: 'clean', ok: clean < 500 * MB, icon: 'trash', t: 'Fichiers inutiles', d: clean >= 500 * MB ? fmtB(clean) + ' récupérables (temporaires, caches)' : 'Rien d’important à nettoyer', go: 'entretien:nettoyage', w: clean > 5 * GB ? 8 : clean > 500 * MB ? 4 : 0 });
+    const cp = cleanPlan(), need = cp.total >= 500 * MB;
+    L.push({ id: 'clean', ok: !need, icon: 'trash', t: need ? 'Nettoyage recommandé' : 'Fichiers inutiles', d: need ? fmtB(cp.total) + ' récupérables' + (cp.parts.length ? ' : ' + cp.parts.slice(0, 3).join(' · ') : '') : 'Rien d’important à nettoyer', go: 'entretien:nettoyage', w: cp.total > 5 * GB ? 10 : need ? 5 : 0 });
     const heavy = (S.startup || []).filter(x => x.enabled).map(x => C.APPS.find(a => a.heavy && (a.run.test(x.name) || a.procs.some(p => String(x.cmd || '').toLowerCase().indexOf(p.toLowerCase()) >= 0)))).filter(Boolean);
     const hn = [...new Set(heavy.map(a => a.name))];
     L.push({ id: 'startup', ok: !hn.length, icon: 'plug', t: 'Démarrage de Windows', d: hn.length ? hn.length + ' programme' + (hn.length > 1 ? 's' : '') + ' gourmand' + (hn.length > 1 ? 's' : '') + ' : ' + hn.slice(0, 3).join(', ') + (hn.length > 3 ? '…' : '') : 'Aucun programme gourmand au démarrage', go: 'optim:demarrage', w: Math.min(12, hn.length * 3) });
     if (S.regN !== undefined && S.regN !== null) L.push({ id: 'reg', ok: !S.regN, icon: 'reg', t: 'Registre', d: S.regN ? S.regN + ' entrée' + (S.regN > 1 ? 's' : '') + ' orpheline' + (S.regN > 1 ? 's' : '') + ' (programmes supprimés)' : 'Aucune entrée orpheline', go: 'entretien:reparation', w: S.regN ? 5 : 0 });
     if (S.sys) {
-      const tot = S.sys.cFree + S.sys.cUsed, pc = tot ? S.sys.cFree / tot : 1;
-      L.push({ id: 'disk', ok: pc >= 0.12, icon: 'disk', t: 'Espace sur C:', d: fmtB(S.sys.cFree) + ' libres (' + Math.round(pc * 100) + ' %)' + (pc < 0.12 ? (/ssd/i.test(S.sys.sysMedia || '') ? ' : un SSD presque plein ralentit nettement' : ' : Windows ralentit sous 10 %') : ''), go: 'entretien:disques', w: pc < 0.12 ? 10 : 0 });
+      const vols = (S.vols || []).filter(v => v.size > 0);
+      if (vols.length) {
+        for (const v of vols) {
+          const pc = v.free / v.size, low = pc < (v.sys ? 0.12 : 0.05), bad = v.health && !/healthy/i.test(v.health);
+          if (bad) L.push({ id: 'health' + v.l, ok: false, icon: 'disk', t: 'Disque ' + v.l + ': à surveiller', d: 'Windows signale un problème sur ce disque (' + v.health + ') : sauvegardez vos données et lancez une analyse du lecteur', go: 'entretien:disques', w: 12 });
+          if (low) L.push({ id: 'space' + v.l, ok: false, icon: 'disk', t: 'Disque ' + v.l + ': presque plein', d: fmtB(v.free) + ' libres (' + Math.round(pc * 100) + ' %)' + (v.sys ? (/ssd/i.test(v.media || '') ? ' : un SSD presque plein ralentit nettement' : ' : Windows ralentit sous 10 %') : ''), go: 'entretien:nettoyage', w: v.sys ? 10 : 3 });
+        }
+        if (!L.some(x => /^(health|space)/.test(x.id))) L.push({ id: 'disk', ok: true, icon: 'disk', t: 'Disques', d: vols.length + ' disque' + (vols.length > 1 ? 's' : '') + ' en bon état, espace suffisant' });
+      } else {
+        const tot = S.sys.cFree + S.sys.cUsed, pc = tot ? S.sys.cFree / tot : 1;
+        L.push({ id: 'disk', ok: pc >= 0.12, icon: 'disk', t: 'Espace sur C:', d: fmtB(S.sys.cFree) + ' libres (' + Math.round(pc * 100) + ' %)', go: 'entretien:nettoyage', w: pc < 0.12 ? 10 : 0 });
+      }
       L.push({ id: 'uptime', ok: S.sys.uptime <= 4320, icon: 'refresh', t: 'Dernier redémarrage', d: S.sys.uptime > 4320 ? 'Il y a ' + Math.floor(S.sys.uptime / 1440) + ' jours : redémarrez pour libérer la mémoire' : 'Récent', go: 'systeme:infos', w: S.sys.uptime > 4320 ? 5 : 0 });
     }
     const pr = pcProf();
@@ -548,7 +566,7 @@
       if (pr.onBat) L.push({ id: 'bat', ok: false, icon: 'plug', t: 'Sur batterie', d: 'Branchez le secteur pour jouer : sur batterie, Windows bride le processeur et la carte graphique', go: 'optim:alim', w: 0 });
       if (pr.vbs === 2) L.push({ id: 'vbs', info: true, ok: true, icon: 'lock', t: 'Intégrité de la mémoire active', d: 'Protection de Windows (coût de 0 à 5 % en jeu selon les PC). ZeroLag Hub ne la désactive pas : c’est votre choix, dans Sécurité Windows › Isolation du noyau' });
     }
-    if (!S.info.admin) L.push({ id: 'admin', ok: false, icon: 'lock', t: 'Mode administrateur', d: 'Certains réglages et nettoyages demandent les droits administrateur', act: 'relaunch', w: 0 });
+    if (!S.info.admin) L.push({ id: 'admin', ok: false, icon: 'lock', t: 'Mode administrateur', d: 'Certains nettoyages et réparations demandent les droits administrateur', act: 'relaunch', w: 0 });
     return L;
   }
   function checksHtml(L) {
@@ -558,9 +576,9 @@
   async function anDetail() {
     const L = checks(), order = x => (x.ok ? (x.info ? 1 : 2) : 0);
     L.sort((a, b) => order(a) - order(b));
-    const m = missingReco(), clean = L.find(x => x.id === 'clean'), can = m.n || (clean && !clean.ok);
-    const r = await modal('Résultat de l’analyse', '<p class="an-sub">' + new Date(S.analysis).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + ' · lecture seule, rien n’a été modifié.</p>' + (adaptNote(m.p) ? '<div class="an-adapt">' + icon('gear') + '<span>Profil conseillé : <b>' + esc(m.p.label) + '</b>. ' + esc(adaptNote(m.p)) + '</span></div>' : '') + checksHtml(L),
-      [{ label: 'Fermer', value: 0, cls: 'ghost' }].concat(can ? [{ label: icon('bolt') + 'Tout optimiser', value: 1, cls: 'pri' }] : []), 'wide an');
+    const clean = L.find(x => x.id === 'clean'), can = clean && !clean.ok;
+    const r = await modal('Bilan de santé du PC', '<p class="an-sub">' + new Date(S.analysis).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + ' · lecture seule, rien n’a été modifié. Les réglages de Windows se choisissent avec les profils.</p>' + checksHtml(L),
+      [{ label: 'Fermer', value: 0, cls: 'ghost' }].concat(can ? [{ label: icon('bolt') + 'Tout entretenir', value: 1, cls: 'pri' }] : []), 'wide an');
     if (r === 1) optimizeAll();
   }
   function scoreRing(sc) {
@@ -572,14 +590,13 @@
     const done = !!S.analysis, L = done ? checks() : [];
     const sc = done ? Math.max(0, Math.round(100 - L.reduce((t, x) => t + (x.w || 0), 0))) : null;
     const todo = L.filter(x => !x.ok && x.id !== 'admin' && x.id !== 'bat').length;
-    const m = done ? missingReco() : { n: 0 };
     const clean = L.find(x => x.id === 'clean');
     let h = '<div class="home-top"><div class="card home-an">' +
       '<div class="home-score">' + (done ? scoreRing(sc) + '<div class="sc-n"><b>' + sc + '</b><small>/ 100</small></div>' : '<div class="sc-wait' + (S.analyzing ? ' spin' : '') + '">' + icon(S.analyzing ? 'refresh' : 'search') + '</div>') + '</div>' +
-      '<div class="home-an-t"><div class="g-t">Santé du PC pour le jeu</div><h2>' + (S.analyzing ? 'Analyse en cours…' : !done ? 'Analysez votre PC' : !todo ? 'PC prêt à jouer' : todo + ' point' + (todo > 1 ? 's' : '') + ' à améliorer') + '</h2>' +
-      '<p>' + (S.analyzing ? 'Réglages, fichiers inutiles, démarrage, registre, espace disque…' : !done ? 'Vérifie les réglages de Windows, les fichiers inutiles, le démarrage et le registre. Rien n’est modifié pendant l’analyse.' : !todo ? 'Tout est optimisé. Lancez un jeu avec le Boost.' : 'Score indicatif. « Tout optimiser » applique le profil ' + esc(m.p ? m.p.label : '') + ' et nettoie les fichiers inutiles ; vous gardez la main sur le reste.') + '</p>' +
+      '<div class="home-an-t"><div class="g-t">Santé du PC</div><h2>' + (S.analyzing ? 'Analyse en cours…' : !done ? 'Analysez votre PC' : !todo ? 'PC en bonne santé' : todo + ' point' + (todo > 1 ? 's' : '') + ' à améliorer') + '</h2>' +
+      '<p>' + (S.analyzing ? 'Fichiers inutiles, disques, démarrage, mémoire, pilote graphique…' : !done ? 'Bilan de santé : fichiers inutiles, état et espace des disques, démarrage, mémoire, pilote graphique, registre. Rien n’est modifié pendant l’analyse.' : !todo ? 'Rien à entretenir pour le moment.' : 'Score indicatif. « Tout entretenir » fait le nettoyage recommandé ; le reste se règle avec les boutons du détail.') + '</p>' +
       (done ? '<div class="an-chips">' + L.filter(x => !x.ok && !x.info).map(x => '<button class="an-chip" data-act="anDetail">' + icon(x.icon) + esc(x.t) + '</button>').join('') + '<button class="an-chip ok" data-act="anDetail">' + icon('ok') + L.filter(x => x.ok && !x.info).length + ' points OK</button></div>' : '') +
-      '<div class="home-btns">' + (done && (m.n || (clean && !clean.ok)) ? '<button class="btn pri" data-act="optimizeAll">' + icon('bolt') + 'Tout optimiser</button>' : '') +
+      '<div class="home-btns">' + (done && clean && !clean.ok ? '<button class="btn pri" data-act="optimizeAll">' + icon('bolt') + 'Tout entretenir</button>' : '') +
       (done ? '<button class="btn out" data-act="anDetail">' + icon('chart') + 'Détail de l’analyse</button><button class="btn out sq" data-act="analyze" title="Relancer l’analyse"' + (S.analyzing ? ' disabled' : '') + '>' + icon('refresh') + '</button>' :
         '<button class="btn pri" data-act="analyze"' + (S.analyzing ? ' disabled' : '') + '>' + icon('search') + 'Analyser mon PC</button>') + '</div></div></div>';
     const live = !!S.boost;
@@ -609,12 +626,12 @@
   }
   function homeProfiles() {
     const sel = homePreset(), reco = recoPreset(), act = presetActive();
-    let h = '<div class="bar-top" style="margin-top:22px"><div class="group" style="margin:0;padding:0">Profil d’optimisation</div><span class="grow"></span><span class="row-d">Un profil règle tous les onglets d’Optimisation (jeu, alimentation, visuel, réseau, arrière-plan).</span></div>';
+    let h = '<div class="bar-top" style="margin-top:22px"><div class="group" style="margin:0;padding:0">Profil d’optimisation</div><span class="grow"></span><span class="row-d">Chaque profil reprend le précédent et va plus loin : Équilibré, puis Performances, puis Compétitif.</span></div>';
     const tag = id => (act === id ? '<em class="pbadge cur">Actuel</em>' : '') + (id === reco.id ? '<em class="pbadge">Conseillé</em>' : '');
     h += '<div class="presets home-presets">' + C.PRESETS.map(p => '<button class="preset' + (act === p.id ? ' cur' : '') + (sel.id === p.id && act !== p.id ? ' sel' : '') + '" data-hpreset="' + p.id + '" title="' + (act === p.id ? 'Profil appliqué sur ce PC' : 'Voir ce que ce profil changerait') + '"><i class="wm"></i><span><b>' + esc(p.label) + '</b><small>' + esc(p.hint) + '</small></span><span class="pbadges">' + tag(p.id) + '</span></button>').join('') +
       '<button class="preset custom' + (act === 'custom' ? ' cur' : '') + '" data-go="optim:jeu" title="Régler chaque option dans Optimisation"><i class="wm"></i><span><b>Personnalisé</b><small>Réglage par réglage</small></span><span class="pbadges">' + tag('custom') + '</span></button></div>';
     const d = presetDiff(sel), ok = d.filter(x => !x.lock), lk = d.filter(x => x.lock);
-    h += '<div class="card pdiff"><div class="pdiff-h"><div><b>' + esc(sel.label) + ' : ' + (ok.length ? ok.length + ' réglage' + (ok.length > 1 ? 's' : '') + ' à modifier' : 'déjà appliqué') + '</b><small>' + (lk.length ? lk.length + ' réglage(s) demandent les droits administrateur. ' : '') + 'Chaque valeur est sauvegardée avant modification et peut être rétablie.</small>' + (adaptNote(sel) ? '<small class="pd-adapt">' + icon('gear') + esc(adaptNote(sel)) + '</small>' : '') + '</div>' +
+    h += '<div class="card pdiff"><div class="pdiff-h"><div><b>' + esc(sel.label) + ' : ' + (ok.length ? ok.length + ' réglage' + (ok.length > 1 ? 's' : '') + ' à modifier' : 'déjà appliqué') + '</b><small>' + (lk.length ? lk.length + ' réglage(s) demandent les droits administrateur. ' : '') + 'Chaque valeur est sauvegardée avant modification et peut être rétablie.' + (sel.cost ? '<span class="pcost">' + esc(sel.cost) + '</span>' : '') + '</small>' + (adaptNote(sel) ? '<small class="pd-adapt">' + icon('gear') + esc(adaptNote(sel)) + '</small>' : '') + '</div>' +
       (ok.length ? '<button class="btn pri" data-act="applyHomePreset">' + icon('ok') + 'Appliquer ce profil (' + ok.length + ')</button>' : '') + '</div>' +
       (d.length ? '<div class="pdiff-sum">' + [...new Set(d.map(x => x.sub))].map(sb => '<span>' + esc(sb) + ' <b>' + d.filter(x => x.sub === sb).length + '</b></span>').join('') + '<button class="btn out sm" data-act="pdToggle">' + (S.pdOpen ? 'Masquer le détail' : 'Voir le détail') + '</button></div>' : '') +
       (d.length && S.pdOpen ? '<div class="pdiff-l">' + d.map(x => '<div class="' + (x.lock ? 'lk' : '') + '"><span class="pd-sub">' + esc(x.sub || '') + '</span><b>' + esc(x.t.title) + '</b><span class="pd-v">' + esc(x.from) + ' → <i>' + esc(x.to) + '</i>' + (x.lock ? ' · admin' : '') + '</span></div>').join('') + '</div>' : '') + '</div>';
@@ -649,19 +666,15 @@
       }
     } finally { miniBusy = false; }
   }
+  /* « Tout entretenir » : nettoyage recommandé par l'analyse (jamais de réglage). */
   async function optimizeAll() {
-    const m = missingReco();
-    const ids = cleanSel();
-    const clean = ids.reduce((t, id) => t + ((S.scans[id] && S.scans[id].bytes) || 0), 0);
-    const lines = [];
-    if (m.n) lines.push('Appliquer ' + m.n + ' réglage' + (m.n > 1 ? 's' : '') + ' du profil ' + m.p.label + ' (sauvegardés, annulables)');
-    if (clean >= 50 * MB) lines.push('Nettoyer ' + fmtB(clean) + ' : ' + ids.map(id => (C.ACTIONS.find(a => a.id === id) || {}).title).join(', ').toLowerCase());
-    if (!lines.length) return toast('Rien à optimiser', 'Votre PC est déjà prêt.');
-    const ok = await modal('Tout optimiser', '<ul class="mod-list">' + lines.map(l => '<li>' + esc(l) + '</li>').join('') + '</ul><p class="row-d">Le démarrage de Windows et le registre restent à votre choix (boutons « Voir »).' + (m.adm ? ' ' + m.adm + ' réglage(s) demandent les droits administrateur.' : '') + '</p>',
-      [{ label: 'Annuler', value: false, cls: 'ghost' }, { label: 'Optimiser', value: true, cls: 'pri' }]);
+    const cp = cleanPlan();
+    if (cp.total < 50 * MB) return toast('Rien à entretenir', 'Votre PC est propre.');
+    const lab = id => (CLEAN_LBL[id] || (C.ACTIONS.find(a => a.id === id) || {}).title || id);
+    const ok = await modal('Tout entretenir', '<p>Nettoyage de ' + esc(fmtB(cp.total)) + ' :</p><ul class="mod-list">' + cp.ids.map(id => '<li>' + esc(lab(id)) + ' : ' + esc(fmtB((S.scans[id] || {}).bytes || 0)) + (id === 'recycleClean' ? ' (vidage définitif)' : '') + '</li>').join('') + '</ul><p class="row-d">Aucun réglage de Windows n’est modifié.</p>',
+      [{ label: 'Annuler', value: false, cls: 'ghost' }, { label: 'Nettoyer', value: true, cls: 'pri' }]);
     if (!ok) return;
-    if (m.n) { presetPending(m.p); await applyPending(); }
-    if (clean >= 50 * MB) await cleanAll();
+    await cleanAll(cp.ids);
     await analyze();
   }
 
@@ -968,15 +981,15 @@
     catch (e) { S.results[a.id] = { ok: false, msg: e.message }; }
     S.busy[a.id] = false; render();
   }
-  async function cleanAll() {
-    const ids = cleanSel();
+  async function cleanAll(only) {
+    const ids = Array.isArray(only) ? only : cleanSel();
     if (!ids.length) return toast('Aucun nettoyage coché', 'Cochez la case (en haut à droite) des cartes voulues.', 'warn');
     if (ids.includes('browserClean') && !(await browserConfirm())) return;
     S.busy.cleanAll = true;
     let freed = 0;
     for (const id of ids) { S.busy[id] = true; render(); try { const r = await api('action', id); freed += r.freed || 0; S.results[id] = { ok: true, msg: fmtB(r.freed) + ' libérés' }; S.scans[id] = await api('action', id, 'scan'); } catch (e) {} S.busy[id] = false; }
     S.busy.cleanAll = false; render();
-    toast(fmtB(freed) + ' libérés', ids.includes('recycleClean') ? '' : 'Seuls les nettoyages cochés ont été faits.');
+    toast(fmtB(freed) + ' libérés', Array.isArray(only) || ids.includes('recycleClean') ? '' : 'Seuls les nettoyages cochés ont été faits.');
   }
   async function showDiff() {
     const rows = Object.keys(S.pending).map(id => { const t = C.byId(id), fmt = v => t.kind === 'choice' ? (v < 0 ? 'Personnalisé' : t.options[v]) : v ? 'Activé' : 'Désactivé'; return '<div class="diff"><span>' + esc(t.title) + '</span><s>' + fmt(S.states[id]) + '</s>' + icon('right') + '<b>' + fmt(S.pending[id]) + '</b></div>'; }).join('');
@@ -1095,6 +1108,9 @@
       case 'analyze': return analyze();
       case 'optimizeAll': return optimizeAll();
       case 'applyHomePreset': return applyHomePreset();
+      case 'recoAll': S.recoOnly = false; return render();
+      case 'recoOnly': S.recoOnly = true; return render();
+      case 'applyRecoSub': return applyRecoSub();
       case 'pdToggle': S.pdOpen = !S.pdOpen; return render();
       case 'monSys': S.monSys = !S.monSys; return render();
       case 'openBackups': return api('openBackups');

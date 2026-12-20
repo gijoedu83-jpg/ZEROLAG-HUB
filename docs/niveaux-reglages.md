@@ -1,4 +1,4 @@
-# Analyse et profils : proposition de rangement (à valider)
+# Analyse et profils : proposition de rangement (validé et appliqué le 20/12)
 
 > **Correction de l'utilisateur (20/12)** : l'analyse ne parle **pas des réglages**. Elle examine l'état du PC en général (composants, entretien) et recommande des actions d'entretien (ex. « nettoyage recommandé » si la corbeille est pleine ou trop de fichiers temporaires). Les **réglages** sont uniquement l'affaire des profils. Le tableau ci-dessous ne vaut donc que pour les profils (la colonne « Analyse » devient le socle commun des profils Équilibré, Performances et Compétitif).
 

@@ -667,3 +667,5 @@ svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1
 .proc input { accent-color: var(--c1); }
 .proc span { display: grid; min-width: 0; } .proc small { color: var(--mut2); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .io.wait .mbar i { width: 0; }
+.reco-apply { margin: 0 0 10px; }
+.pcost { display: block; margin-top: 4px; color: var(--warn); }
