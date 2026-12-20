@@ -48,3 +48,4 @@
 - **20/12 — Point 4 (partie 1) : recherche en loupe + badge admin en bas (branche, attend « fusionne »)**. Recherche : actions cachées exclues des résultats (plantait sur une action sans sous-onglet visible). Reste du point 4 : proportions des deux cadres du haut de l'Accueil (aperçu à faire).
 - **20/12 — Accueil, cadres du haut** : proportions revues (aperçu validé). Avec la loupe de recherche et le statut admin en bas, **attend « fusionne »**.
 - **Fusion 20/12** : `main` = 11f2ce8 (test de débit, bilan de santé, loupe, statut admin, cadres de l'Accueil). Compilation 50644431891 réussie (test Windows compris), artefact ZeroLag-Hub-Windows 276 Mo (installateur + zip portable). À tester sur le PC de l'utilisateur.
+- **20/12 — Compte des réglages du profil corrigé** (titre = total, admin précisé, bouton Relancer en admin). Message « Droits administrateur requis » pointe vers la barre du bas. **Attend « fusionne »**.

@@ -708,3 +708,6 @@ body.srch .subbar .search.open input { flex: 1; }
   .home-an-t p, .home-boost p { font-size: 13px; margin-bottom: 12px; }
 }
 @media (max-width: 900px) { .home-top { grid-template-columns: 1fr; } }
+
+/* Détail du profil : boutons côte à côte */
+.pdiff-h .home-btns { flex: none; flex-wrap: nowrap; align-self: center; }

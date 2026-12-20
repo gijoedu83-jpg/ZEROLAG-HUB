@@ -1,5 +1,7 @@
 # Décisions (la plus récente en haut)
 
+- 20/12 — Détail du profil (Accueil) : le titre compte **tous** les réglages à modifier (comme les pastilles par onglet) ; sans droits admin, « Dont N demandant les droits administrateur… », boutons « Relancer en admin » + « Appliquer X sur Y ».
+
 - 20/12 — Accueil : cadres « Santé du PC » / « Boost » en proportions 1,3 / 1 (grande fenêtre, texte de l'analyse limité en largeur) ; sous 1240 px version compacte (cercle 96 px, titres et marges réduits) ; côte à côte jusqu'à 900 px, empilés en dessous.
 
 - 20/12 — En-tête : recherche en **loupe** à droite des onglets (clic ou Ctrl+F l'ouvre en champ de 280 px ; fenêtre < 1240 px : le champ prend la ligne des sous-onglets, masqués pendant la saisie). Statut **Administrateur** / « Relancer en admin » dans la barre du bas, à côté de la version.
