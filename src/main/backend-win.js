@@ -48,7 +48,7 @@ function create({ store, shell }) {
     regGet: R.regGet, regSet: R.regSet, regDel: R.regDel,
     run, ps, store,
     isAdmin: () => !!admin,
-    async init() { try { admin = await ps('isAdmin'); } catch (e) { admin = false; } return admin; }, // PowerShell (fltmc.exe retiré : test antivirus)
+    async init() { try { admin = await ps('isAdmin'); } catch (e) { admin = false; } return admin; }, // PowerShell (fltmc.exe faisait bloquer le téléchargement par Chrome)
     console(cmdline) {
       spawn(sys32('cmd.exe'), ['/d', '/c', 'start "ZeroLag Hub" ' + sys32('cmd.exe') + ' /k ' + cmdline], { windowsVerbatimArguments: true, detached: true, stdio: 'ignore' }).unref();
     },
