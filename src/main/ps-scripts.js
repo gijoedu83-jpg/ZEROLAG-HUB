@@ -152,6 +152,13 @@ foreach($v in (Get-Volume | Where-Object { $_.DriveLetter -and $_.DriveType -eq 
   if($part){ $pd=Get-PhysicalDisk | Where-Object { $_.DeviceId -eq [string]$part.DiskNumber } | Select-Object -First 1; if($pd){ $m=[string]$pd.MediaType; $bus=[string]$pd.BusType } }
   [void]$Vols.Add(@{l=[string]$v.DriveLetter; label=[string]$v.FileSystemLabel; fs=[string]$v.FileSystem; size=[int64]$v.Size; free=[int64]$v.SizeRemaining; health=[string]$v.HealthStatus; media=$m; bus=$bus; sys=([string]$v.DriveLetter -eq $sd)}) }
 J @($Vols)`,
+  /* Indexation Windows : emplacements inclus / exclus (lecture seule) */
+  idxState: String.raw`$base='HKLM:\SOFTWARE\Microsoft\Windows Search\CrawlScopeManager\Windows\SystemIndex'
+$inc=New-Object System.Collections.ArrayList; $exc=New-Object System.Collections.ArrayList
+foreach($k in @('DefaultRules','WorkingSetRules')){ foreach($r in Get-ChildItem -LiteralPath (Join-Path $base $k)){ $pr=Get-ItemProperty -LiteralPath $r.PSPath; $u=[string]$pr.URL
+  if($u -like 'file:///*'){ $x=$u.Substring(8); if([int]$pr.Include -eq 1){ [void]$inc.Add($x) } else { [void]$exc.Add($x) } } } }
+$s=Get-Service -Name WSearch
+J @{ok=($inc.Count -gt 0 -or $s); svc=[string]$s.Status; start=[string]$s.StartType; inc=@($inc); exc=@($exc)}`,
   volTrim: "try { Optimize-Volume -DriveLetter ([string]$P.l) -ReTrim -ErrorAction Stop; J @{ok=$true} } catch { J @{ok=$false; msg=$_.Exception.Message} }",
   optimizeC: "try { Optimize-Volume -DriveLetter $env:SystemDrive.Substring(0,1) -ErrorAction Stop; J @{ok=$true} } catch { J @{ok=$false; msg=$_.Exception.Message} }",
   restorePoint: `

@@ -33,6 +33,7 @@
 - 19/12 — Police Exo 2 (OFL) intégrée ; couleurs du logo.
 
 ## 2026-12-20 — Disques : tous les lecteurs
+- Indexation de la recherche : l'app lit les règles d'indexation (`idxState`, CrawlScopeManager, lecture seule) et affiche « Recherche classique : rien à faire » / « Indexation désactivée » / « Indexé en plus de vos dossiers : D:\ … ». Le bouton ouvre la page Windows 11 « Rechercher dans Windows » (`ms-settings:cortana-windowssearch`) au lieu de l'ancienne fenêtre Options d'indexation.
 - Outils Windows (Indexation, Assistant de stockage) présentés comme les lecteurs (carte `vol` : icône, titre, « Outil Windows », note, bouton en bas) ; textes raccourcis.
 - Annotation sur chaque lecteur : à quoi sert le TRIM (SSD) ou la défragmentation (disque dur).
 - Bouton selon le support : SSD = **TRIM** + **Défragmenter** (`defrag X: /D`, confirmation « non recommandé ») ; disque dur = **Défragmenter** (`/O`) ; type inconnu = **Optimiser** (`/O`, Windows choisit TRIM ou défragmentation).

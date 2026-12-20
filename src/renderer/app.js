@@ -312,7 +312,7 @@
     if (S.sub === 'disques') h += volsHtml() + '<h3 class="sec-t">Outils Windows</h3>';
     // Disques : outils Windows présentés comme les lecteurs (même carte)
     if (S.sub === 'disques') return h + '<div class="vols">' + list.map(a => '<div class="card vol"><div class="vol-h"><span class="vol-l ico">' + icon(a.icon) + '</span><div class="vol-t"><b>' + esc(a.title) + '</b><small>Outil Windows</small></div></div>' +
-      '<p class="vol-note">' + esc(a.desc) + '</p>' + (S.results[a.id] ? '<div class="res' + (S.results[a.id].ok === false ? ' bad' : '') + '">' + esc(S.results[a.id].msg) + '</div>' : '') + '<div class="vol-a"><button class="btn" data-run="' + a.id + '">Ouvrir</button></div></div>').join('') + '</div>';
+      '<p class="vol-note">' + esc(a.desc) + '</p>' + (a.id === 'indexOptions' ? idxHtml() : '') + (S.results[a.id] ? '<div class="res' + (S.results[a.id].ok === false ? ' bad' : '') + '">' + esc(S.results[a.id].msg) + '</div>' : '') + '<div class="vol-a"><button class="btn" data-run="' + a.id + '">Ouvrir</button></div></div>').join('') + '</div>';
     h += '<div class="grid' + (S.sub === 'nettoyage' ? ' even' : '') + '">' + list.map(a => {
       const sc = S.scans[a.id], r = S.results[a.id], busy = S.busy[a.id], lock = a.admin && !S.info.admin;
       let left = '';
@@ -346,6 +346,20 @@
         '<button class="btn' + lock + '" data-vol="' + v.l + '" data-vk="check" title="CHKDSK en ligne : recherche les erreurs sans redémarrer">Analyser</button>' +
         '<button class="btn ghost" data-vol="' + v.l + '" data-vk="open" title="Ouvrir dans l’Explorateur">' + icon('folder') + '</button></div></div>';
     }).join('') + '</div>';
+  }
+  /* Indexation : ce qui est indexé en plus des dossiers personnels (lecture seule) */
+  function idxHtml() {
+    const x = S.idx;
+    if (x === undefined) return '<div class="idx">Vérification…</div>';
+    if (!x || !x.ok) return '<div class="idx">État illisible : ouvrez le réglage pour vérifier.</div>';
+    if (/stopped/i.test(x.svc || '') || /disabled/i.test(x.start || '')) return '<div class="idx ok">' + icon('ok') + '<span>Indexation désactivée : rien à faire.</span></div>';
+    const low = p => String(p).toLowerCase().replace(/[\\*]+$/, '');
+    const exc = (x.exc || []).map(low);
+    const personal = p => /^[a-z]:\\users(\\|$)/.test(p) || /\\start menu(\\|$)/.test(p) || /\\programdata\\microsoft\\windows(\\|$)/.test(p);
+    const extra = [...new Set((x.inc || []).map(low))].filter(p => p && !personal(p) && !exc.includes(p));
+    if (!extra.length) return '<div class="idx ok">' + icon('ok') + '<span><b>Recherche classique</b> : seuls vos dossiers personnels sont indexés. Rien à faire.</span></div>';
+    const show = extra.map(p => p.length === 2 ? p.toUpperCase() + '\\ (disque entier)' : p.replace(/^[a-z]:/, m => m.toUpperCase()));
+    return '<div class="idx warn">' + icon('lock') + '<span><b>Indexé en plus de vos dossiers</b> : ' + esc(show.slice(0, 4).join(', ')) + (show.length > 4 ? '…' : '') + '.<br>Si c’est un disque de jeux : bouton ci-dessous, puis « Classique », ou ajoutez-le dans « Exclure des dossiers ».</span></div>';
   }
   async function volRun(l, k) {
     const v = (S.vols || []).find(x => x.l === l); if (!v) return;
@@ -813,7 +827,7 @@
     try {
       if (S.tab === 'optim' && S.sub === 'demarrage' && !S.startup) { S.startup = await api('startupList'); render(); }
       if (S.tab === 'entretien' && S.sub === 'nettoyage') await scanAll();
-      if (S.tab === 'entretien' && S.sub === 'disques' && !S.vols) { S.vols = await api('volumes'); render(); }
+      if (S.tab === 'entretien' && S.sub === 'disques' && !S.vols) { S.vols = await api('volumes'); render(); S.idx = await api('idxState'); render(); }
       if ((S.tab === 'apps' || S.tab === 'boost') && !S.apps) { if (!S.startup) S.startup = await api('startupList'); S.apps = await api('detectApps'); render(); }
       if (S.tab === 'apps' && S.sub === 'jeux' && !S.games) { S.games = await api('games'); for (const g of S.games) S.gst[g.exe] = await api('exeStates', g.exe); render(); }
       if (S.tab === 'systeme' && S.sub === 'moniteur') monLoop();

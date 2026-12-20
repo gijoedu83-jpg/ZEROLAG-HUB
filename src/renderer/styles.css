@@ -636,3 +636,9 @@ svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1
 .vol-a .btn { padding-left: 12px; padding-right: 12px; }
 .vol-note { margin: 0; font-size: 12px; line-height: 1.4; color: #8796a8; } .vol-note b { color: #b9c6d4; font-weight: 700; }
 .vol-l.ico svg { width: 21px; height: 21px; }
+
+.idx { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; line-height: 1.45; color: #8796a8; background: rgba(255, 255, 255, .03); border-radius: 8px; padding: 8px 10px; }
+.idx svg { width: 15px; height: 15px; flex: none; margin-top: 1px; }
+.idx.ok { color: #9fe8c9; } .idx.ok svg { stroke: var(--c2); }
+.idx.warn { color: #ffcf8a; background: rgba(255, 181, 71, .08); } .idx.warn svg { stroke: #ffb547; }
+.idx b { font-weight: 700; }
