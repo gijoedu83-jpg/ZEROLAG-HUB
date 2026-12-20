@@ -33,6 +33,7 @@
 - 19/12 — Police Exo 2 (OFL) intégrée ; couleurs du logo.
 
 ## 2026-12-20 — Disques : tous les lecteurs
+- Annotation sur chaque lecteur : à quoi sert le TRIM (SSD) ou la défragmentation (disque dur).
 - Bouton selon le support : SSD = **TRIM** + **Défragmenter** (`defrag X: /D`, confirmation « non recommandé ») ; disque dur = **Défragmenter** (`/O`) ; type inconnu = **Optimiser** (`/O`, Windows choisit TRIM ou défragmentation).
 - Entretien › Disques : section des lecteurs internes (`volumes` : lettre, nom, SSD / disque dur, bus, espace libre, état Windows « À vérifier »). Par lecteur : **TRIM** (SSD, `Optimize-Volume -ReTrim`, résultat dans l'app) ou **Défragmenter** (disque dur / inconnu : `defrag X: /O /U /V` dans une fenêtre, car trop long pour l'app), **Analyser** (`chkdsk X: /scan`, fenêtre), ouvrir dans l'Explorateur. Admin requis sauf ouvrir. Lettre vérifiée (`^[A-Z]$`). Anciennes cartes « disque système » masquées ; Indexation et Assistant de stockage sous « Outils Windows ».
 
