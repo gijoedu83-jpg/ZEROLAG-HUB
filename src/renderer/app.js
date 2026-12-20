@@ -1160,7 +1160,7 @@
       case 'svcWizard': return svcWizard();
       case 'anDetail': return anDetail();
       case 'backAn': S.fromAn = false; go('accueil'); return anDetail();
-      case 'relaunch': { const r = await api('relaunchAdmin'); if (!r.ok) toast('Relance refusée', r.msg || '', 'warn'); return; }
+      case 'relaunch': { toast('Relance en administrateur…', 'Acceptez la demande de Windows.'); const r = await api('relaunchAdmin'); if (!r.ok) toast('Relance refusée', r.msg || '', 'warn'); return; }
       case 'diff': return showDiff();
       case 'cancelPending': S.pending = {}; return render();
       case 'resetSub': {

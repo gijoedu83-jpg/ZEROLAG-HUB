@@ -1,5 +1,7 @@
 # Décisions (la plus récente en haut)
 
+- 20/12 — **Relance en admin plus rapide** (> 10 s signalé) : message « Relance en administrateur… » au clic ; ancienne fenêtre cachée dès l'accord UAC (fermeture 50 ms après) ; nouvelle instance sans intro ; droits admin lus par `fltmc.exe` (~50 ms) au lieu de PowerShell (~1 s), PowerShell en secours. Test Windows : fltmc = PowerShell.
+
 - 20/12 — **Chrome bloque l'artefact (« Ce fichier est dangereux »)** alors que la version précédente passait ; aucun code nouveau suspect entre les deux (seul le test de débit a été retiré) → verdict probable sur un fichier neuf non signé, jugé sur son contenu. Motifs « voleur de données » retirés : **navigateurs = cache seulement** (modes Historique et Complet supprimés, aucun nom de fichier de données personnelles dans l'app) ; **paramètres PowerShell en JSON clair via la variable d'environnement ZL_P** (plus de base64 / FromBase64String). Test Windows (win-smoke) de la lecture de ZL_P. Résultat : l'artefact suivant passe dans Chrome.
 
 - 20/12 — Détail du profil (Accueil) : **une case par réglage** (cochée par défaut ; 🔒 si admin requis). Décocher = ce réglage n'est pas appliqué ; bouton « Appliquer N réglages » + mention « votre PC sera en profil Personnalisé ». Après application, le profil actuel devient automatiquement Personnalisé (détection existante). Les cases se réinitialisent en changeant de profil consulté (`S.pdSkip`, non conservé).

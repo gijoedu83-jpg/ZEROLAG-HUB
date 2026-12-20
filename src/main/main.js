@@ -32,7 +32,7 @@ function createWindow() {
   });
   Menu.setApplicationMenu(null);
   // Réouverture depuis la zone de notification : sans l'animation d'intro.
-  win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'), opened++ ? { query: { nointro: '1' } } : undefined);
+  win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'), opened++ || ELEVATED ? { query: { nointro: '1' } } : undefined); // relance en admin : pas d'intro
   win.once('ready-to-show', () => win.show());
   // Aucune navigation ni fenêtre externe depuis l'interface.
   win.webContents.on('will-navigate', e => e.preventDefault());
@@ -232,7 +232,7 @@ app.whenReady().then(async () => {
       const args = (app.isPackaged ? '' : '"' + app.getAppPath() + '" ') + '--elevated';
       app.releaseSingleInstanceLock(); // sinon la nouvelle instance (admin) se ferme aussitôt
       const r = await backendWin.ps('relaunchAdmin', { exe, args });
-      if (r && r.ok) setTimeout(quit, 200);
+      if (r && r.ok) { if (win && !win.isDestroyed()) win.hide(); setTimeout(quit, 50); } // la fenêtre disparaît dès l'accord UAC
       else gotLock = app.requestSingleInstanceLock(); // UAC refusé : on garde la main
       return r;
     },

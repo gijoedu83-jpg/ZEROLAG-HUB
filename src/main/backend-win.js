@@ -48,7 +48,12 @@ function create({ store, shell }) {
     regGet: R.regGet, regSet: R.regSet, regDel: R.regDel,
     run, ps, store,
     isAdmin: () => !!admin,
-    async init() { try { admin = await ps('isAdmin'); } catch (e) { admin = false; } return admin; },
+    /* Droits administrateur : fltmc.exe (outil Windows, ~50 ms) répond « accès refusé » sans droits ; PowerShell (~1 s) seulement s'il manque. */
+    async init() {
+      const f = await run('fltmc.exe', [], { timeout: 5000 });
+      if (f.code === 0 || /refus|denied/i.test(f.out)) { admin = f.code === 0; return admin; }
+      try { admin = await ps('isAdmin'); } catch (e) { admin = false; } return admin;
+    },
     console(cmdline) {
       spawn(sys32('cmd.exe'), ['/d', '/c', 'start "ZeroLag Hub" ' + sys32('cmd.exe') + ' /k ' + cmdline], { windowsVerbatimArguments: true, detached: true, stdio: 'ignore' }).unref();
     },
