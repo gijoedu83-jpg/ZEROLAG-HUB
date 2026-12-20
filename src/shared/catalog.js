@@ -236,7 +236,6 @@
     { id: 'gpuSettings', sub: 'boost', hidden: true, title: 'Réglages graphiques Windows', desc: 'Préférence de carte graphique par application.', open: 'ms-settings:display-advancedgraphics', icon: 'gear', ext: true },
     { id: 'indexOptions', sub: 'disques', title: 'Indexation de la recherche', desc: 'Windows tient un sommaire de vos fichiers pour la recherche. S’il inclut un disque de jeux, il peut le relire pendant que vous jouez.', open: 'ms-settings:cortana-windowssearch', icon: 'search', ext: true },
     { id: 'displaySettings', sub: 'boost', hidden: true, title: 'Fréquence de l’écran', desc: 'Paramètres d’affichage avancés de Windows.', open: 'ms-settings:display-advanced', icon: 'gear', ext: true },
-    { id: 'speedtest', sub: 'reparation', title: 'Tester mon débit internet', desc: 'Ouvre Speedtest dans votre navigateur. ZeroLag Hub n’envoie rien : le test se fait sur le site.', open: 'https://www.speedtest.net/fr', icon: 'chart', ext: true },
     { id: 'devMgr', sub: 'reparation', hidden: true, title: 'Gestionnaire de périphériques', desc: 'Pilotes et périphériques de Windows.', open: 'devmgmt', icon: 'gear', ext: true },
     { id: 'sysProtect', sub: 'reparation', hidden: true, title: 'Protection du système', desc: 'Points de restauration de Windows.', open: 'sysprotect', icon: 'gear', ext: true },
     { id: 'winUpdate', sub: 'reparation', hidden: true, title: 'Windows Update', desc: 'Mises à jour et redémarrage.', open: 'ms-settings:windowsupdate', icon: 'gear', ext: true },
