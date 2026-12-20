@@ -316,7 +316,7 @@
       S.set('customGames', custom); return { ok: true };
     }
     function removeGame(exe) { S.set('customGames', (S.get('customGames') || []).filter(g => g.exe !== exe)); return { ok: true }; }
-    async function exeStates(exe) { const out = {}; for (const t of C.exeTweaks(exe)) out[t.id] = await opsMatch(t.ops); return out; }
+    async function exeStates(exe) { const out = {}; await Promise.all(C.exeTweaks(exe).map(async t => { out[t.id] = await opsMatch(t.ops); })); return out; }
 
     /* ---- moniteur : processeur, mémoire, mémoire vidéo par application ---- */
     const SYS_PROCS = /^(system|registry|memory compression|secure system|smss|csrss|wininit|winlogon|services|lsass|lsaiso|svchost|dwm|fontdrvhost|spoolsv|msmpeng|nissrv|securityhealthservice|sgrmbroker|wmiprvse|audiodg|ctfmon|sihost|taskhostw|runtimebroker|searchhost|startmenuexperiencehost|shellexperiencehost|textinputhost|explorer|conhost|dllhost|wudfhost|lsm|idle|smartscreen|applicationframehost|systemsettings|searchindexer|trustedinstaller|tiworker|mousocoreworker|powershell)$/i;
@@ -366,13 +366,14 @@
     }
     /* Onglet Services : type de démarrage + en cours, pour chaque service listé (start null = absent de ce PC). */
     async function svcList() {
-      const out = [];
-      for (const t of C.TWEAKS.filter(x => x.sub === 'services')) {
-        const n = t.services[0];
+      // ~46 appels sc.exe : 6 à la fois au lieu d'un par un (ouverture de l'onglet nettement plus rapide)
+      const list = C.TWEAKS.filter(x => x.sub === 'services'), out = new Array(list.length);
+      let i = 0;
+      const worker = async () => { while (i < list.length) { const k = i++, t = list[k], n = t.services[0];
         let start = null, run = false;
         try { start = await H.svc.startType(n); if (start !== null) run = (await svcState(n)) === 'RUNNING'; } catch (e) {}
-        out.push({ id: t.id, name: n, start, run, saved: !!(backups()[t.id]) });
-      }
+        out[k] = { id: t.id, name: n, start, run, saved: !!(backups()[t.id]) }; } };
+      await Promise.all(Array.from({ length: 6 }, worker));
       return out;
     }
     /* ---- lecteurs (tous les disques internes) ---- */

@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **20/12** : Onglets : lectures Windows en parallèle + préchargement discret après le démarrage (lecture seule, jamais pendant un Boost ni fenêtre cachée) ; nettoyage réanalysé au plus toutes les 60 s.
 - **20/12** : Interrupteur « Automatique » activé : reflet du bouton BOOST (déplacement et opacité seulement) + halo vert.
 - **20/12** : Réouverture de la fenêtre : jamais l’app vide avant le logo ; le logo de chargement s’affiche dès le départ quand les données ne sont pas gardées.
 - **20/12** : Signature « by Gijoe » sous le titre de l’app, discrète (gris, italique, 10,5 px).

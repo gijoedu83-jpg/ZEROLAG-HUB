@@ -941,23 +941,45 @@
     if (svcToo && S.svc) await loadSvc();
   }
   async function loadFor() {
+    // Lectures lancées en parallèle (chacune démarre un programme Windows) et gardées en mémoire.
     try {
-      if (S.tab === 'optim' && S.sub === 'demarrage' && !S.startup) { S.startup = await api('startupList'); render(); }
-      if (S.tab === 'entretien' && S.sub === 'nettoyage') await scanAll();
-      if (S.tab === 'entretien' && S.sub === 'disques' && !S.vols) { S.vols = await api('volumes'); render(); S.idx = await api('idxState'); render(); }
-      if ((S.tab === 'apps' || S.tab === 'boost') && !S.apps) { if (!S.startup) S.startup = await api('startupList'); S.apps = await api('detectApps'); render(); }
-      if (S.tab === 'apps' && S.sub === 'jeux' && !S.games) { S.games = await api('games'); for (const g of S.games) S.gst[g.exe] = await api('exeStates', g.exe); render(); }
+      const jobs = [];
+      if (S.tab === 'optim' && S.sub === 'demarrage' && !S.startup) jobs.push(getStartup().then(() => render()));
+      if (S.tab === 'entretien' && S.sub === 'nettoyage' && Date.now() - (S.scanAt || 0) > 60000) jobs.push(scanAll());
+      if (S.tab === 'entretien' && S.sub === 'disques' && !S.vols) jobs.push(api('volumes').then(r => { S.vols = r; render(); }), api('idxState').then(r => { S.idx = r; render(); }));
+      if ((S.tab === 'apps' || S.tab === 'boost') && !S.apps) jobs.push(getApps().then(() => render()));
+      if ((S.tab === 'apps' && S.sub === 'jeux') || S.tab === 'accueil' || S.tab === 'boost') jobs.push(getGames().then(() => render()));
       if (S.tab === 'systeme' && S.sub === 'moniteur') monLoop();
       if (S.tab === 'accueil') miniLoop();
-      if (S.tab === 'accueil' && !S.games) { S.games = await api('games'); if (S.tab === 'accueil') render(); }
-      if (S.tab === 'boost' && !S.cands) { S.cands = await api('closeCandidates'); render(); }
-      if (S.tab === 'boost' && !S.games) { S.games = await api('games'); render(); }
-      if (S.tab === 'systeme' && S.sub === 'historique') { S.history = await api('history'); render(); }
+      if (S.tab === 'boost' && !S.cands) jobs.push(api('closeCandidates').then(r => { S.cands = r; render(); }));
+      if (S.tab === 'systeme' && S.sub === 'historique') jobs.push(api('history').then(r => { S.history = r; render(); }));
+      await Promise.all(jobs);
     } catch (e) { toast('Lecture impossible', e.message, 'bad'); }
+  }
+  // Une seule lecture à la fois par type de données, même si deux onglets la demandent.
+  const once = {};
+  const share = (k, f) => once[k] || (once[k] = f().finally(() => { delete once[k]; }));
+  const getStartup = () => (S.startup ? Promise.resolve(S.startup) : share('startup', async () => (S.startup = await api('startupList'))));
+  const getApps = () => (S.apps ? Promise.resolve(S.apps) : share('apps', async () => { await Promise.all([getStartup(), (async () => { S.apps = await api('detectApps'); })()]); }));
+  const getGames = () => (S.games && S.games.every(g => S.gst[g.exe]) ? Promise.resolve(S.games) : share('games', async () => {
+    if (!S.games) S.games = await api('games');
+    await Promise.all(S.games.filter(g => !S.gst[g.exe]).map(async g => { S.gst[g.exe] = await api('exeStates', g.exe); }));
+  }));
+  /* Préchargement discret : après le démarrage, les onglets les plus lents sont lus un par un en arrière-plan,
+     pour s'ouvrir sans attente. Rien n'est modifié ; arrêté si la fenêtre est cachée ou si un Boost est actif. */
+  async function prefetch() {
+    const steps = [getGames, getApps, () => (S.vols ? null : api('volumes').then(r => { S.vols = r; })), () => (S.idx ? null : api('idxState').then(r => { S.idx = r; })),
+      () => (S.svc || S.svcLoading ? null : loadSvc()), () => (Date.now() - (S.scanAt || 0) > 60000 ? scanAll() : null)];
+    for (const f of steps) {
+      if (document.hidden || S.boost) return;
+      try { await f(); if (!S.search && $('#modal').hidden) render(); } catch (e) {}
+      await new Promise(r => setTimeout(r, 250));
+    }
   }
   async function scanAll() {
     const list = C.ACTIONS.filter(a => a.sub === 'nettoyage' && a.scan);
     await Promise.all(list.map(async a => { try { S.scans[a.id] = await api('action', a.id, 'scan'); } catch (e) { S.scans[a.id] = { bytes: 0 }; } }));
+    S.scanAt = Date.now();
     if (S.tab === 'entretien') render();
   }
   async function loadIcons() {
@@ -1186,9 +1208,9 @@
         const r = await api('addGameProc', L[pick].exe);
         if (!r.ok) return toast('Ajout impossible', r.msg || '', 'warn');
         toast('Jeu ajouté', L[pick].name);
-        S.games = await api('games'); for (const g of S.games) S.gst[g.exe] = await api('exeStates', g.exe); render(); return;
+        S.games = await api('games'); await Promise.all(S.games.map(async g => { S.gst[g.exe] = await api('exeStates', g.exe); })); render(); return;
       }
-      case 'addGame': { const r = await api('addGame'); if (r.ok) { S.games = await api('games'); for (const g of S.games) S.gst[g.exe] = await api('exeStates', g.exe); render(); } return; }
+      case 'addGame': { const r = await api('addGame'); if (r.ok) { S.games = await api('games'); await Promise.all(S.games.map(async g => { S.gst[g.exe] = await api('exeStates', g.exe); })); render(); } return; }
       case 'boost': return toggleBoost();
       case 'analyze': return analyze();
       case 'optimizeAll': return optimizeAll();
@@ -1255,7 +1277,7 @@
       S.info = await api('info'); S.states = cache.states; S.sys = cache.sys || null; S.original = cache.original || null;
       S.boost = await api('boostState'); S.boostCfg = await api('boostConfig');
       render(true); document.documentElement.dataset.ready = '1';
-      setTimeout(loadFor, 300);
+      setTimeout(loadFor, 300); setTimeout(prefetch, 2500);
       refreshStates().then(() => render()).catch(() => {});
       if (!S.sys) api('sysinfo').then(r => { S.sys = r; render(); }).catch(() => {});
       return;
@@ -1275,7 +1297,7 @@
     ]);
     step(100, 'Prêt');
     render(true);
-    setTimeout(loadFor, 600); // l'analyse se lance à la main (bouton « Analyser mon PC »)
+    setTimeout(loadFor, 600); setTimeout(prefetch, 3000); // l'analyse se lance à la main (bouton « Analyser mon PC »)
     const wait = Math.max(0, 4200 - (Date.now() - t0)); // logo visible environ 4 s
     setTimeout(() => intro.classList.add('out'), skipIntro ? 0 : wait);
     document.documentElement.dataset.ready = '1';
