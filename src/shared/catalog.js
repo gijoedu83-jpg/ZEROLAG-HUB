@@ -115,8 +115,10 @@
     /* ---------- Arrière-plan ---------- */
     { id: 'bgApps', sub: 'fond', group: 'Applications', kind: 'toggle', title: 'Bloquer les applications en arrière-plan',
       desc: 'Les applications du Store ne tournent plus quand elles sont fermées.',
-      gain: { f: 1, l: 0, r: 1 }, ops: [
-        { k: HKCU + '\\Software\\Microsoft\\Windows\\CurrentVersion\\BackgroundAccessApplications', n: 'GlobalUserDisabled', t: 'REG_DWORD', v: 1, a: 0 }] },
+      admin: true, gain: { f: 1, l: 0, r: 1 }, ops: [
+        { k: HKCU + '\\Software\\Microsoft\\Windows\\CurrentVersion\\BackgroundAccessApplications', n: 'GlobalUserDisabled', t: 'REG_DWORD', v: 1, a: 0 },
+        // Windows 11 n'a plus d'interrupteur général : la stratégie officielle (2 = refuser) est respectée par les applis du Store
+        { k: HKLM + '\\SOFTWARE\\Policies\\Microsoft\\Windows\\AppPrivacy', n: 'LetAppsRunInBackground', t: 'REG_DWORD', v: 2 }] },
     { id: 'tipsAds', sub: 'fond', group: 'Applications', kind: 'toggle', title: 'Couper suggestions et installations automatiques',
       desc: 'Plus de conseils, publicités ni applications installées sans demande.',
       gain: { f: 0, l: 0, r: 1 }, ops: [

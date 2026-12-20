@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **20/12** : Applis en arrière-plan : ajout de la stratégie officielle LetAppsRunInBackground (Windows 11 a retiré l’interrupteur général) ; réglage passé en Admin.
 - **20/12** : Accueil, cadres Santé / Boost : on garde la disposition actuelle (alignement des boutons et interrupteur « Auto » en haut à droite refusés).
 - 20/12 — Chrome bloque de nouveau la compilation `main` 2bb858e alors que 1514dbe passait ; seul changement côté Windows : `fltmc.exe` pour vérifier les droits admin. **Test : fltmc retiré** (retour au script PowerShell isAdmin, jamais signalé par Bitdefender). Résultat : la compilation sans fltmc passe dans Chrome → **ne pas utiliser fltmc.exe**. Le verdict reste fragile sans signature (certificat à envisager).
 
