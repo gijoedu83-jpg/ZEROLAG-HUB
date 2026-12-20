@@ -528,7 +528,7 @@ svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1
 
 /* ---------- Profils de l'Accueil : plein = actuel (appliqué), contour = profil consulté ---------- */
 .home-presets .preset.custom { background: var(--panel2); box-shadow: inset 0 0 0 1px var(--line2); }
-.home-presets .preset.custom:hover { background: var(--panel3); }
+.home-presets .preset.custom:not(.cur):hover { background: var(--panel3); }
 .home-presets .preset.cur { background: var(--grad); box-shadow: 0 8px 26px rgba(18, 210, 255, .22); color: var(--ink); }
 .home-presets .preset.cur small { color: rgba(4, 16, 22, .7); }
 .home-presets .preset.cur .wm { opacity: .35; mix-blend-mode: multiply; filter: grayscale(1) contrast(1.4); }
