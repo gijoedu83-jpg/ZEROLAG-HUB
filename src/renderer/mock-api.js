@@ -96,7 +96,8 @@
   ];
   const PSM = {
     sysinfo: () => ({ modules: 2, ramMhz: 4800, ramFree: 17.2 * GB, cpu: 'AMD Ryzen 7 7800X3D 8-Core Processor', cores: 8, threads: 16, mhz: 4201, ram: 34359738368, maker: 'Micro-Star International', model: 'MS-7D76',
-      gpus: [{ name: 'NVIDIA GeForce RTX 4070 SUPER', driver: '32.0.15.6614', hz: 60, maxHz: 165, drvAge: 410, w: 2560, h: 1440 }], vram: [{ name: 'NVIDIA GeForce RTX 4070 SUPER', bytes: 12884901888 }],
+      gpus: [{ name: 'NVIDIA GeForce RTX 4070 SUPER', driver: '32.0.15.6614', hz: 60, maxHz: 165, drvAge: 410, w: q.has('igpu') ? null : 2560, h: q.has('igpu') ? null : 1440 }, { name: 'AMD Radeon(TM) Graphics', driver: '31.0.21912.14', hz: q.has('igpu') ? 60 : null, maxHz: q.has('igpu') ? 165 : null, drvAge: 300, w: q.has('igpu') ? 2560 : null, h: q.has('igpu') ? 1440 : null }],
+      ramParts: ['F5-6000J3038F16G', 'F5-6000J3038F16G'], ramRated: 4800, pf: (({ auto, set, use }) => ({ auto, set, use }))(PSM.pfGet()), vram: [{ name: 'NVIDIA GeForce RTX 4070 SUPER', bytes: 12884901888 }],
       os: 'Microsoft Windows 11 Famille', build: '26100', ver: '24H2', uptime: 2875, laptop: false, onBattery: false, sysMedia: 'SSD', vbs: 2, ramType: 34,
       disks: [{ name: 'Samsung SSD 990 PRO 2TB', media: 'SSD', bus: 'NVMe', size: 2000398934016 }, { name: 'ST2000DM008', media: 'HDD', bus: 'SATA', size: 2000398934016 }],
       cFree: 412 * GB, cUsed: 1450 * GB }),
@@ -126,6 +127,9 @@
       { name: 'Cyberpunk 2077', exe: 'D:\\SteamLibrary\\steamapps\\common\\Cyberpunk 2077\\bin\\x64\\Cyberpunk2077.exe', store: 'Steam' },
       { name: 'Rocket League', exe: 'C:\\Program Files\\Epic Games\\rocketleague\\Binaries\\Win64\\RocketLeague.exe', store: 'Epic' },
       { name: 'Fortnite', exe: 'C:\\Program Files\\Epic Games\\Fortnite\\FortniteGame\\Binaries\\Win64\\FortniteLauncher.exe', store: 'Epic' }],
+    pfGet: () => store.get('_pf') || { auto: false, set: [{ n: 'C:\\pagefile.sys', i: 1024, m: 2048 }], use: [{ n: 'C:\\pagefile.sys', a: 1024 }] },
+    pfAuto: () => { const p = store.get('_pf') || {}; store.set('_pf', { auto: true, set: [], use: [{ n: 'C:\\pagefile.sys', a: 8192 }] }); return { ok: true }; },
+    pfRestore: p => { store.set('_pf', { auto: !!p.auto, set: p.set || [], use: (p.set || []).map(x => ({ n: x.n, a: x.i || 4096 })) }); return { ok: true, auto: !!p.auto }; },
     dnsGet: () => [{ idx: 12, name: 'Ethernet', static: dns }],
     dnsSet: p => { dns = (p.servers || []).join(','); store.set('_dns', dns); return { ok: true }; },
     tempScan: () => ({ bytes: sizes.tempScan }), shaderScan: () => ({ bytes: sizes.shaderScan }), recycleScan: () => ({ bytes: sizes.recycleScan }),

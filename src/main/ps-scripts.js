@@ -35,7 +35,8 @@ $mods=@(Get-CimInstance Win32_PhysicalMemory)
 $sm=''; try { $dn=(Get-Partition -DriveLetter $env:SystemDrive.Substring(0,1) | Get-Disk).Number; $sm=[string](Get-PhysicalDisk | Where-Object { $_.DeviceId -eq [string]$dn } | Select-Object -First 1).MediaType } catch {}
 $vbs=0; try { $dg=Get-CimInstance -Namespace root\\Microsoft\\Windows\\DeviceGuard -ClassName Win32_DeviceGuard; if(@($dg.SecurityServicesRunning) -contains 2){ $vbs=2 } elseif($dg.VirtualizationBasedSecurityStatus -eq 2){ $vbs=1 } } catch {}
 $bat=@(Get-CimInstance Win32_Battery)
-J @{modules=$mods.Count; ramMhz=[int](($mods | Measure-Object -Property ConfiguredClockSpeed -Maximum).Maximum); ramFree=([int64]$os.FreePhysicalMemory*1024); cpu=([string]$cpu.Name).Trim(); cores=$cpu.NumberOfCores; threads=$cpu.NumberOfLogicalProcessors; mhz=$cpu.MaxClockSpeed; gpus=$gpus; vram=$vram; ram=[int64]$cs.TotalPhysicalMemory; maker=[string]$cs.Manufacturer; model=[string]$cs.Model; os=[string]$os.Caption; build=[string]$os.BuildNumber; ver=[string](Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion').DisplayVersion; uptime=[int]((Get-Date)-$os.LastBootUpTime).TotalMinutes; disks=$disks; cFree=[int64]$c.Free; cUsed=[int64]$c.Used; laptop=[bool]$bat.Count; onBattery=[bool](@($bat | Where-Object { $_.BatteryStatus -eq 1 }).Count); batPct=[int]($bat | Select-Object -First 1).EstimatedChargeRemaining; sysMedia=$sm; vbs=$vbs; ramType=[int]($mods | Select-Object -First 1).SMBIOSMemoryType}`,
+$pf=@{auto=[bool]$cs.AutomaticManagedPagefile; set=@(Get-CimInstance Win32_PageFileSetting | ForEach-Object { @{n=[string]$_.Name; i=[int]$_.InitialSize; m=[int]$_.MaximumSize} }); use=@(Get-CimInstance Win32_PageFileUsage | ForEach-Object { @{n=[string]$_.Name; a=[int]$_.AllocatedBaseSize} })}
+J @{pf=$pf; ramParts=@($mods | ForEach-Object { ([string]$_.PartNumber).Trim() }); ramRated=[int](($mods | Measure-Object -Property Speed -Maximum).Maximum); modules=$mods.Count; ramMhz=[int](($mods | Measure-Object -Property ConfiguredClockSpeed -Maximum).Maximum); ramFree=([int64]$os.FreePhysicalMemory*1024); cpu=([string]$cpu.Name).Trim(); cores=$cpu.NumberOfCores; threads=$cpu.NumberOfLogicalProcessors; mhz=$cpu.MaxClockSpeed; gpus=$gpus; vram=$vram; ram=[int64]$cs.TotalPhysicalMemory; maker=[string]$cs.Manufacturer; model=[string]$cs.Model; os=[string]$os.Caption; build=[string]$os.BuildNumber; ver=[string](Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion').DisplayVersion; uptime=[int]((Get-Date)-$os.LastBootUpTime).TotalMinutes; disks=$disks; cFree=[int64]$c.Free; cUsed=[int64]$c.Used; laptop=[bool]$bat.Count; onBattery=[bool](@($bat | Where-Object { $_.BatteryStatus -eq 1 }).Count); batPct=[int]($bat | Select-Object -First 1).EstimatedChargeRemaining; sysMedia=$sm; vbs=$vbs; ramType=[int]($mods | Select-Object -First 1).SMBIOSMemoryType}`,
 
   startupList: `
 $L=New-Object System.Collections.ArrayList
@@ -93,6 +94,16 @@ $em=Join-Path $env:ProgramData 'Epic\\EpicGamesLauncher\\Data\\Manifests'
 Get-ChildItem -LiteralPath $em -Filter *.item | ForEach-Object { $j=Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 | ConvertFrom-Json; if($j.LaunchExecutable -and $j.InstallLocation -and ($j.AppCategories -contains 'games')){ [void]$G.Add(@{name=[string]$j.DisplayName; exe=(Join-Path $j.InstallLocation $j.LaunchExecutable); store='Epic'}) } }
 J @($G)`,
 
+  /* Fichier d'échange : lecture, gestion automatique par Windows, retour aux réglages sauvegardés ($P.auto, $P.set). */
+  pfGet: `$cs=Get-CimInstance Win32_ComputerSystem
+J @{auto=[bool]$cs.AutomaticManagedPagefile; set=@(Get-CimInstance Win32_PageFileSetting | ForEach-Object { @{n=[string]$_.Name; i=[int]$_.InitialSize; m=[int]$_.MaximumSize} }); use=@(Get-CimInstance Win32_PageFileUsage | ForEach-Object { @{n=[string]$_.Name; a=[int]$_.AllocatedBaseSize} })}`,
+  pfAuto: `Set-CimInstance -InputObject (Get-CimInstance Win32_ComputerSystem) -Property @{AutomaticManagedPagefile=$true}
+J @{ok=[bool](Get-CimInstance Win32_ComputerSystem).AutomaticManagedPagefile}`,
+  pfRestore: `Set-CimInstance -InputObject (Get-CimInstance Win32_ComputerSystem) -Property @{AutomaticManagedPagefile=$false}
+Get-CimInstance Win32_PageFileSetting | Remove-CimInstance
+foreach($x in @($P.set)){ if($x.n){ New-CimInstance -ClassName Win32_PageFileSetting -Property @{Name=[string]$x.n} | Out-Null; $e=Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -eq [string]$x.n }; if($e){ Set-CimInstance -InputObject $e -Property @{InitialSize=[uint32]$x.i; MaximumSize=[uint32]$x.m} } } }
+if($P.auto){ Set-CimInstance -InputObject (Get-CimInstance Win32_ComputerSystem) -Property @{AutomaticManagedPagefile=$true} }
+J @{ok=$true; auto=[bool](Get-CimInstance Win32_ComputerSystem).AutomaticManagedPagefile}`,
   dnsGet: `J @(Get-NetAdapter -Physical | Where-Object { $_.Status -eq 'Up' } | ForEach-Object { $k='HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\\Interfaces\\'+$_.InterfaceGuid; @{idx=$_.ifIndex; name=[string]$_.Name; static=[string](Get-ItemProperty -LiteralPath $k).NameServer} })`,
 
   dnsSet: `

@@ -47,17 +47,6 @@
       desc: 'Les jeux en fenêtre sans bordure obtiennent la latence du plein écran (réglage Windows 11).',
       gain: { f: 1, l: 2, r: 0 }, ops: [
         { k: HKCU + '\\Software\\Microsoft\\DirectX\\UserGpuPreferences', n: 'DirectXUserGlobalSettings', t: 'REG_SZ', v: 'SwapEffectUpgradeEnable=1;' }] },
-    { id: 'gamesPriority', sub: 'jeu', group: 'Processeur', kind: 'toggle', title: 'Priorité processeur des jeux',
-      desc: 'Classe les jeux en priorité haute dans le planificateur multimédia de Windows.',
-      admin: true, gain: { f: 2, l: 1, r: 0 }, ops: [
-        { k: MM + '\\Tasks\\Games', n: 'Priority', t: 'REG_DWORD', v: 6, a: 2 },
-        { k: MM + '\\Tasks\\Games', n: 'Scheduling Category', t: 'REG_SZ', v: 'High', a: 'Medium' },
-        { k: MM + '\\Tasks\\Games', n: 'SFIO Priority', t: 'REG_SZ', v: 'High', a: 'Normal' },
-        { k: MM + '\\Tasks\\Games', n: 'GPU Priority', t: 'REG_DWORD', v: 8, a: 8 }] },
-    { id: 'sysResp', sub: 'jeu', group: 'Processeur', kind: 'toggle', title: 'Réactivité système orientée jeu',
-      desc: 'Réserve moins de temps processeur aux tâches de fond (20 % → 10 %).',
-      admin: true, gain: { f: 1, l: 1, r: 0 }, ops: [
-        { k: MM, n: 'SystemResponsiveness', t: 'REG_DWORD', v: 10, a: 20 }] },
     { id: 'mouseAccel', sub: 'jeu', group: 'Souris', kind: 'toggle', title: 'Désactiver l’accélération de la souris',
       desc: 'Visée constante : le curseur parcourt la même distance quelle que soit la vitesse du geste.',
       session: true, gain: { f: 0, l: 1, r: 0 }, ops: [
@@ -98,12 +87,8 @@
         { k: HKCU + '\\Control Panel\\Desktop', n: 'MenuShowDelay', t: 'REG_SZ', v: '0', d: '400' }] },
 
     /* ---------- Réseau ---------- */
-    { id: 'netThrottle', sub: 'reseau', group: 'Latence', kind: 'toggle', title: 'Supprimer la limitation réseau multimédia',
-      desc: 'Windows ne bride plus le réseau quand un son ou une vidéo est joué.',
-      admin: true, reboot: true, gain: { f: 0, l: 2, r: 0 }, ops: [
-        { k: MM, n: 'NetworkThrottlingIndex', t: 'REG_DWORD', v: 4294967295, a: 10 }] },
     { id: 'dns', sub: 'reseau', group: 'DNS', kind: 'choice', handler: 'dns', title: 'Serveur DNS',
-      desc: 'Un DNS rapide accélère la connexion aux serveurs de jeu et aux lanceurs.',
+      desc: 'Serveur qui traduit les noms de sites en adresses. Choix de fiabilité ou de confidentialité : sans effet sur le ping en jeu.',
       admin: true, options: ['Automatique', 'Cloudflare', 'Google', 'Quad9'], def: 0,
       servers: [[], ['1.1.1.1', '1.0.0.1'], ['8.8.8.8', '8.8.4.4'], ['9.9.9.9', '149.112.112.112']],
       gain: [{ f: 0, l: 0, r: 0 }, { f: 0, l: 1, r: 1 }, { f: 0, l: 1, r: 1 }, { f: 0, l: 1, r: 1 }] },
@@ -130,6 +115,9 @@
       desc: 'Le panneau Widgets (actualités, météo) ne se charge plus en arrière-plan.',
       admin: true, gain: { f: 0, l: 0, r: 1 }, ops: [
         { k: HKLM + '\\SOFTWARE\\Policies\\Microsoft\\Dsh', n: 'AllowNewsAndInterests', t: 'REG_DWORD', v: 0 }] },
+    { id: 'pagefile', sub: 'fond', group: 'Mémoire', kind: 'toggle', handler: 'pagefile', title: 'Fichier d’échange géré par Windows',
+      desc: 'Réglage d’origine de Windows : il agrandit le fichier d’échange quand la mémoire est pleine. Désactivé ou trop petit, les jeux gourmands plantent ou saccadent.',
+      admin: true, reboot: true, gain: { f: 0, l: 0, r: 0 } },
     { id: 'telemetry', sub: 'fond', group: 'Services', kind: 'toggle', handler: 'svc', title: 'Couper la télémétrie',
       desc: 'Arrête le service d’envoi de données de diagnostic (DiagTrack).',
       admin: true, services: ['DiagTrack'], svcDefault: { DiagTrack: 'auto' }, gain: { f: 0, l: 0, r: 1 } },
@@ -149,9 +137,9 @@
     { id: 'svc_TermService', sub: 'services', group: 'Accès à distance', kind: 'toggle', handler: 'svc', title: 'Bureau à distance', desc: 'Permet de prendre le contrôle de ce PC depuis un autre (Bureau à distance Microsoft).', admin: true, services: ['TermService'], svcDefault: { TermService: 'demand' }, q: 'rdp', gain: { f: 0, l: 0, r: 0 } },
     { id: 'svc_UmRdpService', sub: 'services', group: 'Accès à distance', kind: 'toggle', handler: 'svc', title: 'Redirection Bureau à distance', desc: 'Imprimantes, lecteurs et presse-papiers pendant une session Bureau à distance.', admin: true, services: ['UmRdpService'], svcDefault: { UmRdpService: 'demand' }, q: 'rdp', gain: { f: 0, l: 0, r: 0 } },
     { id: 'svc_SessionEnv', sub: 'services', group: 'Accès à distance', kind: 'toggle', handler: 'svc', title: 'Configuration Bureau à distance', desc: 'Prépare les sessions Bureau à distance.', admin: true, services: ['SessionEnv'], svcDefault: { SessionEnv: 'demand' }, q: 'rdp', gain: { f: 0, l: 0, r: 0 } },
-    { id: 'svc_XblAuthManager', sub: 'services', group: 'Xbox', kind: 'toggle', handler: 'svc', title: 'Authentification Xbox Live', desc: 'Connexion au compte Xbox : nécessaire au Game Pass et aux jeux du Microsoft Store.', admin: true, services: ['XblAuthManager'], svcDefault: { XblAuthManager: 'demand' }, q: 'xbox', gain: { f: 0, l: 0, r: 0 } },
-    { id: 'svc_XblGameSave', sub: 'services', group: 'Xbox', kind: 'toggle', handler: 'svc', title: 'Sauvegardes Xbox Live', desc: 'Synchronise les sauvegardes des jeux Xbox / Game Pass dans le cloud.', admin: true, services: ['XblGameSave'], svcDefault: { XblGameSave: 'demand' }, q: 'xbox', gain: { f: 0, l: 0, r: 0 } },
-    { id: 'svc_XboxNetApiSvc', sub: 'services', group: 'Xbox', kind: 'toggle', handler: 'svc', title: 'Réseau Xbox Live', desc: 'Fonctions en ligne des jeux Xbox / Game Pass.', admin: true, services: ['XboxNetApiSvc'], svcDefault: { XboxNetApiSvc: 'demand' }, q: 'xbox', gain: { f: 0, l: 0, r: 0 } },
+    { id: 'svc_XblAuthManager', sub: 'services', group: 'Xbox', kind: 'toggle', handler: 'svc', title: 'Authentification Xbox Live', desc: 'Connexion au compte Xbox.', warn: 'Peut empêcher certains jeux de se lancer (Game Pass, Microsoft Store, jeux Steam liés à un compte Xbox : Forza, Halo, Minecraft…). À laisser actif.', admin: true, services: ['XblAuthManager'], svcDefault: { XblAuthManager: 'demand' }, gain: { f: 0, l: 0, r: 0 } },
+    { id: 'svc_XblGameSave', sub: 'services', group: 'Xbox', kind: 'toggle', handler: 'svc', title: 'Sauvegardes Xbox Live', desc: 'Synchronise les sauvegardes des jeux Xbox / Game Pass dans le cloud.', warn: 'Sans lui, les sauvegardes de ces jeux ne sont plus synchronisées, ou le jeu refuse de démarrer. À laisser actif.', admin: true, services: ['XblGameSave'], svcDefault: { XblGameSave: 'demand' }, gain: { f: 0, l: 0, r: 0 } },
+    { id: 'svc_XboxNetApiSvc', sub: 'services', group: 'Xbox', kind: 'toggle', handler: 'svc', title: 'Réseau Xbox Live', desc: 'Fonctions en ligne des jeux Xbox / Game Pass.', warn: 'Sans lui, le multijoueur de ces jeux peut ne plus fonctionner. À laisser actif.', admin: true, services: ['XboxNetApiSvc'], svcDefault: { XboxNetApiSvc: 'demand' }, gain: { f: 0, l: 0, r: 0 } },
     { id: 'svc_lfsvc', sub: 'services', group: 'Confidentialité', kind: 'toggle', handler: 'svc', title: 'Géolocalisation', desc: 'Donne votre position aux applications (Météo, Cartes, Localiser mon appareil).', admin: true, services: ['lfsvc'], svcDefault: { lfsvc: 'demand' }, q: 'geo', gain: { f: 0, l: 0, r: 0 } },
     { id: 'svc_PhoneSvc', sub: 'services', group: 'Confidentialité', kind: 'toggle', handler: 'svc', title: 'Téléphonie', desc: 'Appels et état du téléphone pour les applications qui le demandent.', admin: true, services: ['PhoneSvc'], svcDefault: { PhoneSvc: 'demand' }, q: 'phone', gain: { f: 0, l: 0, r: 0 } },
     { id: 'svc_WpcMonSvc', sub: 'services', group: 'Confidentialité', kind: 'toggle', handler: 'svc', title: 'Contrôle parental', desc: 'Limites de temps et filtres de Microsoft Family.', admin: true, services: ['WpcMonSvc'], svcDefault: { WpcMonSvc: 'demand' }, q: 'family', gain: { f: 0, l: 0, r: 0 } },
@@ -169,16 +157,36 @@
         { k: HKCU + '\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Serialize', n: 'StartupDelayInMSec', t: 'REG_DWORD', v: 0 }] }
   ];
 
+  /* Réglages retirés (sans effet mesurable en jeu, cf. docs/decisions.md) : gardés seulement pour rétablir
+     la valeur d’origine sur les PC où une ancienne version les avait appliqués. Jamais affichés ni proposés. */
+  const RETIRED = [
+    { id: 'gamesPriority', sub: 'jeu', group: 'Processeur', kind: 'toggle', title: 'Priorité processeur des jeux',
+      desc: 'Classe les jeux en priorité haute dans le planificateur multimédia de Windows.',
+      admin: true, gain: { f: 2, l: 1, r: 0 }, ops: [
+        { k: MM + '\\Tasks\\Games', n: 'Priority', t: 'REG_DWORD', v: 6, a: 2 },
+        { k: MM + '\\Tasks\\Games', n: 'Scheduling Category', t: 'REG_SZ', v: 'High', a: 'Medium' },
+        { k: MM + '\\Tasks\\Games', n: 'SFIO Priority', t: 'REG_SZ', v: 'High', a: 'Normal' },
+        { k: MM + '\\Tasks\\Games', n: 'GPU Priority', t: 'REG_DWORD', v: 8, a: 8 }] },
+    { id: 'sysResp', sub: 'jeu', group: 'Processeur', kind: 'toggle', title: 'Réactivité système orientée jeu',
+      desc: 'Réserve moins de temps processeur aux tâches de fond (20 % → 10 %).',
+      admin: true, gain: { f: 1, l: 1, r: 0 }, ops: [
+        { k: MM, n: 'SystemResponsiveness', t: 'REG_DWORD', v: 10, a: 20 }] },
+    { id: 'netThrottle', sub: 'reseau', group: 'Latence', kind: 'toggle', title: 'Supprimer la limitation réseau multimédia',
+      desc: 'Windows ne bride plus le réseau quand un son ou une vidéo est joué.',
+      admin: true, reboot: true, gain: { f: 0, l: 2, r: 0 }, ops: [
+        { k: MM, n: 'NetworkThrottlingIndex', t: 'REG_DWORD', v: 4294967295, a: 10 }] }
+  ];
+
   /* Profils : valeur voulue pour chaque optimisation (absente = non touchée). */
   /* Profils cumulatifs : chaque niveau reprend le précédent et ajoute des réglages plus stricts (cost = ce que ça coûte). */
-  const BASE = { gameMode: true, gameDvr: true, windowedOpt: true, gamesPriority: true, sysResp: true, menuDelay: true, tipsAds: true, deliveryOpt: true, startupDelay: true };
+  const BASE = { gameMode: true, gameDvr: true, windowedOpt: true, menuDelay: true, tipsAds: true, deliveryOpt: true, startupDelay: true };
   const EQUI = Object.assign({}, BASE, { hags: true, widgets: true, powerPlan: 0 });
   const PERF = Object.assign({}, EQUI, { powerPlan: 1, transparency: true, bgApps: true, telemetry: true, svcExtra: true });
-  const COMP = Object.assign({}, PERF, { powerPlan: 2, powerThrottling: true, visualFx: true, mouseAccel: true, netThrottle: true });
+  const COMP = Object.assign({}, PERF, { powerPlan: 2, powerThrottling: true, visualFx: true, mouseAccel: true });
   const PRESETS = [
     { id: 'eco', label: 'Windows', hint: 'Réglages d’origine', cost: '', values: {
-      gameMode: true, gameDvr: false, hags: false, windowedOpt: false, gamesPriority: false, sysResp: false, mouseAccel: false,
-      powerPlan: 0, powerThrottling: false, visualFx: false, transparency: false, menuDelay: false, netThrottle: false,
+      gameMode: true, gameDvr: false, hags: false, windowedOpt: false, mouseAccel: false,
+      powerPlan: 0, powerThrottling: false, visualFx: false, transparency: false, menuDelay: false,
       deliveryOpt: false, bgApps: false, tipsAds: false, widgets: false, startupDelay: false, telemetry: false, svcExtra: false } },
     { id: 'equilibre', label: 'Équilibré', hint: 'Sans inconvénient', cost: 'À savoir : les widgets (actualités, météo) disparaissent.', values: EQUI },
     { id: 'perf', label: 'Performances', hint: 'PC de jeu', cost: 'À savoir : consommation en hausse, barre des tâches opaque.', values: PERF },
@@ -194,7 +202,6 @@
     bio: { q: 'Utilisez-vous Windows Hello par visage ou empreinte digitale ?', hw: 'biometric' },
     smartcard: { q: 'Vous connectez-vous avec une carte à puce (carte d’entreprise, carte d’identité) ?', hw: 'smartcard' },
     rdp: { q: 'Prenez-vous le contrôle de ce PC à distance avec le Bureau à distance de Microsoft ?' },
-    xbox: { q: 'Jouez-vous à des jeux Xbox, Game Pass ou du Microsoft Store sur ce PC ?' },
     geo: { q: 'Des applications utilisent-elles votre position (Météo, Cartes, Localiser mon appareil) ?' },
     phone: { q: 'Passez-vous des appels depuis ce PC avec une application de téléphonie ?' },
     family: { q: 'Utilisez-vous le contrôle parental Microsoft Family sur ce PC ?' },
@@ -285,7 +292,7 @@
     ];
   }
 
-  const C = { TABS, TWEAKS, PRESETS, ACTIONS, APPS, exeTweaks, CLEAN_DEF, BROWSER_MODES, SVC_Q,
+  const C = { TABS, TWEAKS, RETIRED, PRESETS, ACTIONS, APPS, exeTweaks, CLEAN_DEF, BROWSER_MODES, SVC_Q,
     POWER: { balanced: '381b4222-f694-41f0-9685-ff5bb260df2e', high: '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c', ultimate: 'e9a42b02-d5df-448d-aa00-03f14749eb61' },
     byId: id => TWEAKS.find(t => t.id === id) };
   if (typeof module !== 'undefined' && module.exports) module.exports = C; else root.ZL_CATALOG = C;

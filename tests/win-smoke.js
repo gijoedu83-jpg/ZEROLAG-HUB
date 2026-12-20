@@ -15,7 +15,8 @@ const t = async (name, fn, check) => {
   const isArr = r => Array.isArray(r);
   await t('isAdmin', () => B.ps('isAdmin'), r => typeof r === 'boolean');
   { const viaPs = await B.ps('isAdmin'); await t('droits admin (init) = PowerShell', () => B.create({ store, shell: {} }).init(), r => r === viaPs); }
-  await t('sysinfo', () => B.ps('sysinfo'), r => r && r.cpu && r.ram > 0 && isArr(r.gpus));
+  await t('sysinfo', () => B.ps('sysinfo'), r => r && r.cpu && r.ram > 0 && isArr(r.gpus) && r.pf && typeof r.pf.auto === 'boolean' && isArr(r.ramParts));
+  await t('pfGet (fichier d’échange, lecture seule)', () => B.ps('pfGet'), r => r && typeof r.auto === 'boolean' && isArr(r.set) && isArr(r.use));
   await t('startupList', () => B.ps('startupList'), isArr);
   await t('installed', () => B.ps('installed'), r => isArr(r) && r.length > 0);
   await t('processes', () => B.ps('processes'), r => isArr(r) && r.some(p => /^(explorer|svchost|node)$/i.test(p.n)));

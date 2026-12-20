@@ -150,7 +150,7 @@
     if (t.reboot) b.push('<span class="badge rb">Redémarrage</span>');
     if (t.session) b.push('<span class="badge rb">Reconnexion</span>');
     if (pend) b.push('<span class="badge pend">En attente</span>');
-    return '<div class="row' + (pend ? ' pending' : '') + '" id="row-' + t.id + '"><div><div class="row-t">' + esc(t.title) + b.join('') + '</div><div class="row-d">' + esc(t.desc) + '</div></div>' + control(t) + '</div>';
+    return '<div class="row' + (pend ? ' pending' : '') + '" id="row-' + t.id + '"><div><div class="row-t">' + esc(t.title) + b.join('') + '</div><div class="row-d">' + esc(t.desc) + '</div>' + (t.warn ? '<div class="row-warn">' + icon('x') + esc(t.warn) + '</div>' : '') + '</div>' + control(t) + '</div>';
   }
   function gains(useEff) {
     const g = { f: 0, l: 0, r: 0 }, max = { f: 0, l: 0, r: 0 };
@@ -468,6 +468,11 @@
     const hagsOk = g.some(x => /rtx|gtx\s*1[06]\d\d|rx\s*[5-9]\d{3}|arc\s*[ab]\d/i.test(x.name));
     const main = g.find(x => /nvidia|radeon|arc/i.test(x.name)) || g[0] || {};
     const mhz = s.ramMhz || 0, rt = s.ramType || 0;
+    // Vitesse vendue lue dans la référence des barrettes (G.Skill F4-3600…, Corsair …3200C16, Kingston KF432…, Crucial BL…32C…)
+    const rated = Math.max(0, ...(s.ramParts || []).map(pn => { pn = String(pn || '').toUpperCase();
+      let m = pn.match(/^KF(\d)(\d{2})C/) || pn.match(/^BL\d+G(\d{2})C/); if (m) return Number(m[m.length - 1]) * 100;
+      m = pn.match(/(?:^|[^0-9])(2[1-9]\d\d|[3-8]\d{3})(?:[^0-9]|$)/); const v = m ? Number(m[1]) : 0; return v >= 2133 && v <= 8800 ? v : 0; }));
+    const dOut = g.filter(x => /nvidia|radeon\s*(rx|pro|r9)|arc\s*[ab]\d/i.test(x.name)), iOut = g.filter(x => !dOut.includes(x));
     return {
       dgpu, igpu: !dgpu, hagsOk, main,
       lowRam: ram > 0 && ram <= 8.6 * GB, ramPct: ram && s.ramFree ? Math.round((1 - s.ramFree / ram) * 100) : null,
@@ -475,7 +480,10 @@
       weakCpu: (s.threads || 8) <= 4, hybrid: /i[3579]-1[2-4]\d{3}|core\(tm\)\s*ultra|core ultra/i.test(s.cpu || ''),
       laptop: !!s.laptop, onBat: !!s.onBattery,
       hzLow: main.hz && main.maxHz && main.hz <= 75 && main.maxHz >= main.hz + 20 ? main.maxHz : 0,
-      xmp: !s.laptop && mhz > 0 && ((rt === 26 || (!rt && mhz < 3000)) ? mhz <= 2400 : (rt === 34 || mhz >= 4000) ? mhz <= 4800 : false) ? mhz : 0,
+      xmp: !s.laptop && mhz > 0 && (rated ? rated >= mhz + 200 : ((rt === 26 || (!rt && mhz < 3000)) ? mhz <= 2400 : (rt === 34 || mhz >= 4000) ? mhz <= 4800 : false)) ? mhz : 0,
+      ramRated: rated,
+      // Écran relié à la carte mère : sur un PC fixe, l'image sort du processeur graphique intégré alors qu'une carte graphique est présente
+      igpuOut: !s.laptop && dOut.length && iOut.some(x => x.w > 0) && !dOut.some(x => x.w > 0) ? dOut[0].name : '',
       drvOld: dgpu && main.drvAge > 300 ? main.drvAge : 0,
       vbs: s.vbs || 0
     };
@@ -523,7 +531,6 @@
         api('startupList').then(r => { S.startup = r; }),
         (S.apps ? Promise.resolve() : api('detectApps').then(r => { S.apps = r; })),
         (S.games ? Promise.resolve() : api('games').then(r => { S.games = r; })),
-        api('action', 'regScan', 'scan').then(r => { S.regN = r && Array.isArray(r.items) ? r.items.length : Array.isArray(r) ? r.length : 0; }).catch(() => { S.regN = null; }),
         api('sysinfo').then(r => { S.sys = r; }).catch(() => {}),
         api('volumes').then(r => { S.vols = r; }).catch(() => {}),
         api('health').then(r => { S.health = r; }).catch(() => { S.health = null; })
@@ -547,7 +554,6 @@
     const heavy = (S.startup || []).filter(x => x.enabled).map(x => C.APPS.find(a => a.heavy && (a.run.test(x.name) || a.procs.some(p => String(x.cmd || '').toLowerCase().indexOf(p.toLowerCase()) >= 0)))).filter(Boolean);
     const hn = [...new Set(heavy.map(a => a.name))];
     L.push({ id: 'startup', ok: !hn.length, icon: 'plug', t: 'Démarrage de Windows', d: hn.length ? hn.length + ' programme' + (hn.length > 1 ? 's' : '') + ' gourmand' + (hn.length > 1 ? 's' : '') + ' : ' + hn.slice(0, 3).join(', ') + (hn.length > 3 ? '…' : '') : 'Aucun programme gourmand au démarrage', go: 'optim:demarrage', w: Math.min(12, hn.length * 3) });
-    if (S.regN !== undefined && S.regN !== null) L.push({ id: 'reg', ok: !S.regN, icon: 'reg', t: 'Registre', d: S.regN ? S.regN + ' entrée' + (S.regN > 1 ? 's' : '') + ' orpheline' + (S.regN > 1 ? 's' : '') + ' (programmes supprimés)' : 'Aucune entrée orpheline', go: 'entretien:reparation', w: S.regN ? 5 : 0 });
     if (S.sys) {
       const vols = (S.vols || []).filter(v => v.size > 0);
       if (vols.length) {
@@ -556,7 +562,13 @@
           if (bad) L.push({ id: 'health' + v.l, ok: false, icon: 'disk', t: 'Disque ' + v.l + ': à surveiller', d: 'Windows signale un problème sur ce disque (' + v.health + ') : sauvegardez vos données et lancez une analyse du lecteur', go: 'entretien:disques', w: 12 });
           if (low) L.push({ id: 'space' + v.l, ok: false, icon: 'disk', t: 'Disque ' + v.l + ': presque plein', d: fmtB(v.free) + ' libres (' + Math.round(pc * 100) + ' %)' + (v.sys ? (/ssd/i.test(v.media || '') ? ' : un SSD presque plein ralentit nettement' : ' : Windows ralentit sous 10 %') : ''), go: 'entretien:nettoyage', w: v.sys ? 10 : 3 });
         }
-        if (!L.some(x => /^(health|space)/.test(x.id))) L.push({ id: 'disk', ok: true, icon: 'disk', t: 'Disques', d: vols.length + ' disque' + (vols.length > 1 ? 's' : '') + ' en bon état, espace suffisant' });
+        // Disques qui contiennent des jeux : alerte plus tôt (mises à jour de jeux de plusieurs dizaines de Go)
+        const gl = new Set((S.games || []).map(g => String(g.exe || '').slice(0, 1).toUpperCase()).filter(x => /[A-Z]/.test(x)));
+        for (const v of vols) if (gl.has(String(v.l).toUpperCase()) && !L.some(x => x.id === 'space' + v.l)) {
+          const pc = v.free / v.size;
+          if (v.free < 30 * GB || pc < 0.10) L.push({ id: 'gspace' + v.l, ok: false, icon: 'disk', t: 'Disque des jeux ' + v.l + ': presque plein', d: fmtB(v.free) + ' libres : les mises à jour de jeux (souvent 20 à 50 Go) risquent d’échouer' + (/ssd/i.test(v.media || '') ? ', et un SSD presque plein ralentit les chargements' : ''), go: 'entretien:nettoyage', w: v.free < 10 * GB ? 8 : 4 });
+        }
+        if (!L.some(x => /^(health|space|gspace)/.test(x.id))) L.push({ id: 'disk', ok: true, icon: 'disk', t: 'Disques', d: vols.length + ' disque' + (vols.length > 1 ? 's' : '') + ' en bon état, espace suffisant' });
       } else {
         const tot = S.sys.cFree + S.sys.cUsed, pc = tot ? S.sys.cFree / tot : 1;
         L.push({ id: 'disk', ok: pc >= 0.12, icon: 'disk', t: 'Espace sur C:', d: fmtB(S.sys.cFree) + ' libres (' + Math.round(pc * 100) + ' %)', go: 'entretien:nettoyage', w: pc < 0.12 ? 10 : 0 });
@@ -570,7 +582,14 @@
       if (pr.ramPct !== null && pr.ramPct >= 85) L.push({ id: 'ramsat', ok: false, icon: 'chart', t: 'Mémoire saturée', d: 'RAM utilisée à ' + pr.ramPct + ' % : fermez les applications gourmandes (Moniteur) ou utilisez le Boost', go: 'systeme:moniteur', w: 6 });
       else if (pr.lowRam) L.push({ id: 'lowram', ok: false, icon: 'chart', t: 'Mémoire limitée', d: Math.round(s.ram / GB) + ' Go de RAM : le Boost (fermeture des applis) et l’arrêt des applis en arrière-plan comptent beaucoup', go: 'boost', w: 3 });
       if (pr.hdd) L.push({ id: 'hdd', ok: false, icon: 'disk', t: 'Windows sur disque dur', d: 'Un SSD est le plus gros gain possible (démarrage, chargements). Gardez SysMain actif et défragmentez régulièrement', go: 'entretien:disques', w: 6 });
-      if (pr.xmp) L.push({ id: 'xmp', ok: false, icon: 'chart', t: 'Vitesse de la mémoire', d: 'RAM à ' + pr.xmp + ' MHz (vitesse de base) : si vos barrettes sont vendues plus rapides, activez le profil XMP/EXPO dans le BIOS', go: 'systeme:infos', w: 4 });
+      if (pr.igpuOut) L.push({ id: 'igpu', ok: false, icon: 'gear', t: 'Écran branché sur la carte mère ?', d: 'L’image passe par le processeur graphique intégré alors que vous avez une ' + pr.igpuOut.replace(/^(NVIDIA|AMD)\s+/i, '') + ' : branchez le câble de l’écran sur la carte graphique (prises horizontales, plus bas à l’arrière du boîtier). Gros gain de FPS', w: 15 });
+      if (pr.xmp) L.push({ id: 'xmp', ok: false, icon: 'chart', t: 'Vitesse de la mémoire', d: pr.ramRated ? 'Barrettes vendues pour ' + pr.ramRated + ' MHz mais réglées à ' + pr.xmp + ' MHz : activez le profil XMP (Intel) ou EXPO (AMD) dans le BIOS, souvent 5 à 15 % de FPS en plus' : 'RAM à ' + pr.xmp + ' MHz (vitesse de base) : si vos barrettes sont vendues plus rapides, activez le profil XMP/EXPO dans le BIOS', go: 'systeme:infos', w: pr.ramRated ? 8 : 4 });
+      const pf = s.pf;
+      if (pf && !pf.auto) {
+        const none = !(pf.use || []).length, sysMan = (pf.set || []).some(x => !x.m), maxMb = (pf.set || []).reduce((t, x) => t + (x.m || 0), 0);
+        if (none) L.push({ id: 'pf', ok: false, icon: 'chart', t: 'Fichier d’échange désactivé', d: 'Quand la mémoire est pleine, les jeux gourmands plantent au lieu de ralentir : laissez Windows le gérer (réglage d’origine, redémarrage requis)', go: 'optim:fond', w: 6 });
+        else if (!sysMan && maxMb < 4096) L.push({ id: 'pf', ok: false, icon: 'chart', t: 'Fichier d’échange trop petit', d: 'Limité à ' + maxMb + ' Mo : plantages possibles dans les jeux gourmands. Laissez Windows le gérer (réglage d’origine, redémarrage requis)', go: 'optim:fond', w: 4 });
+      }
       if (pr.drvOld) L.push({ id: 'drv', ok: false, icon: 'refresh', t: 'Pilote graphique', d: 'Installé il y a ' + Math.round(pr.drvOld / 30) + ' mois : mettez-le à jour (NVIDIA App / AMD Adrenalin) pour les correctifs des jeux récents', go: 'boost', w: 3 });
       if (pr.onBat) L.push({ id: 'bat', ok: false, icon: 'plug', t: 'Sur batterie', d: 'Branchez le secteur pour jouer : sur batterie, Windows bride le processeur et la carte graphique', go: 'optim:alim', w: 0 });
       if (pr.vbs === 2) L.push({ id: 'vbs', info: true, ok: true, icon: 'lock', t: 'Intégrité de la mémoire active', d: 'Protection de Windows (coût de 0 à 5 % en jeu selon les PC). ZeroLag Hub ne la désactive pas : c’est votre choix, dans Sécurité Windows › Isolation du noyau' });
@@ -657,7 +676,7 @@
     let h = '<div class="home-top"><div class="card home-an">' +
       '<div class="home-score">' + (done ? scoreRing(sc) + '<div class="sc-n"><b>' + sc + '</b><small>/ 100</small></div>' : '<div class="sc-wait' + (S.analyzing ? ' spin' : '') + '">' + icon(S.analyzing ? 'refresh' : 'search') + '</div>') + '</div>' +
       '<div class="home-an-t"><div class="g-t">Santé du PC</div><h2>' + (S.analyzing ? 'Analyse en cours…' : !done ? 'Analysez votre PC' : !todo ? 'PC en bonne santé' : todo + ' point' + (todo > 1 ? 's' : '') + ' à améliorer') + '</h2>' +
-      '<p>' + (S.analyzing ? 'Fichiers inutiles, disques, démarrage, mémoire, pilote graphique…' : !done ? 'Bilan de santé : fichiers inutiles, état et espace des disques, démarrage, mémoire, pilote graphique, registre. Rien n’est modifié pendant l’analyse.' : !todo ? 'Rien à entretenir pour le moment.' : 'Score indicatif. « Tout entretenir » fait le nettoyage recommandé ; le reste se règle avec les boutons du détail.') + '</p>' +
+      '<p>' + (S.analyzing ? 'Fichiers inutiles, disques, démarrage, mémoire, pilote graphique…' : !done ? 'Bilan de santé : fichiers inutiles, état et espace des disques, démarrage, mémoire, pilote graphique, écran, fichier d’échange. Rien n’est modifié pendant l’analyse.' : !todo ? 'Rien à entretenir pour le moment.' : 'Score indicatif. « Tout entretenir » fait le nettoyage recommandé ; le reste se règle avec les boutons du détail.') + '</p>' +
       (done ? '<div class="an-chips">' + (bad => bad.slice(0, bad.length > 6 ? 5 : 6).map(x => '<button class="an-chip" data-act="anDetail">' + icon(x.icon) + esc(x.t) + '</button>').join('') + (bad.length > 6 ? '<button class="an-chip more" data-act="anDetail">+ ' + (bad.length - 5) + ' autres</button>' : ''))(L.filter(x => !x.ok && !x.info)) + '<button class="an-chip ok" data-act="anDetail">' + icon('ok') + L.filter(x => x.ok && !x.info).length + ' points OK</button></div>' : '') +
       '<div class="home-btns">' + (done && clean && !clean.ok ? '<button class="btn pri" data-act="optimizeAll">' + icon('bolt') + 'Tout entretenir</button>' : '') +
       (done ? '<button class="btn out" data-act="anDetail">' + icon('chart') + 'Détail de l’analyse</button><button class="btn out sq" data-act="analyze" title="Relancer l’analyse"' + (S.analyzing ? ' disabled' : '') + '>' + icon('refresh') + '</button>' :
@@ -851,7 +870,7 @@
   }
 
   function vBoost() {
-    const cfg = S.boostCfg || { plan: true, gameMode: true, priority: true, memCheck: true, pauseSearch: true, pauseUpdate: true, relaunch: true, close: [] };
+    const cfg = S.boostCfg || { plan: true, gameMode: true, priority: true, memCheck: true, pauseSearch: true, pauseUpdate: true, dnd: true, relaunch: true, close: [] };
     const live = !!S.boost;
     let h = '<div class="boost-hero' + (live ? ' live' : '') + '"><i class="bg"></i><div><div class="boost-top"><div class="boost-state"><i></i>' + (live ? 'Boost actif' : 'Boost inactif') + '</div>' + (S.settings.autoBoost ? '<span class="auto-chip on">' + icon('bolt') + 'Automatique</span>' : '<span class="auto-chip">Manuel</span>') + '</div><h2>BOOST</h2><p>' +
       (live ? 'Votre PC est en configuration jeu. Arrêtez le Boost après la partie pour tout remettre comme avant.' : 'Coup de pouce pendant la partie : applications gourmandes fermées, jeu prioritaire, mises à jour en pause. Tout est rétabli à l’arrêt. (Le profil, lui, règle Windows une fois pour toutes.)') +
@@ -869,6 +888,7 @@
       opt('memCheck', 'Surveiller la mémoire vive', 'Prévient si moins de 15 % de mémoire est libre, pour fermer des applications avant de jouer.') +
       opt('pauseSearch', 'Mettre l’indexation en pause' + (S.info.admin ? '' : ' <span class="badge adm">Admin</span>'), 'Arrête la recherche Windows (indexation) pendant le jeu, relancée à l’arrêt. Évite les pics disque et processeur.') +
       opt('pauseUpdate', 'Mettre Windows Update en pause' + (S.info.admin ? '' : ' <span class="badge adm">Admin</span>'), 'Pas de téléchargement ni d’installation pendant la partie (sauf installation déjà en cours). Relancé à l’arrêt.') +
+      opt('dnd', 'Ne pas déranger', 'Les bannières de notification de Windows (mails, messages, rappels) ne s’affichent plus pendant la partie. Rétabli à l’arrêt.') +
       opt('relaunch', 'Relancer les applications fermées à l’arrêt', 'Discord, Spotify… reviennent après la partie.');
     h += '<div class="group" style="margin-top:24px">Applications à fermer</div><div class="row-d" style="padding:0 16px 12px">Choisissez les applications fermées au lancement du Boost. Toutes les applications ouvertes sont proposées (Microsoft Store compris) ; une application fermée en ce moment s’ajoute avec « Ajouter ». Vos choix sont retenus.</div><div class="chips" style="padding:0 16px">';
     const apps = S.cands || [];

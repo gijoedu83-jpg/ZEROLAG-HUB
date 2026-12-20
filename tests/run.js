@@ -6,6 +6,7 @@ const MB = 1048576;
 const MON = { cpu: 40, cores: 16, ramTotal: 16000 * MB, ramFree: 6000 * MB, vramUsed: 3000 * MB, procs: [
   { i: 1, n: 'Discord', c: 2, m: 500 * MB, v: 200 * MB, g: 1, p: 'C:\\D\\Discord.exe' }, { i: 2, n: 'Discord', c: 1, m: 300 * MB, v: 100 * MB, g: 0, p: '' },
   { i: 3, n: 'svchost', c: 3, m: 100 * MB, v: 0, g: 0, p: 'C:\\Windows\\System32\\svchost.exe' }, { i: 4, n: 'cs2', c: 30, m: 3000 * MB, v: 2500 * MB, g: 80, p: 'C:\\G\\cs2.exe' }] };
+const fs = require('fs'), path = require('path');
 const C = require('../src/shared/catalog');
 const { createEngine } = require('../src/shared/engine');
 const reg = require('../src/main/reg');
@@ -13,6 +14,7 @@ const PS = require('../src/main/ps-scripts');
 const NATIVE = ['browsers'];
 
 let pass = 0, fail = 0;
+let pfSt = { auto: false, set: [{ n: 'C:\\pagefile.sys', i: 1024, m: 2048 }], use: [] };
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  ÉCHEC : ' + m); } };
 const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), m + ' (obtenu ' + JSON.stringify(a) + ', attendu ' + JSON.stringify(b) + ')');
 
@@ -47,7 +49,7 @@ function fakeBackend(admin) {
       }
       return { code: 0, out: '' };
     },
-    async ps(name, p) { psLog.push([name, p]); if (name === 'dnsGet') return [{ idx: 1, static: '' }]; if (name === 'memFree') return { free: memFree, total: 16 }; if (name === 'setPriority') return { ok: true, prev: ['Normal'] }; if (name === 'monitor') return MON; if (name === 'processes') return [{ n: 'Discord', path: 'C:\\D\\Discord.exe' }, { n: 'claude', path: 'C:\\U\\claude.exe' }]; if (name === 'appProcs') return [{ n: 'claude', path: 'C:\\U\\claude.exe', desc: 'Claude' }, { n: 'msedgewebview2', path: 'C:\\P\\w.exe', desc: 'WebView' }, { n: 'explorer', path: 'C:\\Windows\\explorer.exe', desc: 'Explorateur' }, { n: 'Discord', path: 'C:\\D\\Discord.exe', desc: 'Discord' }]; return { ok: true }; },
+    async ps(name, p) { psLog.push([name, p]); if (name === 'dnsGet') return [{ idx: 1, static: '' }]; if (name === 'pfGet') return pfSt; if (name === 'pfAuto') { pfSt = { auto: true, set: [], use: [{ n: 'C:\\pagefile.sys', a: 8192 }] }; return { ok: true }; } if (name === 'pfRestore') { pfSt = { auto: !!p.auto, set: p.set || [], use: [] }; return { ok: true }; } if (name === 'memFree') return { free: memFree, total: 16 }; if (name === 'setPriority') return { ok: true, prev: ['Normal'] }; if (name === 'monitor') return MON; if (name === 'processes') return [{ n: 'Discord', path: 'C:\\D\\Discord.exe' }, { n: 'claude', path: 'C:\\U\\claude.exe' }]; if (name === 'appProcs') return [{ n: 'claude', path: 'C:\\U\\claude.exe', desc: 'Claude' }, { n: 'msedgewebview2', path: 'C:\\P\\w.exe', desc: 'WebView' }, { n: 'explorer', path: 'C:\\Windows\\explorer.exe', desc: 'Explorateur' }, { n: 'Discord', path: 'C:\\D\\Discord.exe', desc: 'Discord' }]; return { ok: true }; },
     console() {}, async open() {}
   };
 }
@@ -109,6 +111,31 @@ function fakeBackend(admin) {
   eq(b.svc.DiagTrack, 2, 'DiagTrack rétabli (automatique)');
   eq((await E.states(['dns'])).dns, 0, 'DNS automatique');
 
+  console.log('Retraits, fichier d’échange, Ne pas déranger');
+  {
+    const b = fakeBackend(true), e = createEngine(b);
+    const MMk = C.RETIRED[0].ops[0].k;
+    // une ancienne version avait appliqué « Priorité processeur des jeux » (sauvegarde présente)
+    for (const o of C.RETIRED.find(t => t.id === 'gamesPriority').ops) b.R[o.k + '|' + o.n] = { type: o.t, data: o.v };
+    b.store.set('backups', { gamesPriority: { at: 1, ops: C.RETIRED.find(t => t.id === 'gamesPriority').ops.map(o => ({ k: o.k, n: o.n, prev: o.n === 'Priority' ? { type: 'REG_DWORD', data: 2 } : null })) } });
+    eq(await e.retireOld(), 1, 'réglage retiré : valeur d’origine rétablie');
+    eq(b.R[MMk + '|Priority'], { type: 'REG_DWORD', data: 2 }, 'priorité des jeux revenue à 2');
+    ok(!b.store.get('backups').gamesPriority, 'sauvegarde du réglage retiré consommée');
+    eq(await createEngine(fakeBackend(false)).retireOld(), 0, 'sans droits admin : rien n’est touché');
+    // fichier d'échange : géré par Windows puis retour exact à l'ancien réglage
+    pfSt = { auto: false, set: [{ n: 'C:\\pagefile.sys', i: 1024, m: 2048 }], use: [] };
+    await e.apply([{ id: 'pagefile', value: true }]);
+    ok(pfSt.auto, 'fichier d’échange géré par Windows');
+    await e.apply([{ id: 'pagefile', value: false }]);
+    eq(pfSt.set, [{ n: 'C:\\pagefile.sys', i: 1024, m: 2048 }], 'ancien fichier d’échange rétabli à l’identique');
+    ok(!pfSt.auto, 'gestion automatique retirée au retour arrière');
+    // Ne pas déranger pendant le Boost : coupé puis rétabli
+    const TK = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\PushNotifications|ToastEnabled';
+    b.R[TK] = { type: 'REG_DWORD', data: 1 };
+    await e.boost(true); eq(Number(b.R[TK].data), 0, 'notifications Windows en pause pendant le Boost');
+    await e.boost(false); eq(b.R[TK], { type: 'REG_DWORD', data: 1 }, 'notifications Windows rétablies');
+    delete b.R[TK]; await e.boost(true); await e.boost(false); ok(!b.R[TK], 'valeur absente au départ : supprimée au retour');
+  }
   console.log('Moteur : jeux et boost');
   const exe = 'C:\\Jeux\\cs2.exe';
   await E.apply([{ id: 'exe:gpu:' + exe, value: true }]);
@@ -214,7 +241,12 @@ function fakeBackend(admin) {
   console.log('Services (onglet)');
   const SV = C.TWEAKS.filter(t => t.sub === 'services');
   ok(SV.length >= 20, 'services listés (' + SV.length + ')');
-  for (const t of SV) { ok(t.handler === 'svc' && t.admin && t.services.length === 1 && t.svcDefault[t.services[0]], 'service bien défini ' + t.id); ok(C.SVC_Q[t.q], 'question pour ' + t.id); ok(!/WSearch|SysMain|Winmgmt|RpcSs|Dhcp|Dnscache|EventLog|BFE|mpssvc|WinDefend|wuauserv|AudioSrv|Schedule|CryptSvc|LanmanWorkstation|nsi|Netman|WlanSvc|Power|PlugPlay/.test(t.services[0]), 'service sensible exclu ' + t.id); }
+  // Réglages retirés (sans effet en jeu) : jamais affichés ni dans les profils ; DNS et registre jamais conseillés
+  for (const id of ['gamesPriority', 'sysResp', 'netThrottle']) { ok(!C.byId(id) && C.RETIRED.some(t => t.id === id), 'réglage retiré : ' + id); ok(C.PRESETS.every(p => !(id in p.values)), 'absent des profils : ' + id); }
+  ok(C.PRESETS.every(p => !('dns' in p.values) && !('pagefile' in p.values)), 'DNS et fichier d’échange jamais dans les profils');
+  ok(!/regScan/.test(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'app.js'), 'utf8').split('function checks()')[1].split('function healthChecks')[0]) && !/api\('action', 'regScan', 'scan'\)/.test(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'app.js'), 'utf8')), 'registre absent du bilan de santé');
+  ok(['svc_XblAuthManager', 'svc_XblGameSave', 'svc_XboxNetApiSvc'].every(id => C.byId(id).warn && !C.byId(id).q), 'services Xbox jamais proposés par l’assistant');
+  for (const t of SV) { ok(t.handler === 'svc' && t.admin && t.services.length === 1 && t.svcDefault[t.services[0]], 'service bien défini ' + t.id); ok(t.warn ? !t.q : C.SVC_Q[t.q], (t.warn ? 'jamais proposé par l’assistant (peut casser des jeux) ' : 'question pour ') + t.id); ok(!/WSearch|SysMain|Winmgmt|RpcSs|Dhcp|Dnscache|EventLog|BFE|mpssvc|WinDefend|wuauserv|AudioSrv|Schedule|CryptSvc|LanmanWorkstation|nsi|Netman|WlanSvc|Power|PlugPlay/.test(t.services[0]), 'service sensible exclu ' + t.id); }
   for (const k in C.SVC_Q) { ok(SV.some(t => t.q === k), 'question utilisée ' + k); if (C.SVC_Q[k].hw) ok(['printer', 'scanner', 'bluetooth', 'biometric', 'smartcard', 'sensor'].includes(C.SVC_Q[k].hw), 'indice matériel ' + k); }
   ok(PS.names.includes('svcHw') && !/"/.test(PS.S.svcHw), 'script svcHw');
   const b5 = fakeBackend(true); Object.assign(b5.svc, { Spooler: 2, bthserv: 3 }); b5.runSt.Spooler = 1; const E5 = createEngine(b5);

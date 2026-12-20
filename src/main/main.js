@@ -168,6 +168,7 @@ app.whenReady().then(async () => {
   backend = backendWin.create({ store, shell });
   await backend.init();
   engine = createEngine(backend);
+  engine.retireOld().catch(() => {}); // réglages retirés : valeur d’origine rétablie si une ancienne version les avait appliqués
 
   /* Méthodes autorisées depuis l'interface (liste fermée). */
   /* Mémoire de la fenêtre : réouverture instantanée depuis l'icône (quelques Ko, aucun travail en arrière-plan). */
