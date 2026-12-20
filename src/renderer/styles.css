@@ -582,5 +582,15 @@ svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1
 .cta.live .cta-in, .cta.burn .cta-in { font-size: 25px; padding: 0; }
 .cta.live .cta-lbl small { opacity: .8; }
 .cta-in { z-index: 2; }
-.cta.burn .cta-in { animation: ctaInk .95s ease-in forwards; }
-@keyframes ctaInk { 0%, 35% { color: var(--ink); } 85%, 100% { color: var(--c2); } }
+
+/* Activation : le bouton « Arrêter le Boost » est dévoilé juste derrière la braise (déplacements seulement) */
+.cta-fx { z-index: 3; }
+.cta-rev { position: absolute; top: 0; bottom: 0; left: -260px; right: 0; overflow: hidden; display: none; }
+.cta-rev-c { position: absolute; top: 0; bottom: 0; left: 260px; width: 100%; max-width: 250px; right: 0; background: #0f1d18; border-radius: 9px; box-shadow: inset 0 0 0 2px var(--c2); }
+.cta-rev-c .cta-in { position: absolute; inset: 0; transform: skewX(12deg); color: var(--c2); font-size: 25px; padding: 0; }
+.cta-rev-c .cta-lbl small { opacity: .8; }
+.cta.burn .cta-rev { display: block; animation: ctaRevM .95s cubic-bezier(.45, .05, .4, 1) forwards; }
+.cta.burn .cta-rev-c { animation: ctaRevC .95s cubic-bezier(.45, .05, .4, 1) forwards; }
+.cta.burn .cta-trail { display: none; }
+@keyframes ctaRevM { 0% { transform: translateX(-280px); } 88%, 100% { transform: translateX(20px); } }
+@keyframes ctaRevC { 0% { transform: translateX(280px); } 88%, 100% { transform: translateX(-20px); } }
