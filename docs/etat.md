@@ -68,3 +68,4 @@
 - **20/12 — Chrome bloquait `main` 2bb858e** ; la compilation de branche 30d0bdf (sans fltmc.exe) passe. **Attend « fusionne »**.
 - **Fusion 20/12 (fltmc)** : `main` = 70095c0 (fltmc.exe retiré, droits admin lus par PowerShell). Compilation 50657700254 réussie, artefact ZeroLag-Hub-Windows. Disposition de l'accueil (alignement boutons / interrupteur Auto en haut) : proposée puis **annulée** par l'utilisateur.
 - **20/12** : « Bloquer les applications en arrière-plan » renforcé pour Windows 11 : stratégie `HKLM\\...\\Policies\\Microsoft\\Windows\\AppPrivacy\\LetAppsRunInBackground = 2` en plus de `GlobalUserDisabled` (supprimée au retour arrière). Le réglage demande désormais les droits admin. Non fusionné.
+- **20/12** : bug double notification « N modifications appliquées » corrigé : un 2e clic pendant l'application relançait tout (verrou `S.applying`, bouton désactivé). Contrôle ajouté dans tests/preview.js. Non fusionné.

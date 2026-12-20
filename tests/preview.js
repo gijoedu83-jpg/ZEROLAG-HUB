@@ -22,7 +22,10 @@ const URL = 'file://' + path.resolve(__dirname, '..', 'src', 'renderer', 'index.
   await page.click('[data-act=analyze]'); await page.waitForSelector('[data-act=anDetail]', { timeout: 15000 }); await shot('00a-analyse');
   await page.click('[data-act=anDetail]'); await shot('00c-analyse-detail'); await page.click('#modal [data-i="0"]');
   await page.click('[data-hpreset=compet]'); await page.evaluate(() => document.querySelector('#view').scrollTo(0, 99999)); await shot('00b-accueil-profil');
-  await page.click('[data-act=applyHomePreset]'); await page.waitForTimeout(800);
+  // double clic sur Appliquer : une seule application, une seule notification
+  await page.evaluate(() => { const b = document.querySelector('[data-act=applyHomePreset]'); b.click(); b.click(); }); await page.waitForTimeout(1500);
+  { const n = await page.evaluate(() => [...document.querySelectorAll('.toast, #toasts > *')].filter(x => /appliquée/.test(x.textContent)).length);
+    if (n !== 1) errs.push('double clic Appliquer : ' + n + ' notifications « appliquées » au lieu de 1'); }
   await page.click('[data-tab=optim]'); await shot('01-optimisation');
   await page.click('[data-sub=alim]'); await shot('03-alimentation');
   await page.click('[data-sub=services]'); await page.waitForSelector('[data-act=svcWizard]:not([disabled])', { timeout: 15000 }); await shot('03b-services');

@@ -699,12 +699,13 @@
       '<button class="preset custom' + (act === 'custom' ? ' cur' : '') + '" data-go="optim:jeu" title="Régler chaque option dans Optimisation"><i class="wmc"><i class="wm"></i></i><span><b>Personnalisé</b><small>Réglage par réglage</small></span><span class="pbadges">' + tag('custom') + '</span></button></div>';
     const skip = S.pdSkip || new Set(), d = presetDiff(sel), lk = d.filter(x => x.lock), ok = d.filter(x => !x.lock && !skip.has(x.t.id)), nSkip = d.filter(x => !x.lock && skip.has(x.t.id)).length;
     h += '<div class="card pdiff"><div class="pdiff-h"><div><b>' + esc(sel.label) + ' : ' + (d.length ? d.length + ' réglage' + (d.length > 1 ? 's' : '') + ' à modifier' : 'déjà appliqué') + '</b>' + (lk.length ? '<small>' + lk.length + ' demande' + (lk.length > 1 ? 'nt' : '') + ' les droits administrateur.</small>' : '') + '<small>Chaque valeur est sauvegardée et peut être rétablie.</small>' + (nSkip ? '<small class="pd-skip">' + nSkip + ' décoché' + (nSkip > 1 ? 's' : '') + ' : votre PC passera en profil <b>Personnalisé</b>.</small>' : '') + (adapt(sel).notes.length ? '<small class="pd-adapt">' + icon('gear') + esc(adaptNote(sel)) + '</small>' : '') + '</div>' +
-      '<div class="home-btns">' + (lk.length ? '<button class="btn out" data-act="relaunch">' + icon('lock') + 'Relancer en admin</button>' : '') + (ok.length ? '<button class="btn pri" data-act="applyHomePreset" title="' + esc([sel.cost, adaptNote(sel) && !adapt(sel).notes.length ? adaptNote(sel) : ''].filter(Boolean).join(' ')) + '">' + icon('ok') + (nSkip ? 'Appliquer ' + ok.length + ' réglage' + (ok.length > 1 ? 's' : '') : lk.length ? 'Appliquer ' + ok.length + ' sur ' + d.length : 'Appliquer ce profil (' + ok.length + ')') + '</button>' : '') + '</div></div>' +
+      '<div class="home-btns">' + (lk.length ? '<button class="btn out" data-act="relaunch">' + icon('lock') + 'Relancer en admin</button>' : '') + (ok.length ? '<button class="btn pri" data-act="applyHomePreset"' + (S.applying ? ' disabled' : '') + ' title="' + esc([sel.cost, adaptNote(sel) && !adapt(sel).notes.length ? adaptNote(sel) : ''].filter(Boolean).join(' ')) + '">' + icon('ok') + (nSkip ? 'Appliquer ' + ok.length + ' réglage' + (ok.length > 1 ? 's' : '') : lk.length ? 'Appliquer ' + ok.length + ' sur ' + d.length : 'Appliquer ce profil (' + ok.length + ')') + '</button>' : '') + '</div></div>' +
       (d.length ? '<div class="pdiff-sum">' + [...new Set(d.map(x => x.sub))].map(sb => '<span>' + esc(sb) + ' <b>' + d.filter(x => x.sub === sb).length + '</b></span>').join('') + '<button class="btn out sm" data-act="pdToggle">' + (S.pdOpen ? 'Masquer le détail' : 'Voir le détail') + '</button></div>' : '') +
       (d.length && S.pdOpen ? '<div class="pdiff-l">' + d.map(x => '<div class="' + (x.lock ? 'lk' : skip.has(x.t.id) ? 'off' : '') + '">' + (x.lock ? '<span class="pd-ck lk" title="Droits administrateur requis">🔒</span>' : '<button class="incl pd-ck' + (skip.has(x.t.id) ? '' : ' on') + '" data-pdskip="' + x.t.id + '" title="Inclure ce réglage quand vous appliquez le profil"><i>' + icon('ok') + '</i></button>') + '<span class="pd-sub">' + esc(x.sub || '') + '</span><b>' + esc(x.t.title) + '</b><span class="pd-v">' + esc(x.from) + ' → <i>' + esc(x.to) + '</i>' + (x.lock ? ' · admin' : '') + '</span></div>').join('') + '</div>' : '') + '</div>';
     return h;
   }
   async function applyHomePreset() {
+    if (S.applying) return; // double clic pendant l'application : ignoré (sinon 2 notifications identiques)
     const p = homePreset(); presetPending(p);
     for (const id of S.pdSkip || []) delete S.pending[id];
     if (!Object.keys(S.pending).length) return toast('Rien à modifier', 'Le profil ' + p.label + ' est déjà appliqué.');
@@ -972,7 +973,8 @@
   }
   async function applyPending() {
     const changes = Object.keys(S.pending).map(id => ({ id, value: S.pending[id] }));
-    if (!changes.length) return;
+    if (!changes.length || S.applying) return;
+    S.applying = true; render();
     $('#cta').classList.add('busy');
     try {
       if (S.settings.restoreFirst && S.info.admin && !S.settings.rpAt) {
@@ -989,6 +991,7 @@
       toast(ok.length + ' modification' + (ok.length > 1 ? 's' : '') + ' appliquée' + (ok.length > 1 ? 's' : ''), rb.length ? 'Effet complet après redémarrage ou reconnexion : ' + rb.map(t => t.title).join(', ') : 'Effet immédiat.');
       if (ko.length) toast(ko.length + ' échec(s)', ko.map(r => (C.byId(r.id) || {}).title + ' : ' + r.err).join(' · '), 'bad');
     } catch (e) { toast('Échec', e.message, 'bad'); }
+    S.applying = false;
     $('#cta').classList.remove('busy');
     render();
   }
