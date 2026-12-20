@@ -331,6 +331,11 @@ function fakeBackend(admin) {
   if (bad) process.exitCode = 1;
 })();
 
+/* Boutons de fenêtre : placés après l'en-tête (zone de déplacement) dans la page, sinon Electron les rend inactifs. */
+(() => { const h = require('fs').readFileSync(require('path').join(__dirname, '../src/renderer/index.html'), 'utf8');
+  const ok = h.indexOf('class="winbar"') > h.indexOf('class="top"') && h.indexOf('class="top"') > 0;
+  console.log(ok ? 'boutons de fenêtre cliquables : OK' : '  ÉCHEC : boutons de fenêtre avant l’en-tête'); if (!ok) process.exitCode = 1; })();
+
 /* Aucune connexion en ligne : ni l'interface, ni le processus principal, ni le moteur ne contactent internet. */
 (() => {
   const fs = require('fs'), path = require('path'); let bad = 0;

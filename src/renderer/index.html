@@ -15,12 +15,6 @@
 </div>
 
 <div id="app">
-  <div class="winbar">
-    <div class="winbar-drag"></div>
-    <button class="wb" data-win="min" title="Réduire"><svg viewBox="0 0 12 12"><path d="M2 6.5h8"/></svg></button>
-    <button class="wb" data-win="max" title="Agrandir"><svg viewBox="0 0 12 12"><rect x="2.5" y="2.5" width="7" height="7"/></svg></button>
-    <button class="wb wb-x" data-win="close" title="Fermer"><svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>
-  </div>
   <header class="top">
     <div class="brand"><span class="brand-mark"><img src="assets/emblem.jpg" alt=""></span><span class="wordmark">ZERO<b>LAG</b><small>HUB</small></span></div>
     <nav class="main-nav" id="mainNav"></nav>
@@ -40,6 +34,13 @@
       <button class="cta-more" id="ctaMore" title="Jouer avec Boost"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
     </div>
   </footer>
+  <!-- Boutons de fenêtre placés en dernier : leur zone « no-drag » passe devant la zone de déplacement de l'en-tête. -->
+  <div class="winbar">
+    <div class="winbar-drag"></div>
+    <button class="wb" data-win="min" title="Réduire"><svg viewBox="0 0 12 12"><path d="M2 6.5h8"/></svg></button>
+    <button class="wb" data-win="max" title="Agrandir"><svg viewBox="0 0 12 12"><rect x="2.5" y="2.5" width="7" height="7"/></svg></button>
+    <button class="wb wb-x" data-win="close" title="Fermer"><svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>
+  </div>
 </div>
 <div id="toasts"></div>
 <div id="modal" hidden></div>

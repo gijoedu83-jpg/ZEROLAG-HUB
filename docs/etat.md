@@ -61,3 +61,4 @@
 - **Compilation de branche 50652387121** (1514dbe) réussie, test Windows compris (lecture des paramètres ZL_P OK). Artefact à retélécharger par l'utilisateur pour voir si Chrome bloque encore. Pas encore fusionné dans main.
 - **20/12 — Chrome laisse passer l'artefact 1514dbe** (navigateurs cache seul + PowerShell sans base64). **Attend « fusionne »** dans main.
 - **Fusion 20/12 (3)** : `main` = bdd54f7 (correctifs antivirus). **20/12 — Relance en admin accélérée** (sans intro, fenêtre cachée tout de suite, fltmc). À mesurer sur Windows. **Attend « fusionne »**.
+- **20/12 — Boutons de fenêtre réparés, en-tête 88 px**. À vérifier sur Windows. **Attend « fusionne »** (avec la relance admin accélérée).
