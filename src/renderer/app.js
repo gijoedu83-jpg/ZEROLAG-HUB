@@ -1014,8 +1014,11 @@
     if (d.hpreset) { S.homePreset = d.hpreset; return render(); }
     if (d.vol) return volRun(d.vol, d.vk);
     if (d.uninst) { const a = (S.apps || []).find(x => x.id === d.uninst); if (!a) return;
-      if (!(await confirmDlg('Désinstaller ' + a.name + ' ?', 'Le programme de désinstallation de ' + a.name + ' va s’ouvrir : suivez ses étapes. ' + (a.running ? 'Fermez d’abord ' + a.name + '. ' : '') + 'Ses réglages et fichiers personnels peuvent être supprimés.', 'Désinstaller'))) return;
-      try { const r = await api('uninstallApp', a.id); toast(r.settings ? 'Paramètres › Applications ouvert' : 'Désinstallation de ' + a.name + ' lancée', r.settings ? 'Cherchez ' + a.name + ' dans la liste, puis « Désinstaller ».' : 'Une fois terminé, cliquez sur « Actualiser ».'); } catch (e) { toast('Désinstallation impossible', e.message, 'bad'); }
+      const txt = a.uninstDirect
+        ? 'Attention : ' + a.name + ' se désinstalle directement, sans autre fenêtre ni confirmation. La suppression commence dès que vous cliquez sur « Désinstaller maintenant ». ' + (a.running ? a.name + ' sera fermé. ' : '') + 'Ses réglages locaux peuvent être supprimés.'
+        : 'Le programme de désinstallation de ' + a.name + ' va s’ouvrir : suivez ses étapes, rien n’est supprimé avant votre validation. ' + (a.running ? 'Fermez d’abord ' + a.name + '. ' : '') + 'Ses réglages et fichiers personnels peuvent être supprimés.';
+      if (!(await confirmDlg('Désinstaller ' + a.name + ' ?', txt, a.uninstDirect ? 'Désinstaller maintenant' : 'Désinstaller'))) return;
+      try { const r = await api('uninstallApp', a.id); toast(r.settings ? 'Paramètres › Applications ouvert' : 'Désinstallation de ' + a.name + ' lancée', r.settings ? 'Cherchez ' + a.name + ' dans la liste, puis « Désinstaller ».' : a.uninstDirect ? 'Elle se fait en arrière-plan ; cliquez sur « Actualiser » dans un instant.' : 'Une fois terminé, cliquez sur « Actualiser ».'); } catch (e) { toast('Désinstallation impossible', e.message, 'bad'); }
       return; }
     if (d.bmode) { S.settings = await api('settings', { browserMode: d.bmode }); S.scans.browserClean = null; render(); try { S.scans.browserClean = await api('action', 'browserClean', 'scan'); } catch (e) {} return render(); }
     if (d.ckclean) { const l = new Set(S.settings.cleanSel || C.CLEAN_DEF); l.has(d.ckclean) ? l.delete(d.ckclean) : l.add(d.ckclean); S.settings = await api('settings', { cleanSel: [...l] }); return render(); }

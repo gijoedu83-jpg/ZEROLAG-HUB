@@ -281,7 +281,9 @@
         const starts = (st || []).filter(s => a.run.test(s.name || '') || a.procs.some(p => (s.cmd || '').toLowerCase().indexOf(p.toLowerCase()) >= 0));
         if (!i && !isRun && !starts.length) continue;
         out.push({ id: a.id, name: a.name, cat: a.cat, heavy: !!a.heavy, tips: a.tips, version: i && i.version, running: isRun,
-          startup: starts, boostClose: boostList.indexOf(a.id) >= 0, installed: !!i, uninst: !!(i && i.u) });
+          startup: starts, boostClose: boostList.indexOf(a.id) >= 0, installed: !!i, uninst: !!(i && i.u),
+          // Désinstalleur sans fenêtre (type Squirrel : Discord, Slack…) : supprime dès qu'il est lancé
+          uninstDirect: !!(i && i.u && /update\.exe["']?\s+--uninstall/i.test(i.u)) });
       }
       return out;
     }

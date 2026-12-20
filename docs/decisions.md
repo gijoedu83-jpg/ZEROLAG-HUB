@@ -33,7 +33,7 @@
 - 19/12 — Police Exo 2 (OFL) intégrée ; couleurs du logo.
 
 ## 2026-12-20 — Désinstaller, moniteur disques/réseau, ouverture du moniteur
-- Applications détectées : bouton **Désinstaller** (applis installées) → confirmation, puis lancement du programme de désinstallation de l'appli (`UninstallString` du registre, via `start` pour l'élévation ; caractères `& | < > ^ %` refusés) ; sans programme connu (Store) : Paramètres › Applications. L'app ne supprime rien elle-même. « Désinstaller » toujours à gauche, « Fermer maintenant » ensuite (positions fixes).
+- Applications détectées : bouton **Désinstaller** (applis installées) → confirmation, puis lancement du programme de désinstallation de l'appli (`UninstallString` du registre, via `start` pour l'élévation ; caractères `& | < > ^ %` refusés) ; sans programme connu (Store) : Paramètres › Applications. L'app ne supprime rien elle-même. Désinstalleurs sans fenêtre (type Squirrel, `Update.exe --uninstall` : Discord, Slack…) repérés (`uninstDirect`) : la confirmation prévient que la suppression commence tout de suite (bouton « Désinstaller maintenant »). « Désinstaller » toujours à gauche, « Fermer maintenant » ensuite (positions fixes).
 - Moniteur : **Disques** par lecteur (activité %, lecture/écriture par seconde, `PerfDisk_LogicalDisk`) et **Réseau** par carte active (réception/envoi, débit de la carte, `Tcpip_NetworkInterface` ; cartes virtuelles masquées sauf trafic).
 - Ouverture du moniteur : processeur et mémoire affichés tout de suite (mesure de l'app), le reste arrive quand Windows a préparé ses compteurs (1re lecture de quelques secondes : démarrage de PowerShell + compteurs de performance).
 
