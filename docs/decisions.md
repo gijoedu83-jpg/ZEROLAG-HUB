@@ -1,5 +1,7 @@
 # Décisions (la plus récente en haut)
 
+- 20/12 — Accueil : barre **Nettoyage rapide** sous les cadres Santé du PC / Boost (pas dans le cadre de l'analyse, pour ne pas la croire liée) : liste des nettoyages cochés dans Entretien › Nettoyage, « Modifier la sélection », « Nettoyer » (= Tout nettoyer, mode navigateurs choisi + confirmation s'il touche historique/cookies). Si la sélection n'a jamais été modifiée : message unique « Avez-vous vérifié la sélection ? » (Oui = nettoie, Non = ouvre Nettoyage ; `settings.cleanAsked`). Le clic droit de l'icône garde ses navigateurs en mode Cache seul (pas de confirmation possible).
+
 - 20/12 — **Test de débit supprimé** (à la demande de l'utilisateur) : `speedtest.js`, carte de Réseau, API et stockage retirés. Retour à la règle **aucune connexion en ligne** (test `hors ligne` dans run.js : aucun fetch/http/WebSocket dans src). Annule la décision « Test de débit intégré » ci-dessous.
 - 20/12 — Optimisation › Services : l'**optimisation guidée des services** est conseillée avec **tout profil sauf Windows** : « 1 » sur le sous-onglet Services + étiquette standard « Conseillé » dans l'encart, jusqu'à ce que l'assistant soit mené au bout (`settings.svcWizAt` ; Arrêter/Annuler ne compte pas).
 

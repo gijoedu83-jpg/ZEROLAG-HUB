@@ -52,3 +52,4 @@
 - **20/12 — Recherche étroite** : champ 280 px aligné à droite. **Attend « fusionne »** (avec le compte des réglages du profil).
 - **20/12 — Étiquette « Admin » standard** dans le cadre explicatif de l'option de jeu Priorité haute permanente sans droits admin. **Attend « fusionne »** (avec compte du profil et recherche étroite).
 - **20/12 — Test de débit supprimé** ; **optimisation guidée des services conseillée** (sauf profil Windows). Tests 620 + hors ligne OK. **Attend « fusionne »** (avec compte du profil, recherche étroite, étiquette Admin).
+- **20/12 — Barre « Nettoyage rapide » sur l'Accueil** (message unique Oui/Non). **Attend « fusionne »** avec : compte du profil, recherche étroite, étiquette Admin, suppression du test de débit, services guidés conseillés.

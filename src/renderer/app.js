@@ -659,12 +659,16 @@
       (done ? '<div class="an-chips">' + L.filter(x => !x.ok && !x.info).map(x => '<button class="an-chip" data-act="anDetail">' + icon(x.icon) + esc(x.t) + '</button>').join('') + '<button class="an-chip ok" data-act="anDetail">' + icon('ok') + L.filter(x => x.ok && !x.info).length + ' points OK</button></div>' : '') +
       '<div class="home-btns">' + (done && clean && !clean.ok ? '<button class="btn pri" data-act="optimizeAll">' + icon('bolt') + 'Tout entretenir</button>' : '') +
       (done ? '<button class="btn out" data-act="anDetail">' + icon('chart') + 'Détail de l’analyse</button><button class="btn out sq" data-act="analyze" title="Relancer l’analyse"' + (S.analyzing ? ' disabled' : '') + '>' + icon('refresh') + '</button>' :
-        '<button class="btn pri" data-act="analyze"' + (S.analyzing ? ' disabled' : '') + '>' + icon('search') + 'Analyser mon PC</button>') + '</div></div></div>';
+        '<button class="btn pri" data-act="analyze"' + (S.analyzing ? ' disabled' : '') + '>' + icon('search') + 'Analyser mon PC</button>') +
+      '</div></div></div>';
     const live = !!S.boost;
     h += '<div class="card home-boost' + (live ? ' live' : '') + '"><div class="boost-top"><div class="boost-state"><i></i>' + (live ? 'Boost actif' : 'Boost inactif') + '</div></div>' +
       '<h3>Boost</h3><p>' + (live ? 'Votre PC est en configuration jeu : tout sera rétabli à l’arrêt.' : 'Pendant la partie : applis fermées, priorité au jeu, indexation et mises à jour en pause. Tout est rétabli après.') + '</p>' +
       '<label class="hb-auto" title="Active ou désactive le Boost automatique"><button class="sw sm' + (S.settings.autoBoost ? ' on' : '') + '" data-set="autoBoost" role="switch" aria-checked="' + !!S.settings.autoBoost + '"></button><span>Automatique au lancement d’un jeu</span></label>' +
       '<div class="home-btns"><button class="btn pri" data-act="boost">' + icon('bolt') + (live ? 'Arrêter le Boost' : 'Activer maintenant') + '</button><button class="btn out" data-go="boost">' + icon('gear') + 'Réglages</button></div></div></div>';
+    { const names = cleanSel().map(id => (C.ACTIONS.find(a => a.id === id) || {}).title).filter(Boolean);
+      h += '<div class="card home-clean"><span class="hc-ic">' + icon('trash') + '</span><div class="hc-t"><b>Nettoyage rapide</b><span>' + (names.length ? esc(names.join(' · ')) : 'Aucun nettoyage coché') + '</span></div>' +
+        '<button class="btn out sm" data-go="entretien:nettoyage">Modifier la sélection</button><button class="btn pri" data-act="homeClean"' + (S.busy.cleanAll || !names.length ? ' disabled' : '') + '>' + icon('trash') + (S.busy.cleanAll ? 'Nettoyage…' : 'Nettoyer') + '</button></div>'; }
     h += '<div class="bar-top" style="margin-top:22px"><div class="group" style="margin:0;padding:0">Performances en direct</div><span class="grow"></span><span class="row-d">Mesuré seulement quand l’Accueil est affiché.</span></div>';
     h += '<div class="mini" id="mini">' + miniHtml() + '</div>';
     h += homeProfiles();
@@ -1042,6 +1046,18 @@
     catch (e) { S.results[a.id] = { ok: false, msg: e.message }; }
     S.busy[a.id] = false; render();
   }
+  /* Bouton « Nettoyer » de l'Accueil : mêmes cases que Entretien › Nettoyage. Si la sélection n'a jamais été modifiée, une seule vérification. */
+  async function homeClean() {
+    if (!S.settings.cleanSel && !S.settings.cleanAsked) {
+      const ids = cleanSel(), names = ids.map(id => (C.ACTIONS.find(a => a.id === id) || {}).title).filter(Boolean);
+      const r = await modal('Avez-vous vérifié la sélection ?', '<p>Ce bouton fait les nettoyages cochés dans Entretien › Nettoyage. Vous n’avez jamais modifié cette sélection : voici ce qui sera nettoyé.</p><ul class="cl-list">' + names.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul><p class="sub">Ce message ne s’affichera plus.</p>',
+        [{ label: 'Non, voir la sélection', value: 2, cls: 'out' }, { label: 'Oui, nettoyer', value: 1, cls: 'pri' }]);
+      if (!r) return;
+      S.settings = await api('settings', { cleanAsked: Date.now() });
+      if (r === 2) return go('entretien', 'nettoyage');
+    }
+    return cleanAll();
+  }
   async function cleanAll(only) {
     const ids = Array.isArray(only) ? only : cleanSel();
     if (!ids.length) return toast('Aucun nettoyage coché', 'Cochez la case (en haut à droite) des cartes voulues.', 'warn');
@@ -1152,6 +1168,7 @@
       case 'reloadCands': S.cands = null; render(); S.cands = await api('closeCandidates'); return render();
       case 'reloadApps': S.apps = null; S.startup = null; render(); return loadFor();
       case 'cleanAll': return cleanAll();
+      case 'homeClean': return homeClean();
       case 'addGameProc': {
         let L; try { L = await api('openProcs'); } catch (e) { return toast('Lecture impossible', e.message, 'bad'); }
         if (!L.length) return toast('Aucune application ouverte', 'Lancez le jeu, puis revenez ici.', 'warn');
