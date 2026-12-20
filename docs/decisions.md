@@ -1,5 +1,7 @@
 # Décisions (la plus récente en haut)
 
+- 20/12 — Options de jeu demandant les droits admin (Priorité haute permanente) : sans admin, étiquette orange « 🔒 Admin » à côté de l'interrupteur grisé + infobulle « Relancer en admin en bas ».
+
 - 20/12 — Recherche en fenêtre étroite (< 1240 px) : champ de 280 px aligné à droite sur la ligne des sous-onglets (même taille qu'en grande fenêtre), plus de pleine largeur.
 
 - 20/12 — Détail du profil (Accueil) : le titre compte **tous** les réglages à modifier (comme les pastilles par onglet) ; sans droits admin, « Dont N demandant les droits administrateur… », boutons « Relancer en admin » + « Appliquer X sur Y ».
