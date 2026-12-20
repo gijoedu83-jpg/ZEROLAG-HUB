@@ -208,7 +208,8 @@ function fakeBackend(admin) {
     ok(!/EncodedCommand|ExecutionPolicy|Invoke-Expression|\biex\b|DownloadString|Net\.WebClient|Invoke-WebRequest/i.test(s), n + ' : aucune construction suspecte');
     ok(s.length < 30000, n + ' : longueur de ligne de commande');
   }
-  ok(/FromBase64String\('[A-Za-z0-9+/=]+'\)/.test(PS.build('regFix', { items: [] })), 'paramètres en base64');
+  ok(/\$env:ZL_P/.test(PS.build('regFix', { items: [] })) && !/base64/i.test(PS.build('regFix', { items: [] })), 'paramètres en JSON clair (variable ZL_P), sans base64');
+  ok(JSON.parse(PS.envFor({ a: 'é"' }).ZL_P).a === 'é"', 'variable ZL_P = JSON');
 
   console.log('Services (onglet)');
   const SV = C.TWEAKS.filter(t => t.sub === 'services');
@@ -316,14 +317,14 @@ function fakeBackend(admin) {
   const by = r => Object.fromEntries(r.list.map(x => [x.n, x]));
   let r = by(await BRW.scan({ mode: 'cache' }, { env, procs }));
   ok(r.Chrome.bytes === 170 && r.Edge.bytes === 40 && r.Edge.open && r.Firefox.bytes === 60, 'mesure du cache ' + JSON.stringify(r));
-  ok(by(await BRW.scan({ mode: 'history' }, { env, procs })).Chrome.bytes === 200, 'mesure avec historique');
-  ok(by(await BRW.scan({ mode: 'deep' }, { env, procs })).Firefox.bytes === 68, 'mesure complète Firefox');
   r = await BRW.scan({ mode: 'cache', go: true }, { env, procs });
   ok(r.freed === 230 && fs.existsSync(path.join(ch, 'Default', 'Cache')) && !fs.existsSync(path.join(ch, 'Default', 'Cache', 'a')), 'nettoyage du cache ' + r.freed);
   ok(fs.existsSync(path.join(ch, 'Default', 'History')) && fs.existsSync(path.join(ch, 'Default', 'Network', 'Cookies')), 'cache seul : historique et cookies gardés');
   ok(fs.existsSync(path.join(L, 'Microsoft', 'Edge', 'User Data', 'Default', 'Cache', 'x')), 'navigateur ouvert ignoré');
   await BRW.scan({ mode: 'deep', go: true }, { env, procs: new Set() });
-  ok(!fs.existsSync(path.join(ch, 'Default', 'History')) && !fs.existsSync(path.join(ch, 'Default', 'Network', 'Cookies')) && !fs.existsSync(path.join(R, 'Mozilla', 'Firefox', 'Profiles', 'p1', 'cookies.sqlite')), 'mode complet');
+  ok(fs.existsSync(path.join(ch, 'Default', 'History')) && fs.existsSync(path.join(ch, 'Default', 'Network', 'Cookies')) && fs.existsSync(path.join(R, 'Mozilla', 'Firefox', 'Profiles', 'p1', 'cookies.sqlite')), 'tout mode demandé = cache seul');
+  const app = fs.readFileSync(path.join(__dirname, '../src/main/browsers.js'), 'utf8');
+  ok(!/Cookies|History|cookies\.sqlite|Login Data|Local Storage|IndexedDB/.test(app.replace(/\/\*[\s\S]*?\*\//g, '')), 'browsers.js ne nomme aucun fichier de données personnelles');
   ok(fs.existsSync(path.join(ch, 'Default', 'Bookmarks')) && fs.existsSync(path.join(ch, 'Default', 'Login Data')), 'favoris et mots de passe jamais touchés');
   fs.rmSync(T, { recursive: true, force: true });
   console.log(bad ? 'navigateurs : ' + bad + ' échec(s)' : 'navigateurs sans PowerShell : OK');

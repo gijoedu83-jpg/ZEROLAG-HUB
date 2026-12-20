@@ -26,7 +26,8 @@ const t = async (name, fn, check) => {
   await t('sc query', () => B.run('sc.exe', ['query', 'Winmgmt']), r => r.code === 0 && /RUNNING/.test(r.out));
   await t('dnsGet', () => B.ps('dnsGet'), isArr);
   for (const s of ['tempScan', 'shaderScan', 'recycleScan', 'wuScan', 'thumbScan', 'doScan', 'werScan']) await t(s, () => B.ps(s), r => r && typeof r.bytes === 'number');
-  for (const mode of ['cache', 'history', 'deep']) await t('browsers ' + mode, () => B.ps('browsers', { mode, go: false }), r => r && typeof r.bytes === 'number' && Array.isArray(r.list));
+  await t('browsers', () => B.ps('browsers', { go: false }), r => r && typeof r.bytes === 'number' && Array.isArray(r.list));
+  await t('paramètres ZL_P', () => B.ps('regFix', { items: [{ key: 'HKCU\\Software\\ZeroLagSmokeAbsent', name: 'x' }] }), r => r && r.ok && r.total === 1 && r.fixed === 0);
   await t('volumes', () => B.ps('volumes'), r => Array.isArray(r) && r.length > 0 && r.some(v => v.sys) && r.every(v => /^[A-Z]$/.test(v.l) && v.size > 0));
   await t('monitor disques/réseau', () => B.ps('monitor'), r => r && Array.isArray(r.disks) && r.disks.length > 0 && Array.isArray(r.net));
   await t('hlDisks', () => B.ps('hlDisks'), r => r && r.ok);

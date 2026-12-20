@@ -57,3 +57,4 @@
 - **20/12 — Cases par réglage dans le détail du profil** (profil sauf un réglage → Personnalisé). **Attend « fusionne »** avec les corrections précédentes.
 - **20/12 — Loupe** : picto centré (champ caché retiré du calcul) ; recherche vérifiée sur l'Accueil compact en grande et petite fenêtre. **Attend « fusionne »**.
 - **Fusion 20/12 (2)** : `main` = 330856c (compte du profil, recherche étroite, étiquette Admin, test de débit supprimé, services guidés conseillés, Nettoyage rapide, gain de place, cases du profil, loupe centrée). Compilation 50650736964 réussie, artefact ZeroLag-Hub-Windows. À tester sur le PC de l'utilisateur.
+- **20/12 — Blocage Chrome** : navigateurs en cache seul + PowerShell sans base64 (ZL_P). Tests 621 OK. **Attend « fusionne »** puis recompilation et nouveau téléchargement par l'utilisateur.

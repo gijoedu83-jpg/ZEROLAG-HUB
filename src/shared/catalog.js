@@ -203,9 +203,7 @@
   };
   /* Modes du nettoyage des navigateurs (défaut : cache seul). Mots de passe, favoris, extensions : jamais. */
   const BROWSER_MODES = [
-    { id: 'cache', label: 'Cache', d: 'Rien n’est perdu. Mots de passe et favoris jamais touchés.' },
-    { id: 'history', label: '+ Historique', d: 'Plus les pages visitées et téléchargements (Firefox : cache).', c: 'Efface aussi les pages visitées et la liste des téléchargements (pour Firefox, le cache seulement).' },
-    { id: 'deep', label: 'Complet', d: 'Plus les cookies : vous serez déconnecté des sites.', c: 'Efface aussi les cookies et données des sites : vous serez déconnecté des sites. Mots de passe, favoris et extensions ne sont pas touchés.' }];
+    { id: 'cache', label: 'Cache', d: 'Cache seulement : rien n’est perdu, vous restez connecté aux sites.' }]; // cache seul : l'app ne vise aucune donnée personnelle (antivirus)
   const CLEAN_DEF = ['tempClean', 'thumbClean', 'browserClean', 'wuClean', 'doClean']; // sans risque (navigateurs : mode Cache ; admin : sautés sans droits). Shaders, rapports, corbeille : au choix
   const ACTIONS = [
     { id: 'tempClean', sub: 'nettoyage', title: 'Fichiers temporaires', desc: 'Vide les dossiers Temp de l’utilisateur et de Windows (fichiers en cours d’utilisation ignorés).', ps: 'tempClean', scan: 'tempScan', icon: 'trash' },

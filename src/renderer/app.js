@@ -405,7 +405,7 @@
   /* Choix du mode des navigateurs + détail par navigateur */
   function browserBox(sc) {
     const m = bMode();
-    const seg = '<div class="bmodes">' + C.BROWSER_MODES.map(x => '<button class="' + (x.id === m.id ? 'on' : '') + (x.id === 'deep' ? ' warn' : '') + '" data-bmode="' + x.id + '" title="' + esc(x.d) + '">' + esc(x.label) + '</button>').join('') + '</div>';
+    const seg = C.BROWSER_MODES.length < 2 ? '<p class="bmode-d">' + esc(m.d) + '</p>' : '<div class="bmodes">' + C.BROWSER_MODES.map(x => '<button class="' + (x.id === m.id ? 'on' : '') + (x.id === 'deep' ? ' warn' : '') + '" data-bmode="' + x.id + '" title="' + esc(x.d) + '">' + esc(x.label) + '</button>').join('') + '</div>';
     const list = sc && sc.list ? (sc.list.length ? '<div class="blist">' + sc.list.map(b => '<span class="' + (b.open ? 'open' : '') + '" title="' + (b.open ? 'Ouvert : fermez-le pour le nettoyer' + (b.n === 'Edge' ? ' (Edge peut rester ouvert en arrière-plan : « Démarrage rapide » dans ses paramètres)' : '') : '') + '"><b>' + esc(b.n) + '</b>' + (b.open ? 'ouvert, ignoré' : fmtB(b.bytes)) + '</span>').join('') + '</div>' : '<div class="blist"><span>Aucun navigateur compatible trouvé</span></div>') : '';
     return seg + (m.id !== 'cache' ? '<p class="bmode-d' + (m.id === 'deep' ? ' warn' : '') + '">' + esc(m.d) + '</p>' : '') + list;
   }

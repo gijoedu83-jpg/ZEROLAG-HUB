@@ -2,7 +2,7 @@
  * Règles (vérifiées par tests/ps.test.js) :
  *  - AUCUN guillemet double : le script part en argument de « powershell -Command » (pas de -EncodedCommand,
  *    pas de -ExecutionPolicy Bypass, pas de fichier .ps1 temporaire → rien qui ressemble à un logiciel malveillant).
- *  - paramètres passés en JSON encodé base64 dans $P (jamais concaténés dans le code).
+ *  - paramètres passés en JSON dans la variable d'environnement ZL_P, lus dans $P (jamais concaténés dans le code).
  *  - chaque script écrit UN objet JSON sur la sortie (fonction J).
  */
 'use strict';
@@ -191,14 +191,12 @@ J @{ok=$true; fixed=$done; total=@($P.items).Count; backup=$dir}`,
   relaunchAdmin: "try { if($P.args){ Start-Process -FilePath $P.exe -ArgumentList $P.args -Verb RunAs -ErrorAction Stop } else { Start-Process -FilePath $P.exe -Verb RunAs -ErrorAction Stop }; J @{ok=$true} } catch { J @{ok=$false; msg=$_.Exception.Message} }"
 };
 
+/* Paramètres : JSON en clair dans la variable d'environnement ZL_P du processus PowerShell. */
 function build(name, params) {
   if (!S[name]) throw new Error('Script inconnu : ' + name);
-  let p = '';
-  if (params !== undefined) {
-    const b64 = Buffer.from(JSON.stringify(params), 'utf8').toString('base64');
-    p = "$P=ConvertFrom-Json ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + b64 + "')))\n";
-  }
+  const p = params !== undefined ? '$P=ConvertFrom-Json $env:ZL_P\n' : '';
   return PRE + '\n' + p + S[name].trim();
 }
+const envFor = params => (params !== undefined ? { ZL_P: JSON.stringify(params) } : {});
 
-module.exports = { build, names: Object.keys(S), PRE, S };
+module.exports = { build, envFor, names: Object.keys(S), PRE, S };

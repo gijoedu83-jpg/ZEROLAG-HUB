@@ -1,18 +1,12 @@
-/* Nettoyage des navigateurs, fait directement par l'application (Node), sans PowerShell.
-   Une ligne de commande PowerShell qui liste les dossiers de profils des navigateurs (cookies, historique)
-   est bloquée par les antivirus comme un voleur de données : ce travail reste donc dans notre processus.
-   mode = cache | history | deep ; go = nettoyer (sinon mesurer). Navigateur ouvert = ignoré.
-   Jamais touchés : mots de passe, favoris, extensions, réglages, saisie automatique. */
+/* Nettoyage du cache des navigateurs, fait directement par l'application (Node), sans PowerShell.
+   Cache seulement (go = nettoyer, sinon mesurer). Navigateur ouvert = ignoré. */
 'use strict';
 const fsp = require('fs').promises;
 const path = require('path');
 
 const CACHE = ['Cache', 'Code Cache', 'GPUCache', 'DawnCache', 'DawnGraphiteCache', 'DawnWebGPUCache', 'Service Worker/CacheStorage', 'Service Worker/ScriptCache'];
-const HIST = ['History', 'History-journal', 'Visited Links', 'Top Sites', 'Top Sites-journal', 'Shortcuts', 'Shortcuts-journal'];
-const DEEP = ['Network/Cookies', 'Network/Cookies-journal', 'Cookies', 'Cookies-journal', 'Local Storage', 'Session Storage', 'IndexedDB', 'Service Worker', 'databases', 'File System', 'WebStorage'];
 const ROOT = ['ShaderCache', 'GrShaderCache', 'GraphiteDawnCache'];
 const FF_CACHE = ['cache2', 'startupCache', 'thumbnails', 'jumpListCache', 'shader-cache'];
-const FF_DEEP = ['cookies.sqlite', 'cookies.sqlite-wal', 'cookies.sqlite-shm', 'webappsstore.sqlite', 'storage/default'];
 
 function list(env) {
   const l = env.LOCALAPPDATA || '', r = env.APPDATA || '';
@@ -57,7 +51,7 @@ async function profiles(u, all) {
   return o;
 }
 
-async function targets(env, mode) {
+async function targets(env) {
   const Q = [];
   for (const b of list(env)) {
     if (!(await exists(b.u))) continue;
@@ -65,16 +59,13 @@ async function targets(env, mode) {
     const pp = (await profiles(b.u, false)).concat(b.c ? await profiles(b.c, true) : []);
     for (const pf of pp) {
       for (const x of CACHE) t.push(path.join(pf, x));
-      if (mode !== 'cache') for (const x of HIST) t.push(path.join(pf, x));
-      if (mode === 'deep') for (const x of DEEP) t.push(path.join(pf, x));
     }
     Q.push({ n: b.n, p: b.p, t, h: true });
   }
-  const fl = path.join(env.LOCALAPPDATA || '', 'Mozilla', 'Firefox', 'Profiles'), fr = path.join(env.APPDATA || '', 'Mozilla', 'Firefox', 'Profiles');
-  if (await exists(fr) || await exists(fl)) {
+  const fl = path.join(env.LOCALAPPDATA || '', 'Mozilla', 'Firefox', 'Profiles');
+  if (await exists(fl)) {
     const t = [];
     for (const pf of await dirs(fl)) for (const x of FF_CACHE) t.push(path.join(pf, x));
-    if (mode === 'deep') for (const pf of await dirs(fr)) for (const x of FF_DEEP) t.push(path.join(pf, x));
     Q.push({ n: 'Firefox', p: 'firefox', t, h: false });
   }
   return Q;
@@ -82,9 +73,8 @@ async function targets(env, mode) {
 
 /* procs : Set des noms de processus en minuscules, sans « .exe ». */
 async function scan(params, { env, procs }) {
-  const mode = ['cache', 'history', 'deep'].includes(params && params.mode) ? params.mode : 'cache';
   const go = !!(params && params.go);
-  const Q = await targets(env, mode);
+  const Q = await targets(env);
   const out = []; let tot = 0, freed = 0;
   for (const x of Q) {
     const open = procs.has(x.p);

@@ -1,5 +1,7 @@
 # Décisions (la plus récente en haut)
 
+- 20/12 — **Chrome bloque l'artefact (« Ce fichier est dangereux »)** alors que la version précédente passait ; aucun code nouveau suspect entre les deux (seul le test de débit a été retiré) → verdict probable sur un fichier neuf non signé, jugé sur son contenu. Motifs « voleur de données » retirés : **navigateurs = cache seulement** (modes Historique et Complet supprimés, aucun nom de fichier de données personnelles dans l'app) ; **paramètres PowerShell en JSON clair via la variable d'environnement ZL_P** (plus de base64 / FromBase64String). Test Windows (win-smoke) de la lecture de ZL_P. Si le blocage persiste : signature de code à étudier.
+
 - 20/12 — Détail du profil (Accueil) : **une case par réglage** (cochée par défaut ; 🔒 si admin requis). Décocher = ce réglage n'est pas appliqué ; bouton « Appliquer N réglages » + mention « votre PC sera en profil Personnalisé ». Après application, le profil actuel devient automatiquement Personnalisé (détection existante). Les cases se réinitialisent en changeant de profil consulté (`S.pdSkip`, non conservé).
 
 - 20/12 — **Gain de place** : boutons de fenêtre dans l'en-tête (plus de bande de 30 px), ligne de sous-onglets masquée quand il n'y en a pas (Accueil, Boost…), barre du bas 70 px. Accueil : au plus 5 points dans le bilan puis « + N autres », profils, détail du profil et Nettoyage rapide resserrés. **Performances en direct inchangées** (infos sous les pourcentages, choix de l'utilisateur).

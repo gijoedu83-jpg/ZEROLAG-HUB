@@ -31,7 +31,7 @@ function ps(name, params) {
   const script = PS.build(name, params);
   return new Promise((resolve, reject) => {
     execFile(PSEXE, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script],
-      { windowsHide: true, timeout: 10 * 60000, maxBuffer: 64 * 1024 * 1024, encoding: 'utf8' },
+      { windowsHide: true, timeout: 10 * 60000, maxBuffer: 64 * 1024 * 1024, encoding: 'utf8', env: Object.assign({}, process.env, PS.envFor(params)) },
       (err, stdout) => {
         const txt = String(stdout || '').trim();
         const last = txt.split(/\r?\n/).filter(l => /^[\[{]|^(true|false)$/.test(l.trim())).pop();
