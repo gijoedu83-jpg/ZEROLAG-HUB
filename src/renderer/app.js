@@ -397,7 +397,7 @@
         st.map(s => { const i = (S.startup || []).findIndex(x => x.name === s.name && x.hive === s.hive && x.src === s.src); return '<div class="opt"><span>Lancement avec Windows<small title="' + esc(s.name + ' — ' + s.cmd) + '">' + esc(/^[\w.-]*[0-9A-F]{16,}/i.test(s.name) ? (s.cmd.split(/[\\/]/).pop().replace(/"/g, '').split(' ')[0] || 'Entrée de démarrage') : s.name) + '</small></span><button class="sw sm' + (s.enabled ? ' on' : '') + '" data-st="' + i + '" data-apps="1"></button></div>'; }).join('') +
         '<div class="opt"><span>Fermer pendant le Boost<small>Libère processeur et mémoire en jeu</small></span><button class="sw sm' + (a.boostClose ? ' on' : '') + '" data-bclose="' + a.id + '"></button></div>' +
         '<ul class="tips">' + a.tips.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>' +
-        '<div class="app-f">' + (a.running ? '<button class="btn" data-close="' + a.id + '">' + icon('x') + 'Fermer maintenant</button>' : '') + '</div></div>';
+        '<div class="app-f">' + (a.running ? '<button class="btn" data-close="' + a.id + '">' + icon('x') + 'Fermer maintenant</button>' : '') + (a.installed ? '<button class="btn out" data-uninst="' + a.id + '" title="Ouvre le programme de désinstallation de ' + esc(a.name) + '">' + icon('trash') + 'Désinstaller</button>' : '') + '</div></div>';
     }).join('') + '</div>';
   }
 
@@ -668,13 +668,16 @@
   function vMonitor() {
     const m = S.mon;
     let h = '<div class="bar-top"><h1 class="h1">Moniteur</h1><span class="grow"></span><span class="row-d">' + (m ? 'Mesure toutes les 3 s, seulement quand cet écran est ouvert' : 'Mesure en cours…') + '</span></div>';
-    if (!m) return h + '<div class="card"><div class="row-d">Lecture des compteurs de Windows…</div></div>';
+    if (!m) { const q = S.quick || {};
+      return h + '<div class="gauges">' + gauge('Processeur', q.cpu || 0, q.cpu != null ? q.cpu + ' %' : '…', 'mesure rapide') + gauge('Mémoire vive', q.ramTotal ? q.ramUsed / q.ramTotal * 100 : 0, q.ramUsed ? fmtB(q.ramUsed) : '…', q.ramTotal ? 'sur ' + fmtB(q.ramTotal) : '') +
+        gauge('Mémoire vidéo', 0, '…', '') + gauge('Carte graphique', 0, '…', '') + '</div><div class="card"><div class="row-d">Lecture des applications, des disques et du réseau (quelques secondes à l’ouverture : Windows prépare ses compteurs)…</div></div>'; }
     const vt = vramTotal();
     h += '<div class="gauges">' +
       gauge('Processeur', m.cpu, m.cpu + ' %', m.cores + ' threads') +
       gauge('Mémoire vive', m.ramUsed / m.ramTotal * 100, fmtB(m.ramUsed), 'sur ' + fmtB(m.ramTotal) + ' · ' + fmtB(m.ramTotal - m.ramUsed) + ' libres') +
       gauge('Mémoire vidéo', vt ? m.vramUsed / vt * 100 : 0, fmtB(m.vramUsed), vt ? 'sur ' + fmtB(vt) : 'carte graphique dédiée') +
       gauge('Carte graphique', m.gpu, m.gpu + ' %', 'utilisation 3D') + '</div>';
+    h += ioHtml(m);
     const bs = S.boost && S.boost.before;
     if (bs) {
       const d = (a, b2, f) => { const x = a - b2; return '<b class="' + (x > 0 ? 'good' : x < 0 ? 'bad' : '') + '">' + (x > 0 ? '−' : x < 0 ? '+' : '') + f(Math.abs(x)) + '</b>'; };
@@ -698,6 +701,18 @@
     h += overlayGuide(m);
     return h;
   }
+  /* Disques (par lecteur) et réseau (par carte active) */
+  function ioHtml(m) {
+    const sp = v => fmtB(v || 0) + '/s';
+    const lab = l => { const v = (S.vols || []).find(x => x.l === l); return l + ':' + (v && v.label ? ' ' + v.label : ''); };
+    const disks = (m.disks || []).map(d => '<div class="io"><div class="io-h"><b>' + esc(lab(d.l)) + '</b><span>' + d.a + ' % actif</span></div><i class="mbar"><i style="width:' + Math.min(100, d.a) + '%"></i></i><div class="io-s"><span>↓ Lecture ' + sp(d.r) + '</span><span>↑ Écriture ' + sp(d.w) + '</span></div></div>').join('');
+    const virt = /virtual|vethernet|hyper-v|wan miniport|vmware|virtualbox|bluetooth|tap-|wintun|loopback/i;
+    let nets = (m.net || []).filter(n => !virt.test(n.n) || n.rx + n.tx > 0);
+    if (!nets.length) nets = (m.net || []).slice(0, 1);
+    const net = nets.map(n => { const nm = String(n.n).replace(/\[R\]|\(R\)|\[TM\]/g, '').replace(/\s+/g, ' ').trim(); const kind = /wi-?fi|wireless|802\.11|wlan/i.test(nm) ? 'Wi-Fi' : 'Ethernet';
+      return '<div class="io"><div class="io-h"><b title="' + esc(nm) + '">' + kind + '</b><span>' + (n.bw ? (n.bw >= 1e9 ? (n.bw / 1e9).toFixed(1).replace('.0', '').replace('.', ',') + ' Gb/s' : Math.round(n.bw / 1e6) + ' Mb/s') : '') + '</span></div><div class="io-s big"><span>↓ ' + sp(n.rx) + '</span><span>↑ ' + sp(n.tx) + '</span></div><div class="io-n">' + esc(nm) + '</div></div>'; }).join('');
+    return '<div class="io-g">' + (disks ? '<div class="card"><h3>Disques</h3><div class="io-l">' + disks + '</div></div>' : '') + (net ? '<div class="card"><h3>Réseau</h3><div class="io-l">' + net + '</div></div>' : '') + '</div>';
+  }
   /* Surcouches en jeu : mémoire vidéo et saccades. Guide (l'app ne modifie pas les réglages des autres logiciels). */
   function overlayGuide(m) {
     const run = n => m && m.apps.some(a => n.test(a.name));
@@ -714,6 +729,9 @@
   let monBusy = false;
   async function monLoop() {
     if (monBusy) return; monBusy = true;
+    // Affichage immédiat (processeur / mémoire mesurés par l'app) pendant que Windows prépare ses compteurs
+    if (!S.mon) { try { await api('quickStats'); await new Promise(r => setTimeout(r, 400)); S.quick = Object.assign({}, S.quick, await api('quickStats')); if (!S.mon && S.sub === 'moniteur') render(); } catch (e) {} }
+    if (!S.vols) api('volumes').then(v => { S.vols = v; }).catch(() => {});
     try {
       while (S.tab === 'systeme' && S.sub === 'moniteur' && !S.search) {
         if (!document.hidden) { try { S.mon = await api('monitor'); S.boost = await api('boostState'); } catch (e) {} if (S.tab === 'systeme' && S.sub === 'moniteur') render(); }
@@ -995,6 +1013,10 @@
     }
     if (d.hpreset) { S.homePreset = d.hpreset; return render(); }
     if (d.vol) return volRun(d.vol, d.vk);
+    if (d.uninst) { const a = (S.apps || []).find(x => x.id === d.uninst); if (!a) return;
+      if (!(await confirmDlg('Désinstaller ' + a.name + ' ?', 'Le programme de désinstallation de ' + a.name + ' va s’ouvrir : suivez ses étapes. ' + (a.running ? 'Fermez d’abord ' + a.name + '. ' : '') + 'Ses réglages et fichiers personnels peuvent être supprimés.', 'Désinstaller'))) return;
+      try { const r = await api('uninstallApp', a.id); toast(r.settings ? 'Paramètres › Applications ouvert' : 'Désinstallation de ' + a.name + ' lancée', r.settings ? 'Cherchez ' + a.name + ' dans la liste, puis « Désinstaller ».' : 'Une fois terminé, cliquez sur « Actualiser ».'); } catch (e) { toast('Désinstallation impossible', e.message, 'bad'); }
+      return; }
     if (d.bmode) { S.settings = await api('settings', { browserMode: d.bmode }); S.scans.browserClean = null; render(); try { S.scans.browserClean = await api('action', 'browserClean', 'scan'); } catch (e) {} return render(); }
     if (d.ckclean) { const l = new Set(S.settings.cleanSel || C.CLEAN_DEF); l.has(d.ckclean) ? l.delete(d.ckclean) : l.add(d.ckclean); S.settings = await api('settings', { cleanSel: [...l] }); return render(); }
     if (d.bclose && S.cands) { const cfg = S.boostCfg || await api('boostConfig'); const a = S.cands.find(x => x.id === d.bclose) || {}; const r = await api('setClose', d.bclose, (cfg.close || []).indexOf(d.bclose) < 0, { name: a.name, exe: a.exe, path: a.path }); if (r && r.ok === false) toast(r.msg, '', 'warn'); else S.boostCfg = r; if (S.apps) S.apps.forEach(x => { x.boostClose = (S.boostCfg.close || []).indexOf(x.id) >= 0; }); return render(); }

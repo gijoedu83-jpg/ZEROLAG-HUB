@@ -69,7 +69,7 @@
       await wait(name === 'games' || name === 'regScan' ? 900 : 350);
       return PSM[name] ? PSM[name](p) : { ok: true };
     },
-    console() {}, async open() {}
+    console() {}, async open() {}, runLine() {}
   };
 
   const GB = 1024 ** 3, MB = 1024 ** 2;
@@ -101,7 +101,7 @@
       disks: [{ name: 'Samsung SSD 990 PRO 2TB', media: 'SSD', bus: 'NVMe', size: 2000398934016 }, { name: 'ST2000DM008', media: 'HDD', bus: 'SATA', size: 2000398934016 }],
       cFree: 412 * GB, cUsed: 1450 * GB }),
     startupList: () => startup.map(s => Object.assign({}, s, { enabled: (() => { const v = REG[s.hive + '\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\' + ({ run: 'Run', run32: 'Run32', folder: 'StartupFolder' })[s.src] + '|' + s.name]; return v ? !(parseInt(v.data.slice(0, 2), 16) & 1) : s.enabled; })() })),
-    installed: () => [{ name: 'Steam', version: '2.10.91.91' }, { name: 'Discord', version: '1.0.9175' }, { name: 'Epic Games Launcher', version: '1.3.128' }, { name: 'Spotify', version: '1.2.52' },
+    installed: () => [{ name: 'Steam', version: '2.10.91.91', u: '"C:\\Program Files (x86)\\Steam\\uninstall.exe"' }, { name: 'Discord', version: '1.0.9175', u: 'C:\\Users\\Joueur\\AppData\\Local\\Discord\\Update.exe --uninstall' }, { name: 'Epic Games Launcher', version: '1.3.128' }, { name: 'Spotify', version: '1.2.52' },
       { name: 'Microsoft OneDrive', version: '24.226' }, { name: 'NVIDIA App', version: '11.0.1' }, { name: 'Logitech G HUB', version: '2024.9' }, { name: 'OBS Studio', version: '31.0.0' },
       { name: 'Google Chrome', version: '131.0' }, { name: 'Microsoft Edge', version: '159.0.4402.72' }, { name: 'Wallpaper Engine', version: '2.5' }, { name: 'Battle.net', version: '2.39' }],
     setPriority: p => ({ ok: true, prev: ['Normal'] }),
@@ -112,7 +112,9 @@
         ['OneDrive', 12.4, 210 * MB, 0, 0, ''], ['Spotify', 0.9, 330 * MB, 90 * MB, 0, ''], ['lghub', 0.7, 150 * MB, 40 * MB, 0, ''], ['gameoverlayui', 0.3, 60 * MB, 80 * MB, 0, ''],
         ['dwm', 2.2, 180 * MB, 640 * MB, 4, 'C:\\Windows\\System32\\dwm.exe'], ['MsMpEng', 1.1, 310 * MB, 0, 0, ''], ['explorer', 0.8, 140 * MB, 90 * MB, 0, 'C:\\Windows\\explorer.exe'], ['svchost', 1.6, 520 * MB, 0, 0, 'C:\\Windows\\System32\\svchost.exe']];
       const procs = P.map((x, i) => ({ i: 1000 + i, n: x[0], c: Math.round(j(x[1]) * 10) / 10, m: Math.round(j(x[2])), v: Math.round(x[3]), g: Math.round(j(x[4])), p: x[5] }));
-      return { cpu: Math.round(j(31)), cores: 16, ramTotal: 34359738368, ramFree: Math.round(j(17.4 * GB)), vramUsed: Math.round(j(7.6 * GB)), procs };
+      const disks = [{ l: 'C', r: Math.round(j(42 * MB)), w: Math.round(j(8 * MB)), a: Math.round(j(18)) }, { l: 'D', r: Math.round(j(96 * MB)), w: Math.round(j(1.2 * MB)), a: Math.round(j(64)) }, { l: 'E', r: 0, w: Math.round(j(0.2 * MB)), a: 1 }];
+      const net = [{ n: 'Intel[R] Ethernet Controller I225-V', rx: Math.round(j(2.4 * MB)), tx: Math.round(j(310 * 1024)), bw: 2500000000 }, { n: 'Hyper-V Virtual Ethernet Adapter', rx: 0, tx: 0, bw: 10000000000 }];
+      return { cpu: Math.round(j(31)), cores: 16, ramTotal: 34359738368, ramFree: Math.round(j(17.4 * GB)), vramUsed: Math.round(j(7.6 * GB)), procs, disks, net };
     },
     memFree: () => ({ free: 9.6 * GB, total: 31.9 * GB }),
     appProcs: () => [{ n: 'Discord', path: 'C:\\Program Files\\WindowsApps\\Discord_1.0\\Discord.exe', desc: 'Discord', win: false }, { n: 'claude', path: 'C:\\Users\\Joueur\\AppData\\Local\\AnthropicClaude\\app-1.0\\claude.exe', desc: 'Claude', win: true },
@@ -150,7 +152,7 @@
     info: async () => ({ version: '0.2.0', admin: ADMIN, platform: 'win32', mock: true }),
     snapshot: f => eng.snapshot(f), restoreOriginal: () => eng.restoreOriginal(), windowsDefaults: () => eng.windowsDefaults(), original: async () => eng.original(),
     states: async ids => { const r = await eng.states(ids); if (!ids) { const c = JSON.parse(sessionStorage.getItem('zl.cache') || '{}'); c.states = r; sessionStorage.setItem('zl.cache', JSON.stringify(c)); } return r; }, apply: c => eng.apply(c), action: (i, p, x) => eng.action(i, p, x),
-    idxState: () => eng.idxState(), volumes: () => eng.volumes(), volAction: (l, k, m) => eng.volAction(l, k, m),
+    uninstallApp: id => eng.uninstallApp(id), idxState: () => eng.idxState(), volumes: () => eng.volumes(), volAction: (l, k, m) => eng.volAction(l, k, m),
     svcList: () => eng.svcList(), svcHw: () => eng.svcHw(), startupList: () => eng.startupList(), startupSet: (i, o) => eng.startupSet(i, o),
     detectApps: () => eng.detectApps(), closeApp: id => eng.closeApp(id), games: () => eng.games(),
     removeGame: e => eng.removeGame(e), exeStates: e => eng.exeStates(e),

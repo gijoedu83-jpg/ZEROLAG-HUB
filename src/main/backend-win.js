@@ -42,6 +42,13 @@ function create({ store, shell }) {
     console(cmdline) {
       spawn(sys32('cmd.exe'), ['/d', '/c', 'start "ZeroLag Hub" ' + sys32('cmd.exe') + ' /k ' + cmdline], { windowsVerbatimArguments: true, detached: true, stdio: 'ignore' }).unref();
     },
+    /* Ligne de désinstallation lue dans le registre : lancée par « start » (Windows demande l'élévation si besoin). */
+    runLine(line) {
+      let l = String(line || '').trim();
+      if (!l || /[\r\n&|<>^%]/.test(l)) throw new Error('Commande de désinstallation refusée');
+      if (l[0] !== '"') { const m = l.match(/^(.+?\.exe)(.*)$/i); if (m) l = '"' + m[1] + '"' + m[2]; }
+      spawn(sys32('cmd.exe'), ['/d', '/c', 'start "" ' + l], { windowsVerbatimArguments: true, detached: true, stdio: 'ignore', windowsHide: true }).unref();
+    },
     async open(target) {
       if (/^ms-settings:|^https:/.test(target)) return shell.openExternal(target);
       if (target === 'srchadmin') { spawn(sys32('control.exe'), ['srchadmin.dll'], { detached: true, stdio: 'ignore' }).unref(); return; }

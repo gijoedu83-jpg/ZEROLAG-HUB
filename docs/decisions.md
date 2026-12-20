@@ -32,6 +32,11 @@
 - 19/12 — « Réparation du registre » limitée aux entrées orphelines vérifiables (démarrage, App Paths, préférences par exe, MuiCache), export .reg avant suppression.
 - 19/12 — Police Exo 2 (OFL) intégrée ; couleurs du logo.
 
+## 2026-12-20 — Désinstaller, moniteur disques/réseau, ouverture du moniteur
+- Applications détectées : bouton **Désinstaller** (applis installées) → confirmation, puis lancement du programme de désinstallation de l'appli (`UninstallString` du registre, via `start` pour l'élévation ; caractères `& | < > ^ %` refusés) ; sans programme connu (Store) : Paramètres › Applications. L'app ne supprime rien elle-même.
+- Moniteur : **Disques** par lecteur (activité %, lecture/écriture par seconde, `PerfDisk_LogicalDisk`) et **Réseau** par carte active (réception/envoi, débit de la carte, `Tcpip_NetworkInterface` ; cartes virtuelles masquées sauf trafic).
+- Ouverture du moniteur : processeur et mémoire affichés tout de suite (mesure de l'app), le reste arrive quand Windows a préparé ses compteurs (1re lecture de quelques secondes : démarrage de PowerShell + compteurs de performance).
+
 ## 2026-12-20 — Disques : tous les lecteurs
 - Indexation de la recherche : l'app lit les règles d'indexation (`idxState`, CrawlScopeManager, lecture seule) et affiche « Recherche classique : rien à faire » / « Indexation désactivée » / « Indexé en plus de vos dossiers : D:\ … ». Le bouton ouvre la page Windows 11 « Rechercher dans Windows » (`ms-settings:cortana-windowssearch`) au lieu de l'ancienne fenêtre Options d'indexation.
 - Outils Windows (Indexation, Assistant de stockage) présentés comme les lecteurs (carte `vol` : icône, titre, « Outil Windows », note, bouton en bas) ; textes raccourcis.

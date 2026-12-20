@@ -281,9 +281,18 @@
         const starts = (st || []).filter(s => a.run.test(s.name || '') || a.procs.some(p => (s.cmd || '').toLowerCase().indexOf(p.toLowerCase()) >= 0));
         if (!i && !isRun && !starts.length) continue;
         out.push({ id: a.id, name: a.name, cat: a.cat, heavy: !!a.heavy, tips: a.tips, version: i && i.version, running: isRun,
-          startup: starts, boostClose: boostList.indexOf(a.id) >= 0 });
+          startup: starts, boostClose: boostList.indexOf(a.id) >= 0, installed: !!i, uninst: !!(i && i.u) });
       }
       return out;
+    }
+    /* Désinstaller : lance le programme de désinstallation de l'application (l'utilisateur suit ses étapes). Sans programme connu : Paramètres › Applications. */
+    async function uninstallApp(id) {
+      const a = C.APPS.find(x => x.id === id); if (!a) return { ok: false };
+      const inst = await b.ps('installed'), i = (Array.isArray(inst) ? inst : []).find(x => a.m.test(x.name || ''));
+      if (!i || !i.u) { await b.open('ms-settings:appsfeatures'); return { ok: true, settings: true }; }
+      await b.runLine(i.u);
+      log('uninst:' + id, 'Désinstallation : ' + a.name, 'lancée');
+      return { ok: true };
     }
     async function closeApp(id) {
       const a = C.APPS.find(x => x.id === id); if (!a) return { ok: false };
@@ -324,7 +333,8 @@
       const apps = Object.values(by).map(g => Object.assign(g, { cpu: Math.round(g.cpu * 10) / 10, gpu: Math.min(100, g.gpu), sys: isSysProc(g.name, g.path), self: SELF.test(g.name), game: gm.has(g.name.toLowerCase()) }))
         .sort((a, b2) => (b2.cpu - a.cpu) || (b2.ram - a.ram));
       const gpu = Math.min(100, apps.reduce((t, a) => t + a.gpu, 0));
-      return { at: Date.now(), cpu: r.cpu, cores: r.cores, ramTotal: r.ramTotal, ramUsed: r.ramTotal - r.ramFree, vramUsed: r.vramUsed, gpu, apps };
+      const disks = [].concat(r.disks || []).filter(Boolean), net = [].concat(r.net || []).filter(Boolean);
+      return { at: Date.now(), cpu: r.cpu, cores: r.cores, ramTotal: r.ramTotal, ramUsed: r.ramTotal - r.ramFree, vramUsed: r.vramUsed, gpu, apps, disks, net };
     }
     const sumUp = m => m ? { cpu: m.cpu, ramUsed: m.ramUsed, vramUsed: m.vramUsed } : null;
     /* Fermer une application depuis le moniteur : jamais un processus Windows ni ZeroLag Hub. */
@@ -510,7 +520,7 @@
       return { ok: true, steps };
     }
 
-    return { svcList, svcHw, volumes, volAction, idxState, snapshot, restoreOriginal, windowsDefaults, original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, states, apply, action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame, exeStates,
+    return { svcList, svcHw, volumes, volAction, idxState, uninstallApp, snapshot, restoreOriginal, windowsDefaults, original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, states, apply, action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame, exeStates,
       cachedGames: () => S.get('gamesCache') || [], boost, boostGame, markGame, clearGame, boostConfig, closeCandidates, setClose, addCloseExe, monitor, killProc, isSysProc, boostState: () => S.get('boostState') || null,
       history: () => S.get('history') || [], backups,
       settings(p) { if (p) S.set('settings', Object.assign({}, S.get('settings'), p)); return Object.assign({ intro: true, restoreFirst: true, tray: true, autoBoost: true, autostart: false, bgAlert: true, boostNotify: true }, S.get('settings')); },

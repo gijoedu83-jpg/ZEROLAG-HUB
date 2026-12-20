@@ -35,3 +35,4 @@
 - **Défauts du nettoyage (20/12)** : 5 cartes sans risque cochées par défaut ; nettoyage rapide = navigateurs en mode Cache.
 - **Disques : tous les lecteurs (20/12, attend « fusionne »)** : TRIM / défragmentation / analyse / ouverture par lecteur. **À vérifier sur Windows réel** : `volumes` (win-smoke), type de support (MediaType parfois « Unspecified » → défragmentation via `defrag /O` qui choisit seul).
 - **Indexation (20/12)** : état lu automatiquement. **À vérifier sur Windows réel** : `idxState` (win-smoke), format des règles (jokers `*`) en mode Amélioré.
+- **Désinstaller + moniteur disques/réseau (20/12, attend « fusionne »)**. **À vérifier sur Windows réel** : lancement des désinstalleurs (MSI, Inno, Squirrel/Discord), compteurs disques/réseau (win-smoke `monitor disques/réseau`), temps de la 1re mesure.
