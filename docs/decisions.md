@@ -1,5 +1,7 @@
 # Décisions (la plus récente en haut)
 
+- 20/12 — En-tête : recherche en **loupe** à droite des onglets (clic ou Ctrl+F l'ouvre en champ de 280 px ; fenêtre < 1240 px : le champ prend la ligne des sous-onglets, masqués pendant la saisie). Statut **Administrateur** / « Relancer en admin » dans la barre du bas, à côté de la version.
+
 - 20/12 — **Test de débit intégré** (Optimisation › Réseau, colonne de droite) avec Cloudflare (speed.cloudflare.com). **Exception à la règle « aucune donnée en ligne »** : seule connexion de l'app, uniquement au clic, depuis le processus principal (`src/main/speedtest.js`, l'interface reste sans accès extérieur), données aléatoires en mémoire (jamais de fichier), ≤ ~100 Mo reçus / ~25 Mo envoyés. Résultat + précédent gardés pour comparer. Pas d'Ookla (licence) ni M-Lab (publie l'IP). Remplace la décision précédente « pas de test de débit ».
 
 - 20/12 — Bilan de santé enrichi de 9 vérifications (lecture seule) : usure/température/erreurs des disques (compteurs de fiabilité, admin), écrans bleus et arrêts brutaux sur 30 jours, périphériques en erreur, redémarrage en attente, Microsoft Defender (temps réel, âge des définitions ; autre antivirus = info), points de restauration (admin), usure de la batterie, TRIM désactivé (bouton « Réactiver »), Ethernet ≤ 100 Mb/s / Wi-Fi faible. Pas de température CPU/GPU ni durée de démarrage (peu fiable). Score = 100·e^(−poids/70). Pas de test de débit (refusé par l'utilisateur, ni lien ni intégration).

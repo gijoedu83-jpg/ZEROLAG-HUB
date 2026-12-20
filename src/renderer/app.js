@@ -66,7 +66,7 @@
     }).join('');
     const tr = [];
     tr.push(S.info.admin ? '<span class="chip-admin ok">' + icon('shield') + 'Administrateur</span>' : '<button class="chip-admin no" data-act="relaunch">' + icon('lock') + 'Relancer en admin</button>');
-    $('#topRight').innerHTML = tr.join('');
+    $('#adminChip').innerHTML = tr.join(''); // statut administrateur : barre du bas
     renderBottom();
   }
   function renderBottom() {
@@ -86,7 +86,7 @@
   const shortGpu = () => { const g = S.sys && S.sys.gpus && S.sys.gpus.find(x => /nvidia|amd|radeon|arc/i.test(x.name)) || (S.sys && S.sys.gpus && S.sys.gpus[0]); return g ? g.name.replace(/NVIDIA |GeForce |AMD |\(R\)|\(TM\)/g, '').trim() : ''; };
 
   function go(tab, sub) {
-    S.tab = tab; S.sub = sub || C.TABS.find(t => t.id === tab).subs[0].id; S.search = ''; $('#search').value = '';
+    S.tab = tab; S.sub = sub || C.TABS.find(t => t.id === tab).subs[0].id; S.search = ''; $('#search').value = ''; closeSearch();
     render(true); loadFor();
   }
 
@@ -938,7 +938,7 @@
   function vSearch() {
     const q = fold(S.search.trim());
     const tw = C.TWEAKS.filter(t => fold(t.title + ' ' + t.desc + ' ' + t.group).includes(q));
-    const ac = C.ACTIONS.filter(a => fold(a.title + ' ' + a.desc).includes(q));
+    const ac = C.ACTIONS.filter(a => !a.hidden && fold(a.title + ' ' + a.desc).includes(q));
     if (!tw.length && !ac.length) return '<h1 class="h1">Aucun résultat</h1><p class="lead">Essayez « alimentation », « souris », « DNS », « cache »…</p>';
     const where = (tab, sub) => { const T = C.TABS.find(t => t.id === tab); return T.label + ' › ' + T.subs.find(s => s.id === sub).label; };
     return '<h1 class="h1">Résultats pour « ' + esc(S.search.trim()) + ' »</h1>' + tw.map(t => '<div class="row" data-go="optim:' + t.sub + ':' + t.id + '" style="cursor:pointer"><div><div class="row-t">' + esc(t.title) + '<span class="badge">' + esc(where('optim', t.sub)) + '</span></div><div class="row-d">' + esc(t.desc) + '</div></div>' + control(t) + '</div>').join('') +
@@ -1211,7 +1211,25 @@
   $('#cta').addEventListener('click', () => (Object.keys(S.pending).length ? applyPending() : toggleBoost()));
   $('#ctaMore').addEventListener('click', e => { e.stopPropagation(); playMenu(); });
   $('#search').addEventListener('input', e => { S.search = e.target.value; render(); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#modal').hidden) { $('#modal').hidden = true; $('#modal').innerHTML = ''; } else if (S.search) { S.search = ''; $('#search').value = ''; render(); } } if (e.ctrlKey && e.key === 'f') { e.preventDefault(); $('#search').focus(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#modal').hidden) { $('#modal').hidden = true; $('#modal').innerHTML = ''; } else if (S.search || document.activeElement === $('#search')) { S.search = ''; $('#search').value = ''; $('#search').blur(); closeSearch(); render(); } } if (e.ctrlKey && e.key === 'f') { e.preventDefault(); openSearch(); } });
+  /* Recherche : loupe à droite des onglets, ouverte au clic ou par Ctrl+F ; en petite fenêtre, le champ prend la ligne des sous-onglets. */
+  const NARROW = 1240;
+  function openSearch() {
+    const box = $('#searchBox'); box.classList.add('open');
+    if (innerWidth < NARROW && box.parentNode !== $('.subbar')) { document.body.classList.add('srch'); $('.subbar').append(box); }
+    if (document.activeElement !== $('#search')) $('#search').focus();
+  }
+  function closeSearch() {
+    if (S.search || $('#search').value) return;
+    const box = $('#searchBox'); box.classList.remove('open'); document.body.classList.remove('srch');
+    if (box.parentNode !== $('.top')) $('.top').insertBefore(box, $('#topRight'));
+  }
+  $('#search').addEventListener('focus', openSearch);
+  $('#search').addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== $('#search')) closeSearch(); }, 150));
+  addEventListener('resize', () => { if ($('#searchBox').classList.contains('open')) { const f = document.activeElement === $('#search'); const box = $('#searchBox');
+    if (innerWidth < NARROW && box.parentNode === $('.top')) { document.body.classList.add('srch'); $('.subbar').append(box); }
+    else if (innerWidth >= NARROW && box.parentNode !== $('.top')) { document.body.classList.remove('srch'); $('.top').insertBefore(box, $('#topRight')); }
+    if (f) $('#search').focus(); } });
   // Fenêtre réaffichée (gardée en mémoire après fermeture) : réglages relus en fond, boucles relancées.
   if (window.zlBridge) window.zlBridge.onWin(st => { if (st !== 'show' || !S.info) return; refreshStates().then(() => render()).catch(() => {}); api('boostState').then(b => { S.boost = b; render(); }).catch(() => {}); });
   if (window.zlBridge && window.zlBridge.onRefresh) window.zlBridge.onRefresh(async () => { S.boost = await api('boostState'); S.settings = await api('settings'); await refreshStates(); render(); });

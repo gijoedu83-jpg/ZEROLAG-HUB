@@ -676,3 +676,18 @@ svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1
 .speed .sp-was { display: block; color: var(--mut2); font-size: 11.5px; } .speed .sp-was.good { color: var(--c2); } .speed .sp-was.bad { color: var(--warn); }
 .speed .sp-at { margin: 0 0 10px; } .speed .sp-tip { margin: 0 0 10px; color: var(--warn); font-size: 12.5px; }
 .speed .btn { width: 100%; } .speed .sp-note { margin: 10px 0 0; font-size: 11.5px; }
+/* ---------- recherche en loupe (en-tête) + statut administrateur dans la barre du bas ---------- */
+.top .search { margin-left: auto; width: 38px; height: 38px; padding: 0; justify-content: center; cursor: pointer; border-radius: 10px; transition: width .25s ease; }
+.top .search input { width: 0; flex: 0 0 0; padding: 0; }
+.top .search.open { width: 280px; padding: 0 12px; justify-content: flex-start; cursor: text; }
+.top .search.open input { flex: 1 1 auto; }
+.top .top-right { margin-left: 0; }
+.top-right:empty { display: none; }
+.search kbd { display: none; }
+.search.open kbd { display: inline; font: 700 10.5px/1 var(--disp); color: var(--mut2); border: 1px solid var(--line2); border-radius: 4px; padding: 3px 5px; }
+body.srch .sub-nav { display: none; }
+body.srch .subbar .search.open { display: flex; flex: 1; width: auto; margin: 7px 0; padding: 0 12px; box-shadow: inset 0 0 0 1px var(--c1); }
+body.srch .subbar .search.open input { flex: 1; }
+.bottom #adminChip:empty { display: none; }
+.bottom .chip-admin { height: 28px; padding: 0 10px; font-size: 11px; gap: 6px; border-radius: 6px; }
+.bottom .chip-admin svg { width: 13px; height: 13px; margin: 0; }
