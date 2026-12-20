@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **20/12** : Interrupteur « Automatique » activé : reflet du bouton BOOST (déplacement et opacité seulement) + halo vert.
 - **20/12** : Réouverture de la fenêtre : jamais l’app vide avant le logo ; le logo de chargement s’affiche dès le départ quand les données ne sont pas gardées.
 - **20/12** : Signature « by Gijoe » sous le titre de l’app, discrète (gris, italique, 10,5 px).
 - **20/12** : Appliquer (profil ou barre du bas) est verrouillé pendant l’application : un double clic ne relance plus tout.

@@ -767,3 +767,8 @@ body[data-tab=accueil] .pdiff .pcost, body[data-tab=accueil] .pdiff .pd-adapt { 
 /* Signature discrète sous le titre */
 .brand-txt { display: flex; flex-direction: column; gap: 3px; }
 .brand .sig { font: 600 italic 10.5px/1 var(--disp); letter-spacing: 1.2px; color: #7f93a8; padding-left: 2px; }
+
+/* Interrupteur « Automatique au lancement d'un jeu » activé : même reflet incandescent que le bouton BOOST (déplacement et opacité seulement) */
+.hb-auto .sw.on { overflow: hidden; box-shadow: 0 0 12px rgba(44, 255, 140, .3); }
+.hb-auto .sw.on::before { content: ''; position: absolute; z-index: 2; top: -30%; bottom: -30%; left: 0; width: 18px; background: linear-gradient(90deg, transparent 0%, rgba(44, 255, 140, .5) 30%, rgba(220, 255, 245, .95) 50%, #fff 55%, rgba(160, 240, 255, .7) 68%, transparent 100%); mix-blend-mode: screen; transform: translateX(-24px) skewX(-12deg); opacity: 0; animation: swGlint 4.4s cubic-bezier(.45, .05, .4, 1) infinite; }
+@keyframes swGlint { 0% { transform: translateX(-24px) skewX(-12deg); opacity: 0; } 3% { opacity: 1; } 36% { transform: translateX(44px) skewX(-12deg); opacity: 1; } 40%, 100% { transform: translateX(48px) skewX(-12deg); opacity: 0; } }
