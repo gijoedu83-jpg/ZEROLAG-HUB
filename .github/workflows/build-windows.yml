@@ -59,5 +59,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           V=$(node -p "require('./package.json').version")
-          gh release create "v$V" --target "$GITHUB_SHA" --prerelease --title "ZeroLag Hub $V" --notes-file "docs/release-$V.md" \
+          gh release create "v$V" --target "$GITHUB_SHA" --latest --title "ZeroLag Hub $V" --notes-file "docs/release-$V.md" \
             "dist/ZeroLag-Hub-Setup-$V.exe" "dist/ZeroLag-Hub-Portable-$V.zip" dist/latest.yml "dist/ZeroLag-Hub-Setup-$V.exe.blockmap"
