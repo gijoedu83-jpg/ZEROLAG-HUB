@@ -45,6 +45,8 @@ const t = async (name, fn, check) => {
   await t('rapport : bridage du processeur et ping de la box', () => new Promise(res => {
     const s = B.psStream('gpuLoop', { pp: process.pid, ping: true }, r => { res(r); s.stop(); }, () => res(null), { low: true }); setTimeout(() => { s.stop(); res(null); }, 40000);
   }), r => r && typeof r.gpu === 'number' && (r.lim === null || typeof r.lim === 'number') && (r.pg === null || r.pg === undefined || (r.pg.n === 10 && Array.isArray([].concat(r.pg.t)))));
+  await t('pilotes : lecture locale', () => B.ps('drvScan'), r => r && Array.isArray([].concat(r.err || [])) && [].concat(r.drv || []).length > 0);
+  await t('pilotes : recherche Windows Update (sans installer)', () => Promise.race([B.ps('wuDrivers'), new Promise(r => setTimeout(() => r({ code: 'délai dépassé' }), 180000))]), r => r && (r.ok === true ? Array.isArray([].concat(r.list || [])) : typeof r.code === 'string'));
   await t('PresentMon : démarre, en-tête CSV avec MsBetweenPresents (administrateur)', () => new Promise(res => {
     const bin = require('../src/main/fps').exePath(); if (!bin) return res('absent');
     const { spawn } = require('child_process'); let out = '', err = '';

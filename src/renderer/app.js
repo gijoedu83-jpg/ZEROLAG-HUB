@@ -1,7 +1,7 @@
 /* ZeroLag Hub — interface. Toute action système passe par api() (pont Electron, ou simulation dans un navigateur). */
 (function () {
   'use strict';
-  const C = window.ZL_CATALOG, TIPS = window.ZL_TIPS || { find: () => null, forReport: () => [] };
+  const C = window.ZL_CATALOG, TIPS = window.ZL_TIPS || { find: () => null, forReport: () => [] }, DRV = window.ZL_DRIVERS;
   const $ = s => document.querySelector(s);
   const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const api = (m, ...a) => (window.zlBridge ? window.zlBridge.call(m, ...a) : window.zlMock.api[m](...a));
@@ -136,7 +136,7 @@
     else if (S.tab === 'entretien') h = vMaint();
     else if (S.tab === 'apps') h = S.sub === 'jeux' ? vGames() : vApps();
     else if (S.tab === 'boost') h = vBoost();
-    else h = S.sub === 'moniteur' ? vMonitor() : S.sub === 'historique' ? vHistory() : S.sub === 'reglages' ? vSettings() : vSys();
+    else h = S.sub === 'moniteur' ? vMonitor() : S.sub === 'historique' ? vHistory() : S.sub === 'pilotes' ? vDrivers() : S.sub === 'reglages' ? vSettings() : vSys();
     if (S.tab === 'accueil') S.fromAn = false;
     else if (S.fromAn && !S.search) h = '<button class="an-back" data-act="backAn">' + icon('left') + 'Retour à l’analyse</button>' + h;
     const y = v.scrollTop;
@@ -519,7 +519,7 @@
       ramRated: rated,
       // Écran relié à la carte mère : sur un PC fixe, l'image sort du processeur graphique intégré alors qu'une carte graphique est présente
       igpuOut: !s.laptop && dOut.length && iOut.some(x => x.w > 0) && !dOut.some(x => x.w > 0) ? dOut[0].name : '',
-      drvOld: dgpu && main.drvAge > 300 ? main.drvAge : 0,
+      drvOld: dgpu && main.drvAge > 180 ? main.drvAge : 0,
       vbs: s.vbs || 0
     };
   }
@@ -640,7 +640,7 @@
         if (none) L.push({ id: 'pf', ok: false, icon: 'chart', t: 'Fichier d’échange désactivé', d: 'Quand la mémoire est pleine, les jeux gourmands plantent au lieu de ralentir : laissez Windows le gérer (réglage d’origine, redémarrage requis)', go: 'optim:fond', w: 6 });
         else if (!sysMan && maxMb < 4096) L.push({ id: 'pf', ok: false, icon: 'chart', t: 'Fichier d’échange trop petit', d: 'Limité à ' + maxMb + ' Mo : plantages possibles dans les jeux gourmands. Laissez Windows le gérer (réglage d’origine, redémarrage requis)', go: 'optim:fond', w: 4 });
       }
-      if (pr.drvOld) L.push({ id: 'drv', ok: false, icon: 'refresh', t: 'Pilote graphique', d: 'Installé il y a ' + Math.round(pr.drvOld / 30) + ' mois : mettez-le à jour (NVIDIA App / AMD Adrenalin) pour les correctifs des jeux récents', go: 'boost', w: 3 });
+      if (pr.drvOld) L.push({ id: 'drv', ok: false, icon: 'refresh', t: 'Pilote graphique', d: 'Installé il y a ' + Math.round(pr.drvOld / 30) + ' mois : mettez-le à jour (application NVIDIA / AMD Adrenalin) pour les optimisations des jeux récents', go: 'systeme:pilotes', w: pr.drvOld > 365 ? 5 : 3 });
       if (pr.onBat) L.push({ id: 'bat', ok: false, icon: 'plug', t: 'Sur batterie', d: 'Branchez le secteur pour jouer : sur batterie, Windows bride le processeur et la carte graphique', go: 'optim:alim', w: 0 });
       if (pr.vbs === 2) L.push({ id: 'vbs', info: true, ok: true, icon: 'lock', t: 'Intégrité de la mémoire active', d: 'Protection de Windows (coût de 0 à 5 % en jeu selon les PC). ZeroLag Hub ne la désactive pas : c’est votre choix, dans Sécurité Windows › Isolation du noyau' });
     }
@@ -675,8 +675,10 @@
     }
     const Y = H.sys;
     if (Y) {
-      if (Y.pnp.length) L.push({ id: 'pnp', ok: false, icon: 'gear', t: Y.pnp.length + ' périphérique' + (Y.pnp.length > 1 ? 's' : '') + ' en erreur', d: Y.pnp.slice(0, 3).map(x => x.n).join(', ') + (Y.pnp.length > 3 ? '…' : '') + ' : pilote à réinstaller ou mettre à jour', run: 'devMgr', w: Math.min(9, Y.pnp.length * 3) });
-      else L.push({ id: 'pnp', ok: true, icon: 'gear', t: 'Périphériques', d: 'Aucun en erreur' });
+      if (Y.pnp.length) L.push({ id: 'pnp', ok: false, icon: 'gear', t: Y.pnp.length + ' périphérique' + (Y.pnp.length > 1 ? 's' : '') + ' en erreur', d: Y.pnp.slice(0, 2).map(x => x.n + ' (' + ((DRV && DRV.CODES[x.c]) || 'code ' + x.c).toLowerCase() + ')').join(', ') + (Y.pnp.length > 2 ? '…' : '') + ' : voir Système › Pilotes', go: 'systeme:pilotes', w: Math.min(9, Y.pnp.length * 3) });
+      else L.push({ id: 'pnp', ok: true, icon: 'gear', t: 'Périphériques', d: 'Aucun en erreur', go: 'systeme:pilotes' });
+      const wo = S.drvWu && S.drvWu.ok && DRV ? DRV.offers(S.drvWu, S.drv).list.filter(u => u.def) : [];
+      if (wo.length) L.push({ id: 'wudrv', info: true, ok: true, icon: 'update', t: wo.length + ' pilote' + (wo.length > 1 ? 's' : '') + ' proposé' + (wo.length > 1 ? 's' : '') + ' par Windows Update', d: 'Installation depuis Système › Pilotes, par Windows Update lui-même', go: 'systeme:pilotes' });
       if (Y.reboot) L.push({ id: 'reboot', ok: false, icon: 'refresh', t: 'Redémarrage en attente', d: 'Redémarrez pour terminer l’installation des mises à jour', run: 'winUpdate', w: 4 });
       const av = Y.av;
       if (av && /normal|edr/i.test(av.mode || '')) {
@@ -1090,6 +1092,115 @@
       '<div class="card sys-c sys-wide"><div class="sys-h"><span class="ico">' + icon('disk') + '</span><div><div class="sys-t">Stockage</div><div class="big">' + (s.disks || []).length + ' disque' + ((s.disks || []).length > 1 ? 's' : '') + ' · ' + fmtB(tot) + '</div></div></div><div class="sys-dks">' + dk + '</div></div>' +
       '</div>' + (s.uptime > 4320 ? '<div class="card" style="margin-top:14px;border-left:3px solid var(--warn)"><b>Conseil :</b> votre PC n’a pas redémarré depuis plus de 3 jours. Un redémarrage libère la mémoire et applique les mises à jour en attente.</div>' : '');
   }
+  /* ---------- Pilotes : lecture locale + mises à jour par Windows Update (installées par Windows, jamais la carte graphique) ---------- */
+  async function drvLoad(force) {
+    if (force || !S.drv) { S.drv = S.drv || null; api('drvScan').then(r => { S.drv = r || { err: [], drv: [] }; render(false, true); }).catch(() => { S.drv = { err: [], drv: [], fail: true }; render(false, true); }); }
+    try { S.drvSt = await api('drvState'); } catch (e) {}
+    if (S.drvSt && S.drvSt.busy) return drvPoll();
+    if (force || !S.drvWu) drvSearch();
+  }
+  async function drvSearch() {
+    if (S.drvWu && S.drvWu.loading) return;
+    S.drvWu = { loading: true }; render(false, true);
+    let r; try { r = await api('drvSearch'); } catch (e) { r = { ok: false, msg: e.message }; }
+    S.drvWu = r || { ok: false }; S.drvSel = null; render(false, true);
+  }
+  async function drvPoll() {
+    if (S.drvPolling) return; S.drvPolling = true;
+    try {
+      for (;;) {
+        S.drvSt = await api('drvState'); if (S.tab === 'systeme' && S.sub === 'pilotes') render(false, true);
+        if (!S.drvSt.busy) break;
+        await new Promise(r => setTimeout(r, 1000));
+      }
+    } catch (e) {}
+    S.drvPolling = false;
+    const L = S.drvSt && S.drvSt.last;
+    if (L) { const ok = (L.done || []).filter(x => x.ok).length; toast('Pilotes', ok + ' installé' + (ok > 1 ? 's' : '') + ' sur ' + (L.done || []).length + (L.reboot ? ' · redémarrage nécessaire' : ''), ok ? 'ok' : 'bad'); }
+    drvLoad(true);
+  }
+  function drvOffers() { const o = DRV.offers(S.drvWu && S.drvWu.ok ? S.drvWu : null, S.drv); if (!S.drvSel) S.drvSel = new Set(o.list.filter(u => u.def).map(u => u.id)); return o; }
+  async function drvInstall() {
+    const o = drvOffers(), sel = o.list.filter(u => S.drvSel.has(u.id));
+    if (!sel.length) return;
+    if (!S.info.admin) return toast('Pilotes', 'Droits administrateur requis : cliquez sur « Relancer en admin » en bas, à côté de la version.', 'bad');
+    const eu = sel.filter(u => u.eula);
+    const ok = await modal('Installer ' + sel.length + ' pilote' + (sel.length > 1 ? 's' : '') + ' ?', '<p class="row-d" style="margin:0 0 8px">Windows Update télécharge et installe les pilotes choisis, l’un après l’autre. Un point de restauration est créé avant, si la protection du système est active ; chaque pilote peut aussi être annulé avec « Restaurer le pilote » dans le Gestionnaire de périphériques.</p><ul class="tips-l">' + sel.map(u => '<li><i>' + esc(DRV_CLS[u.c] || 'Pilote') + '</i>' + esc(u.t) + '</li>').join('') + '</ul>' +
+      (eu.length ? '<p class="row-d" style="margin:10px 0 0">' + eu.length + ' pilote' + (eu.length > 1 ? 's demandent' : ' demande') + ' d’accepter la licence de son fabricant : en installant, vous l’acceptez.</p>' : '') +
+      '<p class="row-d" style="margin:10px 0 0">Gardez ZeroLag ouvert jusqu’à la fin (quelques minutes).</p>', [{ label: 'Annuler', cls: 'ghost' }, { label: 'Installer', cls: 'pri' }]);
+    if (ok !== 1) return;
+    const r = await api('drvInstall', sel.map(u => u.id), eu.map(u => u.id));
+    if (!r || !r.ok) return toast('Pilotes', DRV.WHY[r && r.why] || 'Installation impossible', 'bad');
+    S.drvSt = { busy: true, prog: { phase: 'rp', i: 0, n: sel.length, done: [] } }; render(false, true); drvPoll();
+  }
+  const DRV_CLS = { DISPLAY: 'Carte graphique', NET: 'Réseau', MEDIA: 'Son', BLUETOOTH: 'Bluetooth', SYSTEM: 'Carte mère', USB: 'USB', HIDCLASS: 'Souris, clavier, manettes', PRINTER: 'Imprimante', CAMERA: 'Caméra', IMAGE: 'Caméra', BIOMETRIC: 'Biométrie', FIRMWARE: 'Micrologiciel' };
+  function vDrivers() {
+    let h = '<div class="bar-top"><h1 class="h1">Vos <em>pilotes</em></h1><span class="grow"></span><button class="btn out" data-act="drvRefresh"' + (S.drvSt && S.drvSt.busy ? ' disabled' : '') + '>' + icon('refresh') + 'Actualiser</button></div>' +
+      '<p class="lead">État des périphériques, pilotes utiles au jeu et mises à jour proposées par Windows Update, installées par Windows lui-même.</p><div class="cols"><div>';
+    const D = S.drv, st = S.drvSt || {}, W = S.drvWu;
+    // Carte graphique : informations seulement
+    h += '<div class="group">Carte graphique</div>';
+    if (!D) h += '<div class="row"><div class="row-d">Lecture des pilotes…</div></div>';
+    else {
+      const G = (DRV.groups(D).find(g => g.c === 'DISPLAY') || { list: [] }).list.filter(g => !/basic display|microsoft/i.test(g.n));
+      const o = drvOffers();
+      if (!G.length) h += '<div class="row"><div class="row-d">Aucune carte graphique avec pilote du fabricant trouvée.</div></div>';
+      for (const g of G) {
+        const t = DRV.TOOLS[g.vendor];
+        h += '<div class="row' + (g.old ? ' hl' : '') + '"><div><div class="row-t">' + esc(g.n) + (g.old ? ' <span class="badge adm">Plus de 6 mois</span>' : '') + '</div><div class="row-d">Version ' + esc(g.nv ? g.nv + ' (' + g.v + ')' : g.v) + ' · ' + esc(g.date) + (g.age !== null ? ' · il y a ' + (g.age > 60 ? Math.round(g.age / 30) + ' mois' : g.age + ' jours') : '') +
+          (g.old ? '. Les pilotes récents apportent les optimisations des nouveaux jeux : mettez-le à jour avec l’outil du fabricant.' : '. ZeroLag ne met pas à jour la carte graphique : l’outil du fabricant a toujours la version la plus récente.') + '</div></div>' +
+          (t ? '<button class="btn out sm" data-drvtool="' + g.vendor + '" title="Ouvre la page officielle dans votre navigateur">' + icon('globe') + esc(t.name) + '</button>' : '') + '</div>';
+      }
+      if (o.gpu.length) h += '<div class="row-d" style="padding:0 16px 8px">Windows Update propose aussi un pilote graphique (' + esc(o.gpu[0].date) + ') : laissé de côté, souvent plus ancien que celui du fabricant.</div>';
+    }
+    // Périphériques en erreur
+    const E = D ? DRV.errors(D) : [];
+    const bad = E.filter(e => !e.info);
+    h += '<div class="group" style="margin-top:24px">Périphériques</div>';
+    if (!D) h += '<div class="row"><div class="row-d">Lecture…</div></div>';
+    else if (!E.length) h += '<div class="row"><div><div class="row-t">' + icon('ok') + ' Aucun périphérique en erreur</div></div></div>';
+    else h += E.map(e => '<div class="row' + (e.info ? '' : ' hl') + '"><div><div class="row-t">' + esc(e.n) + (e.info ? ' <span class="badge">' + esc(e.t) + '</span>' : ' <span class="badge adm">' + esc(e.t) + '</span>') + '</div><div class="row-d">' + (e.info ? 'Pas une panne : périphérique désactivé ou débranché.' : 'Code ' + e.e + ' de Windows. ' + (e.e === 28 ? 'Cherchez son pilote ci-dessous (Windows Update) ou sur le site du fabricant.' : 'Mettez à jour ou réinstallez son pilote ; redémarrez si ça persiste.')) + '</div></div></div>').join('') +
+      (bad.length ? '<div class="row"><div class="row-d">Détail et réinstallation dans le Gestionnaire de périphériques de Windows.</div><button class="btn out sm" data-run="devMgr">' + icon('gear') + 'Ouvrir</button></div>' : '');
+    // Windows Update
+    h += '<div class="group" style="margin-top:24px">Mises à jour par Windows Update</div>';
+    if (st.busy) {
+      const p = st.prog || {}, pct = p.n ? Math.round(100 * ((p.i || 0) - (p.phase === 'done' ? 0 : 0.5)) / p.n) : 0;
+      h += '<div class="row hl"><div style="flex:1"><div class="row-t">' + (p.phase === 'rp' ? 'Création du point de restauration…' : 'Pilote ' + (p.i || 1) + ' sur ' + (p.n || '?') + ' : ' + (p.phase === 'dl' ? 'téléchargement' : 'installation') + '…') + '</div><div class="row-d">' + esc(p.t || 'Préparation') + ' · gardez ZeroLag ouvert</div><div class="vol-bar upd-bar"><i style="width:' + Math.max(4, pct) + '%"></i></div></div></div>';
+    } else if (!W || W.loading) h += '<div class="row"><div><div class="row-t">' + icon('refresh') + ' Recherche auprès de Windows Update…</div><div class="row-d">Peut prendre une à deux minutes. Rien n’est installé sans votre accord.</div></div></div>';
+    else if (W.why === 'boost') h += '<div class="row"><div class="row-d">' + DRV.WHY.boost + '</div></div>';
+    else if (W.ok === false) h += '<div class="row"><div><div class="row-t">Windows Update ne répond pas</div><div class="row-d">' + esc(W.code ? 'Code ' + W.code + '. ' : '') + 'Vérifiez la connexion, puis « Actualiser ».</div></div><button class="btn out sm" data-run="winUpdate">' + icon('update') + 'Windows Update</button></div>';
+    else if (W.busy) h += '<div class="row"><div class="row-d">' + DRV.WHY.busy + '</div></div>';
+    else if (W.off) h += '<div class="row"><div><div class="row-t">Pilotes exclus de Windows Update</div><div class="row-d">Une stratégie de ce PC (entreprise ou réglage manuel) empêche Windows Update de proposer des pilotes. ZeroLag ne la modifie pas.</div></div></div>';
+    else {
+      const o = drvOffers(), n = o.list.filter(u => S.drvSel.has(u.id)).length;
+      if (W.reboot) h += '<div class="row hl"><div><div class="row-t">Redémarrage en attente</div><div class="row-d">Windows attend un redémarrage pour terminer une installation. Redémarrez avant d’installer d’autres pilotes.</div></div><button class="btn sm" data-act="drvReboot">' + icon('refresh') + 'Redémarrer</button></div>';
+      if (!o.list.length) h += '<div class="row"><div><div class="row-t">' + icon('ok') + ' Aucun pilote proposé</div><div class="row-d">Windows Update n’a pas de pilote plus adapté pour ce PC' + (W.wsus ? ' (PC géré par un serveur d’entreprise)' : '') + '.</div></div></div>';
+      else {
+        h += o.list.map(u => '<label class="row drv-u' + (S.drvSel.has(u.id) ? ' on' : '') + '"><button class="sw sm' + (S.drvSel.has(u.id) ? ' on' : '') + '" data-drvsel="' + esc(u.id) + '"></button><div style="flex:1;min-width:0"><div class="row-t">' + esc(u.t) +
+          (u.older ? ' <span class="badge adm">Plus ancien que le vôtre</span>' : '') + (u.eula ? ' <span class="badge">Licence</span>' : '') + (u.rb ? ' <span class="badge">Redémarrage</span>' : '') + '</div><div class="row-d">' + esc(DRV_CLS[u.c] || 'Pilote') + ' · ' + esc(u.date) + (u.sz ? ' · ' + fmtB(u.sz) : '') +
+          (u.cur ? ' · le vôtre : ' + esc(u.cur.v) + ' du ' + esc(u.cur.date) : '') + (u.older ? '. Windows le classe « plus adapté » mais il est plus ancien : décoché par prudence.' : '') + '</div></div></label>').join('');
+        h += '<div class="row"><div class="row-d">Installés par Windows Update lui-même (téléchargement et installation), un par un. Point de restauration créé avant.</div><button class="btn pri" data-act="drvInstall"' + (n && !W.reboot ? '' : ' disabled') + '>' + icon('update') + 'Installer' + (n ? ' (' + n + ')' : '') + (S.info.admin ? '' : ' <span class="badge adm">Admin</span>') + '</button></div>';
+      }
+    }
+    const L = st.last;
+    if (L && !st.busy && (L.done || []).length) {
+      h += '<div class="card drv-res"><h3>Dernière installation</h3>' + L.done.map(x => '<div class="kv"><span>' + esc(x.t || 'Pilote') + '</span><b class="' + (x.ok ? 'ok' : 'bad') + '">' + (x.ok ? 'Installé' + (x.rb ? ' · redémarrage' : '') : esc(DRV.WHY[x.why] || 'Échec') + (x.code && x.code !== '0x00000000' ? ' (' + esc(x.code) + ')' : '')) + '</b></div>').join('') +
+        '<div class="row-d" style="margin-top:6px">' + (L.rp === 'created' ? 'Point de restauration créé avant l’installation.' : L.rp === 'recent' ? 'Point de restauration récent déjà présent (Windows en limite un par 24 h).' : 'Protection du système inactive : pas de point de restauration.') + '</div>' +
+        (L.reboot ? '<div class="row" style="padding:10px 0 0"><div class="row-d">Redémarrez pour terminer l’installation.</div><button class="btn sm" data-act="drvReboot">' + icon('refresh') + 'Redémarrer</button></div>' : '') + '</div>';
+    }
+    // Pilotes installés (hors carte graphique)
+    if (D) {
+      const G = DRV.groups(D).filter(g => g.c !== 'DISPLAY');
+      if (G.length) h += '<div class="group" style="margin-top:24px">Pilotes installés</div><div class="row-d" style="padding:0 16px 8px">Pour information : une date ancienne n’est pas un problème pour ces pilotes, Windows Update propose ce qui est utile.</div>' +
+        G.map(g => '<div class="drv-g"><b>' + esc(g.label) + '</b>' + g.list.map(d => '<div class="kv"><span title="' + esc(d.n) + '">' + esc(d.n) + '</span><b>' + esc(d.v) + ' · ' + esc(d.date) + '</b></div>').join('') + '</div>').join('');
+    }
+    h += '</div><aside class="side"><div class="card"><h3>Sans conflit avec Windows Update</h3><div class="sub" style="margin:0">' +
+      '<p>Les pilotes sont téléchargés et installés par Windows Update lui-même : ZeroLag ne télécharge ni ne lance aucun installateur.</p>' +
+      '<p>Rien ne démarre si Windows Update installe déjà quelque chose, ou si le Boost l’a mis en pause ; pendant une installation, le Boost ne le met pas en pause.</p>' +
+      '<p>Jamais de pilote de carte graphique : l’outil du fabricant est plus récent.</p>' +
+      '<p>Un pilote proposé plus ancien que le vôtre est décoché.</p></div></div></aside></div>';
+    return h;
+  }
   function vHistory() {
     const h = S.history || [];
     return '<div class="bar-top"><h1 class="h1">Historique</h1><span class="grow"></span><button class="btn" data-act="openBackups">' + icon('folder') + 'Sauvegardes du registre</button></div>' +
@@ -1163,6 +1274,7 @@
       if (S.tab === 'boost' || S.tab === 'accueil') jobs.push(api('sessions').then(r => { S.sessions = r || []; render(); }).catch(() => {}));
       if (S.tab === 'boost' && S.sub === 'rapports') jobs.push(api('history').then(r => { S.history = r || []; render(); }).catch(() => {}));
       if (S.tab === 'boost') jobs.push(getCands().then(() => render())); // liste affichée tout de suite si préchargée, puis remise à jour
+      if (S.tab === 'systeme' && S.sub === 'pilotes') drvLoad();
       if (S.tab === 'systeme' && S.sub === 'historique') jobs.push(api('history').then(r => { S.history = r; render(); }));
       await Promise.all(jobs);
     } catch (e) { toast('Lecture impossible', e.message, 'bad'); }
@@ -1398,12 +1510,17 @@
       return render();
     }
     if (d.play !== undefined) return play(+d.play);
+    if (d.drvsel !== undefined) { e.preventDefault(); drvOffers(); if (S.drvSel.has(d.drvsel)) S.drvSel.delete(d.drvsel); else S.drvSel.add(d.drvsel); return render(false, true); }
+    if (d.drvtool !== undefined) { api('drvTool', d.drvtool); return; }
     if (d.tips !== undefined) { const g = S.games[+d.tips], t = g && TIPS.find(g.exe, g.name); if (t) await modal('Conseils pour ' + g.name, '<p class="row-d" style="margin:0 0 10px">Réglages à faire dans le jeu (ZeroLag ne les change pas lui-même). Le rapport de partie indique ceux qui servent le plus sur votre PC.</p><ul class="tips-l">' + t.tips.map(x => '<li><i>' + ({ cpu: 'Processeur', gpu: 'Carte graphique', lat: 'Réactivité', vram: 'Mémoire vidéo', any: 'Général' })[x.k] + '</i>' + esc(x.t) + '</li>').join('') + '</ul>', [{ label: 'Fermer', cls: 'pri' }]); return; }
     if (d.rmgame !== undefined) { await api('removeGame', S.games[+d.rmgame].exe); S.games = await api('games'); return render(); }
     switch (d.act) {
       case 'svcWizard': return svcWizard();
       case 'anDetail': return anDetail();
       case 'anIgn': return anIgn(d.id);
+      case 'drvRefresh': S.drvSel = null; return drvLoad(true);
+      case 'drvInstall': return drvInstall();
+      case 'drvReboot': { const ok = await modal('Redémarrer le PC ?', '<p class="row-d" style="margin:0">Windows redémarre dans 15 secondes pour terminer l’installation. Enregistrez votre travail en cours.</p>', [{ label: 'Plus tard', cls: 'ghost' }, { label: 'Redémarrer', cls: 'pri' }]); if (ok === 1) { const r = await api('drvReboot'); toast('Redémarrage', r ? 'Dans 15 secondes.' : 'Impossible pendant une installation.', r ? 'ok' : 'bad'); } return; }
       case 'anChips': S.anOpen = !S.anOpen; return render();
       case 'backAn': S.fromAn = false; go('accueil'); return anDetail();
       case 'relaunch': { toast('Relance en administrateur…', 'Acceptez la demande de Windows.'); const r = await api('relaunchAdmin'); if (!r.ok) toast('Relance refusée', r.msg || '', 'warn'); return; }

@@ -167,7 +167,7 @@ J @{ok=$true; list=@($Out)}`,
 $bsod=@(Get-WinEvent -FilterHashtable @{LogName='System'; Id=1001; ProviderName='Microsoft-Windows-WER-SystemErrorReporting'; StartTime=$t0}).Count
 $pw=@(Get-WinEvent -FilterHashtable @{LogName='System'; Id=41; ProviderName='Microsoft-Windows-Kernel-Power'; StartTime=$t0}).Count
 J @{ok=$true; bsod=[int]$bsod; power=[int]$pw}`,
-  hlSys: String.raw`$pnp=@(Get-CimInstance Win32_PnPEntity | Where-Object { $_.ConfigManagerErrorCode -and @(22,45) -notcontains [int]$_.ConfigManagerErrorCode } | ForEach-Object { @{n=[string]$_.Name; c=[int]$_.ConfigManagerErrorCode} })
+  hlSys: String.raw`$pnp=@(Get-CimInstance Win32_PnPEntity | Where-Object { $_.ConfigManagerErrorCode -and @(21,22,45,47) -notcontains [int]$_.ConfigManagerErrorCode } | ForEach-Object { @{n=[string]$_.Name; c=[int]$_.ConfigManagerErrorCode} })
 $rb=(Test-Path -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired') -or (Test-Path -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending')
 $mp=Get-MpComputerStatus; $av=$null
 if($mp){ $av=@{mode=[string]$mp.AMRunningMode; rt=[bool]$mp.RealTimeProtectionEnabled; age=[int]$mp.AntivirusSignatureAge} }
@@ -201,6 +201,45 @@ Enable-ComputerRestore -Drive ($env:SystemDrive+'\\')
 try { Checkpoint-Computer -Description 'ZeroLag Hub' -RestorePointType MODIFY_SETTINGS -ErrorAction Stop } catch { J @{ok=$false; msg=$_.Exception.Message}; return }
 $last=Get-ComputerRestorePoint | Sort-Object SequenceNumber | Select-Object -Last 1
 if($last.SequenceNumber -ne $before){ J @{ok=$true; code='CREATED'} } else { J @{ok=$false; code='LIMIT'; last=[string]$last.CreationTime} }`,
+
+  /* Pilotes : périphériques en erreur + pilotes utiles au jeu (lecture seule, locale). */
+  drvScan: `
+$err=@(Get-CimInstance Win32_PnPEntity -Filter 'ConfigManagerErrorCode<>0' | ForEach-Object { @{n=[string]$_.Name; c=[string]$_.PNPClass; e=[int]$_.ConfigManagerErrorCode} })
+$cls=@('DISPLAY','NET','MEDIA','BLUETOOTH','SYSTEM','USB','HIDCLASS')
+$drv=@(Get-CimInstance Win32_PnPSignedDriver | Where-Object { $_.DeviceName -and ($cls -contains [string]$_.DeviceClass) } | ForEach-Object { $d=''; if($_.DriverDate -is [datetime]){ $d=$_.DriverDate.ToString('yyyy-MM-dd') }; @{n=[string]$_.DeviceName; c=([string]$_.DeviceClass).ToUpper(); v=[string]$_.DriverVersion; d=$d; p=[string]$_.DriverProviderName} })
+J @{err=$err; drv=$drv}`,
+
+  /* Windows Update : état (occupé, redémarrage en attente, stratégies) + pilotes proposés. Recherche en ligne faite par Windows. */
+  wuDrivers: `
+$si=New-Object -ComObject Microsoft.Update.SystemInfo; $ins=New-Object -ComObject Microsoft.Update.Installer
+$rb=[bool]$si.RebootRequired; $busy=[bool]$ins.IsBusy
+$pk='HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate'; $pol=Get-ItemProperty -Path $pk; $au=Get-ItemProperty -Path ($pk+'\\AU')
+$off=[bool]($pol.ExcludeWUDriversInQualityUpdate -eq 1); $wsus=[bool]($au.UseWUServer -eq 1)
+if($busy -or $off){ J @{ok=$true; busy=$busy; reboot=$rb; off=$off; wsus=$wsus; list=@()}; return }
+try { $se=(New-Object -ComObject Microsoft.Update.Session).CreateUpdateSearcher(); $se.Online=$true; $r=$se.Search('IsInstalled=0 and Type=''Driver'' and IsHidden=0') } catch { J @{ok=$false; code=('0x{0:X8}' -f $_.Exception.HResult); msg=$_.Exception.Message}; return }
+$list=@(foreach($u in $r.Updates){ $d=''; if($u.DriverVerDate -is [datetime]){ $d=$u.DriverVerDate.ToString('yyyy-MM-dd') }; @{id=[string]$u.Identity.UpdateID; t=[string]$u.Title; c=([string]$u.DriverClass).ToUpper(); m=[string]$u.DriverManufacturer; mo=[string]$u.DriverModel; d=$d; sz=[int64]$u.MaxDownloadSize; eula=(-not $u.EulaAccepted); rb=[int]$u.InstallationBehavior.RebootBehavior} })
+J @{ok=$true; busy=$false; reboot=$rb; off=$off; wsus=$wsus; list=$list}`,
+
+  /* Installation par Windows Update, un pilote après l'autre (une ligne JSON par étape). Jamais de pilote de carte graphique. */
+  wuInstall: `
+$ids=@($P.ids); $acc=@($P.eula)
+if((New-Object -ComObject Microsoft.Update.Installer).IsBusy){ J @{end=$true; ok=$false; why='busy'}; return }
+$ss=New-Object -ComObject Microsoft.Update.Session; $se=$ss.CreateUpdateSearcher(); $se.Online=$true
+try { $r=$se.Search('IsInstalled=0 and Type=''Driver'' and IsHidden=0') } catch { J @{end=$true; ok=$false; why='search'; code=('0x{0:X8}' -f $_.Exception.HResult)}; return }
+$todo=@(foreach($u in $r.Updates){ if(($ids -contains [string]$u.Identity.UpdateID) -and (([string]$u.DriverClass).ToUpper() -ne 'DISPLAY')){ $u } })
+$n=$todo.Count; $i=0; $okn=0; $anyRb=$false
+foreach($u in $todo){ $i++; $id=[string]$u.Identity.UpdateID; $t=[string]$u.Title
+  if(-not $u.EulaAccepted){ if($acc -contains $id){ $u.AcceptEula() } else { J @{i=$i; n=$n; id=$id; t=$t; phase='done'; ok=$false; why='eula'}; continue } }
+  $c=New-Object -ComObject Microsoft.Update.UpdateColl; [void]$c.Add($u)
+  J @{i=$i; n=$n; id=$id; t=$t; phase='dl'}
+  try { $dl=$ss.CreateUpdateDownloader(); $dl.Updates=$c; $dr=$dl.Download() } catch { J @{i=$i; n=$n; id=$id; t=$t; phase='done'; ok=$false; why='dl'; code=('0x{0:X8}' -f $_.Exception.HResult)}; continue }
+  if($dr.ResultCode -ne 2 -and $dr.ResultCode -ne 3){ J @{i=$i; n=$n; id=$id; t=$t; phase='done'; ok=$false; why='dl'; code=('0x{0:X8}' -f $dr.HResult)}; continue }
+  J @{i=$i; n=$n; id=$id; t=$t; phase='inst'}
+  try { $in=$ss.CreateUpdateInstaller(); $in.Updates=$c; $ir=$in.Install() } catch { J @{i=$i; n=$n; id=$id; t=$t; phase='done'; ok=$false; why='inst'; code=('0x{0:X8}' -f $_.Exception.HResult)}; continue }
+  $ok=($ir.ResultCode -eq 2 -or $ir.ResultCode -eq 3); if($ok){ $okn++ }; if($ir.RebootRequired){ $anyRb=$true }
+  J @{i=$i; n=$n; id=$id; t=$t; phase='done'; ok=$ok; rb=[bool]$ir.RebootRequired; code=('0x{0:X8}' -f $ir.HResult)}
+}
+J @{end=$true; ok=$true; n=$n; okn=$okn; reboot=$anyRb}`,
 
   regScan: `
 $I=New-Object System.Collections.ArrayList; $cnt=0; $W=[Diagnostics.Stopwatch]::StartNew()

@@ -555,3 +555,35 @@ function fakeBackend(admin) {
   ok(html.indexOf('game-tips.js') > 0 && html.indexOf('game-tips.js') < html.indexOf('app.js'), 'chargé avant app.js');
   console.log(bad ? 'conseils par jeu : ' + bad + ' échec(s)' : 'conseils par jeu : OK'); if (bad) process.exitCode = 1;
 })();
+
+/* Pilotes : lecture, Windows Update sans conflit, jamais la carte graphique */
+(() => {
+  let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('  ÉCHEC pilotes : ' + m); } };
+  const fs = require('fs'), path = require('path'), r = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const D = require('../src/shared/drivers');
+  ok(D.nvVer('32.0.15.6094') === '560.94' && D.nvVer('1.2') === '', 'numéro NVIDIA');
+  const scan = { err: [{ n: 'A', e: 45 }, { n: 'B', e: 28 }], drv: [
+    { n: 'NVIDIA GeForce RTX 4070', c: 'DISPLAY', v: '32.0.15.6094', d: '2020-01-01', p: 'NVIDIA' },
+    { n: 'Realtek PCIe GbE Family Controller', c: 'NET', v: '10.68', d: '2023-05-01', p: 'Realtek' },
+    { n: 'WAN Miniport (IP)', c: 'NET', v: '10.0', d: '2006-06-21', p: 'Microsoft' },
+    { n: 'Root Port #1', c: 'SYSTEM', v: '1.0', d: '2022-01-01', p: 'INTEL' }, { n: 'SMBus', c: 'SYSTEM', v: '1.0', d: '2022-01-01', p: 'INTEL' }] };
+  const E = D.errors(scan); ok(E[0].n === 'B' && !E[0].info && E[1].info, 'pannes avant les infos');
+  const G = D.groups(scan), net = G.find(g => g.c === 'NET'), sys = G.find(g => g.c === 'SYSTEM'), gpu = G.find(g => g.c === 'DISPLAY');
+  ok(net && net.list.length === 1 && /Realtek PCIe/.test(net.list[0].n), 'pilotes génériques Microsoft retirés, Realtek PCIe gardé');
+  ok(sys && sys.list.length === 1, 'carte mère : un paquet par fabricant et version');
+  ok(gpu && gpu.list[0].old && gpu.list[0].nv === '560.94', 'carte graphique ancienne signalée');
+  const O = D.offers({ list: [{ id: 'a', t: 'Realtek', c: 'Net', mo: 'Realtek PCIe GbE Family Controller', d: '2022-01-01' }, { id: 'b', t: 'NVIDIA', c: 'Display', d: '2024-01-01' }, { id: 'c', t: 'BT', c: 'Bluetooth', d: '2024-01-01' }] }, scan);
+  ok(O.gpu.length === 1 && O.list.every(u => u.c !== 'DISPLAY'), 'carte graphique jamais proposée à l’installation');
+  ok(O.list.find(u => u.id === 'a').older && !O.list.find(u => u.id === 'a').def && O.list.find(u => u.id === 'c').def, 'pilote plus ancien décoché');
+  const PS = require('../src/main/ps-scripts');
+  ok(/DriverClass\)\.ToUpper\(\) -ne 'DISPLAY'/.test(PS.S.wuInstall), 'installation : filtre carte graphique côté Windows aussi');
+  ok(/IsBusy/.test(PS.S.wuInstall) && /IsBusy/.test(PS.S.wuDrivers), 'Windows Update occupé : rien ne démarre');
+  ok(!/Invoke-WebRequest|DownloadFile|Start-Process|msiexec|pnputil/i.test(PS.S.wuInstall + PS.S.wuDrivers + PS.S.drvScan), 'aucun téléchargement ni installateur lancé par ZeroLag');
+  const M = r('src/main/drivers.js'), EN = r('src/shared/engine.js'), MA = r('src/main/main.js');
+  ok(/boostPaused\(\)\) return \{ ok: false, why: 'boost' \}/.test(M) && /isAdmin\(\)\) return \{ ok: false, why: 'admin' \}/.test(M) && /if \(busy\) return/.test(M), 'garde-fous : Boost, admin, une installation à la fois');
+  ok(/restorePoint/.test(M), 'point de restauration avant installation');
+  ok(/b\.wuBusy && b\.wuBusy\(\)/.test(EN) && /backend\.wuBusy = /.test(MA), 'le Boost ne met pas Windows Update en pause pendant une installation');
+  ok(/drivers && drivers\.busy\(\)/.test(MA), 'quitter ou mettre à jour l’app pendant une installation : avertissement');
+  ok(Object.values(D.TOOLS).every(t => /^https:\/\/www\.(nvidia|amd|intel)\./.test(t.url)), 'liens officiels seulement');
+  console.log(bad ? 'pilotes : ' + bad + ' échec(s)' : 'pilotes : OK'); if (bad) process.exitCode = 1;
+})();

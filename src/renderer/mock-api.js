@@ -159,6 +159,11 @@
   };
 
   const eng = E.createEngine(backend);
+  const drvList = [{ id: '1d3c5e70-0000-4000-8000-000000000001', t: 'Advanced Micro Devices, Inc. - System - 2.2.0.135', c: 'System', m: 'Advanced Micro Devices, Inc.', mo: 'AMD GPIO Controller', d: '2024-06-10', sz: 1900000, eula: false, rb: 0 },
+    { id: '1d3c5e70-0000-4000-8000-000000000002', t: 'Realtek Semiconductor Corp. - Net - 10.61.1025.2022', c: 'Net', m: 'Realtek', mo: 'Realtek Gaming 2.5GbE Family Controller', d: '2022-10-25', sz: 1200000, eula: false, rb: 0 },
+    { id: '1d3c5e70-0000-4000-8000-000000000003', t: 'Intel - Bluetooth - 23.40.0.2', c: 'Bluetooth', m: 'Intel', mo: 'Intel(R) Wireless Bluetooth(R)', d: '2024-07-03', sz: 8400000, eula: false, rb: 1 },
+    { id: '1d3c5e70-0000-4000-8000-000000000004', t: 'NVIDIA - Display - 32.0.15.5612', c: 'Display', m: 'NVIDIA', mo: 'NVIDIA GeForce RTX 4070 SUPER', d: '2024-05-20', sz: 650000000, eula: false, rb: 1 }];
+  const drvDone = new Set(); let drvSt = { busy: false, prog: null, last: null };
   const api = {
     bootCache: async () => { try { return JSON.parse(sessionStorage.getItem('zl.cache')); } catch (e) { return null; } }, // imite la mémoire du processus principal
     info: async () => ({ version: '0.3.0', admin: ADMIN, platform: 'win32', mock: true }),
@@ -182,7 +187,22 @@
     updState: async () => Object.assign({ portable: /[?&]port/.test(location.search), dev: false, page: 'https://github.com/gijoedu83-jpg/ZEROLAG-HUB/releases' }, upd),
     updCheck: async () => { updSet({ status: 'checking' }); await new Promise(r => setTimeout(r, 600)); updSet(/[?&]upd/.test(location.search) ? { status: 'available', version: '0.4.0' } : { status: 'latest' }); return api.updState(); },
     updDownload: async () => { if (upd.status !== 'available') return api.updState(); let p = 0; const t = setInterval(() => { p += 20; if (p >= 100) { clearInterval(t); updSet({ status: 'ready', version: upd.version }); } else updSet({ status: 'downloading', version: upd.version, percent: p }); }, 250); return api.updState(); },
-    updPage: async () => {}, updInstall: async () => false
+    updPage: async () => {}, updInstall: async () => false,
+    // Pilotes (aperçu)
+    drvScan: async () => { await new Promise(r => setTimeout(r, 300)); return { err: [{ n: 'Contrôleur de communication PCI simple', c: 'System', e: 28 }, { n: 'Manette sans fil', c: 'HIDClass', e: 45 }], drv: [
+      { n: 'NVIDIA GeForce RTX 4070 SUPER', c: 'DISPLAY', v: '32.0.15.6614', d: '2024-11-08', p: 'NVIDIA' }, { n: 'AMD Radeon(TM) Graphics', c: 'DISPLAY', v: '31.0.21912.14', d: '2024-03-01', p: 'Advanced Micro Devices, Inc.' },
+      { n: 'Realtek Gaming 2.5GbE Family Controller', c: 'NET', v: '10.68.815.2023', d: '2023-08-15', p: 'Realtek' }, { n: 'Intel(R) Wi-Fi 6E AX210 160MHz', c: 'NET', v: '23.30.0.6', d: '2024-01-12', p: 'Intel' }, { n: 'WAN Miniport (IP)', c: 'NET', v: '10.0.22621.1', d: '2006-06-21', p: 'Microsoft' },
+      { n: 'Realtek USB Audio', c: 'MEDIA', v: '6.3.9600.2355', d: '2023-02-20', p: 'Realtek' }, { n: 'NVIDIA High Definition Audio', c: 'MEDIA', v: '1.4.2.6', d: '2024-05-02', p: 'NVIDIA' },
+      { n: 'AMD GPIO Controller', c: 'SYSTEM', v: '2.2.0.130', d: '2023-04-17', p: 'Advanced Micro Devices, Inc' }, { n: 'AMD PSP 11.0 Device', c: 'SYSTEM', v: '5.30.0.0', d: '2024-02-05', p: 'Advanced Micro Devices, Inc' }, { n: 'PCI Express Root Port', c: 'SYSTEM', v: '10.0.22621.1', d: '2006-06-21', p: 'Microsoft' }] }; },
+    drvSearch: async () => { await new Promise(r => setTimeout(r, 1200)); return { ok: true, busy: false, reboot: false, off: false, wsus: false, list: drvList.filter(u => !drvDone.has(u.id)) }; },
+    drvState: async () => drvSt,
+    drvInstall: async (ids) => { drvSt = { busy: true, prog: { phase: 'rp', i: 0, n: ids.length, done: [] }, last: null }; let k = 0;
+      const step = () => { const p = drvSt.prog, u = drvList.find(x => x.id === ids[k]);
+        if (!u) { drvSt = { busy: false, prog: null, last: { end: true, ok: true, rp: 'created', done: p.done, reboot: true } }; return; }
+        if (p.phase === 'rp' || p.phase === 'done') Object.assign(p, { phase: 'dl', i: k + 1, t: u.t }); else if (p.phase === 'dl') p.phase = 'inst'; else { p.phase = 'done'; p.done.push({ id: u.id, t: u.t, ok: true, rb: true }); drvDone.add(u.id); k++; }
+        setTimeout(step, 700); };
+      setTimeout(step, 700); return { ok: true, started: true }; },
+    drvReboot: async () => true, drvTool: async () => true
   };
   let upd = /[?&]upd/.test(location.search) ? { status: 'available', version: '0.4.0' } : { status: 'idle' }, updFn = null;
   function updSet(s) { upd = s; if (updFn) api.updState().then(updFn); }

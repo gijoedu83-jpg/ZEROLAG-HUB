@@ -582,7 +582,8 @@
           else {
             if (cfg.pauseSearch) { const p = await svcPause(['WSearch']); ns.paused.push(...p); if (p.length) steps.push('Indexation en pause'); }
             if (cfg.pauseUpdate) {
-              if (await svcState('TrustedInstaller') === 'RUNNING') steps.push('Mise à jour Windows en cours d’installation : pas de pause');
+              if (b.wuBusy && b.wuBusy()) steps.push('Pilotes en cours d’installation par Windows Update : pas de pause');
+              else if (await svcState('TrustedInstaller') === 'RUNNING') steps.push('Mise à jour Windows en cours d’installation : pas de pause');
               else { const p = await svcPause(['wuauserv', 'UsoSvc', 'DoSvc']); ns.paused.push(...p); if (p.length) steps.push('Windows Update en pause'); }
             }
           }
@@ -615,7 +616,7 @@
 
     return { retireOld, addSession, sessions, health, openProcs, addGameProc, svcList, svcHw, volumes, volAction, idxState, uninstallApp, snapshot, restoreOriginal, windowsDefaults, original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, states, apply, action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame, exeStates,
       cachedGames: () => S.get('gamesCache') || [], boost, boostGame, markGame, clearGame, boostConfig, closeCandidates, setClose, addCloseExe, monitor, monStop, procCpu, killProc, isSysProc, boostState: () => S.get('boostState') || null,
-      history: () => S.get('history') || [], backups,
+      history: () => S.get('history') || [], note: log, backups,
       settings(p) { if (p) S.set('settings', Object.assign({}, S.get('settings'), p)); return Object.assign({ intro: true, restoreFirst: true, tray: true, autoBoost: false, autostart: false, bgAlert: true, boostNotify: true, updCheck: true }, S.get('settings')); },
       sysinfo: () => b.ps('sysinfo'), isAdmin: () => b.isAdmin(), _H: H };
   }

@@ -21,7 +21,7 @@ const HIDE_MS = 5 * 60000;
 let hideTimer = null;
 /* Mémoire de la fenêtre : réouverture instantanée depuis l'icône (quelques Ko, aucun travail en arrière-plan). */
 const uiCache = {};
-let updater = null, sessionRec = null, win = null, engine = null, backend = null, tray = null, watcher = null, quitting = false, opened = 0;
+let updater = null, drivers = null, sessionRec = null, win = null, engine = null, backend = null, tray = null, watcher = null, quitting = false, opened = 0;
 
 function createWindow() {
   win = new BrowserWindow({
@@ -64,6 +64,12 @@ function showWindow() {
   if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } else createWindow();
 }
 async function quit() {
+  // Installation de pilotes en cours : fermer l'app l'interromprait (le pilote en cours resterait à refaire).
+  if (drivers && drivers.busy()) {
+    const r = dialog.showMessageBoxSync(win && !win.isDestroyed() ? win : null, { type: 'warning', buttons: ['Attendre', 'Quitter quand même'], defaultId: 0, cancelId: 0, title: 'ZeroLag Hub', message: 'Installation de pilotes en cours', detail: 'Windows Update installe des pilotes demandés depuis ZeroLag. Attendez la fin (quelques minutes) pour ne pas l’interrompre.' });
+    if (r === 0) { showWindow(); return; }
+    drivers.stop();
+  }
   quitting = true; if (watcher) watcher.stop(); try { engine.monStop(); } catch (e) {} if (sessionRec) sessionRec.stop(); // rapport de la partie en cours enregistré
   // Quitter pendant un Boost : tout est rétabli avant de fermer (alimentation, services, priorité, applications).
   try { if (engine && engine.boostState()) await Promise.race([engine.boost(false), sleep(8000)]); } catch (e) {}
@@ -170,6 +176,8 @@ app.whenReady().then(async () => {
   backend = backendWin.create({ store, shell });
   await backend.init();
   engine = createEngine(backend);
+  drivers = require('./drivers').create({ backend, engine, log: engine.note });
+  backend.wuBusy = () => drivers.busy(); // le Boost ne met pas Windows Update en pause pendant une installation de pilotes
   engine.retireOld().catch(() => {}); // réglages retirés : valeur d’origine rétablie si une ancienne version les avait appliqués
 
   /* Méthodes autorisées depuis l'interface (liste fermée). */
@@ -248,11 +256,14 @@ app.whenReady().then(async () => {
     },
     openBackups: () => shell.openPath(path.join(app.getPath('userData'), 'backups')),
     // Mises à jour : lecture de la dernière release publique du dépôt, téléchargement et installation seulement sur demande
+    drvScan: () => drivers.scan(), drvSearch: () => drivers.search(), drvInstall: (ids, eula) => drivers.install(ids, eula), drvState: () => drivers.state(), drvTool: v => { const t = require('../shared/drivers').TOOLS[v]; if (t) shell.openExternal(t.url); return !!t; },
+    drvReboot: () => { if (drivers.busy()) return false; backend.run('shutdown.exe', ['/r', '/t', '15', '/c', 'Redémarrage demandé par ZeroLag Hub pour terminer l’installation des pilotes.']); return true; },
+    drvRebootCancel: () => { backend.run('shutdown.exe', ['/a']); return true; },
     updState: () => updater.state(),
     updCheck: () => updater.check(false),
     updDownload: () => updater.download(),
     updPage: () => shell.openExternal(updater.state().page),
-    updInstall: async () => { if (updater.state().status !== 'ready') return false; quitting = true; if (watcher) watcher.stop(); if (sessionRec) sessionRec.stop();
+    updInstall: async () => { if (updater.state().status !== 'ready' || (drivers && drivers.busy())) return false; quitting = true; if (watcher) watcher.stop(); if (sessionRec) sessionRec.stop();
       try { if (engine.boostState()) await Promise.race([engine.boost(false), sleep(8000)]); } catch (e) {} // Boost rétabli avant l'installation
       return updater.install(); }
   };
