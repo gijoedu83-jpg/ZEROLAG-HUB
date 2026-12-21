@@ -103,7 +103,8 @@ async function toggleBoost() {
 }
 async function quickClean() {
   let freed = 0;
-  const sel = (engine.settings().cleanSel || require('../shared/catalog').CLEAN_DEF).filter(id => backend.isAdmin() || !((require('../shared/catalog').ACTIONS.find(a => a.id === id) || {}).admin));
+  const CAT = require('../shared/catalog');
+  const sel = (engine.settings().cleanSel || CAT.CLEAN_DEF).filter(id => { const a = CAT.ACTIONS.find(x => x.id === id) || {}; return !a.repairOnly && (backend.isAdmin() || !a.admin); }); // shaders : dépannage seulement
   // Nettoyage rapide (sans confirmation) : les nettoyages cochés ; navigateurs = cache seulement
   for (const id of sel) { try { const r = await engine.action(id, 'run'); freed += (r && r.freed) || 0; } catch (e) {} }
   notify('Nettoyage rapide', (freed / 1048576 >= 1024 ? (freed / 1073741824).toFixed(1).replace('.', ',') + ' Go' : Math.round(freed / 1048576) + ' Mo') + ' libérés.');

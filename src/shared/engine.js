@@ -231,7 +231,7 @@
         snap.reg.push({ k: o.k, n: o.n, prev: await b.regGet(o.k, o.n) });
       }
       try { const r = await b.run('powercfg.exe', ['/getactivescheme']); snap.plan = ((r.out || '').match(GUID) || [null])[0]; } catch (e) {}
-      for (const t of C.TWEAKS.filter(x => x.handler === 'svc')) for (const s of t.services) { try { snap.svc[s] = await H.svc.startType(s); } catch (e) {} }
+      for (const t of C.TWEAKS.concat(C.RETIRED || []).filter(x => x.handler === 'svc')) for (const s of t.services) { try { snap.svc[s] = await H.svc.startType(s); } catch (e) {} }
       try { snap.dns = await b.ps('dnsGet'); } catch (e) {}
       try { snap.startup = ((await b.ps('startupList')) || []).map(x => ({ hive: x.hive, src: x.src, name: x.name, enabled: x.enabled })); } catch (e) {}
       try { const p = await b.ps('pfGet'); if (p) snap.pf = { auto: !!p.auto, set: p.set || [] }; } catch (e) {}
@@ -269,7 +269,10 @@
         else if (t.handler === 'dns') await tryDo(() => b.ps('dnsSet', { servers: [] }), true);
         else if (t.handler === 'svc') await tryDo(async () => { for (const s of t.services) if ((await H.svc.startType(s)) !== null) await b.run('sc.exe', ['config', s, 'start=', t.svcDefault[s]]); }, true);
       }
-      for (const t of C.RETIRED || []) await tryDo(async () => { for (const o of t.ops) { if (o.d !== undefined) await b.regSet(o.k, o.n, o.t, o.d); else await b.regDel(o.k, o.n); } }, true);
+      for (const t of C.RETIRED || []) {
+        if (t.handler === 'svc') await tryDo(async () => { for (const s of t.services) if ((await H.svc.startType(s)) !== null) await b.run('sc.exe', ['config', s, 'start=', t.svcDefault[s]]); }, true);
+        else await tryDo(async () => { for (const o of t.ops) { if (o.d !== undefined) await b.regSet(o.k, o.n, o.t, o.d); else await b.regDel(o.k, o.n); } }, true);
+      }
       if (!skipped) clearTweakBackups();
       log('defaults', 'Valeurs par défaut de Windows', skipped ? 'partielles' : 'appliquées');
       return { ok: !errs.length, done, skipped, errs: errs.slice(0, 5), partial: skipped > 0 };
@@ -279,7 +282,7 @@
     async function retireOld() {
       if (!b.isAdmin()) return 0;
       const bk = backups(); let n = 0;
-      for (const t of C.RETIRED || []) if (bk[t.id]) { try { await restoreOps(t.id, t.ops); log(t.id, t.title, 'réglage retiré : valeur d’origine rétablie'); n++; } catch (e) {} }
+      for (const t of C.RETIRED || []) if (bk[t.id]) { try { if (t.handler === 'svc') await H.svc.set(t, false); else await restoreOps(t.id, t.ops); log(t.id, t.title, 'réglage retiré : valeur d’origine rétablie'); n++; } catch (e) {} }
       return n;
     }
 

@@ -83,7 +83,7 @@
         { k: HKCU + '\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize', n: 'EnableTransparency', t: 'REG_DWORD', v: 0, a: 1 }] },
     { id: 'menuDelay', sub: 'visuel', group: 'Réactivité', kind: 'toggle', title: 'Menus instantanés',
       desc: 'Supprime le délai de 400 ms avant l’ouverture des sous-menus.',
-      session: true, gain: { f: 0, l: 0, r: 2 }, ops: [
+      comfort: true, session: true, gain: { f: 0, l: 0, r: 0 }, ops: [
         { k: HKCU + '\\Control Panel\\Desktop', n: 'MenuShowDelay', t: 'REG_SZ', v: '0', d: '400' }] },
 
     /* ---------- Réseau ---------- */
@@ -106,7 +106,7 @@
         { k: HKLM + '\\SOFTWARE\\Policies\\Microsoft\\Windows\\AppPrivacy', n: 'LetAppsRunInBackground', t: 'REG_DWORD', v: 2 }] },
     { id: 'tipsAds', sub: 'fond', group: 'Applications', kind: 'toggle', title: 'Couper suggestions et installations automatiques',
       desc: 'Plus de conseils, publicités ni applications installées sans demande.',
-      gain: { f: 0, l: 0, r: 1 }, ops: [
+      comfort: true, gain: { f: 0, l: 0, r: 0 }, ops: [
         { k: CDM, n: 'SubscribedContent-338389Enabled', t: 'REG_DWORD', v: 0, a: 1 },
         { k: CDM, n: 'SystemPaneSuggestionsEnabled', t: 'REG_DWORD', v: 0, a: 1 },
         { k: CDM, n: 'SilentInstalledAppsEnabled', t: 'REG_DWORD', v: 0, a: 1 },
@@ -121,9 +121,7 @@
     { id: 'telemetry', sub: 'fond', group: 'Services', kind: 'toggle', handler: 'svc', title: 'Couper la télémétrie',
       desc: 'Arrête le service d’envoi de données de diagnostic (DiagTrack).',
       admin: true, services: ['DiagTrack'], svcDefault: { DiagTrack: 'auto' }, gain: { f: 0, l: 0, r: 1 } },
-    { id: 'svcExtra', sub: 'fond', group: 'Services', kind: 'toggle', handler: 'svc', title: 'Services inutiles en jeu',
-      desc: 'Cartes hors connexion, mode démo magasin, fax : désactivés.',
-      admin: true, services: ['MapsBroker', 'RetailDemo', 'Fax'], svcDefault: { MapsBroker: 'delayed-auto', RetailDemo: 'demand', Fax: 'demand' }, gain: { f: 0, l: 0, r: 1 } },
+
 
     /* ---------- Services : désactivés seulement si inutiles à l’utilisateur (assistant), rétablis à l’identique. Services critiques jamais listés. */
     { id: 'svc_Spooler', sub: 'services', group: 'Impression', kind: 'toggle', handler: 'svc', title: 'Spouleur d’impression', desc: 'Envoie les documents aux imprimantes, y compris « Imprimer en PDF ». Inutile si vous n’imprimez jamais.', admin: true, services: ['Spooler'], svcDefault: { Spooler: 'auto' }, q: 'print', gain: { f: 0, l: 0, r: 0 } },
@@ -174,20 +172,23 @@
     { id: 'netThrottle', sub: 'reseau', group: 'Latence', kind: 'toggle', title: 'Supprimer la limitation réseau multimédia',
       desc: 'Windows ne bride plus le réseau quand un son ou une vidéo est joué.',
       admin: true, reboot: true, gain: { f: 0, l: 2, r: 0 }, ops: [
-        { k: MM, n: 'NetworkThrottlingIndex', t: 'REG_DWORD', v: 4294967295, a: 10 }] }
+        { k: MM, n: 'NetworkThrottlingIndex', t: 'REG_DWORD', v: 4294967295, a: 10 }] },
+    { id: 'svcExtra', sub: 'fond', group: 'Services', kind: 'toggle', handler: 'svc', title: 'Services inutiles en jeu',
+      desc: 'Cartes hors connexion, mode démo magasin, fax : désactivés.',
+      admin: true, services: ['MapsBroker', 'RetailDemo', 'Fax'], svcDefault: { MapsBroker: 'delayed-auto', RetailDemo: 'demand', Fax: 'demand' }, gain: { f: 0, l: 0, r: 1 } }
   ];
 
   /* Profils : valeur voulue pour chaque optimisation (absente = non touchée). */
   /* Profils cumulatifs : chaque niveau reprend le précédent et ajoute des réglages plus stricts (cost = ce que ça coûte). */
   const BASE = { gameMode: true, gameDvr: true, windowedOpt: true, menuDelay: true, tipsAds: true, deliveryOpt: true, startupDelay: true };
   const EQUI = Object.assign({}, BASE, { hags: true, widgets: true, powerPlan: 0 });
-  const PERF = Object.assign({}, EQUI, { powerPlan: 1, transparency: true, bgApps: true, telemetry: true, svcExtra: true });
+  const PERF = Object.assign({}, EQUI, { powerPlan: 1, transparency: true, bgApps: true, telemetry: true });
   const COMP = Object.assign({}, PERF, { powerPlan: 2, powerThrottling: true, visualFx: true, mouseAccel: true });
   const PRESETS = [
     { id: 'eco', label: 'Windows', hint: 'Réglages d’origine', cost: '', values: {
       gameMode: true, gameDvr: false, hags: false, windowedOpt: false, mouseAccel: false,
       powerPlan: 0, powerThrottling: false, visualFx: false, transparency: false, menuDelay: false,
-      deliveryOpt: false, bgApps: false, tipsAds: false, widgets: false, startupDelay: false, telemetry: false, svcExtra: false } },
+      deliveryOpt: false, bgApps: false, tipsAds: false, widgets: false, startupDelay: false, telemetry: false } },
     { id: 'equilibre', label: 'Équilibré', hint: 'Sans inconvénient', cost: 'À savoir : les widgets (actualités, météo) disparaissent.', values: EQUI },
     { id: 'perf', label: 'Performances', hint: 'PC de jeu', cost: 'À savoir : consommation en hausse, barre des tâches opaque.', values: PERF },
     { id: 'compet', label: 'Compétitif', hint: 'Latence minimale', cost: 'À savoir : consommation et chaleur en hausse, effets visuels coupés, souris sans accélération.', values: COMP }
@@ -213,10 +214,10 @@
   /* Modes du nettoyage des navigateurs (défaut : cache seul). Mots de passe, favoris, extensions : jamais. */
   const BROWSER_MODES = [
     { id: 'cache', label: 'Cache', d: 'Cache seulement : rien n’est perdu, vous restez connecté aux sites.' }]; // cache seul : l'app ne vise aucune donnée personnelle (antivirus)
-  const CLEAN_DEF = ['tempClean', 'thumbClean', 'browserClean', 'wuClean', 'doClean']; // sans risque (navigateurs : mode Cache ; admin : sautés sans droits). Shaders, rapports, corbeille : au choix
+  const CLEAN_DEF = ['tempClean', 'browserClean', 'wuClean', 'doClean']; // sans risque (navigateurs : mode Cache ; admin : sautés sans droits). Shaders, rapports, corbeille : au choix
   const ACTIONS = [
     { id: 'tempClean', sub: 'nettoyage', title: 'Fichiers temporaires', desc: 'Vide les dossiers Temp de l’utilisateur et de Windows (fichiers en cours d’utilisation ignorés).', ps: 'tempClean', scan: 'tempScan', icon: 'trash' },
-    { id: 'shaderClean', sub: 'nettoyage', title: 'Cache des shaders', desc: 'Effets graphiques précompilés par DirectX et le pilote.', note: 'Utile après une mise à jour du pilote (saccades). Les jeux les recompilent au 1er lancement.', ps: 'shaderClean', scan: 'shaderScan', icon: 'chip' },
+    { id: 'shaderClean', sub: 'nettoyage', title: 'Cache des shaders', desc: 'Effets graphiques précompilés par DirectX et le pilote. Dépannage seulement : à vider en cas de problème graphique, jamais pour gagner en performance.', note: 'Les jeux les recompilent au lancement suivant : saccades et chargements plus longs le temps de les recréer.', repairOnly: true, ps: 'shaderClean', scan: 'shaderScan', icon: 'chip' },
     { id: 'recycleClean', sub: 'nettoyage', title: 'Corbeille', desc: 'Vide la corbeille de tous les disques.', ps: 'recycleClean', scan: 'recycleScan', icon: 'bin', confirm: 'Vider définitivement la corbeille ?' },
     { id: 'wuClean', sub: 'nettoyage', title: 'Cache de Windows Update', desc: 'Supprime les mises à jour déjà installées et téléchargées.', ps: 'wuClean', scan: 'wuScan', admin: true, icon: 'update' },
     { id: 'doClean', sub: 'nettoyage', title: 'Cache de distribution Windows', desc: 'Mises à jour gardées pour les partager avec d’autres PC (Optimisation de la distribution).', ps: 'doClean', scan: 'doScan', admin: true, icon: 'refresh' },

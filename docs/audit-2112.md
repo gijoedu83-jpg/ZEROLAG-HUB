@@ -18,7 +18,7 @@
 - Bilan : **une seule barrette de mémoire** (PC fixe) → simple canal, 10-25 % d'images/s en plus avec une 2e barrette.
 - Bilan : **jeux installés sur un disque dur** → les déplacer sur un SSD.
 
-## 4. À valider : présents mais inutiles en jeu (retrait seulement après accord)
+## 4. Inutiles en jeu : validés et appliqués le 21/12 (1 2 3 4)
 | Fonction | Pourquoi | Proposition |
 |---|---|---|
 | Services inutiles en jeu (cartes hors connexion, démo magasin, fax) | Ces services ne tournent presque jamais : les couper ne change rien | Retirer (valeur d'origine remise si déjà appliqué) |

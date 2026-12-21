@@ -148,6 +148,7 @@
     if (t.sub !== 'services' && valOk(S.states[t.id]) && isOn(t, v)) b.push('<span class="badge bact">Actif</span>');
     if (recoIds().has(t.id)) b.push('<span class="badge reco" title="Le profil ' + esc(homePreset().label) + ' modifierait ce réglage">Conseillé</span>');
     if (t.sub === 'services' && S.svc && S.svc[t.id] && S.svc[t.id].start) b.push(svcBadge(S.svc[t.id]));
+    if (t.comfort) b.push('<span class="badge comf" title="Confort de Windows : aucun effet sur les performances en jeu">Confort</span>');
     if (t.admin) b.push('<span class="badge adm">' + (S.info.admin ? 'Admin' : '🔒 Admin') + '</span>');
     if (t.reboot) b.push('<span class="badge rb">Redémarrage</span>');
     if (t.session) b.push('<span class="badge rb">Reconnexion</span>');
@@ -331,7 +332,7 @@
   }
 
   /* Nettoyages cochés pour « Tout nettoyer » / « Tout optimiser » (choix conservés). */
-  const cleanSel = () => (S.settings.cleanSel || C.CLEAN_DEF).filter(id => S.info.admin || !(C.ACTIONS.find(a => a.id === id) || {}).admin);
+  const cleanSel = () => (S.settings.cleanSel || C.CLEAN_DEF).filter(id => { const a = C.ACTIONS.find(x => x.id === id) || {}; return !a.repairOnly && (S.info.admin || !a.admin); }); // dépannage (shaders) : jamais dans « Tout nettoyer »
   const bMode = () => C.BROWSER_MODES.find(m => m.id === (S.settings.browserMode || 'cache')) || C.BROWSER_MODES[0];
   function vMaint() {
     const list = C.ACTIONS.filter(a => a.sub === S.sub && !a.hidden);
@@ -351,7 +352,7 @@
       if (a.scan) left = sc ? '<div class="size' + (sc.bytes ? '' : ' zero') + '">' + fmtB(sc.bytes) + '</div>' : '<div class="size zero">…</div>';
       if (r) left = '<div class="res' + (r.ok === false ? ' bad' : '') + '">' + esc(r.msg) + '</div>';
       const lbl = a.fix ? 'Analyser' : a.console ? 'Lancer' : a.open ? 'Ouvrir' : a.scan ? 'Nettoyer' : 'Exécuter';
-      const inc = a.scan && S.sub === 'nettoyage' ? '<button class="incl' + (cleanSel().includes(a.id) ? ' on' : '') + (lock ? ' locked' : '') + '" data-ckclean="' + a.id + '" title="Inclure dans « Tout nettoyer » et « Tout optimiser » (choix conservé)" aria-label="Inclure dans Tout nettoyer"><i>' + icon('ok') + '</i></button>' : '';
+      const inc = a.scan && !a.repairOnly && S.sub === 'nettoyage' ? '<button class="incl' + (cleanSel().includes(a.id) ? ' on' : '') + (lock ? ' locked' : '') + '" data-ckclean="' + a.id + '" title="Inclure dans « Tout nettoyer » et « Tout optimiser » (choix conservé)" aria-label="Inclure dans Tout nettoyer"><i>' + icon('ok') + '</i></button>' : '';
       return '<div class="card act">' + inc + '<div class="act-h"><span class="ico">' + icon(a.icon) + '</span><div><h4>' + esc(a.title) + '</h4>' + (a.desc ? '<p>' + esc(a.desc) + '</p>' : '') + (a.note ? '<p class="note">' + esc(a.note) + '</p>' : '') + '</div></div>' + (a.modes ? browserBox(sc) : '') +
         '<div style="display:flex;gap:6px">' + (a.admin ? '<span class="badge adm">' + (S.info.admin ? 'Admin' : '🔒 Admin') + '</span>' : '') + (a.reboot ? '<span class="badge rb">Redémarrage</span>' : '') + (a.console ? '<span class="badge">Fenêtre séparée</span>' : '') + (a.ext ? '<span class="badge">Outil Windows</span>' : '') + '</div>' +
         '<div class="act-f">' + (left || '<span></span>') + '<button class="btn' + (busy ? ' busy' : '') + (lock ? ' locked' : '') + '" data-run="' + a.id + '">' + (busy ? 'En cours' : lbl) + '</button></div></div>';

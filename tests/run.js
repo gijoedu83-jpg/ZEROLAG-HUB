@@ -293,7 +293,7 @@ function fakeBackend(admin) {
   const SV = C.TWEAKS.filter(t => t.sub === 'services');
   ok(SV.length >= 20, 'services listés (' + SV.length + ')');
   // Réglages retirés (sans effet en jeu) : jamais affichés ni dans les profils ; DNS et registre jamais conseillés
-  for (const id of ['gamesPriority', 'sysResp', 'netThrottle']) { ok(!C.byId(id) && C.RETIRED.some(t => t.id === id), 'réglage retiré : ' + id); ok(C.PRESETS.every(p => !(id in p.values)), 'absent des profils : ' + id); }
+  for (const id of ['gamesPriority', 'sysResp', 'netThrottle', 'svcExtra']) { ok(!C.byId(id) && C.RETIRED.some(t => t.id === id), 'réglage retiré : ' + id); ok(C.PRESETS.every(p => !(id in p.values)), 'absent des profils : ' + id); }
   ok(C.PRESETS.every(p => !('dns' in p.values) && !('pagefile' in p.values)), 'DNS et fichier d’échange jamais dans les profils');
   ok(!/regScan/.test(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'app.js'), 'utf8').split('function checks()')[1].split('function healthChecks')[0]) && !/api\('action', 'regScan', 'scan'\)/.test(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'app.js'), 'utf8')), 'registre absent du bilan de santé');
   ok(['svc_XblAuthManager', 'svc_XblGameSave', 'svc_XboxNetApiSvc'].every(id => C.byId(id).warn && !C.byId(id).q), 'services Xbox jamais proposés par l’assistant');
@@ -314,6 +314,18 @@ function fakeBackend(admin) {
   await E5.apply([{ id: 'svc_wisvc', value: true }]);
   ok(!('wisvc' in b5.svc), 'service absent ignoré');
 
+  console.log('Audit : inutiles en jeu retirés');
+  {
+    ok(!C.CLEAN_DEF.includes('thumbClean') && !C.CLEAN_DEF.includes('shaderClean'), 'nettoyage par défaut : ni miniatures ni shaders');
+    ok(C.ACTIONS.find(a => a.id === 'shaderClean').repairOnly, 'shaders : dépannage seulement');
+    ok(['menuDelay', 'tipsAds'].every(id => C.byId(id).comfort && !C.byId(id).gain.f && !C.byId(id).gain.l && !C.byId(id).gain.r), 'confort : aucun gain annoncé en jeu');
+    const app = fs.readFileSync(path.join(__dirname, '../src/renderer/app.js'), 'utf8'), mn = fs.readFileSync(path.join(__dirname, '../src/main/main.js'), 'utf8');
+    ok(/!a\.repairOnly && \(S\.info\.admin/.test(app) && /!a\.repairOnly && \(backend\.isAdmin/.test(mn), 'shaders jamais dans « Tout nettoyer » ni le nettoyage rapide');
+    const b = fakeBackend(true), e = createEngine(b); const t = C.RETIRED.find(x => x.id === 'svcExtra');
+    b.svc.MapsBroker = 4; b.store.set('backups', { svcExtra: { at: 1, svc: { MapsBroker: 'auto', RetailDemo: null, Fax: null } } });
+    eq(await e.retireOld(), 1, 'services inutiles : retirés sur un PC qui les avait coupés');
+    ok(b.svc.MapsBroker === 2 && !(e.backups ? e.backups() : b.store.get('backups'))['svcExtra'], 'service d’origine rétabli' + JSON.stringify(b.svc.MapsBroker)); void t;
+  }
   console.log('Moniteur continu, alertes légères, lectures en parallèle');
   {
     const fb = fakeBackend(true); let started = 0, stopped = 0, pp = 0;
