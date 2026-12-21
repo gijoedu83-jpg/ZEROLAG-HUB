@@ -874,3 +874,11 @@ body.nosub:not(.srch) #app { grid-template-rows: 104px 0 1fr 70px; }
 .btn.ico svg { margin: 0; }
 .home-clean .hc-v { font-style: normal; color: var(--c1); font-weight: 700; }
 .home-boost .home-btns { flex-wrap: nowrap; }
+/* Santé du PC : points repliés sur une ligne, boutons sur une ligne */
+.an-chips.fold { flex-wrap: nowrap; min-width: 0; }
+.an-chips.fold .an-chip { flex: none; }
+.an-chips.fold .an-chip:first-child:not(.more):not(.ok) { flex: 0 1 auto; min-width: 0; }
+.an-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.an-chip.more svg { width: 12px; height: 12px; }
+.home-an .home-btns { flex-wrap: nowrap; }
+@media (max-width: 1300px) { .lg-only { display: none; } }

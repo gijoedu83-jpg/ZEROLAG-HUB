@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **21/12** : Santé du PC : points de l’analyse repliés sur une ligne (bulle dépliable), boutons sur une seule ligne quelle que soit la largeur.
 - **21/12** : Accueil « entre deux » validé : mêmes cases du haut, textes courts, boutons secondaires en icône, nettoyage rapide résumé en taille + nombre de catégories, pas de pastilles de catégories sous le profil.
 - **21/12** : Bandeau du haut agrandi (104 px, onglets jusqu’à 23 px) pour être proportionné au reste de l’app.
 - **21/12** : Grilles de cartes à actions (Disques, outils Windows, Applications détectées, tuiles de stockage) : au plus 3 colonnes qui remplissent la largeur, 2 en petite fenêtre ; boutons d’action de même largeur.

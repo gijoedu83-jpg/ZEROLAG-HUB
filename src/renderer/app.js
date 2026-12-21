@@ -10,6 +10,8 @@
   const fmtB = n => !n ? '0' : n >= GB * 1000 ? (n / GB / 1024).toFixed(1).replace('.', ',') + ' To' : n >= GB ? (n / GB).toFixed(1).replace('.', ',') + ' Go' : n >= MB ? Math.round(n / MB) + ' Mo' : Math.max(1, Math.round(n / 1024)) + ' Ko';
 
   const IC = {
+    down: '<path d="M6 9l6 6 6-6"/>',
+    up: '<path d="M6 15l6-6 6 6"/>',
     gpu: '<rect x="2" y="6" width="20" height="11" rx="2"/><circle cx="9" cy="11.5" r="3"/><path d="M15 9.5h4M15 13.5h4M5 17v3M2 6V4"/>',
     ram: '<rect x="2" y="7" width="20" height="9" rx="1.5"/><path d="M6 10v3M10 10v3M14 10v3M18 10v3M5 16v2M9 16v2M15 16v2M19 16v2"/>',
     board: '<rect x="3" y="3" width="18" height="18" rx="2"/><rect x="7" y="7" width="6" height="6" rx="1"/><path d="M16 7h2M16 10h2M7 16h10M3 9H1M3 15H1"/>',
@@ -692,10 +694,13 @@
     let h = '<div class="home-top"><div class="card home-an">' +
       '<div class="home-score">' + (done ? scoreRing(sc) + '<div class="sc-n"><b>' + sc + '</b><small>/ 100</small></div>' : '<div class="sc-wait' + (S.analyzing ? ' spin' : '') + '">' + icon(S.analyzing ? 'refresh' : 'search') + '</div>') + '</div>' +
       '<div class="home-an-t"><div class="g-t">Santé du PC</div><h2>' + (S.analyzing ? 'Analyse en cours…' : !done ? 'Analysez votre PC' : !todo ? 'PC en bonne santé' : todo + ' point' + (todo > 1 ? 's' : '') + ' à améliorer') + '</h2>' +
-      '<p>' + (S.analyzing ? 'Fichiers inutiles, disques, démarrage, mémoire, pilote graphique…' : !done ? 'Fichiers inutiles, disques, démarrage, mémoire, pilote graphique. Rien n’est modifié.' : !todo ? 'Rien à entretenir pour le moment.' : 'Score indicatif. « Tout entretenir » fait le nettoyage recommandé ; le reste se règle avec les boutons du détail.') + '</p>' +
-      (done ? '<div class="an-chips">' + (bad => bad.slice(0, bad.length > 6 ? 5 : 6).map(x => '<button class="an-chip" data-act="anDetail">' + icon(x.icon) + esc(x.t) + '</button>').join('') + (bad.length > 6 ? '<button class="an-chip more" data-act="anDetail">+ ' + (bad.length - 5) + ' autres</button>' : ''))(L.filter(x => !x.ok && !x.info)) + '<button class="an-chip ok" data-act="anDetail">' + icon('ok') + (n => n + (n > 1 ? ' points OK' : ' point OK'))(L.filter(x => x.ok && !x.info).length) + '</button></div>' : '') +
+      '<p>' + (S.analyzing ? 'Fichiers inutiles, disques, démarrage, mémoire, pilote graphique…' : !done ? 'Fichiers inutiles, disques, démarrage, mémoire, pilote graphique. Rien n’est modifié.' : !todo ? 'Rien à entretenir pour le moment.' : 'Score indicatif. « Tout entretenir » fait le nettoyage recommandé.') + '</p>' +
+      // Points de l'analyse : repliés sur une ligne (le plus important + « +N ▾ ») pour garder la case à la hauteur de celle du Boost ; dépliables
+      (done ? (bad => { const chip = x => '<button class="an-chip" data-act="anDetail">' + icon(x.icon) + '<span>' + esc(x.t) + '</span></button>', okc = '<button class="an-chip ok" data-act="anDetail">' + icon('ok') + (n => n + (n > 1 ? ' points OK' : ' point OK'))(L.filter(x => x.ok && !x.info).length) + '</button>';
+        if (bad.length <= 1 || !S.anOpen) return '<div class="an-chips fold">' + (bad[0] ? chip(bad[0]) : '') + (bad.length > 1 ? '<button class="an-chip more" data-act="anChips" title="Afficher les points à améliorer">+ ' + (bad.length - 1) + ' ' + icon('down') + '</button>' : '') + okc + '</div>';
+        return '<div class="an-chips">' + bad.slice(0, bad.length > 6 ? 5 : 6).map(chip).join('') + (bad.length > 6 ? '<button class="an-chip more" data-act="anDetail">+ ' + (bad.length - 5) + ' autres</button>' : '') + okc + '<button class="an-chip more" data-act="anChips" title="Réduire">' + icon('up') + '</button></div>'; })(L.filter(x => !x.ok && !x.info)) : '') +
       '<div class="home-btns">' + (done && clean && !clean.ok ? '<button class="btn pri" data-act="optimizeAll">' + icon('bolt') + 'Tout entretenir</button>' : '') +
-      (done ? '<button class="btn out" data-act="anDetail">' + icon('chart') + 'Détail de l’analyse</button><button class="btn out sq" data-act="analyze" title="Relancer l’analyse"' + (S.analyzing ? ' disabled' : '') + '>' + icon('refresh') + '</button>' :
+      (done ? '<button class="btn out" data-act="anDetail">' + icon('chart') + '<span>Détail<span class="lg-only"> de l’analyse</span></span></button><button class="btn out sq" data-act="analyze" title="Relancer l’analyse"' + (S.analyzing ? ' disabled' : '') + '>' + icon('refresh') + '</button>' :
         '<button class="btn pri" data-act="analyze"' + (S.analyzing ? ' disabled' : '') + '>' + icon('search') + 'Analyser mon PC</button>') +
       '</div></div></div>';
     const live = !!S.boost;
@@ -1303,6 +1308,7 @@
     switch (d.act) {
       case 'svcWizard': return svcWizard();
       case 'anDetail': return anDetail();
+      case 'anChips': S.anOpen = !S.anOpen; return render();
       case 'backAn': S.fromAn = false; go('accueil'); return anDetail();
       case 'relaunch': { toast('Relance en administrateur…', 'Acceptez la demande de Windows.'); const r = await api('relaunchAdmin'); if (!r.ok) toast('Relance refusée', r.msg || '', 'warn'); return; }
       case 'diff': return showDiff();
