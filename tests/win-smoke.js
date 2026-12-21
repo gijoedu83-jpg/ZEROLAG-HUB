@@ -15,7 +15,9 @@ const t = async (name, fn, check) => {
   const isArr = r => Array.isArray(r);
   await t('isAdmin', () => B.ps('isAdmin'), r => typeof r === 'boolean');
   { const viaPs = await B.ps('isAdmin'); await t('droits admin (init) = PowerShell', () => B.create({ store, shell: {} }).init(), r => r === viaPs); }
-  await t('sysinfo', () => B.ps('sysinfo'), r => r && r.cpu && r.ram > 0 && isArr(r.gpus) && r.pf && typeof r.pf.auto === 'boolean' && isArr(r.ramParts));
+  await t('sysinfo', () => B.ps('sysinfo'), r => r && r.cpu && r.ram > 0 && isArr(r.gpus) && r.pf && typeof r.pf.auto === 'boolean' && isArr(r.ramParts) && r.board && r.bios && typeof r.bios.ver === 'string' && isArr(r.ramMods) && (isArr(r.monitors) || r.monitors === null || typeof r.monitors === 'object'));
+  { const r = await B.ps('sysinfo'); console.log('      carte mère : ' + JSON.stringify(r.board) + ' BIOS ' + JSON.stringify(r.bios) + ' écrans ' + JSON.stringify(r.monitors) + ' mémoire ' + r.ramType); }
+  await t('volumes : nom du disque', () => B.ps('volumes'), r => { const a = [].concat(r || []); return a.length > 0 && a.every(v => typeof v.disk === 'string'); });
   await t('pfGet (fichier d’échange, lecture seule)', () => B.ps('pfGet'), r => r && typeof r.auto === 'boolean' && isArr(r.set) && isArr(r.use));
   await t('gpuLite (rapport de partie, lecture seule)', () => B.ps('gpuLite', undefined, { low: true }), r => r && typeof r.gpu === 'number' && r.gpu >= 0 && r.gpu <= 100);
   await t('startupList', () => B.ps('startupList'), isArr);

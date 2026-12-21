@@ -227,8 +227,8 @@
     { id: 'cleanmgr', sub: 'nettoyage', title: 'Nettoyage de disque Windows', desc: 'Ouvre l’outil Windows pour les nettoyages avancés.', open: 'cleanmgr', icon: 'disk', ext: true },
 
     { id: 'regScan', sub: 'reparation', title: 'Réparation du registre', desc: 'Repère les entrées orphelines (démarrage, chemins, préférences d’applications supprimées) et les retire après sauvegarde .reg.', ps: 'regScan', fix: 'regFix', icon: 'reg' },
-    { id: 'sfc', sub: 'reparation', title: 'Vérifier les fichiers système', desc: 'SFC : répare les fichiers de Windows endommagés (10 à 20 min).', console: 'sfc /scannow', admin: true, icon: 'shield' },
-    { id: 'dism', sub: 'reparation', title: 'Réparer l’image Windows', desc: 'DISM : restaure les composants de Windows depuis Windows Update.', console: 'DISM /Online /Cleanup-Image /RestoreHealth', admin: true, icon: 'wrench' },
+    { id: 'dism', sub: 'reparation', title: 'Réparer l’image Windows', desc: 'DISM : restaure les composants de Windows depuis Windows Update.', note: 'À lancer en premier, puis « Vérifier les fichiers système » : SFC répare à partir de cette image.', console: 'DISM /Online /Cleanup-Image /RestoreHealth', admin: true, icon: 'wrench' },
+    { id: 'sfc', sub: 'reparation', title: 'Vérifier les fichiers système', desc: 'SFC : répare les fichiers de Windows endommagés (10 à 20 min).', note: 'Après « Réparer l’image Windows » : sinon SFC peut échouer à réparer.', console: 'sfc /scannow', admin: true, icon: 'shield' },
     { id: 'iconCache', sub: 'reparation', title: 'Reconstruire le cache des icônes', desc: 'Corrige les icônes blanches ou incorrectes.', run: ['ie4uinit.exe', ['-show']], icon: 'image' },
     { id: 'explorer', sub: 'reparation', title: 'Redémarrer l’Explorateur', desc: 'Relance la barre des tâches et le bureau sans redémarrer le PC.', ps: 'restartExplorer', icon: 'refresh' },
     { id: 'restorePoint', sub: 'reparation', title: 'Créer un point de restauration', desc: 'Photo de Windows avant de modifier quoi que ce soit (1 par 24 h imposé par Windows).', ps: 'restorePoint', admin: true, icon: 'save' },

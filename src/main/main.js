@@ -198,6 +198,7 @@ app.whenReady().then(async () => {
     sessions: () => engine.sessions(),
     boost: async on => { const r = await engine.boost(on); applySettings(); return r; },
     monitor: () => engine.monitor(),
+    copyText: t => { require('electron').clipboard.writeText(String(t || '').slice(0, 8000)); return true; }, // « Copier ma configuration »
     /* Mini-moniteur de l'Accueil : processeur et mémoire lus par Node (aucun PowerShell), carte graphique seulement si demandé. */
     async quickStats(withGpu) {
       const os = require('os');

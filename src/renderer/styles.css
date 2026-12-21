@@ -806,3 +806,17 @@ body[data-tab=accueil] .pdiff .pcost, body[data-tab=accueil] .pdiff .pd-adapt { 
 .hb-opts .hb-auto { margin: 0; }
 /* Fenêtre étroite (le bouton passerait à la ligne) : cloche seule */
 @media (max-width: 1190px) { .rp-btn { padding-left: 14px; padding-right: 14px; } .rp-btn .bell { margin-right: 0; } .rp-btn .rp-l { display: none; } }
+
+/* Réparation : même répartition que Nettoyage (texte sur toute la largeur, cartes de même hauteur) */
+.grid.even.noinc .card.act .act-h { padding-right: 0; }
+/* Disques : boutons et textes qui restent dans la carte en petite fenêtre */
+.vol-a { flex-wrap: wrap; }
+.idx, .vol-note, .vol-t small { overflow-wrap: anywhere; min-width: 0; }
+.idx > span, .idx > div { min-width: 0; }
+/* Système › Stockage : nom du disque puis détails et espace libre de chaque lecteur, sur deux lignes */
+.sys-disks .kv { flex-direction: column; align-items: flex-start; gap: 2px; }
+.sys-disks .kv b { text-align: left; font-weight: 600; color: #c9d6e3; }
+/* Système › Infos : pictogramme de chaque composant */
+.sys-h { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.sys-h .ico { width: 38px; height: 38px; border-radius: 9px; }
+.sys-h .ico svg { width: 20px; height: 20px; }

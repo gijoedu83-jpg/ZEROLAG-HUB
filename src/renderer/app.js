@@ -10,6 +10,12 @@
   const fmtB = n => !n ? '0' : n >= GB * 1000 ? (n / GB / 1024).toFixed(1).replace('.', ',') + ' To' : n >= GB ? (n / GB).toFixed(1).replace('.', ',') + ' Go' : n >= MB ? Math.round(n / MB) + ' Mo' : Math.max(1, Math.round(n / 1024)) + ' Ko';
 
   const IC = {
+    gpu: '<rect x="2" y="6" width="20" height="11" rx="2"/><circle cx="9" cy="11.5" r="3"/><path d="M15 9.5h4M15 13.5h4M5 17v3M2 6V4"/>',
+    ram: '<rect x="2" y="7" width="20" height="9" rx="1.5"/><path d="M6 10v3M10 10v3M14 10v3M18 10v3M5 16v2M9 16v2M15 16v2M19 16v2"/>',
+    board: '<rect x="3" y="3" width="18" height="18" rx="2"/><rect x="7" y="7" width="6" height="6" rx="1"/><path d="M16 7h2M16 10h2M7 16h10M3 9H1M3 15H1"/>',
+    screen: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
+    win: '<path d="M3 5.5l7.5-1v7H3zM12.5 4.2L21 3v8.5h-8.5zM3 12.5h7.5v7L3 18.5zM12.5 12.5H21V21l-8.5-1.2z"/>',
+    copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
     bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
     trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>', chip: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
     bin: '<path d="M3 6h18M8 6V4h8v2M5 6l1.5 15h11L19 6"/>', update: '<path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/>', image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',
@@ -346,7 +352,7 @@
     // Disques : outils Windows présentés comme les lecteurs (même carte)
     if (S.sub === 'disques') return h + '<div class="vols">' + list.map(a => '<div class="card vol"><div class="vol-h"><span class="vol-l ico">' + icon(a.icon) + '</span><div class="vol-t"><b>' + esc(a.title) + '</b><small>Outil Windows</small></div></div>' +
       '<p class="vol-note">' + esc(a.desc) + '</p>' + (a.id === 'indexOptions' ? idxHtml() : '') + (S.results[a.id] ? '<div class="res' + (S.results[a.id].ok === false ? ' bad' : '') + '">' + esc(S.results[a.id].msg) + '</div>' : '') + '<div class="vol-a"><button class="btn" data-run="' + a.id + '">Ouvrir</button></div></div>').join('') + '</div>';
-    h += '<div class="grid' + (S.sub === 'nettoyage' ? ' even' : '') + '">' + list.map(a => {
+    h += '<div class="grid even' + (S.sub === 'nettoyage' ? '' : ' noinc') + '">' + list.map(a => {
       const sc = S.scans[a.id], r = S.results[a.id], busy = S.busy[a.id], lock = a.admin && !S.info.admin;
       let left = '';
       if (a.scan) left = sc ? '<div class="size' + (sc.bytes ? '' : ' zero') + '">' + fmtB(sc.bytes) + '</div>' : '<div class="size zero">…</div>';
@@ -943,18 +949,51 @@
     return h;
   }
 
+  const RAMT = { 20: 'DDR', 21: 'DDR2', 24: 'DDR3', 26: 'DDR4', 30: 'LPDDR4', 34: 'DDR5', 35: 'LPDDR5' };
+  const cpuName = s => String(s.cpu || '').replace(/\(R\)|\(TM\)/g, '').replace(/\s+\d+-Core Processor$|\s+Processor$/i, '').replace(/\s+/g, ' ').trim();
+  const brandName = m => String(m || '').replace(/\s*(Co\.,?\s*Ltd\.?|Corporation|Inc\.?|Technology|International|Intl|COMPUTER INC\.?)\s*/gi, ' ').replace(/Micro-Star/i, 'MSI').replace(/ASUSTeK/i, 'ASUS').replace(/Gigabyte/i, 'Gigabyte').trim();
+  const frDate = d => /^\d{4}-\d\d-\d\d$/.test(d || '') ? d.split('-').reverse().join('/') : (d || '');
+  /* Configuration du PC : toutes les infos, et un texte prêt à coller (forum, ami, support) */
+  function sysParts() {
+    const s = S.sys, gl = s.gpus || [];
+    const gpu = gl.find(g => /nvidia|amd|radeon|arc/i.test(g.name) && g.w) || gl.find(g => /nvidia|amd|radeon|arc/i.test(g.name)) || gl[0] || {};
+    const vram = (s.vram || []).find(v => v.name === gpu.name) || (s.vram || [])[0];
+    const out = gl.find(g => g.w) || gpu;
+    const rt = RAMT[s.ramType] || '';
+    const mods = s.ramMods || [], msz = mods.length && mods.every(m => m.size === mods[0].size) ? Math.round(mods[0].size / 1073741824) : 0;
+    const disks = (s.disks || []).map(d => {
+      const vs = (S.vols || []).filter(v => v.disk && v.disk === d.name);
+      return { name: d.name, info: fmtB(d.size) + ' · ' + ({ SSD: 'SSD', HDD: 'Disque dur' }[d.media] || d.media || 'Disque') + (d.bus ? ' ' + d.bus : ''), free: vs.map(v => v.l + ': ' + fmtB(v.free) + ' libres').join(' · ') };
+    });
+    return { s, gpu, vram, out, rt, mods, msz, disks, board: s.board && s.board.model ? brandName(s.board.maker) + ' ' + s.board.model : '', mons: s.monitors || [] };
+  }
+  function sysText() {
+    const p = sysParts(), s = p.s, L = [];
+    L.push('Processeur : ' + cpuName(s) + ' (' + s.cores + ' cœurs / ' + s.threads + ' threads)');
+    L.push('Carte graphique : ' + (p.gpu.name || '?') + (p.vram ? ' · ' + fmtB(p.vram.bytes) : '') + (p.gpu.driver ? ' · pilote ' + p.gpu.driver : ''));
+    L.push('Mémoire : ' + fmtB(s.ram) + (p.rt ? ' ' + p.rt : '') + (s.modules ? ' · ' + s.modules + ' barrette' + (s.modules > 1 ? 's' : '') + (p.msz ? ' de ' + p.msz + ' Go' : '') : '') + (s.ramMhz ? ' · ' + s.ramMhz + ' MHz' : ''));
+    if (p.board) L.push('Carte mère : ' + p.board + (s.bios && s.bios.ver ? ' · BIOS ' + s.bios.ver + (s.bios.date ? ' (' + frDate(s.bios.date) + ')' : '') : ''));
+    if (p.mons.length) L.push('Écran' + (p.mons.length > 1 ? 's' : '') + ' : ' + p.mons.map(m => (m.name || 'Écran') + (m.inch ? ' ' + m.inch + '"' : '')).join(' + ') + (p.out.w ? ' · ' + p.out.w + '×' + p.out.h + ' ' + (p.out.hz || '?') + ' Hz' : ''));
+    p.disks.forEach(d => L.push('Disque : ' + d.name + ' · ' + d.info));
+    L.push('Windows : ' + String(s.os || '').replace(/^Microsoft\s+/, '') + ' ' + (s.ver || '') + ' (build ' + s.build + ')' + (s.laptop ? ' · portable' : ''));
+    return 'Ma configuration\n' + L.join('\n');
+  }
   function vSys() {
     if (!S.sys) return '<h1 class="h1">Système</h1><div class="empty">Lecture de la configuration…</div>';
-    const s = S.sys, gpu = (s.gpus || []).find(g => /nvidia|amd|radeon|arc/i.test(g.name)) || (s.gpus || [])[0] || {};
-    const vram = (s.vram || []).find(v => v.name === gpu.name) || (s.vram || [])[0];
-    const card = (t, big, rows) => '<div class="card"><div class="sub" style="margin:0;text-transform:uppercase;font-weight:700;font-size:11.5px;letter-spacing:.6px">' + t + '</div><div class="big">' + esc(big) + '</div>' + rows.map(r => '<div class="kv"><span>' + r[0] + '</span><b>' + esc(r[1]) + '</b></div>').join('') + '</div>';
+    if (!S.vols && !S.volsAsk) { S.volsAsk = true; api('volumes').then(v => { S.vols = v; if (S.tab === 'systeme' && S.sub === 'infos') render(); }).catch(() => {}); }
+    const p = sysParts(), s = p.s;
+    const card = (t, big, rows, cls, ic) => '<div class="card sys-c' + (cls ? ' ' + cls : '') + '"><div class="sys-h"><span class="ico">' + icon(ic) + '</span><div class="sub" style="margin:0;text-transform:uppercase;font-weight:700;font-size:11.5px;letter-spacing:.6px">' + t + '</div></div><div class="big">' + esc(big) + '</div>' + rows.map(r => '<div class="kv"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>').join('') + '</div>';
     const up = s.uptime >= 1440 ? Math.floor(s.uptime / 1440) + ' j ' + Math.floor(s.uptime % 1440 / 60) + ' h' : Math.floor(s.uptime / 60) + ' h ' + s.uptime % 60 + ' min';
-    return '<h1 class="h1">Votre <em>configuration</em></h1><div class="sys-grid">' +
-      card('Processeur', String(s.cpu).replace(/\(R\)|\(TM\)/g, '').replace(/\s+\d+-Core Processor$|\s+Processor$/i, '').trim(), [['Cœurs / threads', s.cores + ' / ' + s.threads], ['Fréquence', (s.mhz / 1000).toFixed(2).replace('.', ',') + ' GHz']]) +
-      card('Carte graphique', gpu.name || '?', [['Mémoire vidéo', vram ? fmtB(vram.bytes) : '?'], ['Pilote', gpu.driver || '?'], ['Affichage', (gpu.w || '?') + '×' + (gpu.h || '?') + ' · ' + (gpu.hz || '?') + ' Hz']]) +
-      card('Mémoire', fmtB(s.ram), [].concat(s.ramFree ? [['Libre maintenant', fmtB(s.ramFree)]] : [], s.modules ? [['Barrettes', s.modules + (s.ramMhz ? ' · ' + s.ramMhz + ' MHz' : '')]] : [])) +
-      card('Windows', s.os, [['Version', s.ver + ' (build ' + s.build + ')'], ['Type', s.laptop ? 'Portable' : 'PC fixe'], ['Fabricant', s.maker], ['Démarré depuis', up]]) +
-      card('Stockage', fmtB(s.cFree) + ' libres sur C:', (s.disks || []).map(d => [esc(d.name), fmtB(d.size) + ' · ' + d.media + (d.bus ? ' ' + d.bus : '')])) +
+    const tot = (s.disks || []).reduce((t, d) => t + (d.size || 0), 0);
+    return '<div class="bar-top"><h1 class="h1">Votre <em>configuration</em></h1><span class="grow"></span><button class="btn" data-act="copySys" title="Copie le texte de votre configuration : collez-le où vous voulez (forum, message, support)">' + icon('copy') + 'Copier ma configuration</button></div><div class="sys-grid">' +
+      card('Processeur', cpuName(s), [['Cœurs / threads', s.cores + ' / ' + s.threads], ['Fréquence', (s.mhz / 1000).toFixed(2).replace('.', ',') + ' GHz']], '', 'chip') +
+      card('Carte graphique', p.gpu.name || '?', [['Mémoire vidéo', p.vram ? fmtB(p.vram.bytes) : '?'], ['Pilote', p.gpu.driver || '?']], '', 'gpu') +
+      card('Mémoire', fmtB(s.ram) + (p.rt ? ' ' + p.rt : ''), [].concat(s.modules ? [['Barrettes', s.modules + (p.msz ? ' × ' + p.msz + ' Go' : '')]] : [], s.ramMhz ? [['Vitesse', s.ramMhz + ' MHz' + (s.ramRated > s.ramMhz ? ' (vendue pour ' + s.ramRated + ')' : '')]] : [], s.ramFree ? [['Libre maintenant', fmtB(s.ramFree)]] : []), '', 'ram') +
+      (p.board ? card('Carte mère', p.board, [].concat(s.bios && s.bios.ver ? [['Version du BIOS', s.bios.ver]] : [], s.bios && s.bios.date ? [['Date du BIOS', frDate(s.bios.date)]] : []), '', 'board') : '') +
+      card(p.mons.length > 1 ? 'Écrans' : 'Écran', p.out.w ? p.out.w + '×' + p.out.h + ' · ' + (p.out.hz || '?') + ' Hz' : (p.mons.length ? p.mons.length + ' écran' + (p.mons.length > 1 ? 's' : '') : '?'),
+        p.mons.length ? p.mons.map((m, i) => [m.name || 'Écran ' + (i + 1), m.inch ? m.inch + ' pouces' : '']) : [['Affichage', 'Non détecté']], '', 'screen') +
+      card('Stockage', (s.disks || []).length + ' disque' + ((s.disks || []).length > 1 ? 's' : '') + ' · ' + fmtB(tot), p.disks.map(d => [d.name, d.info + (d.free ? ' · ' + d.free : '')]), 'sys-disks', 'disk') +
+      card('Windows', String(s.os || '').replace(/^Microsoft\s+/, ''), [['Version', s.ver + ' (build ' + s.build + ')'], ['Type', s.laptop ? 'Portable' : 'PC fixe'], ['Fabricant', s.maker], ['Démarré depuis', up]], '', 'win') +
       '</div>' + (s.uptime > 4320 ? '<div class="card" style="margin-top:14px;border-left:3px solid var(--warn)"><b>Conseil :</b> votre PC n’a pas redémarré depuis plus de 3 jours. Un redémarrage libère la mémoire et applique les mises à jour en attente.</div>' : '');
   }
   function vHistory() {
@@ -1258,6 +1297,7 @@
         render(); return toast('Réglages Windows prêts', 'Cliquez sur APPLIQUER pour valider.');
       }
       case 'reloadStartup': S.startup = null; render(); return loadFor();
+      case 'copySys': { try { await api('copyText', sysText()); toast('Configuration copiée', 'Collez-la où vous voulez (Ctrl+V).'); } catch (e) { toast('Copie impossible', e.message, 'bad'); } return; }
       case 'addClose': { const r = await api('addCloseApp'); if (r && r.close) { S.boostCfg = r; S.cands = await api('closeCandidates'); render(); } return; }
       case 'reloadCands': S.cands = null; render(); S.cands = await api('closeCandidates'); return render();
       case 'reloadApps': S.apps = null; S.startup = null; render(); return loadFor();
