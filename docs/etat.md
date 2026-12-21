@@ -139,3 +139,4 @@
 - **21/12 — 0.3.2 publiée** : https://github.com/gijoedu83-jpg/ZEROLAG-HUB/releases/tag/v0.3.2 (Latest), build et test Windows réel réussis.
 - **21/12 — Boost sur batterie (branche, non publié)** : portable sur batterie (`powerMonitor.isOnBatteryPower`, hook `backend.onBattery`) → mode d’alimentation inchangé, raison affichée dans le résumé ; le reste du Boost s’applique. Texte de l’option mis à jour. Tests 699.
 - **21/12 — 1.0.0** : version passée à 1.0.0 (Boost sur batterie + tout le reste), notes `docs/release-1.0.0.md`. Publication demandée par l’utilisateur.
+- **21/12 — 1.0.0 publiée** : https://github.com/gijoedu83-jpg/ZEROLAG-HUB/releases/tag/v1.0.0 (Latest), build et test Windows réussis. En attente : accord sur « Mesures en direct » (second écran + surcouche facultative, maquette faite).
