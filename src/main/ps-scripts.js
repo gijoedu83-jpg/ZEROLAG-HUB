@@ -105,6 +105,40 @@ if($steam){
 }
 $em=Join-Path $env:ProgramData 'Epic\\EpicGamesLauncher\\Data\\Manifests'
 Get-ChildItem -LiteralPath $em -Filter *.item | ForEach-Object { $j=Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 | ConvertFrom-Json; if($j.LaunchExecutable -and $j.InstallLocation -and ($j.AppCategories -contains 'games')){ [void]$G.Add(@{name=[string]$j.DisplayName; exe=(Join-Path $j.InstallLocation $j.LaunchExecutable); store='Epic'}) } }
+function known($loc){ $l=($loc.TrimEnd('\\')+'\\').ToLower(); foreach($gm in $G){ if(([string]$gm.exe).ToLower().StartsWith($l)){ return $true } }; return $false }
+function addG($n,$e,$st,$app){ if($n -and $e -and (Test-Path -LiteralPath $e)){ [void]$G.Add(@{name=[string]$n; exe=[string]$e; store=$st; app=$app}) } }
+try { foreach($k in @(Get-ItemProperty -Path 'HKLM:\\SOFTWARE\\WOW6432Node\\GOG.com\\Games\\*' -ErrorAction SilentlyContinue)){ $loc=[string]$k.path; if($k.exe -and $k.gameName -and $loc -and -not (known $loc)){ addG $k.gameName ([string]$k.exe) 'GOG' $null } } } catch {}
+$U=@('HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*')
+foreach($k in @(Get-ItemProperty -Path $U -ErrorAction SilentlyContinue)){ try {
+  $n=[string]$k.DisplayName; $loc=([string]$k.InstallLocation).Trim().Trim([char]34).TrimEnd('\\'); $pub=[string]$k.Publisher; $id=[string]$k.PSChildName; $us=[string]$k.UninstallString
+  if(-not $n -or -not $loc -or $id -match '^Steam App'){ continue }
+  $st=$null
+  if($id -match '^Uplay Install' -or $us -match 'upc.exe|Ubisoft Game Launcher'){ $st='Ubisoft' }
+  elseif($id -match '_is1$' -and $pub -match '^GOG'){ $st='GOG' }
+  elseif($us -match 'Battle.net' -or $pub -match '^Blizzard'){ $st='Battle.net' }
+  elseif($us -match 'EAInstaller|EA Desktop|Origin' -or $pub -match '^Electronic Arts'){ $st='EA' }
+  if(-not $st){ continue }
+  if($n -match '^(EA app|EA|Origin|Battle.net|Ubisoft Connect|Uplay|GOG GALAXY)$|Redistributable|Runtime|DirectX|Anti-?Cheat|Helper|Overlay'){ continue }
+  if(-not (Test-Path -LiteralPath $loc) -or (known $loc)){ continue }
+  $e=$null; $di=([string]$k.DisplayIcon).Split(',')[0].Trim().Trim([char]34)
+  if($di -match '[.]exe$' -and (Split-Path $di -Leaf) -notmatch $skip -and (Test-Path -LiteralPath $di) -and $di.ToLower().StartsWith($loc.ToLower())){ $e=$di } else { $b=bestExe $loc; if($b){ $e=$b.FullName } }
+  addG $n $e $st $null
+} catch {} }
+foreach($dr in [IO.DriveInfo]::GetDrives()){ try {
+  if($dr.DriveType -ne 'Fixed' -or -not $dr.IsReady){ continue }
+  $rt=$dr.RootDirectory.FullName; $roots=@(Join-Path $rt 'XboxGames'); $gr=Join-Path $rt '.GamingRoot'
+  if(Test-Path -LiteralPath $gr){ $by=[IO.File]::ReadAllBytes($gr); if($by.Length -gt 8){ foreach($q in [Text.Encoding]::Unicode.GetString($by,8,$by.Length-8).Split([char]0)){ if($q){ $roots+=(Join-Path $rt $q) } } } }
+  foreach($r in ($roots | Select-Object -Unique)){ if(-not (Test-Path -LiteralPath $r)){ continue }
+    foreach($d in Get-ChildItem -LiteralPath $r -Directory -ErrorAction SilentlyContinue){ try {
+      $cf=Join-Path $d.FullName 'Content\\MicrosoftGame.config'; if(-not (Test-Path -LiteralPath $cf)){ continue }
+      $x=[xml](Get-Content -LiteralPath $cf -Raw -Encoding UTF8); $ex=@($x.Game.ExecutableList.Executable)[0]; if(-not $ex){ continue }
+      $e=Join-Path $d.FullName ('Content\\'+$ex.GetAttribute('Name')); if(known (Split-Path $e)){ continue }
+      $nm=[string]$x.Game.ShellVisuals.DefaultDisplayName; if(-not $nm -or $nm -match '^ms-resource'){ $nm=$d.Name }
+      $app=$null; $idn=$null; if($x.Game.Identity){ $idn=$x.Game.Identity.GetAttribute('Name') }; $aid=$ex.GetAttribute('Id')
+      if($idn -and $aid){ $pk=Get-AppxPackage -Name $idn -ErrorAction SilentlyContinue | Select-Object -First 1; if($pk){ $app=$pk.PackageFamilyName+'!'+$aid } }
+      addG $nm $e 'Xbox' $app
+    } catch {} } }
+} catch {} }
 J @($G)`,
 
   /* Rapport de partie : utilisation 3D de la carte graphique la plus chargée et sa mémoire vidéo (lecture seule, toutes les 15 s). */

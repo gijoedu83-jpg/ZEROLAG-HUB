@@ -337,7 +337,7 @@
       const custom = S.get('customGames') || [];
       const seen = new Set();
       const all = found.concat(custom.map(g => Object.assign({ store: 'Ajouté' }, g))).filter(g => g.exe && !seen.has(g.exe.toLowerCase()) && seen.add(g.exe.toLowerCase()));
-      S.set('gamesCache', all.map(g => ({ name: g.name, exe: g.exe })));
+      S.set('gamesCache', all.map(g => (g.app ? { name: g.name, exe: g.exe, app: g.app } : { name: g.name, exe: g.exe })));
       return all;
     }
     function addGame(exe, name) {

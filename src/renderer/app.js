@@ -502,7 +502,7 @@
   }
   function vGames() {
     let h = '<div class="bar-top"><h1 class="h1">Vos <em>jeux</em></h1><span class="grow"></span><button class="btn" data-act="addGameProc" title="Lancez le jeu, puis choisissez-le parmi les applications ouvertes">' + icon('plus') + 'Jeu ouvert</button><button class="btn out" data-act="addGame" title="Choisir le fichier .exe du jeu">' + icon('plus') + 'Fichier du jeu…</button></div>';
-    h += '<p class="lead">Jeux Steam et Epic trouvés automatiquement. Réglages appliqués au programme du jeu, annulables à tout moment.</p>';
+    h += '<p class="lead">Jeux Steam, Epic, EA, Ubisoft, GOG, Battle.net et Xbox trouvés automatiquement, sur tous les disques. Réglages appliqués au programme du jeu, annulables à tout moment.</p>';
     h += '<div class="legend">' +
       '<div><b>' + icon('chip') + 'GPU dédié</b><span>Windows lance le jeu sur la carte graphique la plus puissante (utile surtout sur portable avec deux cartes graphiques).</span></div>' +
       '<div><b>' + icon('image') + 'Plein écran classique</b><span>Désactive les « optimisations plein écran » de Windows pour ce jeu : à essayer si l’image saccade ou si le jeu se fige en Alt+Tab.</span></div>' +
@@ -1037,7 +1037,7 @@
     const nGames = (S.games || []).length;
     h += '<div class="cols"><div><div class="group">Déclenchement</div>' +
       '<div class="row hl"><div><div class="row-t">Boost automatique au lancement d’un jeu</div><div class="row-d">' + (S.settings.autoBoost ? 'Activé : dès qu’un jeu de la liste démarre, le Boost s’active ; à sa fermeture, tout est rétabli (contrôle léger toutes les 8 s).' + (S.games ? ' ' + nGames + ' jeu' + (nGames > 1 ? 'x' : '') + ' surveillé' + (nGames > 1 ? 's' : '') + '.' : '') : 'Désactivé : le Boost ne s’active qu’avec le bouton, « Jouer avec Boost » ou le clic droit sur l’icône.') + '</div></div><button class="sw' + (S.settings.autoBoost ? ' on' : '') + '" data-set="autoBoost"></button></div>' +
-      '<div class="row"><div><div class="row-t">Jeux surveillés</div><div class="row-d">Steam et Epic sont détectés automatiquement ; ajoutez les autres jeux dans Applications › Jeux.</div></div><button class="btn out sm" data-go="apps:jeux">' + icon('play') + 'Gérer</button></div>' +
+      '<div class="row"><div><div class="row-t">Jeux surveillés</div><div class="row-d">Steam, Epic, EA, Ubisoft, GOG, Battle.net et Xbox sont détectés automatiquement ; ajoutez les autres dans Applications › Jeux.</div></div><button class="btn out sm" data-go="apps:jeux">' + icon('play') + 'Gérer</button></div>' +
       (() => { const k = Object.keys(S.gameCfgs || {}); return k.length ? '<div class="row"><div><div class="row-t">' + k.length + ' jeu' + (k.length > 1 ? 'x' : '') + ' avec réglages personnalisés</div><div class="row-d">' + k.map(x => esc(gameLabel(x))).join(', ') + ' : ' + (k.length > 1 ? 'leurs propres réglages remplacent ceux ci-dessous quand ils lancent' : 'ses propres réglages remplacent ceux ci-dessous quand il lance') + ' le Boost.</div></div><button class="btn out sm" data-go="apps:jeux">' + icon('bolt') + 'Modifier</button></div>' : ''; })() +
       '<div class="group" style="margin-top:24px">Pendant le Boost</div>' +
       opt('plan', 'Passer en Performances ultimes', x3d ? 'Sans effet sur votre Ryzen X3D : il doit rester en Équilibré pour que le pilote AMD place le jeu sur les cœurs à cache 3D.' : 'Le processeur ne descend plus en fréquence ni ne met de cœurs en veille : images plus régulières. Le mode précédent est rétabli à l’arrêt.') +

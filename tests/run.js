@@ -630,3 +630,14 @@ function fakeBackend(admin) {
   ok(/if\(\$P\.proc\)/.test(PS.S.gpuLoop) && /\$gex/.test(PS.S.gpuLoop) && /-ne \$PID/.test(PS.S.gpuLoop), 'relevé des applications : sur demande, jeu et ZeroLag exclus');
   console.log(bad ? 'saccades : ' + bad + ' échec(s)' : 'saccades : OK'); if (bad) process.exitCode = 1;
 })();
+
+/* Jeux : autres lanceurs */
+(() => {
+  let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('  ÉCHEC jeux : ' + m); } };
+  const G = require('../src/main/ps-scripts').S.games;
+  for (const st of ['GOG', 'Ubisoft', 'Battle.net', 'EA', 'Xbox']) ok(G.includes("'" + st + "'"), 'lanceur ' + st);
+  ok(!G.includes('"'), 'aucun guillemet double'); ok(/Steam App/.test(G) && /function known/.test(G), 'jeux Steam / Epic pas comptés deux fois');
+  ok(!/Remove-|Set-Item|New-Item|Start-Process/.test(G), 'lecture seule');
+  ok(/AppsFolder/.test(require('fs').readFileSync(__dirname + '/../src/main/main.js', 'utf8')), 'jeux Xbox lancés par Windows');
+  console.log(bad ? 'jeux : ' + bad + ' échec(s)' : 'jeux (autres lanceurs) : OK'); if (bad) process.exitCode = 1;
+})();

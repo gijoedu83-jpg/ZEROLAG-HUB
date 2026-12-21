@@ -118,7 +118,13 @@ async function quickClean() {
   refreshUi();
 }
 function prioLater(exe) { for (const d of [6000, 20000, 45000]) setTimeout(() => engine.boostGame(exe).catch(() => {}), d); } // le jeu met un moment à démarrer
-async function playGame(g) { const r = await engine.boost(true, g.exe); if (!r.already) engine.markGame(g.exe); boostNote(g.name, r); await shell.openPath(g.exe); prioLater(g.exe); applySettings(); refreshUi(); }
+/* Jeux Xbox (Microsoft Store) : lancés par Windows avec leur identifiant d'application (sinon le jeu refuse de démarrer). */
+function openGame(exe) {
+  const g = (backend.store.get('gamesCache') || []).find(x => x.exe && x.exe.toLowerCase() === String(exe).toLowerCase());
+  if (g && g.app && /^[\w.-]+_[a-z0-9]+![\w.-]+$/i.test(g.app)) return new Promise(res => require('child_process').execFile('explorer.exe', ['shell:AppsFolder\\' + g.app], () => res('')));
+  return shell.openPath(exe);
+}
+async function playGame(g) { const r = await engine.boost(true, g.exe); if (!r.already) engine.markGame(g.exe); boostNote(g.name, r); await openGame(g.exe); prioLater(g.exe); applySettings(); refreshUi(); }
 
 /* Clic droit sur l'icône de la zone de notification. */
 async function buildTray() {
@@ -239,7 +245,7 @@ app.whenReady().then(async () => {
     },
     async launch(exe, withBoost) {
       if (withBoost) { const r = await engine.boost(true, exe); if (!r.already) engine.markGame(exe); boostNote(String(exe).split('\\').pop().replace(/\.exe$/i, ''), r); }
-      const err = await shell.openPath(exe);
+      const err = await openGame(exe);
       if (withBoost && !err) { prioLater(exe); applySettings(); }
       return { ok: !err, msg: err };
     },

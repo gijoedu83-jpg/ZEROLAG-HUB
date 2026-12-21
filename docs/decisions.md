@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **21/12** : détection automatique des jeux EA, Ubisoft, GOG, Battle.net et Xbox (lecture seule), en plus de Steam et Epic.
 - **21/12** : rapport de partie : applications actives pendant les saccades et température NVIDIA (désactivables) ; réglages du Boost propres à chaque jeu, appliqués seulement quand ce jeu lance le Boost.
 - **21/12** : onglet Système › Pilotes : mises à jour de pilotes installées par Windows Update lui-même depuis l’app (jamais la carte graphique : infos + outil du fabricant), garde-fous contre les conflits avec Windows Update et le Boost, point de restauration avant.
 - **21/12** : **Internet autorisé** (précision de l’utilisateur) : la règle « aucune connexion en ligne » est levée. Seule contrainte : ne pas déclencher le blocage de téléchargement de Chrome, SmartScreen ni l’antivirus. Donc l’app ne télécharge ni n’exécute d’installateur elle-même ; toujours aucune donnée personnelle envoyée.
