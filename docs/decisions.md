@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **21/12** : Système : Stockage en tuiles (une par disque, barre d’utilisation) sur toute la largeur ; définition et fréquence de chaque écran. Disques : bouton dossier en haut de chaque carte, actions de même largeur.
 - **21/12** : Système › Infos : un pictogramme par composant ; carte mère et BIOS, écrans, type de mémoire ; espace libre pour tous les lecteurs ou aucun ; « Copier ma configuration » sans donnée personnelle (ni numéro de série ni nom de PC).
 - **21/12** : Rapport de partie : mesures seulement pendant qu'un jeu détecté tourne, carte graphique par un seul PowerShell en priorité basse ; sans jeu détecté, pas de rapport. Nettoyage : résultat affiché 4 s puis nouvelle taille.
 - **21/12** : Retirés ou déclassés car inutiles en jeu : services cartes/démo/fax (retiré), miniatures (hors nettoyage par défaut), menus instantanés et suggestions (« Confort »), cache des shaders (dépannage seulement, jamais dans les nettoyages groupés).

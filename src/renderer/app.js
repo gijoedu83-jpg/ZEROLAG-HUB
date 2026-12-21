@@ -376,14 +376,14 @@
       const kind = v.media === 'SSD' ? 'SSD' : v.media === 'HDD' ? 'Disque dur' : 'Disque';
       const health = v.health === 'Healthy' ? '' : '<span class="badge adm" title="État signalé par Windows : ' + esc(v.health || 'inconnu') + '">À vérifier</span>';
       const r = S.results[k], b = S.busy[k];
-      return '<div class="card vol"><div class="vol-h"><span class="vol-l">' + esc(v.l) + ':</span><div class="vol-t"><b>' + esc(v.label || 'Disque local') + '</b><small>' + kind + (v.bus ? ' ' + esc(v.bus) : '') + (v.sys ? ' · Windows' : '') + '</small></div>' + health + '</div>' +
+      return '<div class="card vol"><div class="vol-h"><span class="vol-l">' + esc(v.l) + ':</span><div class="vol-t"><b>' + esc(v.label || 'Disque local') + '</b><small>' + kind + (v.bus ? ' ' + esc(v.bus) : '') + (v.sys ? ' · Windows' : '') + '</small></div>' + health + '<button class="btn ghost vol-open" data-vol="' + v.l + '" data-vk="open" title="Ouvrir dans l’Explorateur">' + icon('folder') + '</button></div>' +
         '<div class="vol-bar' + (low ? ' low' : '') + '"><i style="width:' + used + '%"></i></div><div class="vol-s"><span>' + fmtB(v.free) + ' libres</span><span>sur ' + fmtB(v.size) + '</span></div>' +
         (v.media === 'SSD' ? '<p class="vol-note"><b>TRIM</b> : indique au SSD les espaces libérés pour qu’il garde sa vitesse d’écriture. Rapide et sans usure ; Windows le fait aussi chaque semaine.</p>' : v.media === 'HDD' ? '<p class="vol-note"><b>Défragmenter</b> : regroupe les morceaux des fichiers pour accélérer la lecture d’un disque dur. Peut durer longtemps.</p>' : '') +
         (r ? '<div class="res' + (r.ok === false ? ' bad' : '') + '">' + esc(r.msg) + '</div>' : '') +
         '<div class="vol-a"><button class="btn' + lock + (b ? ' busy' : '') + '" data-vol="' + v.l + '" data-vk="optimize" title="' + (v.media === 'SSD' ? 'TRIM : rapide, garde le SSD performant' : (v.media === 'HDD' ? 'Défragmentation (longue sur un disque dur), dans une fenêtre séparée' : 'Type de disque inconnu : Windows choisit (TRIM pour un SSD, défragmentation pour un disque dur), dans une fenêtre séparée')) + '">' + (b ? 'En cours' : v.media === 'SSD' ? 'TRIM' : v.media === 'HDD' ? 'Défragmenter' : 'Optimiser') + '</button>' +
         (v.media === 'SSD' ? '<button class="btn' + lock + '" data-vol="' + v.l + '" data-vk="defrag" title="Non recommandé sur un SSD : inutile et l’use un peu">Défragmenter</button>' : '') +
         '<button class="btn' + lock + '" data-vol="' + v.l + '" data-vk="check" title="CHKDSK en ligne : recherche les erreurs sans redémarrer">Analyser</button>' +
-        '<button class="btn ghost" data-vol="' + v.l + '" data-vk="open" title="Ouvrir dans l’Explorateur">' + icon('folder') + '</button></div></div>';
+        '</div></div>';
     }).join('') + '</div>';
   }
   /* Indexation : ce qui est indexé en plus des dossiers personnels (lecture seule) */
@@ -973,7 +973,9 @@
     L.push('Carte graphique : ' + (p.gpu.name || '?') + (p.vram ? ' · ' + fmtB(p.vram.bytes) : '') + (p.gpu.driver ? ' · pilote ' + p.gpu.driver : ''));
     L.push('Mémoire : ' + fmtB(s.ram) + (p.rt ? ' ' + p.rt : '') + (s.modules ? ' · ' + s.modules + ' barrette' + (s.modules > 1 ? 's' : '') + (p.msz ? ' de ' + p.msz + ' Go' : '') : '') + (s.ramMhz ? ' · ' + s.ramMhz + ' MHz' : ''));
     if (p.board) L.push('Carte mère : ' + p.board + (s.bios && s.bios.ver ? ' · BIOS ' + s.bios.ver + (s.bios.date ? ' (' + frDate(s.bios.date) + ')' : '') : ''));
-    if (p.mons.length) L.push('Écran' + (p.mons.length > 1 ? 's' : '') + ' : ' + p.mons.map(m => (m.name || 'Écran') + (m.inch ? ' ' + m.inch + '"' : '')).join(' + ') + (p.out.w ? ' · ' + p.out.w + '×' + p.out.h + ' ' + (p.out.hz || '?') + ' Hz' : ''));
+    { const md = [].concat(s.modes || []).filter(m => m && m.w), ms = p.mons, f = m => m && m.w ? m.w + '×' + m.h + (m.hz ? ' ' + m.hz + ' Hz' : '') : '';
+      if (ms.length) L.push('Écran' + (ms.length > 1 ? 's' : '') + ' : ' + ms.map((m, i) => (m.name || 'Écran') + (m.inch ? ' ' + m.inch + '"' : '') + (ms.length === md.length && md[i] ? ' (' + f(md[i]) + ')' : '')).join(' + ') + (ms.length !== md.length && p.out.w ? ' · ' + f({ w: p.out.w, h: p.out.h, hz: p.out.hz }) : ''));
+      else if (md.length) L.push('Écran' + (md.length > 1 ? 's' : '') + ' : ' + md.map(f).join(' + ')); }
     p.disks.forEach(d => L.push('Disque : ' + d.name + ' · ' + d.info));
     L.push('Windows : ' + String(s.os || '').replace(/^Microsoft\s+/, '') + ' ' + (s.ver || '') + ' (build ' + s.build + ')' + (s.laptop ? ' · portable' : ''));
     return 'Ma configuration\n' + L.join('\n');
@@ -982,18 +984,31 @@
     if (!S.sys) return '<h1 class="h1">Système</h1><div class="empty">Lecture de la configuration…</div>';
     if (!S.vols && !S.volsAsk) { S.volsAsk = true; api('volumes').then(v => { S.vols = v; if (S.tab === 'systeme' && S.sub === 'infos') render(); }).catch(() => {}); }
     const p = sysParts(), s = p.s;
-    const card = (t, big, rows, cls, ic) => '<div class="card sys-c' + (cls ? ' ' + cls : '') + '"><div class="sys-h"><span class="ico">' + icon(ic) + '</span><div class="sub" style="margin:0;text-transform:uppercase;font-weight:700;font-size:11.5px;letter-spacing:.6px">' + t + '</div></div><div class="big">' + esc(big) + '</div>' + rows.map(r => '<div class="kv"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>').join('') + '</div>';
+    const kv = r => '<div class="kv"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>';
+    const card = (ic, t, big, rows, extra, cls) => '<div class="card sys-c' + (cls ? ' ' + cls : '') + '"><div class="sys-h"><span class="ico">' + icon(ic) + '</span><div><div class="sys-t">' + t + '</div><div class="big">' + esc(big) + '</div></div></div>' +
+      '<div class="sys-kv">' + rows.map(kv).join('') + '</div>' + (extra || '') + '</div>';
     const up = s.uptime >= 1440 ? Math.floor(s.uptime / 1440) + ' j ' + Math.floor(s.uptime % 1440 / 60) + ' h' : Math.floor(s.uptime / 60) + ' h ' + s.uptime % 60 + ' min';
     const tot = (s.disks || []).reduce((t, d) => t + (d.size || 0), 0);
+    // Écrans : nom et taille, et pour chacun sa définition et sa fréquence (lues dans la configuration d'affichage de Windows)
+    const modes = [].concat(s.modes || []).filter(m => m && m.w), mons = p.mons;
+    const mode = m => m && m.w ? m.w + '×' + m.h + (m.hz ? ' · ' + m.hz + ' Hz' : '') : '';
+    const scr = mons.length ? mons.map((m, i) => [(m.name || 'Écran ' + (i + 1)) + (m.inch ? ' · ' + m.inch + '"' : ''), mons.length === modes.length ? mode(modes[i]) : (i === 0 ? mode(p.out.w ? { w: p.out.w, h: p.out.h, hz: p.out.hz } : modes[0]) : '')])
+      : modes.length ? modes.map((m, i) => ['Écran ' + (i + 1), mode(m)]) : [['Affichage', p.out.w ? mode({ w: p.out.w, h: p.out.h, hz: p.out.hz }) : 'Non détecté']];
+    const scrBig = (mons.length || modes.length || 1) > 1 ? (mons.length || modes.length) + ' écrans' : (mode(modes[0]) || mode({ w: p.out.w, h: p.out.h, hz: p.out.hz }) || 'Écran');
+    // Stockage : une tuile par disque (barre d'espace utilisé + lecteurs)
+    const dk = (s.disks || []).map(d => {
+      const vs = (S.vols || []).filter(v => v.disk && v.disk === d.name), sz = vs.reduce((t, v) => t + v.size, 0), fr = vs.reduce((t, v) => t + v.free, 0), pc = sz ? Math.round((sz - fr) / sz * 100) : 0;
+      return '<div class="sys-dk"><div class="sys-dk-h"><b>' + esc(d.name) + '</b><span>' + esc(fmtB(d.size) + ' · ' + ({ SSD: 'SSD', HDD: 'Disque dur' }[d.media] || d.media || 'Disque') + (d.bus ? ' ' + d.bus : '')) + '</span></div>' +
+        (vs.length ? '<div class="vol-bar' + (sz && fr / sz < 0.1 ? ' low' : '') + '"><i style="width:' + pc + '%"></i></div><div class="sys-dk-f">' + vs.map(v => '<span><b>' + esc(v.l) + ':</b> ' + fmtB(v.free) + ' libres</span>').join('') + '</div>' : '<div class="sys-dk-f"><span>' + (S.vols ? 'Aucun lecteur' : 'Lecture…') + '</span></div>') + '</div>';
+    }).join('');
     return '<div class="bar-top"><h1 class="h1">Votre <em>configuration</em></h1><span class="grow"></span><button class="btn" data-act="copySys" title="Copie le texte de votre configuration : collez-le où vous voulez (forum, message, support)">' + icon('copy') + 'Copier ma configuration</button></div><div class="sys-grid">' +
-      card('Processeur', cpuName(s), [['Cœurs / threads', s.cores + ' / ' + s.threads], ['Fréquence', (s.mhz / 1000).toFixed(2).replace('.', ',') + ' GHz']], '', 'chip') +
-      card('Carte graphique', p.gpu.name || '?', [['Mémoire vidéo', p.vram ? fmtB(p.vram.bytes) : '?'], ['Pilote', p.gpu.driver || '?']], '', 'gpu') +
-      card('Mémoire', fmtB(s.ram) + (p.rt ? ' ' + p.rt : ''), [].concat(s.modules ? [['Barrettes', s.modules + (p.msz ? ' × ' + p.msz + ' Go' : '')]] : [], s.ramMhz ? [['Vitesse', s.ramMhz + ' MHz' + (s.ramRated > s.ramMhz ? ' (vendue pour ' + s.ramRated + ')' : '')]] : [], s.ramFree ? [['Libre maintenant', fmtB(s.ramFree)]] : []), '', 'ram') +
-      (p.board ? card('Carte mère', p.board, [].concat(s.bios && s.bios.ver ? [['Version du BIOS', s.bios.ver]] : [], s.bios && s.bios.date ? [['Date du BIOS', frDate(s.bios.date)]] : []), '', 'board') : '') +
-      card(p.mons.length > 1 ? 'Écrans' : 'Écran', p.out.w ? p.out.w + '×' + p.out.h + ' · ' + (p.out.hz || '?') + ' Hz' : (p.mons.length ? p.mons.length + ' écran' + (p.mons.length > 1 ? 's' : '') : '?'),
-        p.mons.length ? p.mons.map((m, i) => [m.name || 'Écran ' + (i + 1), m.inch ? m.inch + ' pouces' : '']) : [['Affichage', 'Non détecté']], '', 'screen') +
-      card('Stockage', (s.disks || []).length + ' disque' + ((s.disks || []).length > 1 ? 's' : '') + ' · ' + fmtB(tot), p.disks.map(d => [d.name, d.info + (d.free ? ' · ' + d.free : '')]), 'sys-disks', 'disk') +
-      card('Windows', String(s.os || '').replace(/^Microsoft\s+/, ''), [['Version', s.ver + ' (build ' + s.build + ')'], ['Type', s.laptop ? 'Portable' : 'PC fixe'], ['Fabricant', s.maker], ['Démarré depuis', up]], '', 'win') +
+      card('chip', 'Processeur', cpuName(s), [['Cœurs / threads', s.cores + ' / ' + s.threads], ['Fréquence max.', (s.mhz / 1000).toFixed(2).replace('.', ',') + ' GHz']]) +
+      card('gpu', 'Carte graphique', p.gpu.name || '?', [['Mémoire vidéo', p.vram ? fmtB(p.vram.bytes) : '?'], ['Pilote', p.gpu.driver || '?']]) +
+      card('ram', 'Mémoire', fmtB(s.ram) + (p.rt ? ' ' + p.rt : ''), [].concat(s.modules ? [['Barrettes', s.modules + (p.msz ? ' × ' + p.msz + ' Go' : '')]] : [], s.ramMhz ? [['Vitesse', s.ramMhz + ' MHz' + (s.ramRated > s.ramMhz ? ' (vendue ' + s.ramRated + ')' : '')]] : [], s.ramFree ? [['Libre maintenant', fmtB(s.ramFree)]] : [])) +
+      card('board', 'Carte mère', p.board || s.model || '?', [].concat(s.bios && s.bios.ver ? [['BIOS', s.bios.ver]] : [], s.bios && s.bios.date ? [['Date du BIOS', frDate(s.bios.date)]] : [])) +
+      card('screen', mons.length > 1 || modes.length > 1 ? 'Écrans' : 'Écran', scrBig, scr) +
+      card('win', 'Windows', String(s.os || '').replace(/^Microsoft\s+/, ''), [['Version', s.ver + ' · build ' + s.build], ['Type', s.laptop ? 'Portable' : 'PC fixe'], ['Démarré depuis', up]]) +
+      '<div class="card sys-c sys-wide"><div class="sys-h"><span class="ico">' + icon('disk') + '</span><div><div class="sys-t">Stockage</div><div class="big">' + (s.disks || []).length + ' disque' + ((s.disks || []).length > 1 ? 's' : '') + ' · ' + fmtB(tot) + '</div></div></div><div class="sys-dks">' + dk + '</div></div>' +
       '</div>' + (s.uptime > 4320 ? '<div class="card" style="margin-top:14px;border-left:3px solid var(--warn)"><b>Conseil :</b> votre PC n’a pas redémarré depuis plus de 3 jours. Un redémarrage libère la mémoire et applique les mises à jour en attente.</div>' : '');
   }
   function vHistory() {
