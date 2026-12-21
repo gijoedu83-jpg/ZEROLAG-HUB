@@ -9,6 +9,10 @@ on:
         description: 'Publier la release (préversion) vX.Y.Z de package.json avec ses fichiers, depuis main'
         type: boolean
         default: false
+      nettoyer:
+        description: 'Avant publication : supprimer toutes les releases existantes et leurs étiquettes'
+        type: boolean
+        default: false
 jobs:
   build:
     runs-on: windows-latest
@@ -35,6 +39,14 @@ jobs:
             dist/latest.yml
             dist/*.blockmap
           retention-days: 14
+      - name: Suppression des anciennes releases (sur demande, depuis main)
+        if: ${{ inputs.publier && inputs.nettoyer && github.ref == 'refs/heads/main' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for t in $(gh release list --limit 100 --json tagName -q '.[].tagName'); do gh release delete "$t" --cleanup-tag -y; done
+          for t in $(git ls-remote --tags origin | sed -n 's|.*refs/tags/\([^^]*\)$|\1|p'); do git push origin --delete "$t" || true; done
       - name: Publication de la release (sur demande, depuis main)
         if: ${{ inputs.publier && github.ref == 'refs/heads/main' }}
         shell: bash
