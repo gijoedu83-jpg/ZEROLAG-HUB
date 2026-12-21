@@ -1,3 +1,5 @@
+<p align="center"><img src="https://raw.githubusercontent.com/gijoedu83-jpg/ZEROLAG-HUB/main/build/icon.png" width="96" alt="ZeroLag Hub"></p>
+
 Troisième version de test de **ZeroLag Hub** : rapports de partie, Accueil allégé, fiche Système détaillée et une app plus légère en arrière-plan.
 
 ### Téléchargement
