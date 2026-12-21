@@ -4,9 +4,16 @@ on:
     branches: ['**']
     paths-ignore: ['docs/**', '*.md']
   workflow_dispatch:
+    inputs:
+      publier:
+        description: 'Publier la release (préversion) vX.Y.Z de package.json avec ses fichiers, depuis main'
+        type: boolean
+        default: false
 jobs:
   build:
     runs-on: windows-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,3 +35,12 @@ jobs:
             dist/latest.yml
             dist/*.blockmap
           retention-days: 14
+      - name: Publication de la release (sur demande, depuis main)
+        if: ${{ inputs.publier && github.ref == 'refs/heads/main' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(node -p "require('./package.json').version")
+          gh release create "v$V" --target "$GITHUB_SHA" --prerelease --title "ZeroLag Hub $V" --notes-file "docs/release-$V.md" \
+            "dist/ZeroLag-Hub-Setup-$V.exe" "dist/ZeroLag-Hub-Portable-$V.zip" dist/latest.yml "dist/ZeroLag-Hub-Setup-$V.exe.blockmap"

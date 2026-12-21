@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **21/12** : Publication des releases par le workflow (option « publier », depuis main, préversion, 4 fichiers dont latest.yml).
 - **21/12** : Mises à jour par les releases GitHub (electron-updater) : rien sans accord ; bouton de version en bas = état + action au clic ; vérification au démarrage désactivable ; portable = signalement + page de téléchargement. Chaque release doit contenir Setup .exe, Portable .zip, latest.yml et .blockmap.
 - **21/12** : Santé du PC : points de l’analyse repliés sur une ligne (bulle dépliable), boutons sur une seule ligne quelle que soit la largeur.
 - **21/12** : Accueil « entre deux » validé : mêmes cases du haut, textes courts, boutons secondaires en icône, nettoyage rapide résumé en taille + nombre de catégories, pas de pastilles de catégories sous le profil.
