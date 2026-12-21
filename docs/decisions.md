@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **21/12** : Accueil : interrupteur « Rapports de partie » à côté de « Automatique » ; « Automatique » activé = halo en vague, sans reflet intérieur ; bouton « Rapports » avec cloche. Onglet Boost : plus de bouton BOOST dans l’en-tête (celui de la barre du bas suffit).
 - **21/12** : Wi-Fi du Boost (`netsh wlan set autoconfig`) et Ne pas déranger (`ToastEnabled`) abandonnés : la compilation sans eux passe dans Chrome ; comportements associés aux logiciels malveillants, à ne pas réintroduire.
 - **21/12** : Rapport de partie : mesures légères (Node pour processeur et mémoire, carte graphique toutes les 15 s en priorité basse), lecture seule, rien en ligne.
 - **20/12** : Boost : ajout synchronisation cloud suspendue, recherche Wi-Fi coupée (pics de ping), enregistrement en continu en pause ; tous rétablis à l’arrêt. Refusés car placebo ou risqués : nettoyeurs de RAM, résolution du minuteur, Nagle, priorité des interruptions, antivirus, SysMain.

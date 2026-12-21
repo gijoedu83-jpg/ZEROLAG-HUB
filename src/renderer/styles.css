@@ -768,10 +768,12 @@ body[data-tab=accueil] .pdiff .pcost, body[data-tab=accueil] .pdiff .pd-adapt { 
 .brand-txt { display: flex; flex-direction: column; gap: 3px; }
 .brand .sig { font: 600 italic 10.5px/1 var(--disp); letter-spacing: 1.2px; color: #7f93a8; padding-left: 2px; }
 
-/* Interrupteur « Automatique au lancement d'un jeu » activé : même reflet incandescent que le bouton BOOST (déplacement et opacité seulement) */
-.hb-auto .sw.on { overflow: hidden; box-shadow: 0 0 12px rgba(44, 255, 140, .3); }
-.hb-auto .sw.on::before { content: ''; position: absolute; z-index: 2; top: -30%; bottom: -30%; left: 0; width: 18px; background: linear-gradient(90deg, transparent 0%, rgba(44, 255, 140, .5) 30%, rgba(220, 255, 245, .95) 50%, #fff 55%, rgba(160, 240, 255, .7) 68%, transparent 100%); mix-blend-mode: screen; transform: translateX(-24px) skewX(-12deg); opacity: 0; animation: swGlint 4.4s cubic-bezier(.45, .05, .4, 1) infinite; }
-@keyframes swGlint { 0% { transform: translateX(-24px) skewX(-12deg); opacity: 0; } 3% { opacity: 1; } 36% { transform: translateX(44px) skewX(-12deg); opacity: 1; } 40%, 100% { transform: translateX(48px) skewX(-12deg); opacity: 0; } }
+/* Interrupteur « Automatique au lancement d'un jeu » activé : halo lumineux pour le mettre en évidence (pas de reflet intérieur) */
+.hb-auto:not(.hb-rep) .sw.on { box-shadow: 0 0 12px rgba(44, 255, 140, .3); }
+/* … et le halo se propage en vague autour de l'interrupteur (déplacement et opacité seulement) */
+.hb-auto:not(.hb-rep) .sw.on::before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: 0 0 0 2px rgba(44, 255, 140, .55), 0 0 14px rgba(44, 255, 140, .45); opacity: 0; animation: swWave 2.6s ease-out infinite; }
+@keyframes swWave { 0% { transform: scale(1); opacity: .9; } 70%, 100% { transform: scale(1.55, 1.9); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .hb-auto:not(.hb-rep) .sw.on::before { animation: none; } }
 
 /* Avertissement sous un réglage (services Xbox) */
 .row-warn { display: flex; align-items: flex-start; gap: 6px; margin-top: 5px; font-size: 12px; color: var(--warn); line-height: 1.35; }
@@ -797,5 +799,9 @@ body[data-tab=accueil] .pdiff .pcost, body[data-tab=accueil] .pdiff .pd-adapt { 
 .rp-btn .bell + * , .rp-btn { gap: 10px; }
 .rp-btn .bell { margin-right: 6px; }
 .rp-btn .rp-l { font-style: normal; }
-/* Fenêtre étroite : cloche seule pour garder les trois boutons sur une ligne */
-@media (max-width: 1240px) { .rp-btn { padding-left: 14px; padding-right: 14px; } .rp-btn .bell { margin-right: 0; } .rp-btn .rp-l { display: none; } }
+
+/* Accueil : interrupteurs Boost automatique + Rapports de partie sur une ligne */
+.hb-opts { display: flex; flex-wrap: wrap; column-gap: 22px; row-gap: 8px; margin: 2px 0 14px; }
+.hb-opts .hb-auto { margin: 0; }
+/* Fenêtre étroite (le bouton passerait à la ligne) : cloche seule */
+@media (max-width: 1190px) { .rp-btn { padding-left: 14px; padding-right: 14px; } .rp-btn .bell { margin-right: 0; } .rp-btn .rp-l { display: none; } }
