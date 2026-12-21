@@ -429,7 +429,7 @@
     h += '<p class="lead">Lanceurs, messageries, logiciels de périphériques : réglez leur démarrage, fermez-les pendant le jeu et appliquez les bons réglages.</p>';
     if (!S.apps) return h + '<div class="empty">Recherche des applications installées…</div>';
     if (!S.apps.length) return h + '<div class="empty">Aucune application connue détectée.</div>';
-    return h + '<div class="grid">' + S.apps.map(a => {
+    return h + '<div class="grid apps-g">' + S.apps.map(a => {
       const st = a.startup || [];
       return '<div class="card app-card"><div class="app-h"><span class="app-logo">' + esc(a.name[0]) + '</span><div><h4>' + esc(a.name) + '</h4><div class="meta"><span class="badge">' + esc(a.cat) + '</span>' +
         (a.running ? '<span class="badge live">En cours</span>' : '') + (a.heavy ? '<span class="badge adm">Gourmand</span>' : '') + (a.version ? '<span class="badge">v' + esc(a.version) + '</span>' : '') + '</div></div></div>' +
@@ -791,7 +791,7 @@
   }
   function vMonitor() {
     const m = S.mon;
-    let h = '<div class="bar-top"><h1 class="h1">Moniteur</h1><span class="grow"></span><span class="row-d">' + (m ? 'Mesure toutes les 3 s, seulement quand cet écran est ouvert' : 'Mesure en cours…') + '</span></div>';
+    let h = '<div class="bar-top"><h1 class="h1">Moniteur</h1><span class="grow"></span><span class="row-d">' + (m ? 'Mesure toutes les 2 s, seulement quand cet écran est ouvert' : 'Mesure en cours…') + '</span></div>';
     if (!m) { const q = S.quick || {};
       return h + '<div class="gauges">' + gauge('Processeur', q.cpu || 0, q.cpu != null ? q.cpu + ' %' : '…', 'mesure rapide') + gauge('Mémoire vive', q.ramTotal ? q.ramUsed / q.ramTotal * 100 : 0, q.ramUsed ? fmtB(q.ramUsed) : '…', q.ramTotal ? 'sur ' + fmtB(q.ramTotal) : '') +
         gauge('Mémoire vidéo', 0, '—', '') + gauge('Carte graphique', 0, '—', '') + '</div>' + monWait(); }
@@ -896,7 +896,7 @@
   async function sessSeen() { const L = S.sessions || []; if (L.length && sessNew()) { S.settings = await api('settings', { sessSeen: Math.max(...L.map(r => r.at)) }); renderChrome(); } }
   function vReports() {
     const L = S.sessions || [];
-    return '<div class="bar-top"><div><h1 class="h1">Rapports de partie</h1><div class="sub">Ce qui a limité votre PC pendant les dernières parties jouées avec le Boost. Les 20 derniers sont gardés sur ce PC.</div></div></div>' +
+    return '<div class="bar-top"><h1 class="h1">Rapports de <em>partie</em></h1></div><p class="lead">Ce qui a limité votre PC pendant les dernières parties jouées avec le Boost. Les 20 derniers sont gardés sur ce PC.</p>' +
       (L.length ? sessionsHtml(L) : '<div class="empty">Aucun rapport pour l’instant. Lancez un jeu avec le Boost (au moins 2 minutes) : le rapport apparaît ici à la fin de la partie.</div>') +
       '<div class="row-d" style="padding:8px 2px 0">Mesures légères pendant le Boost : processeur et mémoire toutes les 5 s, carte graphique toutes les 15 s en priorité basse. Désactivable dans Boost › Rapport de partie.</div>';
   }

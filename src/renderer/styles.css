@@ -839,12 +839,18 @@ body[data-tab=accueil] .pdiff .pcost, body[data-tab=accueil] .pdiff .pd-adapt { 
 .sys-kv .kv { padding: 5px 0; font-size: 13px; }
 .sys-kv .kv span { color: #8796a8; }
 .sys-wide { grid-column: 1 / -1; }
-.sys-dks { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; border-top: 1px solid rgba(255, 255, 255, .06); padding-top: 12px; }
+.sys-dks { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(240px, calc((100% - 24px) / 3)), 1fr)); gap: 12px; border-top: 1px solid rgba(255, 255, 255, .06); padding-top: 12px; }
 .sys-dk { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 10px; background: rgba(255, 255, 255, .03); }
 .sys-dk-h { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .sys-dk-h b { font-size: 14px; overflow-wrap: anywhere; } .sys-dk-h span { font-size: 12.5px; color: #8796a8; }
 .sys-dk-f { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: #c4d0dc; }
 .sys-dk-f b { color: var(--c1); font-weight: 800; }
 /* Disques : en fenêtre étroite, 2 colonnes pour que « Défragmenter » tienne en entier */
-@media (max-width: 1180px) { .vols { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.vols { grid-template-columns: repeat(auto-fill, minmax(max(330px, calc((100% - 28px) / 3)), 1fr)); }
 .vol-a .btn { text-overflow: clip; }
+/* Applications détectées : boutons de même largeur, 2 colonnes en fenêtre étroite (comme Disques) */
+.apps-g { grid-template-columns: repeat(auto-fill, minmax(max(330px, calc((100% - 28px) / 3)), 1fr)); }
+.apps-g .app-f .btn svg, .vol-a .btn svg { flex-shrink: 0; }
+.apps-g .app-f .btn { flex: 1 1 0; min-width: 0; justify-content: center; white-space: nowrap; }
+/* Réglages : boutons d'action de la même largeur, alignés à droite */
+.row > .btn[data-act="restoreOriginal"], .row > .btn[data-act="windowsDefaults"], .row > .btn[data-run="restorePoint"] { min-width: 132px; justify-content: center; flex-shrink: 0; }
