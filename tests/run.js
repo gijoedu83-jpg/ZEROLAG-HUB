@@ -488,3 +488,20 @@ function fakeBackend(admin) {
   console.log(bad ? 'hors ligne : ' + bad + ' échec(s)' : 'hors ligne : OK');
   if (bad) process.exitCode = 1;
 })();
+
+/* Mises à jour : seule connexion, limitée au module updater (electron-updater, dépôt public) ; rien sans accord. */
+(() => {
+  const fs = require('fs'), path = require('path'), r = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'); let bad = 0;
+  const ok = (c, m) => { if (!c) { bad++; console.log('  ÉCHEC : ' + m); } };
+  const u = r('src/main/updater.js'), files = fs.readdirSync(path.join(__dirname, '../src/main')).filter(f => f.endsWith('.js') && f !== 'updater.js');
+  ok(files.every(f => !/electron-updater/.test(r('src/main/' + f))), 'electron-updater hors de updater.js');
+  ok(!/electron-updater/.test(r('src/renderer/app.js') + r('src/shared/engine.js')), 'electron-updater dans l’interface ou le moteur');
+  ok(/autoDownload = false/.test(u) && /autoInstallOnAppQuit = false/.test(u), 'téléchargement ou installation automatiques');
+  ok(/owner: gijoedu83-jpg/.test(u) && /repo: ZEROLAG-HUB/.test(u), 'portable : source de vérification');
+  const pk = JSON.parse(r('package.json')), pub = [].concat(pk.build.publish || [])[0] || {};
+  ok(pub.provider === 'github' && pub.owner === 'gijoedu83-jpg' && pub.repo === 'ZEROLAG-HUB', 'publish github absent du package.json');
+  ok(/latest\.yml/.test(r('.github/workflows/build-windows.yml')), 'latest.yml absent de l’artefact');
+  ok(/updInstall: async[^\n]*\n[^\n]*boost\(false\)/.test(r('src/main/main.js')), 'Boost non rétabli avant installation');
+  ok(/updCheck: true/.test(r('src/shared/engine.js')), 'réglage updCheck absent');
+  console.log(bad ? 'mises à jour : ' + bad + ' échec(s)' : 'mises à jour : OK'); if (bad) process.exitCode = 1;
+})();

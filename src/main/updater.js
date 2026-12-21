@@ -1,0 +1,43 @@
+/* Mises à jour depuis les releases publiques du dépôt GitHub (electron-updater).
+ * Simple lecture de la dernière release : aucune donnée envoyée, rien n'est téléchargé ni installé sans accord.
+ * Version installée : téléchargement et installation. Version portable : vérification seulement, la page des versions s'ouvre pour le nouveau zip. */
+'use strict';
+const fs = require('fs'), path = require('path');
+const REPO = 'https://github.com/gijoedu83-jpg/ZEROLAG-HUB/releases';
+
+function createUpdater({ app, onChange }) {
+  let au = null, state = { status: 'idle' }, last = 0;
+  const set = s => { state = Object.assign({ at: Date.now() }, s); try { onChange(state); } catch (e) {} };
+  // Installée par l'installateur = fichier app-update.yml présent à côté de l'application
+  const installed = () => app.isPackaged && fs.existsSync(path.join(process.resourcesPath, 'app-update.yml'));
+  function load() {
+    if (au) return au;
+    if (!app.isPackaged) return null;
+    try { au = require('electron-updater').autoUpdater; } catch (e) { return null; }
+    if (!installed()) { // version portable : on vérifie seulement (même source), le téléchargement se fait depuis la page des versions
+      try { const f = path.join(app.getPath('userData'), 'app-update.yml'); fs.writeFileSync(f, 'provider: github\nowner: gijoedu83-jpg\nrepo: ZEROLAG-HUB\nupdaterCacheDirName: zerolag-hub-updater\n'); au.updateConfigPath = f; } catch (e) { return null; }
+    }
+    au.autoDownload = false; au.autoInstallOnAppQuit = false; au.allowPrerelease = true; au.logger = null;
+    au.on('checking-for-update', () => set({ status: 'checking' }));
+    au.on('update-available', i => set({ status: 'available', version: i.version }));
+    au.on('update-not-available', () => set({ status: 'latest' }));
+    au.on('download-progress', p => set({ status: 'downloading', version: state.version, percent: Math.round(p.percent || 0) }));
+    au.on('update-downloaded', i => set({ status: 'ready', version: i.version }));
+    au.on('error', e => set({ status: 'error', version: state.version, msg: /404|Not Found|No published/i.test(String(e && e.message)) ? 'Aucune version publiée trouvée.' : 'Serveur de mise à jour injoignable. Réessayez plus tard.' }));
+    return au;
+  }
+  return {
+    state: () => Object.assign({ portable: app.isPackaged && !installed(), dev: !app.isPackaged, page: REPO }, state),
+    async check(auto) {
+      if (auto && Date.now() - last < 6 * 3600e3) return this.state(); // au démarrage : au plus une fois toutes les 6 h
+      last = Date.now();
+      const u = load(); if (!u) return this.state();
+      if (state.status === 'downloading' || state.status === 'ready') return this.state();
+      try { await u.checkForUpdates(); } catch (e) {}
+      return this.state();
+    },
+    async download() { const u = load(); if (!u || !installed() || state.status !== 'available') return this.state(); try { u.downloadUpdate(); } catch (e) {} return this.state(); },
+    install() { const u = load(); if (!u || !installed() || state.status !== 'ready') return false; u.quitAndInstall(true, true); return true; }
+  };
+}
+module.exports = { createUpdater, REPO };

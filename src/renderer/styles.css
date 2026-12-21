@@ -882,3 +882,16 @@ body.nosub:not(.srch) #app { grid-template-rows: 104px 0 1fr 70px; }
 .an-chip.more svg { width: 12px; height: 12px; }
 .home-an .home-btns { flex-wrap: nowrap; }
 @media (max-width: 1300px) { .lg-only { display: none; } }
+
+/* Mises à jour : le bouton de version en bas montre l'état (à jour, disponible, téléchargement, prête) ; un clic fait l'étape suivante */
+.ver { position: relative; overflow: hidden; }
+.ver:disabled { cursor: default; }
+.ver.upd-ok .ver-t small { color: var(--c2); }
+.ver.upd-new { box-shadow: inset 0 0 0 1px var(--c1), 0 0 14px rgba(18, 210, 255, .22); }
+.ver.upd-new .ver-t small { color: var(--c1); }
+.ver.upd-busy .ver-t small { color: #12d2ff; }
+.ver.upd-err .ver-t small { color: #ff6b6b; }
+.ver-up { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; color: #06080c; background: var(--c1); flex: none; }
+.ver-up svg { width: 14px; height: 14px; stroke-width: 3; }
+.ver-prog { position: absolute; left: 0; bottom: 0; height: 3px; background: linear-gradient(90deg, #12d2ff, var(--c2)); transition: width .25s; }
+.upd-bar { margin-top: 8px; max-width: 360px; }

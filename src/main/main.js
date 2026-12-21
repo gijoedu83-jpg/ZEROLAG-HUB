@@ -6,6 +6,7 @@ const { createEngine } = require('../shared/engine');
 const backendWin = require('./backend-win');
 const storeMod = require('./store');
 const watcherMod = require('./watcher');
+const { createUpdater } = require('./updater');
 const ICON = path.join(__dirname, '..', '..', 'build', 'icon.ico');
 const HIDDEN = process.argv.includes('--hidden');
 
@@ -20,7 +21,7 @@ const HIDE_MS = 5 * 60000;
 let hideTimer = null;
 /* Mémoire de la fenêtre : réouverture instantanée depuis l'icône (quelques Ko, aucun travail en arrière-plan). */
 const uiCache = {};
-let sessionRec = null, win = null, engine = null, backend = null, tray = null, watcher = null, quitting = false, opened = 0;
+let updater = null, sessionRec = null, win = null, engine = null, backend = null, tray = null, watcher = null, quitting = false, opened = 0;
 
 function createWindow() {
   win = new BrowserWindow({
@@ -245,7 +246,15 @@ app.whenReady().then(async () => {
       else gotLock = app.requestSingleInstanceLock(); // UAC refusé : on garde la main
       return r;
     },
-    openBackups: () => shell.openPath(path.join(app.getPath('userData'), 'backups'))
+    openBackups: () => shell.openPath(path.join(app.getPath('userData'), 'backups')),
+    // Mises à jour : lecture de la dernière release publique du dépôt, téléchargement et installation seulement sur demande
+    updState: () => updater.state(),
+    updCheck: () => updater.check(false),
+    updDownload: () => updater.download(),
+    updPage: () => shell.openExternal(updater.state().page),
+    updInstall: async () => { if (updater.state().status !== 'ready') return false; quitting = true; if (watcher) watcher.stop(); if (sessionRec) sessionRec.stop();
+      try { if (engine.boostState()) await Promise.race([engine.boost(false), sleep(8000)]); } catch (e) {} // Boost rétabli avant l'installation
+      return updater.install(); }
   };
   ipcMain.handle('zl', async (e, method, ...args) => {
     if (e.senderFrame && !/^file:/.test(e.senderFrame.url)) throw new Error('Origine refusée');
@@ -268,6 +277,8 @@ app.whenReady().then(async () => {
     gameName: () => { const c = watcher && (watcher.current() || watcher.playing()); return c ? c.name : ''; }, // seulement un jeu en cours
     onReport: r => { engine.addSession(r); const v = r.verdicts[0]; if (v && v.id !== 'short') notify('Rapport de partie' + (r.game ? ' : ' + r.game : ''), v.t + '. Détail dans l’onglet Boost.'); refreshUi(); } });
   sessionRec.start();
+  updater = createUpdater({ app, onChange: st => { if (win && !win.isDestroyed()) win.webContents.send('zl:upd', st); } });
+  if (engine.settings().updCheck !== false) setTimeout(() => updater.check(true).catch(() => {}), 20000); // une vérification discrète après le démarrage
   jumpList();
   applySettings();
   const first = process.argv.slice(1);

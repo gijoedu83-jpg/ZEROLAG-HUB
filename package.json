@@ -63,6 +63,16 @@
       "shortcutName": "ZeroLag Hub",
       "artifactName": "ZeroLag-Hub-Setup-${version}.${ext}",
       "deleteAppDataOnUninstall": false
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "gijoedu83-jpg",
+        "repo": "ZEROLAG-HUB"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }

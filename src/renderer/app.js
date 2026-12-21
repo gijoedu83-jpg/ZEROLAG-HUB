@@ -30,7 +30,7 @@
   };
   const icon = n => '<svg viewBox="0 0 24 24">' + (IC[n] || IC.gear) + '</svg>';
 
-  const S = { tab: 'accueil', sub: 'accueil', info: {}, states: {}, pending: {}, svc: null, hw: null, sys: null, startup: null, apps: null, games: null, gst: {},
+  const S = { upd: {}, tab: 'accueil', sub: 'accueil', info: {}, states: {}, pending: {}, svc: null, hw: null, sys: null, startup: null, apps: null, games: null, gst: {},
     scans: {}, results: {}, history: [], boost: null, boostCfg: null, settings: {}, search: '', busy: {}, icons: {} };
 
   /* ---------- outils ---------- */
@@ -84,7 +84,13 @@
   function renderBottom() {
     const n = Object.keys(S.pending).length;
     const vv = S.info.version || '0.3.0', beta = /^0\./.test(vv);
-    $('#ver').innerHTML = '<span class="ver-t"><small>Version</small><b>v' + esc(vv) + (S.info.mock ? '<em class="ver-tag">Aperçu</em>' : beta ? '<em class="ver-tag">Bêta</em>' : '') + '</b></span>';
+    const u = S.upd, us = u.status, ve = $('#ver');
+    const [lab, tip, cl] = u.dev || S.info.mock && !us ? ['Version', 'Mises à jour : version installée seulement', ''] : us === 'checking' ? ['Recherche…', 'Recherche d’une mise à jour en cours', 'busy'] : us === 'available' ? ['v' + u.version + ' disponible', u.portable ? 'Version portable : cliquer pour ouvrir la page de la version ' + u.version + ' et télécharger le nouveau zip' : 'Cliquer pour télécharger la version ' + u.version, 'new'] :
+      us === 'downloading' ? ['Téléchargement ' + (u.percent || 0) + ' %', 'Téléchargement de la version ' + u.version + ' en cours', 'busy'] : us === 'ready' ? ['Prête à installer', 'Cliquer pour redémarrer et installer la version ' + u.version, 'new'] :
+      us === 'latest' ? ['À jour', 'Vous avez la dernière version. Cliquer pour vérifier à nouveau', 'ok'] : us === 'error' ? ['Vérification impossible', (u.msg || '') + ' Cliquer pour réessayer', 'err'] : ['Version', 'Cliquer pour rechercher une mise à jour', ''];
+    ve.className = 'ver' + (cl ? ' upd-' + cl : ''); ve.title = tip; ve.disabled = us === 'checking' || us === 'downloading';
+    ve.innerHTML = '<span class="ver-t"><small>' + esc(lab) + '</small><b>v' + esc(vv) + (S.info.mock ? '<em class="ver-tag">Aperçu</em>' : beta ? '<em class="ver-tag">Bêta</em>' : '') + '</b></span>' +
+      (us === 'available' || us === 'ready' ? '<span class="ver-up">' + icon(us === 'ready' ? 'refresh' : 'down') + '</span>' : '') + (us === 'downloading' ? '<i class="ver-prog" style="width:' + (u.percent || 0) + '%"></i>' : '');
     const profName = () => { const a = presetActive(); return a === 'custom' ? 'Personnalisé' : (C.PRESETS.find(p => p.id === a) || {}).label || 'Personnalisé'; };
     const cta = $('#cta');
     cta.className = 'cta' + (n ? ' apply' : S.burning ? ' burn' : S.boost ? ' live' : ' idle');
@@ -1021,6 +1027,22 @@
     return '<div class="bar-top"><h1 class="h1">Historique</h1><span class="grow"></span><button class="btn" data-act="openBackups">' + icon('folder') + 'Sauvegardes du registre</button></div>' +
       (h.length ? '<div class="card" style="padding:0"><div class="hist">' + h.map(e => '<div><time>' + new Date(e.at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) + '</time><b>' + esc(e.title) + '</b><span>' + esc(e.what) + '</span></div>').join('') + '</div></div>' : '<div class="empty">Aucune modification pour l’instant.</div>');
   }
+  function updRow() {
+    const u = S.upd, st = u.status;
+    let d, b = '';
+    if (u.dev) d = 'Disponible dans la version installée de ZeroLag Hub.';
+    else if (u.portable && st === 'available') { d = 'Version ' + esc(u.version) + ' disponible. Version portable : téléchargez le nouveau zip sur la page des versions et remplacez le dossier (vos réglages sont conservés).'; b = '<button class="btn pri" data-act="updPage">' + icon('right') + 'Ouvrir la page</button>'; }
+    else if (st === 'checking') { d = 'Recherche en cours…'; b = '<button class="btn" disabled>' + icon('refresh') + 'Rechercher</button>'; }
+    else if (st === 'available') { d = 'Version ' + esc(u.version) + ' disponible. Téléchargement seulement sur votre demande ; vos réglages et sauvegardes sont conservés.'; b = '<button class="btn pri" data-act="updDownload">' + icon('down') + 'Télécharger v' + esc(u.version) + '</button>'; }
+    else if (st === 'downloading') d = 'Téléchargement de la version ' + esc(u.version) + '… ' + (u.percent || 0) + ' %<div class="vol-bar upd-bar"><i style="width:' + (u.percent || 0) + '%"></i></div>';
+    else if (st === 'ready') { d = 'Version ' + esc(u.version) + ' prête. Le Boost est rétabli, puis ZeroLag Hub redémarre à jour.'; b = '<button class="btn pri" data-act="updInstall">' + icon('refresh') + 'Redémarrer et installer</button>'; }
+    else { d = st === 'latest' ? 'Vous avez la dernière version (v' + esc(S.info.version) + ').' : st === 'error' ? esc(u.msg || 'Recherche impossible.') : 'Version installée : v' + esc(S.info.version) + '.'; b = '<button class="btn" data-act="updCheck">' + icon('refresh') + 'Rechercher</button>'; }
+    return '<div class="row"><div><div class="row-t">Mise à jour de ZeroLag Hub</div><div class="row-d">' + d + '</div></div>' + b + '</div>';
+  }
+  async function updInstallAsk() {
+    const ok = await modal('Installer la mise à jour', '<p>ZeroLag Hub va se fermer, installer la version ' + esc(S.upd.version) + ' puis redémarrer. Un Boost en cours est d’abord rétabli. Vos réglages et sauvegardes sont conservés.</p>', [{ label: 'Annuler', value: false, cls: 'ghost' }, { label: 'Redémarrer et installer', value: true, cls: 'pri' }]);
+    if (ok) api('updInstall');
+  }
   function vSettings() {
     const st = S.settings;
     const opt = (k, t, d) => '<div class="row"><div><div class="row-t">' + t + '</div><div class="row-d">' + d + '</div></div><button class="sw' + (st[k] ? ' on' : '') + '" data-set="' + k + '"></button></div>';
@@ -1033,12 +1055,14 @@
       opt('boostNotify', 'Notification au lancement du Boost', 'Petite fenêtre ZeroLag quelques secondes en bas à droite : ce qui a été fait et la mémoire libérée.') +
       opt('bgAlert', 'Alerte des applications gourmandes pendant le jeu', 'Pendant un Boost, une mesure toutes les 30 s environ : prévient si une application dépasse 10 % du processeur.') +
       opt('autostart', 'Lancer avec Windows', 'Démarre discrètement dans la zone de notification, sans fenêtre.') +
+      '<div class="group" style="margin-top:24px">Mises à jour</div>' + updRow() +
+      opt('updCheck', 'Rechercher au démarrage', 'Une vérification discrète (au plus toutes les 6 h) sur la page publique des versions. Rien n’est téléchargé sans votre accord.') +
       '<div class="group" style="margin-top:24px">Restauration</div>' +
       '<div class="row"><div><div class="row-t">Restaurer mon PC d’origine</div><div class="row-d">Remet exactement les réglages relevés au premier lancement de ZeroLag Hub' + (S.original ? ' (le ' + new Date(S.original.at).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' }) + ')' : '') + ' : registre, mode d’alimentation, services, DNS, programmes au démarrage.</div></div><button class="btn" data-act="restoreOriginal"' + (S.original ? '' : ' disabled') + '>' + icon('refresh') + 'Restaurer</button></div>' +
       '<div class="row"><div><div class="row-t">Valeurs par défaut de Windows</div><div class="row-d">Remet les réglages d’usine de Windows pour tout ce que gère ZeroLag Hub, même si le PC était déjà modifié avant.</div></div><button class="btn" data-act="windowsDefaults">' + icon('shield') + 'Rétablir</button></div>' +
       '<div class="row"><div><div class="row-t">Point de restauration Windows</div><div class="row-d">Sécurité ultime : retour complet de Windows depuis « Récupération » des paramètres Windows.</div></div><button class="btn" data-run="restorePoint">' + icon('save') + 'Créer</button></div>' +
       '<div class="group" style="margin-top:24px">Sécurité</div><div class="row"><div><div class="row-t">Tout est réversible</div><div class="row-d">Chaque valeur est sauvegardée avant d’être modifiée ; désactiver une optimisation remet exactement la valeur d’origine. Le registre corrigé est exporté en .reg.</div></div></div>' +
-      '</div><aside class="side"><div class="card"><h3>ZeroLag Hub</h3><div class="kv"><span>Version</span><b>' + esc(S.info.version) + '</b></div><div class="kv"><span>Mode</span><b>' + (S.info.admin ? 'Administrateur' : 'Standard') + '</b></div><div class="sub" style="margin:10px 0 0">Aucune donnée n’est envoyée sur internet. Polices Exo 2 (licence OFL).</div></div></aside></div>';
+      '</div><aside class="side"><div class="card"><h3>ZeroLag Hub</h3><div class="kv"><span>Version</span><b>' + esc(S.info.version) + '</b></div><div class="kv"><span>Mode</span><b>' + (S.info.admin ? 'Administrateur' : 'Standard') + '</b></div><div class="sub" style="margin:10px 0 0">Aucune donnée n’est envoyée sur internet (seule la recherche de mise à jour lit la page publique des versions). Polices Exo 2 (licence OFL).</div></div></aside></div>';
   }
   function vSearch() {
     const q = fold(S.search.trim());
@@ -1347,6 +1371,11 @@
       case 'pdToggle': S.pdOpen = !S.pdOpen; return render();
       case 'monSys': S.monSys = !S.monSys; return render();
       case 'openBackups': return api('openBackups');
+      case 'updCheck': case 'updDownload': S.upd = await api(d.act); return render();
+      case 'updPage': return api('updPage');
+      case 'verClick': { const u = S.upd; if (u.dev) return; if (u.status === 'available' && u.portable) return api('updPage'); if (u.status === 'available') { S.upd = await api('updDownload'); return render(); }
+        if (u.status === 'ready') return updInstallAsk(); if (u.status === 'checking' || u.status === 'downloading') return; S.upd = await api('updCheck'); return render(); }
+      case 'updInstall': return updInstallAsk();
       case 'restoreOriginal': case 'windowsDefaults': {
         const orig = d.act === 'restoreOriginal';
         if (!(await confirmDlg(orig ? 'Restaurer le PC d’origine' : 'Valeurs par défaut de Windows', orig ? 'Toutes les optimisations seront annulées et le PC retrouvera ses réglages d’avant ZeroLag Hub. Continuer ?' : 'Tous les réglages gérés par ZeroLag Hub reviendront aux valeurs d’usine de Windows. Continuer ?', orig ? 'Restaurer' : 'Rétablir'))) return;
@@ -1383,6 +1412,8 @@
     if (f) $('#search').focus(); } });
   // Fenêtre réaffichée (gardée en mémoire après fermeture) : réglages relus en fond, boucles relancées.
   if (window.zlBridge) window.zlBridge.onWin(st => { if (st !== 'show' || !S.info) return; refreshStates().then(() => render()).catch(() => {}); api('boostState').then(b => { S.boost = b; render(); }).catch(() => {}); });
+  const onUpd = u => { S.upd = u || {}; render(); };
+  if (window.zlBridge && window.zlBridge.onUpd) window.zlBridge.onUpd(onUpd); else if (window.zlMock && window.zlMock.onUpd) window.zlMock.onUpd(onUpd);
   if (window.zlBridge && window.zlBridge.onRefresh) window.zlBridge.onRefresh(async () => { try { S.sessions = await api('sessions'); } catch (e) {} S.boost = await api('boostState'); S.settings = await api('settings'); await refreshStates(); render(); });
 
   /* ---------- démarrage + intro ---------- */
@@ -1400,7 +1431,7 @@
     // Réouverture depuis l'icône : affichage immédiat avec les données gardées par le processus principal, mise à jour en fond.
     const cache = skipIntro && !reload ? await api('bootCache').catch(() => null) : null;
     if (cache) {
-      S.info = await api('info'); S.states = cache.states; S.sys = cache.sys || null; S.original = cache.original || null;
+      S.info = await api('info'); api('updState').then(u => { S.upd = u || {}; }).catch(() => {}); S.states = cache.states; S.sys = cache.sys || null; S.original = cache.original || null;
       S.boost = await api('boostState'); S.boostCfg = await api('boostConfig');
       render(true); document.documentElement.dataset.ready = '1';
       setTimeout(loadFor, 300); setTimeout(prefetch, 2500);
@@ -1411,7 +1442,7 @@
     // Réouverture sans données gardées (fenêtre libérée) : logo + barre de chargement plutôt qu'une page vide.
     if (skipIntro && !reload && /[?&]nointro/.test(location.search)) { intro.style.transition = ''; intro.classList.remove('out'); }
     step(15, 'Connexion à Windows…');
-    S.info = await api('info');
+    S.info = await api('info'); api('updState').then(u => { S.upd = u || {}; }).catch(() => {});
     // Lectures en parallèle (chacune lance Windows PowerShell) ; aucune analyse : elle se lance à la main.
     step(35, 'Lecture de vos réglages…'); let n = 0;
     const done = () => step(35 + (++n) * 15, n >= 4 ? 'Prêt' : null);
