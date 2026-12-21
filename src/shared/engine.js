@@ -522,7 +522,7 @@
     }
 
     /* ---- Boost (réglages temporaires pendant la partie) ---- */
-    const BOOST_DEF = { plan: true, close: [], priority: true, memCheck: true, pauseSearch: true, pauseUpdate: true, dvr: true, sync: true, report: false, repFps: true, repPing: true, relaunch: true };
+    const BOOST_DEF = { plan: true, close: [], priority: true, memCheck: true, pauseSearch: true, pauseUpdate: true, dvr: true, sync: true, report: false, repFps: true, repPing: true, repProc: true, repTemp: true, relaunch: true };
     const DVR = ['HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR', 'HistoricalCaptureEnabled'];
     const LOW_MEM = 0.15; // alerte si moins de 15 % de mémoire libre
     function boostConfig(cfg) {
@@ -531,24 +531,39 @@
       if (cfg) S.set('boost', out);
       return out;
     }
+    /* Réglages du Boost propres à un jeu (clé : nom du .exe) : remplacent les réglages généraux pour ces options. */
+    const GAME_KEYS = ['close', 'plan', 'priority', 'pauseSearch', 'pauseUpdate', 'sync', 'dvr'];
+    const gameKey = exe => String(exe || '').split('\\').pop().toLowerCase();
+    function gameCfgs() { return S.get('boostGames') || {}; }
+    function gameCfg(exe, cfg) {
+      const k = gameKey(exe); if (!/^[\w .()+-]{1,80}\.exe$/i.test(k)) return null;
+      const all = gameCfgs();
+      if (cfg === null) { delete all[k]; S.set('boostGames', all); return null; }
+      if (cfg) { const base = all[k] || pick(boostConfig()); const o = Object.assign({}, base); for (const x of GAME_KEYS) if (x in cfg) o[x] = x === 'close' ? [].concat(cfg.close || []).map(String).slice(0, 80) : !!cfg[x]; all[k] = o; S.set('boostGames', all); }
+      return all[k] || null;
+    }
+    const pick = c => { const o = {}; for (const x of GAME_KEYS) o[x] = x === 'close' ? [].concat(c.close || []) : !!c[x]; return o; };
+    /* Réglages appliqués : généraux, remplacés par ceux du jeu s'il en a. */
+    function effConfig(exe) { const g = exe ? gameCfgs()[gameKey(exe)] : null; return g ? Object.assign({}, boostConfig(), pick(g)) : boostConfig(); }
     /* Priorité « Élevée » (jamais Temps réel) sur le jeu en cours ; la priorité d'origine est rétablie à l'arrêt. */
     /* Boost lancé par « Jouer » : lié à ce jeu → arrêté automatiquement à sa fermeture. */
     function markGame(exe) { const st = S.get('boostState'); if (!st || !exe) return; st.game = String(exe).split('\\').pop().toLowerCase(); st.gameAt = Date.now(); S.set('boostState', st); }
     function clearGame() { const st = S.get('boostState'); if (st && st.game) { delete st.game; S.set('boostState', st); } }
     async function boostGame(exe) {
-      const st = S.get('boostState'); if (!st || !exe || !boostConfig().priority) return { ok: false };
+      const st = S.get('boostState'); if (!st || !exe || !effConfig(st.cfgGame).priority) return { ok: false };
       const n = String(exe).split('\\').pop().replace(/\.exe$/i, '');
       if ((st.prio || []).some(x => x.n.toLowerCase() === n.toLowerCase())) return { ok: true, already: true };
       const r = await b.ps('setPriority', { n, c: 'High' });
       if (r && r.ok) { st.prio = (st.prio || []).concat([{ n, prev: (r.prev || [])[0] || 'Normal' }]); S.set('boostState', st); }
       return r || { ok: false };
     }
-    async function boost(on) {
-      const cfg = boostConfig(), st = S.get('boostState');
+    async function boost(on, exe) {
+      const st = S.get('boostState'), gk = exe && gameCfgs()[gameKey(exe)] ? gameKey(exe) : null, cfg = effConfig(gk);
       const steps = [];
       if (on) {
         if (st) return { ok: true, already: true, state: st };
         const ns = { at: Date.now(), plan: null, closed: [], prio: [], paused: [] };
+        if (gk) ns.cfgGame = gk; // réglages propres à ce jeu
         let pre = null;
         try { pre = await monitor(); ns.before = sumUp(pre); } catch (e) {} // mesure avant Boost (comparaison dans le moniteur)
         // Ryzen X3D à deux blocs de cœurs : le pilote AMD place le jeu sur les cœurs à cache 3D seulement en mode Équilibré
@@ -615,7 +630,7 @@
     const sessions = () => S.get('sessions') || [];
 
     return { retireOld, addSession, sessions, health, openProcs, addGameProc, svcList, svcHw, volumes, volAction, idxState, uninstallApp, snapshot, restoreOriginal, windowsDefaults, original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, states, apply, action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame, exeStates,
-      cachedGames: () => S.get('gamesCache') || [], boost, boostGame, markGame, clearGame, boostConfig, closeCandidates, setClose, addCloseExe, monitor, monStop, procCpu, killProc, isSysProc, boostState: () => S.get('boostState') || null,
+      cachedGames: () => S.get('gamesCache') || [], boost, gameCfg, gameCfgs, effConfig, boostGame, markGame, clearGame, boostConfig, closeCandidates, setClose, addCloseExe, monitor, monStop, procCpu, killProc, isSysProc, boostState: () => S.get('boostState') || null,
       history: () => S.get('history') || [], note: log, backups,
       settings(p) { if (p) S.set('settings', Object.assign({}, S.get('settings'), p)); return Object.assign({ intro: true, restoreFirst: true, tray: true, autoBoost: false, autostart: false, bgAlert: true, boostNotify: true, updCheck: true }, S.get('settings')); },
       sysinfo: () => b.ps('sysinfo'), isAdmin: () => b.isAdmin(), _H: H };

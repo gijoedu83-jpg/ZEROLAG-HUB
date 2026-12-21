@@ -913,7 +913,7 @@ body.nosub:not(.srch) #app { grid-template-rows: 104px 0 1fr 70px; }
 /* Rapports : FPS, comparaison avec la partie précédente, conseils par jeu */
 .sess-fps { font-size: 13.5px; } .sess-fps b { color: var(--c1); font-size: 15px; }
 .sess-why { font-size: 12px; color: var(--mut); font-style: italic; margin: -4px 0 6px; }
-.sess-v.v-thr b, .sess-v.v-net b, .sess-v.v-stutter b { color: var(--warn); }
+.sess-v.v-thr b, .sess-v.v-net b, .sess-v.v-stutter b, .sess-v.v-cul b, .sess-v.v-gtemp b { color: var(--warn); }
 .sess-cmp { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; font-size: 12.5px; color: var(--mut); }
 .sess-cmp .cmp-h { font-weight: 600; color: var(--text); margin-bottom: 4px; }
 .sess-cmp .cmp-m { display: flex; flex-wrap: wrap; gap: 4px 16px; } .sess-cmp .cmp-m b { color: var(--text); font-weight: 600; }
@@ -932,3 +932,9 @@ body.nosub:not(.srch) #app { grid-template-rows: 104px 0 1fr 70px; }
 .drv-g { padding: 6px 16px 10px; } .drv-g > b { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--c1); margin: 6px 0 4px; }
 .drv-g .kv span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .drv-g .kv b { font-weight: 500; color: var(--mut); white-space: nowrap; }
 .drv-res { margin: 12px 0 0; } .drv-res b.ok { color: var(--c2); } .drv-res b.bad { color: var(--warn); }
+
+/* Réglages du Boost par jeu */
+.gcfg-b.on { color: var(--c1); box-shadow: inset 0 0 0 1px rgba(18, 210, 255, .35); }
+.dlg.gcfg { width: min(640px, 92vw); } .dlg.gcfg .dlg-b { max-height: 62vh; overflow: auto; }
+.dlg.gcfg .gc-opts .row { padding: 7px 16px; }
+.dlg.gcfg .chips { padding: 0 4px; }

@@ -266,10 +266,18 @@ J @{ok=$true; fixed=$done; total=@($P.items).Count; backup=$dir}`,
 
 /* Moniteur ouvert : un seul PowerShell qui mesure en continu (au lieu d'un nouveau toutes les 3 s).
    Il s'arrête seul si l'app disparaît ou au bout de 15 min ; l'app l'arrête dès que le moniteur n'est plus affiché. */
-const LOOP_HEAD = String.raw`$gw=$null; $wifi=$false; $png=$null
+const LOOP_HEAD = String.raw`$gw=$null; $wifi=$false; $png=$null; $pp0=@{}; $tp0=$null; $nc=[Environment]::ProcessorCount; $gex=(([string]$P.game).ToLower() -replace '\.exe$','')
 if($P.ping){ try { $rt=Get-CimInstance Win32_IP4RouteTable -Filter 'Destination=''0.0.0.0''' | Sort-Object Metric1 | Select-Object -First 1
 if($rt -and ([string]$rt.NextHop) -match '^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)'){ $gw=[string]$rt.NextHop; $png=New-Object System.Net.NetworkInformation.Ping } } catch {}
 try { $wifi=[bool]@(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' -and $_.NdisPhysicalMedium -eq 9 }).Count -and -not @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' -and $_.NdisPhysicalMedium -eq 14 }).Count } catch {} }`;
+/* Applications actives en fond (coupables des saccades) : temps processeur et octets lus/écrits de chaque programme
+ * entre deux lectures (15 s), regroupés par nom ; le jeu, ZeroLag et ce PowerShell exclus. Si $P.proc. */
+const LOOP_PROC = String.raw`$top=$null; if($P.proc){ $now=Get-Date; $cur=@{}; $agg=@{}
+foreach($pr in @(Get-CimInstance Win32_Process -Property ProcessId,Name,KernelModeTime,UserModeTime,ReadTransferCount,WriteTransferCount)){ $id=[int]$pr.ProcessId; $cpu=[double]$pr.KernelModeTime+[double]$pr.UserModeTime; $io=[double]$pr.ReadTransferCount+[double]$pr.WriteTransferCount; $cur[$id]=@($cpu,$io)
+  $n=([string]$pr.Name) -replace '\.exe$',''; $k=$n.ToLower()
+  if($tp0 -and $id -ne 0 -and $id -ne $PID -and $k -ne $gex -and $k -notlike 'zerolag*' -and @('idle','dwm','audiodg','csrss') -notcontains $k -and $pp0.ContainsKey($id)){ $o=$pp0[$id]; $dc=[math]::Max(0,$cpu-$o[0]); $di=[math]::Max(0,$io-$o[1]); if(-not $agg.ContainsKey($n)){ $agg[$n]=@(0.0,0.0) }; $agg[$n][0]+=$dc; $agg[$n][1]+=$di } }
+if($tp0){ $sec=($now-$tp0).TotalSeconds; if($sec -gt 0){ $top=@($agg.GetEnumerator() | ForEach-Object { @{n=[string]$_.Key; c=[math]::Round(100*$_.Value[0]/1e7/$sec/$nc,1); io=[math]::Round($_.Value[1]/1MB/$sec,1)} } | Where-Object { $_.c -ge 1 -or $_.io -ge 2 } | Sort-Object { -($_.c + $_.io) } | Select-Object -First 6) } }
+$pp0=$cur; $tp0=$now }`;
 const LOOP_EXTRA = String.raw`$lim=$null; try { $lim=[int](Get-CimInstance Win32_PerfFormattedData_Counters_ProcessorInformation -Filter 'Name=''_Total''').PercentPerformanceLimit } catch {}
 $pg=$null; if($png){ $ok=0; $t=@(); for($i=0;$i -lt 10;$i++){ try { $r=$png.Send($gw,1000,[byte[]]::new(32)); if($r.Status -eq 'Success'){ $ok++; $t+=[int]$r.RoundtripTime } } catch {}; Start-Sleep -Milliseconds 200 }; $pg=@{n=10; ok=$ok; t=$t; wifi=$wifi} }`;
 {
@@ -278,7 +286,7 @@ $pg=$null; if($png){ $ok=0; $t=@(); for($i=0;$i -lt 10;$i++){ try { $r=$png.Send
   /* Rapport de partie : un seul PowerShell en priorité basse pour toute la partie, une lecture de la carte graphique toutes les 15 s. */
   /* + bridage du processeur (% Performance Limit : 100 = aucune limite) et ping de la box (passerelle à adresse privée
    * seulement, 10 pings de 32 octets toutes les 15 s, si $P.ping) : rien ne sort du réseau local. */
-  const g = S.gpuLite.replace(/\nJ @\{gpu=(.*)\}$/s, (m, x) => '\n' + LOOP_EXTRA + '\n[Console]::Out.WriteLine((J @{lim=$lim; pg=$pg; gpu=' + x + '})); [Console]::Out.Flush()');
+  const g = S.gpuLite.replace(/\nJ @\{gpu=(.*)\}$/s, (m, x) => '\n' + LOOP_EXTRA + '\n' + LOOP_PROC + '\n[Console]::Out.WriteLine((J @{lim=$lim; pg=$pg; top=$top; gpu=' + x + '})); [Console]::Out.Flush()');
   if (g === S.gpuLite) throw new Error('gpuLoop : script inattendu');
   S.gpuLoop = LOOP_HEAD + '\n$t0=Get-Date\nwhile($true){\n' + g + '\nif(-not (Get-Process -Id $P.pp)){ break }; if(((Get-Date)-$t0).TotalHours -gt 6){ break }; Start-Sleep -Seconds 15 }';
   S.monitorLoop = '$t0=Get-Date\nwhile($true){\n' + body + '\nif(-not (Get-Process -Id $P.pp)){ break }; if(((Get-Date)-$t0).TotalMinutes -gt 15){ break }; Start-Sleep -Milliseconds 2000 }';

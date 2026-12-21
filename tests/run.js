@@ -146,6 +146,22 @@ function fakeBackend(admin) {
     await e.boost(true); ok(b.getPlan() !== p0, 'Ryzen 7 X3D (un seul bloc) : Performances ultimes appliquées'); await e.boost(false);
     eq(b.getPlan(), p0, 'mode d’alimentation rétabli après le Boost');
   }
+  console.log('Boost : réglages propres à un jeu');
+  {
+    const b = fakeBackend(true), e = createEngine(b);
+    const p0 = b.getPlan(); e.boostConfig({ plan: true, sync: true });
+    ok(e.gameCfg('C:\\Jeux\\..\\x.bat', {}) === null, 'nom de jeu invalide refusé');
+    const g = e.gameCfg('C:\\Jeux\\Solo\\Solo.exe', {}); ok(g && g.plan === true && g.sync === true, 'réglages du jeu partent des réglages généraux');
+    e.gameCfg('C:\\Jeux\\Solo\\Solo.exe', { plan: false, sync: false, close: ['discord'] });
+    ok(e.effConfig('solo.exe').plan === false && e.effConfig('other.exe').plan === true, 'réglages du jeu appliqués à ce jeu seulement');
+    procsExtra = [{ n: 'OneDrive', path: 'C:\\OD\\OneDrive.exe', mem: 1 }];
+    await e.boost(true, 'C:\\Jeux\\Solo\\Solo.exe'); const st = e.boostState();
+    ok(st.cfgGame === 'solo.exe' && b.getPlan() === p0 && !st.closed.some(c => c.id === 'onedrive'), 'Boost du jeu : alimentation et synchronisation laissées');
+    await e.boost(false);
+    await e.boost(true); ok(!e.boostState().cfgGame && b.getPlan() !== p0, 'Boost manuel : réglages généraux'); await e.boost(false);
+    e.gameCfg('solo.exe', null); ok(!e.gameCfgs()['solo.exe'], 'retour aux réglages généraux');
+    procsExtra = [];
+  }
   console.log('Boost : Wi-Fi, enregistrement en continu, synchronisation cloud');
   {
     const b = fakeBackend(true), e = createEngine(b);
@@ -586,4 +602,31 @@ function fakeBackend(admin) {
   ok(/drivers && drivers\.busy\(\)/.test(MA), 'quitter ou mettre à jour l’app pendant une installation : avertissement');
   ok(Object.values(D.TOOLS).every(t => /^https:\/\/www\.(nvidia|amd|intel)\./.test(t.url)), 'liens officiels seulement');
   console.log(bad ? 'pilotes : ' + bad + ' échec(s)' : 'pilotes : OK'); if (bad) process.exitCode = 1;
+})();
+
+/* Saccades : applications en cause, température NVIDIA */
+(() => {
+  let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('  ÉCHEC saccades : ' + m); } };
+  const R = require('../src/shared/session-report'), GT = require('../src/main/gputemp');
+  const t0 = 1e12, S = [];
+  for (let i = 0; i < 60; i++) {
+    const t = t0 + i * 5000, stut = i >= 30 && i < 36, x = { t, cpu: 40, core: 60, ram: 50, fps: stut ? 60 : 140 };
+    if (stut) x.lg = 3;
+    if (i % 3 === 0) { x.gpu = 95; x.top = stut ? [{ n: 'MsMpEng', c: 22, io: 30 }, { n: 'chrome', c: 3, io: 0 }] : [{ n: 'chrome', c: 3, io: 0 }, { n: 'MsMpEng', c: 0.5, io: 0 }];
+      x.gt = 84 + (i % 2); x.gclk = 1500; x.gmax = 2600; }
+    S.push(x);
+  }
+  const r = R.report(S, { game: 'Test' });
+  ok(r.cul && r.cul.list.length === 1 && r.cul.list[0].l === 'Antivirus Microsoft Defender', 'antivirus repéré pendant les saccades, navigateur stable ignoré ' + JSON.stringify(r.cul));
+  ok(r.verdicts.some(v => v.id === 'cul' && /Antivirus/.test(v.d)), 'verdict « actif pendant les saccades »');
+  ok(r.gtemp && r.gtemp.max === 85 && r.gtemp.drop && r.verdicts.some(v => v.id === 'gtemp'), 'carte graphique chaude et fréquence baissée');
+  const calm = R.report(S.map(x => Object.assign({}, x, { lg: 0, fps: 140, gt: x.gt ? 70 : undefined })), {});
+  ok(!calm.verdicts.some(v => /cul|gtemp/.test(v.id)), 'partie sans saccade ni chaleur : rien de signalé');
+  ok(R.procLabel('OneDrive').l === 'Synchronisation cloud' && R.procLabel('foo').l === 'foo.exe', 'noms lisibles');
+  const p = GT.parse('45, 1200, 2600, 10\n71, 2610, 3105, 98\n');
+  ok(p && p.t === 71 && p.clk === 2610 && p.max === 3105, 'nvidia-smi : carte la plus utilisée');
+  ok(GT.parse('[N/A]') === null, 'nvidia-smi : sortie illisible ignorée');
+  const PS = require('../src/main/ps-scripts');
+  ok(/if\(\$P\.proc\)/.test(PS.S.gpuLoop) && /\$gex/.test(PS.S.gpuLoop) && /-ne \$PID/.test(PS.S.gpuLoop), 'relevé des applications : sur demande, jeu et ZeroLag exclus');
+  console.log(bad ? 'saccades : ' + bad + ' échec(s)' : 'saccades : OK'); if (bad) process.exitCode = 1;
 })();

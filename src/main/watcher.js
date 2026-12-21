@@ -54,7 +54,7 @@ function create({ engine, run, notify, onChange, onBoost, intervalMs, minRunMs }
       if (found && !current) {
         const st = engine.boostState();
         current = { exe: base(found.exe), name: found.name, at: Date.now(), auto: !st || (!!linked && base(found.exe) === linked) };
-        if (!st) { const r = await engine.boost(true); if (onBoost) onBoost(found.name, r); else notify('Boost activé', found.name + ' détecté : PC en configuration jeu.'); onChange(); }
+        if (!st) { const r = await engine.boost(true, found.exe); if (onBoost) onBoost(found.name, r); else notify('Boost activé', found.name + ' détecté : PC en configuration jeu.'); onChange(); }
         if (engine.boostState()) await engine.boostGame(found.exe); // priorité Élevée sur le jeu (Boost auto ou manuel)
       } else if (!found && current) {
         const was = current; current = null;

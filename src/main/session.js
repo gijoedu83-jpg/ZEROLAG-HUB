@@ -6,7 +6,8 @@
 const os = require('os');
 const R = require('../shared/session-report.js');
 
-function create({ engine, ps, stream, gameName, gameExe, fpsStart, onReport, every = 5000, gpuEvery = 15000 }) {
+function create({ engine, ps, stream, gameName, gameExe, fpsStart, gpuTemp, onReport, every = 5000, gpuEvery = 15000 }) {
+  let lastT = null, tAt = 0, tBusy = false;
   let timer = null, sess = null, prev = null, gpuAt = 0, gpuBusy = false, lastGpu = null, gpuS = null, fps = null;
   const cfg = () => engine.boostConfig() || {};
   /* Images par seconde (PresentMon) : lancé quand le jeu est détecté, arrêté avec la partie. */
@@ -30,7 +31,7 @@ function create({ engine, ps, stream, gameName, gameExe, fpsStart, onReport, eve
   function gpuStop() { if (gpuS) { const x = gpuS; gpuS = null; try { x.stop(); } catch (e) {} } }
   function gpuStart() {
     if (stream) { // lecture continue : PowerShell lancé une seule fois pour la partie
-      if (!gpuS) { const me = gpuS = stream('gpuLoop', { pp: process.pid, ping: cfg().repPing !== false }, r => { lastGpu = r; }, () => { if (gpuS === me) gpuS = null; }); }
+      if (!gpuS) { const me = gpuS = stream('gpuLoop', { pp: process.pid, ping: cfg().repPing !== false, proc: cfg().repProc !== false, game: (sess && sess.exe) || '' }, r => { lastGpu = r; }, () => { if (gpuS === me) gpuS = null; }); }
       return;
     }
     if (Date.now() - gpuAt >= gpuEvery) { gpuAt = Date.now(); readGpu(); }
@@ -56,11 +57,14 @@ function create({ engine, ps, stream, gameName, gameExe, fpsStart, onReport, eve
     if (!g) { gpuStop(); lastGpu = null; fpsOff(); return; } // jeu pas lancé (ou déjà fermé) : rien n'est compté
     sess.game = g; const exe = gameExe && gameExe(); if (exe) sess.exe = exe;
     gpuStart(); fpsOn(sess.exe);
+    // Température NVIDIA : une lecture toutes les 15 s (nvidia-smi, priorité basse)
+    if (gpuTemp && cfg().repTemp !== false && !tBusy && Date.now() - tAt >= gpuEvery) { tAt = Date.now(); tBusy = true; gpuTemp.read().then(r => { lastT = r; }).catch(() => {}).then(() => { tBusy = false; }); }
     if (!c) return;
     const smp = { t: Date.now(), cpu: Math.round(c.cpu), core: Math.round(c.core), ram: Math.round((1 - os.freemem() / os.totalmem()) * 100) };
     if (lastGpu && typeof lastGpu.gpu === 'number') { smp.gpu = lastGpu.gpu; if (lastGpu.vt > 0) smp.vram = Math.round(lastGpu.vu / lastGpu.vt * 100);
-      if (typeof lastGpu.lim === 'number') smp.lim = lastGpu.lim; if (lastGpu.pg) smp.pg = lastGpu.pg; lastGpu = null; }
-    if (fps) { const f = fps.sample(); if (f) smp.fps = f; }
+      if (typeof lastGpu.lim === 'number') smp.lim = lastGpu.lim; if (lastGpu.pg) smp.pg = lastGpu.pg; if (lastGpu.top) smp.top = [].concat(lastGpu.top); lastGpu = null; }
+    if (lastT) { smp.gt = lastT.t; if (lastT.clk) smp.gclk = lastT.clk; if (lastT.max) smp.gmax = lastT.max; lastT = null; }
+    if (fps) { const f = fps.sample(); if (f) { smp.fps = f; const lg = fps.long ? fps.long() : 0; if (lg) smp.lg = lg; } }
     sess.samples.push(smp);
     if (sess.samples.length > 3000) sess.samples.splice(0, sess.samples.length - 3000); // ~4 h de partie
   }

@@ -9,13 +9,13 @@ const { spawn } = require('child_process');
 const BIN = 0.1, MAXMS = 250, NB = MAXMS / BIN; // temps d'image au dixième de ms jusqu'à 250 ms ; au-delà : pause (chargement, alt-tab)
 
 function stats() {
-  return { h: new Uint32Array(NB), n: 0, sum: 0, long: 0, pause: 0, win: { n: 0, sum: 0 } };
+  return { h: new Uint32Array(NB), n: 0, sum: 0, long: 0, pause: 0, win: { n: 0, sum: 0, lg: 0 }, lastLg: 0 };
 }
 function add(st, ms) {
   if (!(ms > 0)) return;
   if (ms >= MAXMS) { st.pause++; return; }
   st.h[Math.min(NB - 1, Math.floor(ms / BIN))]++; st.n++; st.sum += ms; st.win.n++; st.win.sum += ms;
-  if (ms >= 50) st.long++; // image de plus de 50 ms : saccade visible
+  if (ms >= 50) { st.long++; st.win.lg++; } // image de plus de 50 ms : saccade visible
 }
 /* Temps d'image du percentile p (0..1) : 1 % low = 1000 / temps du 99e percentile. */
 function pct(st, p) {
@@ -29,7 +29,7 @@ function summary(st) {
   return { fps: Math.round(avg), low1: Math.round(1000 / p99), med: Math.round(1000 / p50), frames: st.n, long: st.long, pause: st.pause };
 }
 /* Moyenne depuis la dernière lecture (courbe de la partie, une valeur par mesure de 5 s). */
-function window_(st) { const w = st.win; const r = w.n >= 10 ? Math.round(1000 * w.n / w.sum) : null; st.win = { n: 0, sum: 0 }; return r; }
+function window_(st) { const w = st.win; const r = w.n >= 10 ? Math.round(1000 * w.n / w.sum) : null; st.lastLg = w.lg || 0; st.win = { n: 0, sum: 0, lg: 0 }; return r; }
 
 /* Lecture d'une sortie CSV de PresentMon (--v1_metrics) : colonne MsBetweenPresents. */
 function parser(onFrame) {
@@ -68,7 +68,7 @@ function start(exe, opt) {
   child.stderr.setEncoding('utf8'); child.stderr.on('data', d => { err = (err + d).slice(-500); });
   let alive = true; child.on('exit', () => { alive = false; }); child.on('error', () => { alive = false; });
   return {
-    exe, sample: () => window_(st), result: () => summary(st), alive: () => alive, error: () => err.trim(),
+    exe, sample: () => window_(st), long: () => st.lastLg, result: () => summary(st), alive: () => alive, error: () => err.trim(),
     stop() {
       if (alive) { try { child.kill(); } catch (e) {} }
       alive = false;

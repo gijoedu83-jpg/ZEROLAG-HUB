@@ -118,7 +118,7 @@ async function quickClean() {
   refreshUi();
 }
 function prioLater(exe) { for (const d of [6000, 20000, 45000]) setTimeout(() => engine.boostGame(exe).catch(() => {}), d); } // le jeu met un moment à démarrer
-async function playGame(g) { const r = await engine.boost(true); if (!r.already) engine.markGame(g.exe); boostNote(g.name, r); await shell.openPath(g.exe); prioLater(g.exe); applySettings(); refreshUi(); }
+async function playGame(g) { const r = await engine.boost(true, g.exe); if (!r.already) engine.markGame(g.exe); boostNote(g.name, r); await shell.openPath(g.exe); prioLater(g.exe); applySettings(); refreshUi(); }
 
 /* Clic droit sur l'icône de la zone de notification. */
 async function buildTray() {
@@ -219,7 +219,7 @@ app.whenReady().then(async () => {
       return r;
     },
     killProc: name => engine.killProc(name),
-    boostConfig: cfg => engine.boostConfig(cfg),
+    boostConfig: cfg => engine.boostConfig(cfg), gameCfg: (exe, cfg) => engine.gameCfg(exe, cfg), gameCfgs: () => engine.gameCfgs(),
     boostState: () => engine.boostState(),
     history: () => engine.history(),
     settings: p => { const r = engine.settings(p); if (p) applySettings(); return r; },
@@ -238,7 +238,7 @@ app.whenReady().then(async () => {
       return engine.addGame(r.filePaths[0]);
     },
     async launch(exe, withBoost) {
-      if (withBoost) { const r = await engine.boost(true); if (!r.already) engine.markGame(exe); boostNote(String(exe).split('\\').pop().replace(/\.exe$/i, ''), r); }
+      if (withBoost) { const r = await engine.boost(true, exe); if (!r.already) engine.markGame(exe); boostNote(String(exe).split('\\').pop().replace(/\.exe$/i, ''), r); }
       const err = await shell.openPath(exe);
       if (withBoost && !err) { prioLater(exe); applySettings(); }
       return { ok: !err, msg: err };
@@ -284,7 +284,7 @@ app.whenReady().then(async () => {
   }
   watcher = watcherMod.create({ engine, run: backendWin.run, notify, onBoost: boostNote, onChange: () => { applySettings(); refreshUi(); } });
   // Rapport de partie : mesures légères pendant le Boost, verdict à la fin (rien n'est envoyé en ligne)
-  sessionRec = require('./session').create({ engine, ps: backend.ps, stream: (n, p, d, e) => backend.psStream(n, p, d, e, { low: true }),
+  sessionRec = require('./session').create({ engine, gpuTemp: require('./gputemp').create(), ps: backend.ps, stream: (n, p, d, e) => backend.psStream(n, p, d, e, { low: true }),
     gameName: () => { const c = watcher && (watcher.current() || watcher.playing()); return c ? c.name : ''; }, // seulement un jeu en cours
     gameExe: () => { const c = watcher && (watcher.current() || watcher.playing()); return c ? c.exe : ''; },
     fpsStart: exe => { if (!backend.isAdmin()) return { why: 'admin' }; const h = require('./fps').start(exe, { admin: true }); return h ? { h } : { why: require('./fps').exePath() ? 'start' : 'missing' }; },

@@ -9,6 +9,30 @@
   'use strict';
   const avg = a => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0);
   const share = (a, f) => (a.length ? a.filter(f).length / a.length : 0);
+  const med = a => { const b = a.slice().sort((x, y) => x - y); return b.length ? b[Math.floor(b.length / 2)] : 0; };
+  /* Programmes connus : nom lisible + conseil. Les autres gardent le nom de leur .exe. */
+  const PROCS = [
+    [/^(msmpeng|mpdefendercoreservice|nissrv)$/, 'Antivirus Microsoft Defender', 'L’antivirus analysait des fichiers pendant la partie (analyse programmée ou fichiers du jeu) : lancez les analyses complètes en dehors de vos parties.'],
+    [/^(searchindexer|searchprotocolhost|searchfilterhost)$/, 'Indexation Windows', 'Activez « Mettre l’indexation en pause » dans le Boost.'],
+    [/^(tiworker|trustedinstaller|wuauclt|mousocoreworker|usoclient|wudfhost)$/, 'Windows Update', 'Activez « Mettre Windows Update en pause » dans le Boost (mode administrateur).'],
+    [/^(onedrive|dropbox|googledrivefs|icloudservices|idrive)$/, 'Synchronisation cloud', 'Activez « Suspendre la synchronisation cloud » dans le Boost.'],
+    [/^(chrome|msedge|firefox|opera|brave|vivaldi|msedgewebview2)$/, 'Navigateur', 'Fermez le navigateur pendant la partie (Boost › Applications à fermer).'],
+    [/^discord$/, 'Discord', 'Dans Discord, désactivez l’accélération matérielle et l’overlay si vous ne vous en servez pas.'],
+    [/^(obs64|obs32)$/, 'OBS', 'Normal si vous enregistrez ou diffusez ; sinon fermez-le.'],
+    [/^steamwebhelper$/, 'Steam (pages web)', 'Fermez la fenêtre de Steam (laissez-le dans la barre des tâches) et désactivez l’overlay Steam si inutile.'],
+    [/^(nvcontainer|nvidia share|nvidia overlay|nvsphelper64)$/, 'Superposition NVIDIA', 'Désactivez l’enregistrement instantané de l’application NVIDIA si vous ne vous en servez pas.'],
+    [/^compattelrunner$/, 'Télémétrie Windows', 'Tâche de Windows ponctuelle : rien à faire si elle reste rare.'],
+    [/^memory compression$/, 'Compression mémoire de Windows', 'La mémoire vive était presque pleine : fermez des applications avant de jouer.'],
+    [/^(spotify)$/, 'Spotify', 'Dans Spotify, désactivez l’accélération matérielle.'],
+    [/^system$/, 'Windows (pilotes et disque)', 'Activité des pilotes ou du disque : vérifiez l’onglet Système › Pilotes.']
+  ];
+  function procLabel(n) { const k = String(n || '').toLowerCase().replace(/\.exe$/, ''); const m = PROCS.find(p => p[0].test(k)); return m ? { l: m[1], a: m[2] } : { l: String(n || '') + '.exe', a: '' }; }
+  /* Moyenne par programme sur une liste de relevés (absent = 0). */
+  function procAvg(tops) {
+    const sum = {};
+    for (const t of tops) for (const p of t) { const k = procLabel(p.n).l; const o = sum[k] || (sum[k] = { n: p.n, l: k, c: 0, io: 0 }); o.c += p.c || 0; o.io += p.io || 0; }
+    return Object.values(sum).map(o => ({ n: o.n, l: o.l, c: +(o.c / tops.length).toFixed(1), io: +(o.io / tops.length).toFixed(1) }));
+  }
 
   function report(samples, info) {
     info = info || {};
@@ -34,6 +58,31 @@
       let jit = 0; for (let i = 1; i < tt.length; i++) jit += Math.abs(tt[i] - tt[i - 1]);
       out.net = { avg: tt.length ? Math.round(avg(tt)) : null, p95: so.length ? so[Math.min(so.length - 1, Math.floor(so.length * 0.95))] : null, jit: tt.length > 1 ? Math.round(jit / (tt.length - 1)) : 0, loss: n ? Math.round(100 * (1 - okn / n)) : 0, wifi: pg.some(x => x.pg.wifi) };
     }
+    // Applications en fond : relevés toutes les 15 s (temps processeur et lectures / écritures depuis le relevé précédent)
+    const T = s.filter(x => Array.isArray(x.top));
+    if (T.length >= 4) {
+      const all = procAvg(T.map(x => x.top)).filter(p => p.c >= 3 || p.io >= 5).sort((a, b) => (b.c + b.io) - (a.c + a.io)).slice(0, 3);
+      if (all.length) out.bg = all;
+      // Moments de saccade (images de plus de 50 ms, ou images par seconde bien sous la normale), d'après PresentMon
+      const f = s.filter(x => typeof x.fps === 'number');
+      if (f.length >= 6) {
+        const m = med(f.map(x => x.fps)), bad = x => (x.lg || 0) > 0 || (typeof x.fps === 'number' && x.fps < m * 0.6);
+        const inSt = x => s.some(y => y.t > x.t - 15000 && y.t <= x.t && bad(y));
+        const st = T.filter(inSt), calm = T.filter(x => !inSt(x));
+        if (st.length) {
+          const A = procAvg(st.map(x => x.top)), B = calm.length ? procAvg(calm.map(x => x.top)) : [];
+          const L = A.filter(p => (p.c >= 3 || p.io >= 5) && (() => { const q = B.find(z => z.l === p.l); return !q || (p.c + p.io) >= 1.5 * (q.c + q.io); })())
+            .sort((a, b) => (b.c + b.io) - (a.c + a.io)).slice(0, 3);
+          out.cul = { n: st.length, of: T.length, list: L };
+        }
+      }
+    }
+    // Carte graphique NVIDIA : température et fréquence (nvidia-smi)
+    const gt = s.filter(x => typeof x.gt === 'number');
+    if (gt.length >= 4) {
+      const hot = gt.filter(x => x.gt >= 80 && x.gclk && x.gmax), drop = hot.filter(x => x.gclk < x.gmax * 0.85);
+      out.gtemp = { avg: Math.round(avg(gt.map(x => x.gt))), max: Math.max(...gt.map(x => x.gt)), clk: gt.some(x => x.gclk) ? Math.round(avg(gt.filter(x => x.gclk).map(x => x.gclk))) : null, drop: hot.length >= 3 && drop.length / hot.length >= 0.5 };
+    }
     const V = (id, t, d) => out.verdicts.push({ id, t, d });
     const F = out.fps;
     if (dur < 120000 || g.length < 6) { V('short', 'Partie trop courte', 'Au moins 2 minutes de jeu sont nécessaires pour un rapport fiable.'); return out; }
@@ -49,10 +98,15 @@
     if (F && F.fps >= 20 && (F.low1 < F.fps * 0.45 || F.long > Math.max(20, F.frames / 2000))) V('stutter', 'Saccades', '1 % low à ' + F.low1 + ' images par seconde pour ' + F.fps + ' en moyenne' + (F.long ? ', ' + F.long + ' image' + (F.long > 1 ? 's' : '') + ' de plus de 50 ms' : '') + ' : compilation des shaders (souvent au début, puis ça s’améliore), mémoire pleine, disque lent ou application en fond. Laissez le jeu préparer ses shaders, fermez les applications gourmandes, installez le jeu sur un SSD.');
     if (out.thr && out.thr.pct >= 25) V('thr', 'Processeur bridé', 'Fréquence limitée par Windows ' + out.thr.pct + ' % du temps (jusqu’à ' + out.thr.min + ' % de sa vitesse) : surchauffe (poussière, ventilateurs, pâte thermique) ou alimentation (mode économie d’énergie, portable sur batterie ou chargeur trop faible). Vérifiez la température et le mode d’alimentation.');
     if (out.net && (out.net.loss >= 2 || out.net.jit >= 8 || out.net.p95 >= 30)) V('net', 'Connexion locale instable', 'Ping de la box : ' + out.net.avg + ' ms en moyenne, pointes à ' + out.net.p95 + ' ms, variation ' + out.net.jit + ' ms' + (out.net.loss ? ', ' + out.net.loss + ' % de pertes' : '') + '. ' + (out.net.wifi ? 'En Wi-Fi : rapprochez-vous de la box ou, mieux, passez en câble Ethernet pour jouer en ligne.' : 'Vérifiez le câble, le port de la box et les téléchargements en cours sur le réseau.'));
+    if (out.cul && out.cul.list.length) { const c = out.cul.list, a = procLabel(c[0].n).a;
+      V('cul', 'Actif pendant les saccades', c.map(p => p.l + ' (' + (p.c >= 3 ? p.c + ' % du processeur' : '') + (p.c >= 3 && p.io >= 5 ? ', ' : '') + (p.io >= 5 ? p.io + ' Mo/s lus ou écrits' : '') + ')').join(', ') + ', nettement plus que le reste de la partie.' + (a ? ' ' + a : '')); }
+    else if (!out.cul && out.bg && out.bg[0].c >= 8) { const p = out.bg[0], a = procLabel(p.n).a;
+      V('bg', 'Application gourmande en fond', p.l + ' a utilisé ' + p.c + ' % du processeur en moyenne pendant la partie.' + (a ? ' ' + a : '')); }
+    if (out.gtemp && out.gtemp.max >= 83) V('gtemp', 'Carte graphique très chaude', 'Jusqu’à ' + out.gtemp.max + ' °C (' + out.gtemp.avg + ' °C en moyenne)' + (out.gtemp.drop ? ' : elle a baissé sa fréquence pour refroidir' : '') + '. Dépoussiérez la carte et les filtres, vérifiez que le boîtier aspire de l’air frais, ou limitez les images par seconde à la fréquence de l’écran.');
     if (out.vram !== null && out.vram >= 95) V('vram', 'Mémoire vidéo pleine', 'Jusqu’à ' + out.vram + ' % utilisés : baissez la qualité des textures pour éviter les saccades.');
     return out;
   }
 
-  const api = { report };
+  const api = { report, procLabel };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ZL_SESSION = api;
 })(typeof window !== 'undefined' ? window : this);
