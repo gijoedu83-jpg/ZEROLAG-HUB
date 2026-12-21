@@ -8,8 +8,8 @@ const REPO = 'https://github.com/gijoedu83-jpg/ZEROLAG-HUB/releases';
 function createUpdater({ app, onChange }) {
   let au = null, state = { status: 'idle' }, last = 0;
   const set = s => { state = Object.assign({ at: Date.now() }, s); try { onChange(state); } catch (e) {} };
-  // Installée par l'installateur = fichier app-update.yml présent à côté de l'application
-  const installed = () => app.isPackaged && fs.existsSync(path.join(process.resourcesPath, 'app-update.yml'));
+  // Installée par l'installateur = désinstalleur à côté de l'exe (le zip portable contient aussi app-update.yml, il n'en a pas)
+  const installed = () => app.isPackaged && fs.existsSync(path.join(path.dirname(process.execPath), 'Uninstall ZeroLag Hub.exe'));
   function load() {
     if (au) return au;
     if (!app.isPackaged) return null;

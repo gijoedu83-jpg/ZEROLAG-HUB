@@ -497,7 +497,7 @@ function fakeBackend(admin) {
   ok(files.every(f => !/electron-updater/.test(r('src/main/' + f))), 'electron-updater hors de updater.js');
   ok(!/electron-updater/.test(r('src/renderer/app.js') + r('src/shared/engine.js')), 'electron-updater dans l’interface ou le moteur');
   ok(/autoDownload = false/.test(u) && /autoInstallOnAppQuit = false/.test(u), 'téléchargement ou installation automatiques');
-  ok(/owner: gijoedu83-jpg/.test(u) && /repo: ZEROLAG-HUB/.test(u), 'portable : source de vérification');
+  ok(/Uninstall ZeroLag Hub\.exe/.test(u) && /owner: gijoedu83-jpg/.test(u) && /repo: ZEROLAG-HUB/.test(u), 'portable : source de vérification');
   const pk = JSON.parse(r('package.json')), pub = [].concat(pk.build.publish || [])[0] || {};
   ok(pub.provider === 'github' && pub.owner === 'gijoedu83-jpg' && pub.repo === 'ZEROLAG-HUB', 'publish github absent du package.json');
   ok(/latest\.yml/.test(r('.github/workflows/build-windows.yml')), 'latest.yml absent de l’artefact');
