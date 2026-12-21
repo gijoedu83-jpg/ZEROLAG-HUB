@@ -51,16 +51,16 @@ function psStream(name, params, onData, onEnd, opt) {
     { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: Object.assign({}, process.env, PS.envFor(params)) });
   let errTxt = ''; child.stderr.setEncoding('utf8'); child.stderr.on('data', d => { errTxt = (errTxt + d).slice(-2000); });
   let buf = '', ended = false;
-  const end = code => { if (!ended) { ended = true; if (onEnd) onEnd(errTxt.trim() || (typeof code === 'number' ? 'code ' + code : '')); } };
+  const end = (code, sig) => { if (!ended) { ended = true; if (onEnd) onEnd(errTxt.trim() || (code instanceof Error ? code.message : 'code ' + code + (sig ? ' ' + sig : ''))); } };
   child.stdout.setEncoding('utf8');
   child.stdout.on('data', d => {
     buf += d; let i;
-    while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (/^\{/.test(l)) { try { onData(JSON.parse(l)); } catch (e) {} } }
+    while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (/^\{/.test(l)) { try { onData(JSON.parse(l)); } catch (e) {} } else if (l) errTxt = (errTxt + ' ' + l).slice(-2000); }
     if (buf.length > 8 * 1024 * 1024) buf = '';
   });
   child.on('exit', end); child.on('error', end);
   if (opt && opt.low && child.pid) { try { os.setPriority(child.pid, os.constants.priority.PRIORITY_LOW); } catch (e) {} } // pendant une partie : le jeu passe avant
-  return { stop() { try { child.kill(); } catch (e) {} end(); } };
+  return { stop() { try { child.kill(); } catch (e) {} end('arrêt'); } };
 }
 
 function create({ store, shell }) {
