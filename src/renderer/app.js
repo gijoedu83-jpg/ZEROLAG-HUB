@@ -109,7 +109,23 @@
   }
 
   /* ---------- vues ---------- */
-  function render(anim) {
+  /* Mise à jour en place : seuls les textes et attributs qui changent sont modifiés, les éléments restent les mêmes
+   * (les barres glissent grâce à leur transition au lieu de sauter, sans clignotement ni perte du survol). */
+  function morph(el, html) { const t = document.createElement('template'); t.innerHTML = html; morphKids(el, t.content); }
+  function morphKids(a, b) {
+    const ac = a.childNodes, bc = [...b.childNodes];
+    if (ac.length !== bc.length) { a.replaceChildren(...bc); return; }
+    bc.forEach((y, i) => morphNode(ac[i], y));
+  }
+  function morphNode(x, y) {
+    if (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName) { x.replaceWith(y); return; }
+    if (x.nodeType === 3 || x.nodeType === 8) { if (x.data !== y.data) x.data = y.data; return; }
+    if (x.nodeType !== 1) return;
+    for (const at of [...x.attributes]) if (!y.hasAttribute(at.name)) x.removeAttribute(at.name);
+    for (const at of y.attributes) if (x.getAttribute(at.name) !== at.value) x.setAttribute(at.name, at.value);
+    morphKids(x, y);
+  }
+  function render(anim, soft) {
     renderChrome();
     const v = $('#view');
     let h;
@@ -123,6 +139,7 @@
     if (S.tab === 'accueil') S.fromAn = false;
     else if (S.fromAn && !S.search) h = '<button class="an-back" data-act="backAn">' + icon('left') + 'Retour à l’analyse</button>' + h;
     const y = v.scrollTop;
+    if (soft) { morph(v, h); return; } // mise à jour en place (mesures en direct) : barres animées, survol et défilement conservés
     v.innerHTML = h;
     if (anim) { v.classList.remove('fade'); void v.offsetWidth; v.classList.add('fade'); v.scrollTop = 0; } else v.scrollTop = y;
     if ((S.tab === 'apps' && S.sub === 'jeux') || S.tab === 'accueil') loadIcons();
@@ -779,11 +796,11 @@
     try {
       while (S.tab === 'accueil' && !S.search) {
         if (!document.hidden) {
-          try { const r = await api('quickStats', n % 3 === 0); S.quick = Object.assign({}, S.quick, r); if (r.cpu == null) { await new Promise(x => setTimeout(x, 500)); Object.assign(S.quick, await api('quickStats', false)); } } catch (e) {}
-          const el = document.getElementById('mini'); if (el) el.innerHTML = miniHtml();
+          try { const r = await api('quickStats', n % 4 === 0); S.quick = Object.assign({}, S.quick, r); if (r.cpu == null) { await new Promise(x => setTimeout(x, 500)); Object.assign(S.quick, await api('quickStats', false)); } } catch (e) {}
+          const el = document.getElementById('mini'); if (el) morph(el, miniHtml());
           n++;
         }
-        await new Promise(r => setTimeout(r, 2000));
+        await new Promise(r => setTimeout(r, 1000)); // processeur et mémoire : lecture Node sans coût ; carte graphique toutes les 4 s
       }
     } finally { miniBusy = false; }
   }
@@ -890,8 +907,10 @@
     if (!S.vols) api('volumes').then(v => { S.vols = v; }).catch(() => {});
     try {
       while (S.tab === 'systeme' && S.sub === 'moniteur' && !S.search) {
-        if (!document.hidden) { try { S.mon = await api('monitor'); S.boost = await api('boostState'); } catch (e) {} if (S.tab === 'systeme' && S.sub === 'moniteur') render(); }
-        await new Promise(r => setTimeout(r, 3000));
+        // Lecture chaque seconde de la dernière mesure (prise toutes les 2 s par Windows) : affichage dès qu'elle arrive, sans décalage
+        if (!document.hidden) { let m = null; try { m = await api('monitor'); S.boost = await api('boostState'); } catch (e) {}
+          if (m && (!S.mon || m.sample !== S.mon.sample)) { const first = !S.mon; S.mon = m; if (S.tab === 'systeme' && S.sub === 'moniteur') render(false, !first); } }
+        await new Promise(r => setTimeout(r, 1000));
       }
     } finally { monBusy = false; }
   }

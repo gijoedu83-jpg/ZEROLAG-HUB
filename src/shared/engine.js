@@ -387,7 +387,7 @@
         .sort((a, b2) => (b2.cpu - a.cpu) || (b2.ram - a.ram));
       const gpu = Math.min(100, apps.reduce((t, a) => t + a.gpu, 0));
       const disks = [].concat(r.disks || []).filter(Boolean), net = [].concat(r.net || []).filter(Boolean);
-      return { at: Date.now(), cpu: r.cpu, cores: r.cores, ramTotal: r.ramTotal, ramUsed: r.ramTotal - r.ramFree, vramUsed: r.vramUsed, gpu, apps, disks, net };
+      return { at: Date.now(), sample: monLast && monLast.r === r ? monLast.at : Date.now(), cpu: r.cpu, cores: r.cores, ramTotal: r.ramTotal, ramUsed: r.ramTotal - r.ramFree, vramUsed: r.vramUsed, gpu, apps, disks, net };
     }
     const sumUp = m => m ? { cpu: m.cpu, ramUsed: m.ramUsed, vramUsed: m.vramUsed } : null;
     /* Fermer une application depuis le moniteur : jamais un processus Windows ni ZeroLag Hub. */

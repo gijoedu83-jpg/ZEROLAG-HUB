@@ -899,3 +899,7 @@ body.nosub:not(.srch) #app { grid-template-rows: 104px 0 1fr 70px; }
 /* Santé du PC : résultat du dernier nettoyage */
 .home-an .an-res { display: inline-flex; align-items: center; gap: 5px; color: var(--c2); font-weight: 700; }
 .home-an .an-res svg { width: 14px; height: 14px; }
+
+/* Mesures en direct : les barres glissent d'une mesure à l'autre (mise à jour en place, sans saut) */
+.gauge .g-bar i, .mini-c > i > i, .mbar i { transition: width .9s cubic-bezier(.25, .8, .35, 1), background .4s; }
+@media (prefers-reduced-motion: reduce) { .gauge .g-bar i, .mini-c > i > i, .mbar i { transition: none; } }
