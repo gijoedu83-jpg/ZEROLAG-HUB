@@ -559,8 +559,13 @@
   }
   /* Analyse = bilan de santé du PC (entretien, composants). Elle ne parle jamais des réglages : c'est le rôle des profils. */
   const CLEAN_LBL = { tempClean: 'Fichiers temporaires', recycleClean: 'Corbeille', browserClean: 'Navigateurs', wuClean: 'Windows Update', doClean: 'Distribution Windows', werClean: 'Rapports d’erreurs', thumbClean: 'Miniatures', shaderClean: 'Shaders' };
+  /* Reste après nettoyage (fichiers utilisés par Windows ou une application ouverte) : mis de côté 7 jours pour ne pas
+   * laisser « Nettoyage recommandé » affiché alors qu'il n'y a rien de plus à supprimer. */
+  const LEFT_K = 'zl.cleanLeft', LEFT_MS = 7 * 864e5;
+  const leftGet = () => { try { const o = JSON.parse(localStorage.getItem(LEFT_K)) || {}; for (const k in o) if (Date.now() - o[k].at > LEFT_MS) delete o[k]; return o; } catch (e) { return {}; } };
+  function leftSet(id, b) { const o = leftGet(); if (b > 0) o[id] = { b, at: Date.now() }; else delete o[id]; try { localStorage.setItem(LEFT_K, JSON.stringify(o)); } catch (e) {} }
   function cleanPlan() {
-    const ids = cleanSel(), bytes = id => (S.scans[id] && S.scans[id].bytes) || 0;
+    const left = leftGet(), ids = cleanSel(), bytes = id => Math.max(0, ((S.scans[id] && S.scans[id].bytes) || 0) - ((left[id] || {}).b || 0));
     const recycle = bytes('recycleClean') >= GB ? ['recycleClean'] : [];
     const all = ids.concat(recycle.filter(id => !ids.includes(id))).filter(id => bytes(id) > 0);
     return { ids: all, total: all.reduce((t, id) => t + bytes(id), 0), parts: all.filter(id => bytes(id) >= 100 * MB).sort((x, y) => bytes(y) - bytes(x)).map(id => (CLEAN_LBL[id] || id) + ' ' + fmtB(bytes(id))) };
@@ -695,17 +700,17 @@
   function vHome() {
     const done = !!S.analysis, L = done ? checks() : [];
     const sc = done ? Math.round(100 * Math.exp(-L.reduce((t, x) => t + (x.w || 0), 0) / 70)) : null; // décroissance douce : plus de vérifications sans score écrasé
-    const todo = L.filter(x => !x.ok && x.id !== 'admin' && x.id !== 'bat').length;
+    const todo = L.filter(x => !x.ok && !x.info && x.id !== 'admin').length, cb = S.busy.cleanAll, cr = S.cleanRes && Date.now() - S.cleanRes.at < 15 * 60e3 ? S.cleanRes : null;
     const clean = L.find(x => x.id === 'clean');
     let h = '<div class="home-top"><div class="card home-an">' +
       '<div class="home-score">' + (done ? scoreRing(sc) + '<div class="sc-n"><b>' + sc + '</b><small>/ 100</small></div>' : '<div class="sc-wait' + (S.analyzing ? ' spin' : '') + '">' + icon(S.analyzing ? 'refresh' : 'search') + '</div>') + '</div>' +
-      '<div class="home-an-t"><div class="g-t">Santé du PC</div><h2>' + (S.analyzing ? 'Analyse en cours…' : !done ? 'Analysez votre PC' : !todo ? 'PC en bonne santé' : todo + ' point' + (todo > 1 ? 's' : '') + ' à améliorer') + '</h2>' +
-      '<p>' + (S.analyzing ? 'Fichiers inutiles, disques, démarrage, mémoire, pilote graphique…' : !done ? 'Fichiers inutiles, disques, démarrage, mémoire, pilote graphique. Rien n’est modifié.' : !todo ? 'Rien à entretenir pour le moment.' : 'Score indicatif. « Tout entretenir » fait le nettoyage recommandé.') + '</p>' +
+      '<div class="home-an-t"><div class="g-t">Santé du PC</div><h2>' + (cb ? 'Nettoyage en cours…' : S.analyzing ? 'Analyse en cours…' : !done ? 'Analysez votre PC' : !todo ? 'PC en bonne santé' : todo + ' point' + (todo > 1 ? 's' : '') + ' à améliorer') + '</h2>' +
+      '<p>' + (cb ? esc(CLEAN_LBL[S.cleanCur] || 'Préparation') + '…' : cr && !S.analyzing ? '<b class="an-res">' + icon('ok') + fmtB(cr.freed) + ' libérés</b>' + (cr.left >= 50 * MB ? ' · <span title="Fichiers utilisés par Windows ou une application ouverte : ils ne sont plus comptés comme à nettoyer">' + fmtB(cr.left) + ' en cours d’utilisation</span>' : '') : S.analyzing ? 'Fichiers inutiles, disques, démarrage, mémoire, pilote graphique…' : !done ? 'Fichiers inutiles, disques, démarrage, mémoire, pilote graphique. Rien n’est modifié.' : !todo ? 'Rien à entretenir pour le moment.' : 'Score indicatif. « Tout entretenir » fait le nettoyage recommandé.') + '</p>' +
       // Points de l'analyse : repliés sur une ligne (le plus important + « +N ▾ ») pour garder la case à la hauteur de celle du Boost ; dépliables
       (done ? (bad => { const chip = x => '<button class="an-chip" data-act="anDetail">' + icon(x.icon) + '<span>' + esc(x.t) + '</span></button>', okc = '<button class="an-chip ok" data-act="anDetail">' + icon('ok') + (n => n + (n > 1 ? ' points OK' : ' point OK'))(L.filter(x => x.ok && !x.info).length) + '</button>';
         if (bad.length <= 1 || !S.anOpen) return '<div class="an-chips fold">' + (bad[0] ? chip(bad[0]) : '') + (bad.length > 1 ? '<button class="an-chip more" data-act="anChips" title="Afficher les points à améliorer">+ ' + (bad.length - 1) + ' ' + icon('down') + '</button>' : '') + okc + '</div>';
-        return '<div class="an-chips">' + bad.slice(0, bad.length > 6 ? 5 : 6).map(chip).join('') + (bad.length > 6 ? '<button class="an-chip more" data-act="anDetail">+ ' + (bad.length - 5) + ' autres</button>' : '') + okc + '<button class="an-chip more" data-act="anChips" title="Réduire">' + icon('up') + '</button></div>'; })(L.filter(x => !x.ok && !x.info)) : '') +
-      '<div class="home-btns">' + (done && clean && !clean.ok ? '<button class="btn pri" data-act="optimizeAll">' + icon('bolt') + 'Tout entretenir</button>' : '') +
+        return '<div class="an-chips">' + bad.slice(0, bad.length > 6 ? 5 : 6).map(chip).join('') + (bad.length > 6 ? '<button class="an-chip more" data-act="anDetail">+ ' + (bad.length - 5) + ' autres</button>' : '') + okc + '<button class="an-chip more" data-act="anChips" title="Réduire">' + icon('up') + '</button></div>'; })(L.filter(x => !x.ok && !x.info && x.id !== 'admin')) : '') +
+      '<div class="home-btns">' + (done && clean && (!clean.ok || cb) ? '<button class="btn pri" data-act="optimizeAll"' + (cb ? ' disabled' : '') + '>' + icon(cb ? 'refresh' : 'bolt') + (cb ? 'Nettoyage…' : 'Tout entretenir') + '</button>' : '') +
       (done ? '<button class="btn out" data-act="anDetail">' + icon('chart') + '<span>Détail<span class="lg-only"> de l’analyse</span></span></button><button class="btn out sq" data-act="analyze" title="Relancer l’analyse"' + (S.analyzing ? ' disabled' : '') + '>' + icon('refresh') + '</button>' :
         '<button class="btn pri" data-act="analyze"' + (S.analyzing ? ' disabled' : '') + '>' + icon('search') + 'Analyser mon PC</button>') +
       '</div></div></div>';
@@ -1240,8 +1245,9 @@
     if (ids.includes('browserClean') && !(await browserConfirm())) return;
     S.busy.cleanAll = true;
     let freed = 0;
-    for (const id of ids) { S.busy[id] = true; render(); try { const r = await api('action', id); freed += r.freed || 0; S.scans[id] = await api('action', id, 'scan'); flashRes(id, { ok: true, msg: fmtB(r.freed) + ' libérés' }); } catch (e) {} S.busy[id] = false; }
-    S.busy.cleanAll = false; render();
+    let left = 0; S.cleanRes = null;
+    for (const id of ids) { S.busy[id] = true; S.cleanCur = id; render(); try { const r = await api('action', id); freed += r.freed || 0; S.scans[id] = await api('action', id, 'scan'); const l = (S.scans[id] && S.scans[id].bytes) || 0; leftSet(id, l); left += l; flashRes(id, { ok: true, msg: fmtB(r.freed) + ' libérés' }); } catch (e) {} S.busy[id] = false; }
+    S.busy.cleanAll = false; S.cleanCur = null; S.cleanRes = { freed, left, at: Date.now() }; render();
     toast(fmtB(freed) + ' libérés', Array.isArray(only) || ids.includes('recycleClean') ? '' : 'Seuls les nettoyages cochés ont été faits.');
   }
   async function showDiff() {

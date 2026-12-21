@@ -895,3 +895,7 @@ body.nosub:not(.srch) #app { grid-template-rows: 104px 0 1fr 70px; }
 .ver-up svg { width: 14px; height: 14px; stroke-width: 3; }
 .ver-prog { position: absolute; left: 0; bottom: 0; height: 3px; background: linear-gradient(90deg, #12d2ff, var(--c2)); transition: width .25s; }
 .upd-bar { margin-top: 8px; max-width: 360px; }
+
+/* Santé du PC : résultat du dernier nettoyage */
+.home-an .an-res { display: inline-flex; align-items: center; gap: 5px; color: var(--c2); font-weight: 700; }
+.home-an .an-res svg { width: 14px; height: 14px; }
