@@ -184,7 +184,7 @@ function fakeBackend(admin) {
     ok(rec._sess().samples.some(x => x.gpu === 90 && x.vram === 50), 'utilisation et mémoire vidéo enregistrées');
     bs = null; rec._tick(); ok(rep && rep.game === 'Jeu' && !rec._sess(), 'rapport produit à la fin du Boost');
     const e = createEngine(fakeBackend(true)); e.addSession(rep); eq(e.sessions().length, 1, 'rapport gardé sur le PC');
-    ok(e.boostConfig().report === true, 'rapport de partie activé par défaut');
+    ok(e.boostConfig().report === false, 'rapport de partie désactivé par défaut');
     ok(/Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine/.test(PS.build('gpuLite')) && !/Set-|Remove-|New-/.test(PS.build('gpuLite').split('function sumDirs').pop().split('\n').slice(1).join('\n')), 'lecture carte graphique : lecture seule');
   }
   console.log('Moteur : jeux et boost');

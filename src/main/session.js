@@ -27,7 +27,7 @@ function create({ engine, ps, gameName, onReport, every = 5000, gpuEvery = 15000
     if (onReport) onReport(r);
   }
   function tick() {
-    const st = engine.boostState(), on = !!st && engine.boostConfig().report !== false;
+    const st = engine.boostState(), on = !!st && engine.boostConfig().report === true;
     if (!on) { if (sess) finish(); return; }
     if (!sess || sess.key !== st.at) { if (sess) finish(); sess = { key: st.at, samples: [], game: '' }; prev = null; cpuNow(); return; }
     const g = gameName && gameName(); if (g) sess.game = g;

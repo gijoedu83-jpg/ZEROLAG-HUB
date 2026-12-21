@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **21/12** : Rapports de partie désactivés par défaut (activables depuis l’Accueil ou les réglages du Boost).
 - **21/12** : Accueil : interrupteur « Rapports de partie » à côté de « Automatique » ; « Automatique » activé = halo en vague, sans reflet intérieur ; bouton « Rapports » avec cloche. Onglet Boost : plus de bouton BOOST dans l’en-tête (celui de la barre du bas suffit).
 - **21/12** : Wi-Fi du Boost (`netsh wlan set autoconfig`) et Ne pas déranger (`ToastEnabled`) abandonnés : la compilation sans eux passe dans Chrome ; comportements associés aux logiciels malveillants, à ne pas réintroduire.
 - **21/12** : Rapport de partie : mesures légères (Node pour processeur et mémoire, carte graphique toutes les 15 s en priorité basse), lecture seule, rien en ligne.
