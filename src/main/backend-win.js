@@ -44,12 +44,29 @@ function ps(name, params, opt) {
   });
 }
 
+/* Mesure continue (moniteur ouvert) : un PowerShell qui écrit une ligne JSON par mesure. stop() le ferme. */
+function psStream(name, params, onData, onEnd) {
+  const script = PS.build(name, params);
+  const child = spawn(PSEXE, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script],
+    { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'], env: Object.assign({}, process.env, PS.envFor(params)) });
+  let buf = '', ended = false;
+  const end = () => { if (!ended) { ended = true; if (onEnd) onEnd(); } };
+  child.stdout.setEncoding('utf8');
+  child.stdout.on('data', d => {
+    buf += d; let i;
+    while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (/^\{/.test(l)) { try { onData(JSON.parse(l)); } catch (e) {} } }
+    if (buf.length > 8 * 1024 * 1024) buf = '';
+  });
+  child.on('exit', end); child.on('error', end);
+  return { stop() { try { child.kill(); } catch (e) {} end(); } };
+}
+
 function create({ store, shell }) {
   let admin = null;
   const R = reg.create(run);
   return {
     regGet: R.regGet, regSet: R.regSet, regDel: R.regDel,
-    run, ps, store,
+    run, ps, psStream, store,
     isAdmin: () => !!admin,
     async init() { try { admin = await ps('isAdmin'); } catch (e) { admin = false; } return admin; }, // PowerShell (fltmc.exe faisait bloquer le téléchargement par Chrome)
     console(cmdline) {
@@ -74,4 +91,4 @@ function create({ store, shell }) {
   };
 }
 
-module.exports = { create, run, ps, NATIVE: Object.keys(NATIVE) };
+module.exports = { create, run, ps, psStream, NATIVE: Object.keys(NATIVE) };

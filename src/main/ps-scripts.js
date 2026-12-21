@@ -64,6 +64,11 @@ foreach($x in Get-CimInstance Win32_PerfFormattedData_PerfProc_Process){ $id=[in
 $Dk=New-Object System.Collections.ArrayList; foreach($y in Get-CimInstance Win32_PerfFormattedData_PerfDisk_LogicalDisk){ if($y.Name -match '^[A-Z]:$'){ [void]$Dk.Add(@{l=$y.Name.Substring(0,1); r=[int64]$y.DiskReadBytesPersec; w=[int64]$y.DiskWriteBytesPersec; a=[math]::Max(0,[math]::Min(100,100-[int]$y.PercentIdleTime))}) } }
 $Nt=New-Object System.Collections.ArrayList; foreach($y in Get-CimInstance Win32_PerfFormattedData_Tcpip_NetworkInterface){ if([int64]$y.CurrentBandwidth -gt 0 -and $y.Name -notmatch 'isatap|Teredo|Loopback|Pseudo'){ [void]$Nt.Add(@{n=[string]$y.Name; rx=[int64]$y.BytesReceivedPersec; tx=[int64]$y.BytesSentPersec; bw=[int64]$y.CurrentBandwidth}) } }
 J @{cpu=[int]$cpu; cores=$cores; ramTotal=([int64]$os.TotalVisibleMemorySize*1024); ramFree=([int64]$os.FreePhysicalMemory*1024); vramUsed=$vt; procs=$L; disks=@($Dk); net=@($Nt)}`,
+  /* Applications gourmandes pendant un Boost : temps processeur de chaque programme sur 2 s (Get-Process, sans compteurs WMI). */
+  procCpu: String.raw`$cores=[Environment]::ProcessorCount; $a=@{}; foreach($x in Get-Process){ $a[$x.Id]=[double]$x.TotalProcessorTime.TotalMilliseconds }
+$sw=[Diagnostics.Stopwatch]::StartNew(); Start-Sleep -Seconds 2; $el=[double]$sw.Elapsed.TotalMilliseconds
+$L=New-Object System.Collections.ArrayList; foreach($x in Get-Process){ if($x.Id -ne $PID -and $a.ContainsKey($x.Id)){ $c=([double]$x.TotalProcessorTime.TotalMilliseconds-$a[$x.Id])/$el/$cores*100; if($c -ge 5){ [void]$L.Add(@{n=[string]$x.ProcessName; c=[math]::Round($c,1); p=[string]$x.Path}) } } }
+J @($L)`,
   gpuQuick: String.raw`$u=0; foreach($x in Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine){ if($x.Name -match 'engtype_3D'){ $u+=[int]$x.UtilizationPercentage } }
 $v=[int64]0; foreach($x in Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory){ $v+=[int64]$x.DedicatedUsage }
 J @{gpu=[math]::Min(100,$u); vram=$v}`,
@@ -207,6 +212,14 @@ J @{ok=$true; fixed=$done; total=@($P.items).Count; backup=$dir}`,
 
   relaunchAdmin: "try { if($P.args){ Start-Process -FilePath $P.exe -ArgumentList $P.args -Verb RunAs -ErrorAction Stop } else { Start-Process -FilePath $P.exe -Verb RunAs -ErrorAction Stop }; J @{ok=$true} } catch { J @{ok=$false; msg=$_.Exception.Message} }"
 };
+
+/* Moniteur ouvert : un seul PowerShell qui mesure en continu (au lieu d'un nouveau toutes les 3 s).
+   Il s'arrête seul si l'app disparaît ou au bout de 15 min ; l'app l'arrête dès que le moniteur n'est plus affiché. */
+{
+  const body = S.monitor.replace(/\nJ @\{cpu=(.*)\}$/s, (m, x) => '\n[Console]::Out.WriteLine((J @{cpu=' + x + '})); [Console]::Out.Flush()');
+  if (body === S.monitor) throw new Error('monitorLoop : script moniteur inattendu');
+  S.monitorLoop = '$t0=Get-Date\nwhile($true){\n' + body + '\nif(-not (Get-Process -Id $P.pp)){ break }; if(((Get-Date)-$t0).TotalMinutes -gt 15){ break }; Start-Sleep -Milliseconds 2000 }';
+}
 
 /* Paramètres : JSON en clair dans la variable d'environnement ZL_P du processus PowerShell. */
 function build(name, params) {

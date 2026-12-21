@@ -63,7 +63,7 @@ function showWindow() {
   if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } else createWindow();
 }
 async function quit() {
-  quitting = true; if (watcher) watcher.stop(); if (sessionRec) sessionRec.stop(); // rapport de la partie en cours enregistré
+  quitting = true; if (watcher) watcher.stop(); try { engine.monStop(); } catch (e) {} if (sessionRec) sessionRec.stop(); // rapport de la partie en cours enregistré
   // Quitter pendant un Boost : tout est rétabli avant de fermer (alimentation, services, priorité, applications).
   try { if (engine && engine.boostState()) await Promise.race([engine.boost(false), sleep(8000)]); } catch (e) {}
   app.quit();

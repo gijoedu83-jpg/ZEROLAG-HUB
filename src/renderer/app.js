@@ -848,7 +848,12 @@
     return '<div class="card"><h3>Surcouches en jeu</h3><div class="sub">Chaque surcouche garde de la mémoire vidéo et peut causer des saccades. Gardez seulement celles que vous utilisez.</div>' +
       L.map(x => '<div class="row"><div><div class="row-t">' + x[0] + (run(x[1]) ? ' <span class="badge">● ouvert</span>' : '') + '</div><div class="row-d">' + x[2] + '</div></div>' + x[3] + '</div>').join('') + '</div>';
   }
-  let monBusy = false;
+  let monBusy = false, monWarmAt = 0;
+  // Survol de « Système » ou du raccourci du moniteur : la mesure démarre déjà, le moniteur s'ouvre avec des valeurs.
+  document.addEventListener('mouseover', e => {
+    if (!e.target.closest || !e.target.closest('[data-tab="systeme"],[data-go^="systeme:moniteur"]') || Date.now() - monWarmAt < 10000 || S.boost) return;
+    monWarmAt = Date.now(); api('monitor').then(r => { if (r) S.mon = r; }).catch(() => {});
+  });
   async function monLoop() {
     if (monBusy) return; monBusy = true;
     // Affichage immédiat (processeur / mémoire mesurés par l'app) pendant que Windows prépare ses compteurs

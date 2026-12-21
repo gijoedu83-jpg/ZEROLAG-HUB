@@ -183,9 +183,11 @@
     async function states(ids) {
       const out = {};
       // Les services (onglet Services, ~25 appels sc.exe) ne sont lus qu’à l’ouverture de l’onglet : svcList().
-      for (const t of (ids ? ids.map(find).filter(Boolean) : C.TWEAKS.filter(x => x.sub !== 'services'))) {
-        try { out[t.id] = await state(t); } catch (e) { out[t.id] = { err: e.message }; }
-      }
+      // Lectures en parallèle (6 à la fois) : chaque réglage lance reg.exe / powercfg, l'ouverture est bien plus rapide.
+      const list = ids ? ids.map(find).filter(Boolean) : C.TWEAKS.filter(x => x.sub !== 'services');
+      let i = 0;
+      const work = async () => { while (i < list.length) { const t = list[i++]; try { out[t.id] = await state(t); } catch (e) { out[t.id] = { err: e.message }; } } };
+      await Promise.all(Array.from({ length: Math.min(6, list.length) }, work));
       return out;
     }
     async function apply(changes) {
@@ -347,8 +349,29 @@
     const SYS_PROCS = /^(system|registry|memory compression|secure system|smss|csrss|wininit|winlogon|services|lsass|lsaiso|svchost|dwm|fontdrvhost|spoolsv|msmpeng|nissrv|securityhealthservice|sgrmbroker|wmiprvse|audiodg|ctfmon|sihost|taskhostw|runtimebroker|searchhost|startmenuexperiencehost|shellexperiencehost|textinputhost|explorer|conhost|dllhost|wudfhost|lsm|idle|smartscreen|applicationframehost|systemsettings|searchindexer|trustedinstaller|tiworker|mousocoreworker|powershell)$/i;
     const SELF = /^(zerolag|zerolag hub|electron)$/i;
     function isSysProc(n, path) { return SYS_PROCS.test(n) || SELF.test(n) || /^[a-z]:\\windows\\/i.test(path || ''); }
+    /* Moniteur : une mesure continue tant qu'on la consulte (arrêtée 12 s après la dernière lecture), sinon une lecture ponctuelle. */
+    let monS = null, monLast = null, monWait = [], monIdle = null;
+    function monStop() { clearTimeout(monIdle); if (monS) { const x = monS; monS = null; x.stop(); } monLast = null; }
+    async function monRead() {
+      if (!b.psStream) return b.ps('monitor');
+      if (!monS) {
+        const me = monS = b.psStream('monitorLoop', { pp: typeof process !== 'undefined' ? process.pid : 0 },
+          r => { monLast = { r, at: Date.now() }; monWait.splice(0).forEach(f => f()); },
+          () => { if (monS === me) { monS = null; monLast = null; } monWait.splice(0).forEach(f => f()); });
+      }
+      clearTimeout(monIdle); monIdle = setTimeout(monStop, 12000);
+      if (!monLast || Date.now() - monLast.at > 8000) await new Promise(res => { monWait.push(res); setTimeout(res, 20000); });
+      return monLast ? monLast.r : null;
+    }
+    /* Applications gourmandes pendant un Boost : lecture légère, en priorité basse (le jeu passe avant). */
+    async function procCpu() {
+      const r = await b.ps('procCpu', undefined, { low: true });
+      const by = {};
+      for (const p of [].concat(r || []).filter(Boolean)) { const k = String(p.n).toLowerCase(); const g = by[k] || (by[k] = { name: p.n, cpu: 0, path: '' }); g.cpu += +p.c || 0; if (!g.path && p.p) g.path = p.p; }
+      return Object.values(by).map(g => Object.assign(g, { cpu: Math.round(g.cpu * 10) / 10, sys: isSysProc(g.name, g.path), self: SELF.test(g.name) })).sort((a, c) => c.cpu - a.cpu);
+    }
     async function monitor() {
-      const r = await b.ps('monitor');
+      const r = await monRead();
       if (!r || !r.procs) return null;
       const by = {};
       for (const p of [].concat(r.procs)) {
@@ -588,7 +611,7 @@
     const sessions = () => S.get('sessions') || [];
 
     return { retireOld, addSession, sessions, health, openProcs, addGameProc, svcList, svcHw, volumes, volAction, idxState, uninstallApp, snapshot, restoreOriginal, windowsDefaults, original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, states, apply, action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame, exeStates,
-      cachedGames: () => S.get('gamesCache') || [], boost, boostGame, markGame, clearGame, boostConfig, closeCandidates, setClose, addCloseExe, monitor, killProc, isSysProc, boostState: () => S.get('boostState') || null,
+      cachedGames: () => S.get('gamesCache') || [], boost, boostGame, markGame, clearGame, boostConfig, closeCandidates, setClose, addCloseExe, monitor, monStop, procCpu, killProc, isSysProc, boostState: () => S.get('boostState') || null,
       history: () => S.get('history') || [], backups,
       settings(p) { if (p) S.set('settings', Object.assign({}, S.get('settings'), p)); return Object.assign({ intro: true, restoreFirst: true, tray: true, autoBoost: false, autostart: false, bgAlert: true, boostNotify: true }, S.get('settings')); },
       sysinfo: () => b.ps('sysinfo'), isAdmin: () => b.isAdmin(), _H: H };

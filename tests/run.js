@@ -314,6 +314,28 @@ function fakeBackend(admin) {
   await E5.apply([{ id: 'svc_wisvc', value: true }]);
   ok(!('wisvc' in b5.svc), 'service absent ignoré');
 
+  console.log('Moniteur continu, alertes légères, lectures en parallèle');
+  {
+    const fb = fakeBackend(true); let started = 0, stopped = 0, pp = 0;
+    fb.psStream = (name, p, onData, onEnd) => { started++; pp = name === 'monitorLoop' ? p.pp : -1; const t = setInterval(() => onData(MON), 20); return { stop() { clearInterval(t); stopped++; if (onEnd) onEnd(); } }; };
+    const e = createEngine(fb);
+    const m1 = await e.monitor(), m2 = await e.monitor();
+    ok(m1 && m1.apps.length && m2 && started === 1, 'moniteur : un seul PowerShell pour toutes les mesures (' + started + ')');
+    ok(pp > 0, 'moniteur : le PowerShell connaît l’app (s’arrête si elle disparaît)');
+    e.monStop(); ok(stopped === 1, 'moniteur : mesure arrêtée');
+    await e.monitor(); ok(started === 2, 'moniteur : relancé à la réouverture'); e.monStop();
+    ok(/while\(\$true\)/.test(PS.build('monitorLoop', { pp: 1 })) && /Get-Process -Id \$P\.pp/.test(PS.S.monitorLoop) && /TotalMinutes -gt 15/.test(PS.S.monitorLoop), 'moniteur continu : arrêt automatique prévu');
+    ok(!/Get-CimInstance|Remove-|Set-|Stop-/.test(PS.S.procCpu), 'alertes : lecture légère sans WMI ni modification');
+    const fb2 = fakeBackend(true), base = fb2.ps; let low = null;
+    fb2.ps = async (n, p, o) => { if (n === 'procCpu') { low = o; return [{ n: 'OneDrive', c: 9, p: 'C:\\OD\\OneDrive.exe' }, { n: 'OneDrive', c: 4, p: '' }, { n: 'svchost', c: 20, p: 'C:\\Windows\\System32\\svchost.exe' }]; } return base(n, p, o); };
+    const a = await createEngine(fb2).procCpu();
+    ok(low && low.low, 'alertes : priorité basse pendant le jeu');
+    ok(a[0].name === 'svchost' && a[0].sys && a.find(x => x.name === 'OneDrive').cpu === 13, 'alertes : regroupées par application');
+    const fb3 = fakeBackend(true), rg = fb3.regGet; let cur = 0, max = 0;
+    fb3.regGet = async (k, n) => { cur++; max = Math.max(max, cur); await new Promise(r => setTimeout(r, 2)); cur--; return rg(k, n); };
+    const st = await createEngine(fb3).states();
+    ok(max > 1 && max <= 6 && Object.keys(st).length === C.TWEAKS.filter(x => x.sub !== 'services').length, 'réglages lus en parallèle (' + max + ' à la fois)');
+  }
   console.log('\n' + pass + ' réussis, ' + fail + ' échecs');
   process.exitCode = fail ? 1 : 0;
 })().catch(e => { console.error(e); process.exit(1); });
@@ -341,6 +363,11 @@ function fakeBackend(admin) {
   const w2 = W.create({ engine: eng2, run: async () => ({ code: 0, out: '"cs2.exe","9"' }), notify: (t, x) => notes2.push(x), onChange: () => {} });
   for (let i = 0; i < 12; i++) await w2._tick();
   chk(notes2.length === 1 && /OneDrive/.test(notes2[0]), 'alerte unique pour l’application gourmande (' + notes2.length + ')');
+  let monCalls = 0; const notes4 = [];
+  const engL = Object.assign({}, eng2, { monitor: async () => { monCalls++; return mon; }, procCpu: async () => mon.apps });
+  const wL = W.create({ engine: engL, run: async () => ({ code: 0, out: '"cs2.exe","9"' }), notify: (t, x) => notes4.push(x), onChange: () => {} });
+  for (let i = 0; i < 12; i++) await wL._tick();
+  chk(notes4.length === 1 && monCalls === 0, 'alertes par lecture légère, jamais le moniteur complet');
   // « Jouer » : Boost lié au jeu → arrêté à sa fermeture, même sans Boost automatique ; un simple lanceur (< 1 min) ne l'arrête pas
   let bst = null, pr3 = '';
   const eng3 = { settings: () => ({ autoBoost: false }), cachedGames: () => [], boostState: () => bst, boost: async on => { bst = on ? { at: 1 } : null; return { ok: true }; }, boostGame: async () => ({}), clearGame: () => { if (bst) delete bst.game; }, monitor: async () => null };
@@ -350,7 +377,7 @@ function fakeBackend(admin) {
   const w4 = W.create({ engine: eng3, run: async () => ({ code: 0, out: pr3 }), notify: () => {}, onChange: () => {} });
   bst = { at: 1, game: 'launcher.exe', gameAt: Date.now() }; pr3 = '"launcher.exe","5"'; await w4._tick(); pr3 = ''; await w4._tick();
   chk(bst && !bst.game, 'lanceur fermé en moins d’1 min : Boost conservé (manuel)');
-  console.log(f ? 'watcher : ' + f + ' échec(s)' : 'watcher : 9 réussis');
+  console.log(f ? 'watcher : ' + f + ' échec(s)' : 'watcher : 10 réussis');
   if (f) process.exitCode = 1;
 })();
 

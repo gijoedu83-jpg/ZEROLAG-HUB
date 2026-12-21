@@ -28,10 +28,10 @@ function create({ engine, run, notify, onChange, onBoost, intervalMs, minRunMs }
     busy = false;
   }
   async function alerts() {
-    const m = await engine.monitor(); if (!m) return;
+    const apps = engine.procCpu ? await engine.procCpu() : ((await engine.monitor()) || {}).apps; if (!apps) return; // lecture légère en priorité basse
     const game = current && current.exe.replace(/\.exe$/, '');
     const now = {};
-    for (const a of m.apps) {
+    for (const a of apps) {
       const k = a.name.toLowerCase();
       if (a.sys || a.self || k === game || a.cpu < ALERT_CPU) continue;
       now[k] = 1;

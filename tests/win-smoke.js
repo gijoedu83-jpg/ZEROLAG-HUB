@@ -32,6 +32,11 @@ const t = async (name, fn, check) => {
   await t('browsers', () => B.ps('browsers', { go: false }), r => r && typeof r.bytes === 'number' && Array.isArray(r.list));
   await t('paramètres ZL_P', () => B.ps('regFix', { items: [{ key: 'HKCU\\Software\\ZeroLagSmokeAbsent', name: 'x' }] }), r => r && r.ok && r.total === 1 && r.fixed === 0);
   await t('volumes', () => B.ps('volumes'), r => Array.isArray(r) && r.length > 0 && r.some(v => v.sys) && r.every(v => /^[A-Z]$/.test(v.l) && v.size > 0));
+  await t('procCpu (alertes en jeu, priorité basse)', () => B.ps('procCpu', undefined, { low: true }), r => Array.isArray(r) || (r && typeof r.n === 'string') || r === null);
+  await t('moniteur continu : 1re mesure puis 2e sans nouveau PowerShell', () => new Promise(res => {
+    const at = []; const s = B.psStream('monitorLoop', { pp: process.pid }, r => { at.push({ ms: Date.now() - t0, ok: !!(r && r.ramTotal > 0 && Array.isArray(r.procs)) }); if (at.length === 2) { s.stop(); res(at); } }, () => res(at));
+    const t0 = Date.now(); setTimeout(() => { s.stop(); res(at); }, 30000);
+  }), r => r.length === 2 && r.every(x => x.ok));
   await t('monitor disques/réseau', () => B.ps('monitor'), r => r && Array.isArray(r.disks) && r.disks.length > 0 && Array.isArray(r.net));
   await t('hlDisks', () => B.ps('hlDisks'), r => r && r.ok);
   await t('hlEvents', () => B.ps('hlEvents'), r => r && r.ok && typeof r.bsod === 'number');
