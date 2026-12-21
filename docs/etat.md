@@ -110,3 +110,4 @@
 - **Release v0.3.0 republiée** (workflow 50888229703, « publier » + « nettoyer ») sur 9ee3005 : anciennes releases v0.1.0/v0.2.0 et leurs étiquettes supprimées ; plus aucun commit avec l'e-mail personnel dans une branche, étiquette ou release. Reste à faire par l'utilisateur : `docs/a-faire-public.md` (réglages GitHub, passage en public).
 - **21/12 — Dépôt public** : vérifié (latest.yml de v0.3.0 téléchargeable sans connexion ; /releases/latest = 404 normal pour une préversion). Dependabot security updates actif. Fait ensuite : Secret Protection, protection de `main` (ruleset « main » : pas de suppression ni de push forcé). Push protection encore désactivée au 21/12.
 - **Logo** : en tête du texte des releases (image du dépôt, build/icon.png) et du README (+ lien « Télécharger la dernière version »).
+- **Image d'aperçu des liens** : `build/social-preview.png` (1280×640, logo + nom), à déposer par l'utilisateur dans Settings › General › Social preview.
