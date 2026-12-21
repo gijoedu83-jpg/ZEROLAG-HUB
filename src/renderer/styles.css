@@ -938,3 +938,11 @@ body.nosub:not(.srch) #app { grid-template-rows: 104px 0 1fr 70px; }
 .dlg.gcfg { width: min(640px, 92vw); } .dlg.gcfg .dlg-b { max-height: 62vh; overflow: auto; }
 .dlg.gcfg .gc-opts .row { padding: 7px 16px; }
 .dlg.gcfg .chips { padding: 0 4px; }
+
+/* Pastille « Admin » dans un bouton plein : contraste lisible */
+.btn.pri .badge.adm { color: #3a2400; background: #ffc56b; font-weight: 800; }
+/* Liste des jeux : colonnes alignées d'une carte à l'autre */
+.games { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto auto; /* 48 px d’icône + 16 px de marge intérieure de la carte */ column-gap: 18px; row-gap: 10px; }
+.games > .game { grid-column: 1 / -1; grid-template-columns: subgrid; }
+.games .game-btns { justify-content: flex-end; }
+.game-btns .ph { visibility: hidden; }

@@ -262,7 +262,13 @@ app.whenReady().then(async () => {
     },
     openBackups: () => shell.openPath(path.join(app.getPath('userData'), 'backups')),
     // Mises à jour : lecture de la dernière release publique du dépôt, téléchargement et installation seulement sur demande
-    drvScan: () => drivers.scan(), drvSearch: () => drivers.search(), drvInstall: (ids, eula) => drivers.install(ids, eula), drvState: () => drivers.state(), drvTool: v => { const t = require('../shared/drivers').TOOLS[v]; if (t) shell.openExternal(t.url); return !!t; },
+    drvScan: () => drivers.scan(), drvSearch: () => drivers.search(), drvInstall: (ids, eula) => drivers.install(ids, eula), drvState: () => drivers.state(), drvTool: async v => {
+      // Application du fabricant si elle est installée (NVIDIA App, GeForce Experience, AMD Software…), sinon sa page officielle.
+      const t = require('../shared/drivers').TOOLS[v]; if (!t) return false;
+      const fs = require('fs'), env = n => process.env[n] || (n === 'ProgramFiles(x86)' ? 'C:\\Program Files (x86)' : 'C:\\Program Files');
+      for (const a of t.apps || []) { const p = a.replace(/%([^%]+)%/g, (m, n) => env(n)); if (fs.existsSync(p) && !(await shell.openPath(p))) return 'app'; }
+      shell.openExternal(t.url); return 'web';
+    },
     drvReboot: () => { if (drivers.busy()) return false; backend.run('shutdown.exe', ['/r', '/t', '15', '/c', 'Redémarrage demandé par ZeroLag Hub pour terminer l’installation des pilotes.']); return true; },
     drvRebootCancel: () => { backend.run('shutdown.exe', ['/a']); return true; },
     updState: () => updater.state(),

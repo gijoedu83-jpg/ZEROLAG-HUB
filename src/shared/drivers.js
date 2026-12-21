@@ -19,9 +19,9 @@
   function nvVer(v) { const p = String(v || '').split('.'); if (p.length < 4) return ''; const s = (p[2] + p[3]).replace(/\D/g, '').slice(-5); return s.length === 5 ? s.slice(0, 3) + '.' + s.slice(3) : ''; }
   function vendor(s) { s = String(s || ''); return /nvidia/i.test(s) ? 'nvidia' : /amd|advanced micro|radeon|ati /i.test(s) ? 'amd' : /intel/i.test(s) ? 'intel' : ''; }
   const TOOLS = {
-    nvidia: { name: 'Application NVIDIA', url: 'https://www.nvidia.com/fr-fr/software/nvidia-app/' },
-    amd: { name: 'AMD Software : Adrenalin', url: 'https://www.amd.com/fr/support/download/drivers.html' },
-    intel: { name: 'Intel Driver & Support Assistant', url: 'https://www.intel.fr/content/www/fr/fr/support/detect.html' }
+    nvidia: { name: 'Application NVIDIA', apps: ['%ProgramFiles%\\NVIDIA Corporation\\NVIDIA App\\CEF\\NVIDIA App.exe', '%ProgramFiles%\\NVIDIA Corporation\\NVIDIA GeForce Experience\\NVIDIA GeForce Experience.exe', '%ProgramFiles(x86)%\\NVIDIA Corporation\\NVIDIA GeForce Experience\\NVIDIA GeForce Experience.exe'], url: 'https://www.nvidia.com/fr-fr/software/nvidia-app/' },
+    amd: { name: 'AMD Software : Adrenalin', apps: ['%ProgramFiles%\\AMD\\CNext\\CNext\\RadeonSoftware.exe'], url: 'https://www.amd.com/fr/support/download/drivers.html' },
+    intel: { name: 'Intel Driver & Support Assistant', apps: ['%ProgramFiles%\\Intel\\Intel Graphics Software\\IntelGraphicsSoftware.exe', '%ProgramFiles%\\Intel\\Intel Arc Control\\ArcControl.exe'], url: 'https://www.intel.fr/content/www/fr/fr/support/detect.html' }
   };
   /* Périphériques en erreur : pannes d'abord, puis infos (désactivé, débranché). */
   function errors(scan) {
