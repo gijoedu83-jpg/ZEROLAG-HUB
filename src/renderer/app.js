@@ -50,6 +50,7 @@
       const done = v => { m.hidden = true; m.innerHTML = ''; res(v); };
       m.onclick = e => {
         const b = e.target.closest('[data-i]');
+        if (!b && e.target.closest('[data-act="anIgn"]')) return; // Ignorer / Rétablir : la fenêtre reste ouverte
         if (!b && e.target.closest('[data-go],[data-run],[data-act]')) { if (m.querySelector('.dlg.an') && e.target.closest('[data-go]')) S.fromAn = true; done(null); return; } // action d'une ligne : fermer puis laisser agir
         if (b) { const def = buttons[+b.dataset.i]; done(def.value === undefined ? +b.dataset.i : (typeof def.value === 'function' ? def.value(m) : def.value)); }
         else if (e.target === m) done(null);
@@ -587,6 +588,7 @@
     const all = ids.concat(recycle.filter(id => !ids.includes(id))).filter(id => bytes(id) > 0);
     return { ids: all, total: all.reduce((t, id) => t + bytes(id), 0), parts: all.filter(id => bytes(id) >= 100 * MB).sort((x, y) => bytes(y) - bytes(x)).map(id => (CLEAN_LBL[id] || id) + ' ' + fmtB(bytes(id))) };
   }
+  const NO_IGN = /^(clean|admin|av|health|wear|rerr|reboot)/; // sécurité et nettoyage : jamais ignorables
   function checks() {
     const L = [];
     const cp = cleanPlan(), need = cp.total >= 500 * MB;
@@ -618,18 +620,20 @@
         const tot = S.sys.cFree + S.sys.cUsed, pc = tot ? S.sys.cFree / tot : 1;
         L.push({ id: 'disk', ok: pc >= 0.12, icon: 'disk', t: 'Espace sur C:', d: fmtB(S.sys.cFree) + ' libres (' + Math.round(pc * 100) + ' %)', go: 'entretien:nettoyage', w: pc < 0.12 ? 10 : 0 });
       }
-      L.push({ id: 'uptime', ok: S.sys.uptime <= 4320, icon: 'refresh', t: 'Dernier redémarrage', d: S.sys.uptime > 4320 ? 'Il y a ' + Math.floor(S.sys.uptime / 1440) + ' jours : redémarrez pour libérer la mémoire' : 'Récent', go: 'systeme:infos', w: S.sys.uptime > 4320 ? 5 : 0 });
+      // Démarrage rapide de Windows : « Arrêter » met Windows en veille prolongée, seul « Redémarrer » repart de zéro
+      L.push({ id: 'uptime', ok: S.sys.uptime <= 4320, icon: 'refresh', t: 'Dernier redémarrage', d: S.sys.uptime > 4320 ? 'Il y a ' + Math.floor(S.sys.uptime / 1440) + ' jours : ' + (S.sys.fastBoot ? 'avec le démarrage rapide de Windows, « Arrêter » ne repart pas de zéro. Choisissez « Redémarrer » de temps en temps pour libérer la mémoire' : 'redémarrez pour libérer la mémoire') : 'Récent', go: 'systeme:infos', w: S.sys.uptime > 4320 ? 5 : 0 });
     }
     const pr = pcProf();
     if (pr) {
       const s = S.sys;
       if (pr.hzLow) L.push({ id: 'hz', ok: false, icon: 'gear', t: 'Fréquence de l’écran', d: 'Réglé à ' + pr.main.hz + ' Hz alors que l’écran semble accepter ' + pr.hzLow + ' Hz : image plus fluide et moins de latence en le changeant', run: 'displaySettings', w: 8 });
-      if (pr.ramPct !== null && pr.ramPct >= 85) L.push({ id: 'ramsat', ok: false, icon: 'chart', t: 'Mémoire saturée', d: 'RAM utilisée à ' + pr.ramPct + ' % : fermez les applications gourmandes (Moniteur) ou utilisez le Boost', go: 'systeme:moniteur', w: 6 });
+      if (pr.ramPct !== null && pr.ramPct >= 85) L.push({ id: 'ramsat', ok: false, icon: 'chart', t: 'Mémoire saturée', d: 'RAM utilisée à ' + pr.ramPct + ' % au moment de l’analyse : fermez les applications gourmandes (Moniteur) ou utilisez le Boost', go: 'systeme:moniteur', w: 6 });
       else if (pr.lowRam) L.push({ id: 'lowram', ok: false, icon: 'chart', t: 'Mémoire limitée', d: Math.round(s.ram / GB) + ' Go de RAM : le Boost (fermeture des applis) et l’arrêt des applis en arrière-plan comptent beaucoup', go: 'boost', w: 3 });
       if (pr.hdd) L.push({ id: 'hdd', ok: false, icon: 'disk', t: 'Windows sur disque dur', d: 'Un SSD est le plus gros gain possible (démarrage, chargements). Gardez SysMain actif et défragmentez régulièrement', go: 'entretien:disques', w: 6 });
       if (pr.igpuOut) L.push({ id: 'igpu', ok: false, icon: 'gear', t: 'Écran branché sur la carte mère ?', d: 'L’image passe par le processeur graphique intégré alors que vous avez une ' + pr.igpuOut.replace(/^(NVIDIA|AMD)\s+/i, '') + ' : branchez le câble de l’écran sur la carte graphique (prises horizontales, plus bas à l’arrière du boîtier). Gros gain de FPS', w: 15 });
       if (!pr.laptop && s.modules === 1) L.push({ id: 'chan', ok: false, icon: 'chart', t: 'Une seule barrette de mémoire', d: 'Le processeur n’utilise que la moitié du débit mémoire (simple canal). Une 2e barrette identique (même référence) donne souvent 10 à 25 % d’images par seconde en plus dans les jeux limités par le processeur', go: 'systeme:infos', w: 8 });
-      if (pr.xmp) L.push({ id: 'xmp', ok: false, icon: 'chart', t: 'Vitesse de la mémoire', d: pr.ramRated ? 'Barrettes vendues pour ' + pr.ramRated + ' MHz mais réglées à ' + pr.xmp + ' MHz : activez le profil XMP (Intel) ou EXPO (AMD) dans le BIOS, souvent 5 à 15 % de FPS en plus' : 'RAM à ' + pr.xmp + ' MHz (vitesse de base) : si vos barrettes sont vendues plus rapides, activez le profil XMP/EXPO dans le BIOS', go: 'systeme:infos', w: pr.ramRated ? 8 : 4 });
+      if (pr.xmp && !pr.ramRated) L.push({ id: 'xmp', info: true, ok: true, icon: 'chart', t: 'Vitesse de la mémoire à vérifier', d: 'RAM à ' + pr.xmp + ' MHz (vitesse de base) : si vos barrettes sont vendues plus rapides, activez le profil XMP (Intel) ou EXPO (AMD) dans le BIOS', go: 'systeme:infos' });
+      else if (pr.xmp) L.push({ id: 'xmp', ok: false, icon: 'chart', t: 'Vitesse de la mémoire', d: pr.ramRated ? 'Barrettes vendues pour ' + pr.ramRated + ' MHz mais réglées à ' + pr.xmp + ' MHz : activez le profil XMP (Intel) ou EXPO (AMD) dans le BIOS, souvent 5 à 15 % de FPS en plus' : 'RAM à ' + pr.xmp + ' MHz (vitesse de base) : si vos barrettes sont vendues plus rapides, activez le profil XMP/EXPO dans le BIOS', go: 'systeme:infos', w: pr.ramRated ? 8 : 4 });
       const pf = s.pf;
       if (pf && !pf.auto) {
         const none = !(pf.use || []).length, sysMan = (pf.set || []).some(x => !x.m), maxMb = (pf.set || []).reduce((t, x) => t + (x.m || 0), 0);
@@ -642,6 +646,9 @@
     }
     healthChecks(L);
     if (!S.info.admin) L.push({ id: 'admin', ok: false, icon: 'lock', t: 'Mode administrateur', d: 'Certains nettoyages et réparations demandent les droits administrateur', act: 'relaunch', w: 0 });
+    // Points ignorés par l'utilisateur (matériel qu'il ne changera pas, choix personnel) : affichés à part, hors score
+    const ign = S.settings.anIgnore || [];
+    for (const x of L) { x.canIgn = !x.ok && !x.info && !NO_IGN.test(x.id); if (x.canIgn && ign.includes(x.id)) Object.assign(x, { ok: true, info: true, ignored: true, canIgn: false, w: 0 }); }
     return L;
   }
   /* Bilan de santé : disques physiques, plantages, périphériques, mises à jour, antivirus, restauration, batterie, TRIM, réseau local. */
@@ -698,12 +705,20 @@
     }
   }
   function checksHtml(L) {
-    return '<div class="checks one">' + L.map(x => '<div class="card chk' + (x.info ? ' info' : x.ok ? ' ok' : ' warn') + '"><span class="chk-ic">' + icon(x.ok && !x.info ? 'ok' : x.icon) + '</span><div class="chk-t"><b>' + esc(x.t) + '</b><small>' + esc(x.d) + '</small></div>' +
+    return '<div class="checks one">' + L.map(x => '<div class="card chk' + (x.info ? ' info' : x.ok ? ' ok' : ' warn') + '"><span class="chk-ic">' + icon(x.ok && !x.info ? 'ok' : x.icon) + '</span><div class="chk-t"><b>' + esc(x.t) + (x.ignored ? ' <em class="chk-ign">ignoré</em>' : '') + '</b><small>' + esc(x.d) + '</small></div>' +
+      (x.ignored ? '<button class="btn ghost sm" data-act="anIgn" data-id="' + esc(x.id) + '" title="Compter à nouveau ce point">Rétablir</button>' : '') +
+      (x.canIgn ? '<button class="btn ghost sm" data-act="anIgn" data-id="' + esc(x.id) + '" title="Ne plus compter ce point (matériel que vous ne changerez pas, choix personnel)">Ignorer</button>' : '') +
       (x.ok ? '' : x.run ? '<button class="btn out sm" data-run="' + x.run + '">' + (x.run === 'trimOn' ? 'Réactiver' : x.run === 'displaySettings' ? 'Régler' : 'Ouvrir') + '</button>' : x.act ? '<button class="btn out sm" data-act="' + x.act + '">Relancer</button>' : x.go ? '<button class="btn out sm" data-go="' + x.go + '">Voir</button>' : '') + '</div>').join('') + '</div>';
   }
+  function anSorted() { const L = checks(), order = x => (x.ok ? (x.ignored ? 3 : x.info ? 1 : 2) : 0); return L.sort((a, b) => order(a) - order(b)); }
+  async function anIgn(id) {
+    const ign = new Set(S.settings.anIgnore || []); ign.has(id) ? ign.delete(id) : ign.add(id);
+    S.settings = await api('settings', { anIgnore: [...ign] });
+    const box = document.querySelector('#modal .checks'); if (box) box.outerHTML = checksHtml(anSorted());
+    render();
+  }
   async function anDetail() {
-    const L = checks(), order = x => (x.ok ? (x.info ? 1 : 2) : 0);
-    L.sort((a, b) => order(a) - order(b));
+    const L = anSorted();
     const clean = L.find(x => x.id === 'clean'), can = clean && !clean.ok;
     const r = await modal('Bilan de santé du PC', '<p class="an-sub">' + new Date(S.analysis).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + ' · lecture seule, rien n’a été modifié. Les réglages de Windows se choisissent avec les profils.</p>' + checksHtml(L),
       [{ label: 'Fermer', value: 0, cls: 'ghost' }].concat(can ? [{ label: icon('bolt') + 'Tout entretenir', value: 1, cls: 'pri' }] : []), 'wide an');
@@ -1357,6 +1372,7 @@
     switch (d.act) {
       case 'svcWizard': return svcWizard();
       case 'anDetail': return anDetail();
+      case 'anIgn': return anIgn(d.id);
       case 'anChips': S.anOpen = !S.anOpen; return render();
       case 'backAn': S.fromAn = false; go('accueil'); return anDetail();
       case 'relaunch': { toast('Relance en administrateur…', 'Acceptez la demande de Windows.'); const r = await api('relaunchAdmin'); if (!r.ok) toast('Relance refusée', r.msg || '', 'warn'); return; }
