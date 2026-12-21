@@ -275,6 +275,8 @@ app.whenReady().then(async () => {
   // Rapport de partie : mesures légères pendant le Boost, verdict à la fin (rien n'est envoyé en ligne)
   sessionRec = require('./session').create({ engine, ps: backend.ps, stream: (n, p, d, e) => backend.psStream(n, p, d, e, { low: true }),
     gameName: () => { const c = watcher && (watcher.current() || watcher.playing()); return c ? c.name : ''; }, // seulement un jeu en cours
+    gameExe: () => { const c = watcher && (watcher.current() || watcher.playing()); return c ? c.exe : ''; },
+    fpsStart: exe => { if (!backend.isAdmin()) return { why: 'admin' }; const h = require('./fps').start(exe, { admin: true }); return h ? { h } : { why: require('./fps').exePath() ? 'start' : 'missing' }; },
     onReport: r => { engine.addSession(r); const v = r.verdicts[0]; if (v && v.id !== 'short') notify('Rapport de partie' + (r.game ? ' : ' + r.game : ''), v.t + '. Détail dans l’onglet Boost.'); refreshUi(); } });
   sessionRec.start();
   updater = createUpdater({ app, onChange: st => { if (win && !win.isDestroyed()) win.webContents.send('zl:upd', st); } });

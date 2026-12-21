@@ -909,3 +909,19 @@ body.nosub:not(.srch) #app { grid-template-rows: 104px 0 1fr 70px; }
 .chk .btn.ghost.sm + .btn { margin-left: 6px; }
 .chk [data-act="anIgn"] { color: #7d8a99; font-weight: 600; }
 .chk [data-act="anIgn"]:hover { color: #dfe8f1; }
+
+/* Rapports : FPS, comparaison avec la partie précédente, conseils par jeu */
+.sess-fps { font-size: 13.5px; } .sess-fps b { color: var(--c1); font-size: 15px; }
+.sess-why { font-size: 12px; color: var(--mut); font-style: italic; margin: -4px 0 6px; }
+.sess-v.v-thr b, .sess-v.v-net b, .sess-v.v-stutter b { color: var(--warn); }
+.sess-cmp { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; font-size: 12.5px; color: var(--mut); }
+.sess-cmp .cmp-h { font-weight: 600; color: var(--text); margin-bottom: 4px; }
+.sess-cmp .cmp-m { display: flex; flex-wrap: wrap; gap: 4px 16px; } .sess-cmp .cmp-m b { color: var(--text); font-weight: 600; }
+.cmp-d { font-weight: 700; } .cmp-d.up { color: var(--c2); } .cmp-d.down { color: var(--warn); }
+.sess-cmp .cmp-c { margin-top: 4px; line-height: 1.4; }
+.sess-tips { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--mut); line-height: 1.4; }
+.sess-tips b { display: flex; align-items: center; gap: 6px; color: var(--text); font-size: 13px; } .sess-tips b svg { width: 14px; height: 14px; color: var(--c1); }
+.sess-tips span::before { content: '• '; color: var(--c1); }
+.tips-l { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.45; }
+.tips-l li { display: flex; flex-direction: column; gap: 1px; } .tips-l i { font-style: normal; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--c1); }
+@media (max-width: 1100px) { .game-btns .tips-lbl { display: none; } }

@@ -1,7 +1,7 @@
 /* ZeroLag Hub — interface. Toute action système passe par api() (pont Electron, ou simulation dans un navigateur). */
 (function () {
   'use strict';
-  const C = window.ZL_CATALOG;
+  const C = window.ZL_CATALOG, TIPS = window.ZL_TIPS || { find: () => null, forReport: () => [] };
   const $ = s => document.querySelector(s);
   const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const api = (m, ...a) => (window.zlBridge ? window.zlBridge.call(m, ...a) : window.zlMock.api[m](...a));
@@ -480,7 +480,7 @@
       const opt = (k, l, adm, tip) => { const id = 'exe:' + k + ':' + g.exe, lock = adm && !S.info.admin; if (lock) tip = 'Droits administrateur requis : cliquez sur « Relancer en admin » en bas, à côté de la version. ' + (tip || ''); return '<label' + (lock ? ' class="locked"' : '') + (tip ? ' title="' + esc(tip) + '"' : '') + '><button class="sw sm' + (st[id] ? ' on' : '') + '" data-exe="' + i + '" data-k="' + k + '"></button>' + l + '</label>'; };
       return '<div class="card game"><span class="game-ic"' + (ic ? ' style="background-image:url(' + ic + ')"' : '') + '>' + (ic ? '' : esc(g.name[0])) + '</span><div style="min-width:0"><h4>' + esc(g.name) + ' <span class="badge">' + esc(g.store) + '</span></h4><div class="path" title="' + esc(g.exe) + '">' + esc(g.exe) + '</div></div>' +
         '<div class="game-opts">' + opt('gpu', 'GPU dédié', false, 'Windows lance ce jeu sur la carte graphique la plus puissante.') + opt('fso', 'Plein écran classique', false, 'Désactive les « optimisations plein écran » de Windows pour ce jeu : utile si l’image saccade ou si le jeu se fige en Alt+Tab.') + opt('prio', 'Priorité haute permanente', true, 'Le jeu démarre toujours en priorité haute, même sans Boost (réglage enregistré dans Windows, annulable).') + '</div>' +
-        '<div class="game-btns">' + (g.store === 'Ajouté' ? '<button class="btn ghost" data-rmgame="' + i + '" title="Retirer">' + icon('x') + '</button>' : '') + '<button class="btn pri" data-play="' + i + '">' + icon('play') + 'Jouer</button></div></div>';
+        '<div class="game-btns">' + (TIPS.find(g.exe, g.name) ? '<button class="btn ghost" data-tips="' + i + '" title="Réglages conseillés dans ce jeu">' + icon('bolt') + '<span class="tips-lbl">Conseils</span></button>' : '') + (g.store === 'Ajouté' ? '<button class="btn ghost" data-rmgame="' + i + '" title="Retirer">' + icon('x') + '</button>' : '') + '<button class="btn pri" data-play="' + i + '">' + icon('play') + 'Jouer</button></div></div>';
     }).join('') + '</div>';
   }
 
@@ -701,7 +701,14 @@
       const slow = eth.filter(a => a.sp > 0 && a.sp <= 100e6);
       if (slow.length) L.push({ id: 'eth', ok: false, icon: 'chart', t: 'Ethernet à ' + Math.round(slow[0].sp / 1e6) + ' Mb/s', d: 'Au lieu de 1 Gb/s habituellement : câble abîmé ou trop ancien, ou port de la box à vérifier', run: 'netStatus', w: 4 });
       if (wifi.length && !eth.length && H.net.signal !== null && H.net.signal !== undefined && H.net.signal < 50) L.push({ id: 'wifi', ok: false, icon: 'chart', t: 'Signal Wi-Fi faible (' + H.net.signal + ' %)', d: 'Rapprochez-vous de la box ou passez en câble pour jouer : moins de latence et de coupures', run: 'netStatus', w: 3 });
-      if (!slow.length && !(wifi.length && !eth.length && H.net.signal < 50)) L.push({ id: 'net', ok: true, icon: 'chart', t: 'Connexion locale', d: eth.length ? 'Ethernet à ' + (eth[0].sp >= 1e9 ? (eth[0].sp / 1e9).toFixed(1).replace('.0', '').replace('.', ',') + ' Gb/s' : Math.round(eth[0].sp / 1e6) + ' Mb/s') : 'Wi-Fi' + (H.net.signal ? ', signal ' + H.net.signal + ' %' : '') });
+      // Ping de la box (20 pings locaux) : pertes et variations = « lag » en ligne, surtout en Wi-Fi
+      const pg = H.net.pg, tt = pg ? [].concat(pg.t || []) : [];
+      let lat = null;
+      if (pg && pg.n) { let j = 0; for (let i = 1; i < tt.length; i++) j += Math.abs(tt[i] - tt[i - 1]); const so = tt.slice().sort((a, b) => a - b);
+        lat = { avg: tt.length ? Math.round(tt.reduce((a, b) => a + b, 0) / tt.length) : null, max: so.length ? so[so.length - 1] : null, jit: tt.length > 1 ? Math.round(j / (tt.length - 1)) : 0, loss: Math.round(100 * (1 - (pg.ok || 0) / pg.n)) }; }
+      const latBad = lat && (lat.loss >= 5 || lat.jit >= 10 || lat.max >= 60);
+      if (latBad) L.push({ id: 'lat', ok: false, icon: 'chart', t: 'Connexion à la box instable', d: 'Ping de la box : ' + (lat.avg !== null ? lat.avg + ' ms en moyenne, pointes à ' + lat.max + ' ms, variation ' + lat.jit + ' ms' : 'aucune réponse') + (lat.loss ? ', ' + lat.loss + ' % de pertes' : '') + (wifi.length && !eth.length ? ' : en Wi-Fi, rapprochez-vous de la box ou passez en câble pour jouer en ligne' : ' : vérifiez le câble et les téléchargements en cours'), run: 'netStatus', w: 4 });
+      if (!slow.length && !latBad && !(wifi.length && !eth.length && H.net.signal < 50)) L.push({ id: 'net', ok: true, icon: 'chart', t: 'Connexion locale', d: (eth.length ? 'Ethernet à ' + (eth[0].sp >= 1e9 ? (eth[0].sp / 1e9).toFixed(1).replace('.0', '').replace('.', ',') + ' Gb/s' : Math.round(eth[0].sp / 1e6) + ' Mb/s') : 'Wi-Fi' + (H.net.signal ? ', signal ' + H.net.signal + ' %' : '')) + (lat && lat.avg !== null ? ' · box à ' + lat.avg + ' ms, stable' : '') });
     }
   }
   function checksHtml(L) {
@@ -948,22 +955,42 @@
     const L = S.sessions || [];
     return '<div class="bar-top"><h1 class="h1">Rapports de <em>partie</em></h1></div><p class="lead">Ce qui a limité votre PC pendant les dernières parties jouées avec le Boost. Les 20 derniers sont gardés sur ce PC.</p>' +
       (L.length ? sessionsHtml(L) : '<div class="empty">Aucun rapport pour l’instant. Lancez un jeu avec le Boost (au moins 2 minutes) : le rapport apparaît ici à la fin de la partie.</div>') +
-      '<div class="row-d" style="padding:8px 2px 0">Mesures légères pendant le Boost : processeur et mémoire toutes les 5 s, carte graphique toutes les 15 s en priorité basse. Désactivable dans Boost › Rapport de partie.</div>';
+      '<div class="row-d" style="padding:8px 2px 0">Mesures légères pendant le Boost : processeur et mémoire toutes les 5 s, carte graphique, bridage et ping de la box toutes les 15 s en priorité basse ; images par seconde lues par PresentMon (Intel) en mode administrateur. Chaque mesure se désactive dans Boost › Pendant le Boost.</div>';
+  }
+  /* Partie précédente du même jeu (la liste est de la plus récente à la plus ancienne). */
+  const sessKey = r => (r.exe || r.game || '').toLowerCase();
+  const sessPrev = (L, i) => { const k = sessKey(L[i]); if (!k || L[i].verdicts.some(v => v.id === 'short')) return null; for (let j = i + 1; j < L.length; j++) if (sessKey(L[j]) === k && !L[j].verdicts.some(v => v.id === 'short')) return L[j]; return null; };
+  /* Réglages ZeroLag changés entre deux parties (Boost, rapports et fermetures exclus). */
+  const histBetween = (a, b) => (S.history || []).filter(h => h.at > a && h.at < b && !/^(boost|session|kill:|close:)/.test(h.id || ''));
+  function sessCompare(r, p) {
+    const dl = (a, b, u, inv) => { if (a === null || a === undefined || b === null || b === undefined) return ''; const d = a - b; const cls = !d ? '' : (d > 0) !== !!inv ? ' up' : ' down'; return '<span class="cmp-d' + cls + '">' + (d > 0 ? '+' : d < 0 ? '−' : '±') + Math.abs(d) + u + '</span>'; };
+    const f = r.fps, g = p.fps, parts = [];
+    if (f && g) { parts.push('FPS moyen <b>' + g.fps + ' → ' + f.fps + '</b> ' + dl(f.fps, g.fps, '')); parts.push('1 % bas <b>' + g.low1 + ' → ' + f.low1 + '</b> ' + dl(f.low1, g.low1, '')); }
+    parts.push('Processeur ' + dl(r.cpu, p.cpu, ' pt', true)); if (r.gpu !== null && p.gpu !== null) parts.push('Carte graphique ' + dl(r.gpu, p.gpu, ' pt'));
+    const ch = histBetween(p.at, r.at), when = new Date(p.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+    const chT = ch.length ? 'Changé depuis : ' + ch.slice(0, 3).map(h => esc(h.title) + (h.what ? ' (' + esc(h.what) + ')' : '')).join(', ') + (ch.length > 3 ? ' et ' + (ch.length - 3) + ' autre' + (ch.length > 4 ? 's' : '') : '') + '.' : 'Aucun réglage ZeroLag changé entre les deux parties.';
+    return '<div class="sess-cmp"><div class="cmp-h">Par rapport à la partie du ' + when + '</div><div class="cmp-m">' + parts.map(x => '<span>' + x + '</span>').join('') + '</div><div class="cmp-c">' + chT + '</div></div>';
   }
   function sessionsHtml(L) {
     if (!L.length) return '';
     const dur = ms => { const m = Math.round(ms / 60000); return m >= 60 ? Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') : m + ' min'; };
     const when = t => { const d = new Date(t); return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); };
-    return '<div class="sess-list">' + L.map(r => {
-      const v = r.verdicts || [], main = v[0] || {};
-      return '<div class="card sess' + (main.id === 'short' ? ' short' : '') + '"><div class="sess-h"><b>' + esc(r.game || 'Partie') + '</b><span>' + when(r.at) + ' · ' + dur(r.dur) + '</span></div>' +
-        (main.id === 'short' ? '' : '<div class="sess-m"><span>Processeur <b>' + r.cpu + ' %</b></span><span>Carte graphique <b>' + (r.gpu === null ? '–' : r.gpu + ' %') + '</b></span><span>Mémoire max <b>' + r.ram + ' %</b></span>' + (r.vram !== null && r.vram !== undefined ? '<span>Mémoire vidéo max <b>' + r.vram + ' %</b></span>' : '') + '</div>') +
-        v.map(x => '<div class="sess-v v-' + x.id + '"><b>' + esc(x.t) + '</b><span>' + esc(x.d) + '</span></div>').join('') + '</div>';
-    }).join('') + '</div><div class="row-d" style="padding:6px 2px 0">Indicatif : mesures espacées sur toute la partie, sans compteur d’images par seconde.</div>';
+    const why = { admin: 'images par seconde : relancez ZeroLag en administrateur', missing: 'images par seconde : composant PresentMon absent', start: 'images par seconde : lecture impossible pour ce jeu', off: '' };
+    return '<div class="sess-list">' + L.map((r, i) => {
+      const v = r.verdicts || [], main = v[0] || {}, short = main.id === 'short', F = r.fps, T = r.thr, N = r.net, p = short ? null : sessPrev(L, i), tips = short ? [] : TIPS.forReport(r, 2);
+      return '<div class="card sess' + (short ? ' short' : '') + '"><div class="sess-h"><b>' + esc(r.game || 'Partie') + '</b><span>' + when(r.at) + ' · ' + dur(r.dur) + '</span></div>' +
+        (short ? '' : (F ? '<div class="sess-m sess-fps"><span>FPS moyen <b>' + F.fps + '</b></span><span>1 % bas <b>' + F.low1 + '</b></span>' + (F.long ? '<span>Saccades <b>' + F.long + '</b></span>' : '') + '</div>' : '') +
+          '<div class="sess-m"><span>Processeur <b>' + r.cpu + ' %</b></span><span>Carte graphique <b>' + (r.gpu === null ? '–' : r.gpu + ' %') + '</b></span><span>Mémoire max <b>' + r.ram + ' %</b></span>' + (r.vram !== null && r.vram !== undefined ? '<span>Mémoire vidéo max <b>' + r.vram + ' %</b></span>' : '') +
+          (T ? '<span>Bridage <b>' + (T.pct ? T.pct + ' % du temps' : 'aucun') + '</b></span>' : '') + (N && N.avg !== null ? '<span>Ping box <b>' + N.avg + ' ms</b>' + (N.loss ? ' · ' + N.loss + ' % perdus' : '') + '</span>' : '') + '</div>' +
+          (!F && r.fpsWhy && why[r.fpsWhy] ? '<div class="sess-why">' + esc(why[r.fpsWhy]) + '</div>' : '')) +
+        v.map(x => '<div class="sess-v v-' + x.id + '"><b>' + esc(x.t) + '</b><span>' + esc(x.d) + '</span></div>').join('') +
+        (p ? sessCompare(r, p) : '') +
+        (tips.length ? '<div class="sess-tips"><b>' + icon('bolt') + 'Conseils pour ce jeu</b>' + tips.map(t => '<span>' + esc(t) + '</span>').join('') + '</div>' : '') + '</div>';
+    }).join('') + '</div><div class="row-d" style="padding:6px 2px 0">Indicatif : moyennes sur toute la partie ; la comparaison se fait avec la partie précédente du même jeu.</div>';
   }
   function vBoost() {
     if (S.sub === 'rapports') { sessSeen(); return vReports(); }
-    const cfg = S.boostCfg || { plan: true, priority: true, memCheck: true, pauseSearch: true, pauseUpdate: true, dvr: true, sync: true, report: false, relaunch: true, close: [] };
+    const cfg = S.boostCfg || { plan: true, priority: true, memCheck: true, pauseSearch: true, pauseUpdate: true, dvr: true, sync: true, report: false, repFps: true, repPing: true, relaunch: true, close: [] };
     const live = !!S.boost;
     let h = '<div class="boost-hero' + (live ? ' live' : '') + '"><i class="bg"></i><div><div class="boost-top"><div class="boost-state"><i></i>' + (live ? 'Boost actif' : 'Boost inactif') + '</div>' + (S.settings.autoBoost ? '<span class="auto-chip on">' + icon('bolt') + 'Automatique</span>' : '<span class="auto-chip">Manuel</span>') + '</div><h2>BOOST</h2><p>' +
       (live ? 'Votre PC est en configuration jeu. Arrêtez le Boost après la partie pour tout remettre comme avant.' : 'Coup de pouce pendant la partie : applications gourmandes fermées, jeu prioritaire, mises à jour en pause. Tout est rétabli à l’arrêt. (Le profil, lui, règle Windows une fois pour toutes.)') +
@@ -981,6 +1008,8 @@
       opt('pauseSearch', 'Mettre l’indexation en pause' + (S.info.admin ? '' : ' <span class="badge adm">Admin</span>'), 'Arrête la recherche Windows (indexation) pendant le jeu, relancée à l’arrêt. Évite les pics disque et processeur.') +
       opt('pauseUpdate', 'Mettre Windows Update en pause' + (S.info.admin ? '' : ' <span class="badge adm">Admin</span>'), 'Pas de téléchargement ni d’installation pendant la partie (sauf installation déjà en cours). Relancé à l’arrêt.') +
       opt('report', 'Rapport de partie', 'Pendant qu’un jeu de votre liste tourne avec le Boost, mesure légère du processeur, de la carte graphique et de la mémoire (toutes les 5 à 15 s, priorité basse) ; à la fin, ce qui a limité votre PC. Reste sur le PC.') +
+      (cfg.report ? opt('repFps', '— Mesurer les images par seconde' + (S.info.admin ? '' : ' <span class="badge adm">Admin</span>'), 'FPS moyen, 1 % bas et saccades, lus par PresentMon (outil Intel signé, fourni avec ZeroLag) sans toucher au jeu : moins de 1 % d’un cœur. Mode administrateur requis.') +
+        opt('repPing', '— Mesurer la latence vers la box', 'Ping de votre box (réseau local uniquement) toutes les 15 s pendant la partie : repère un Wi-Fi ou un câble instable. Quelques octets, aucun effet sur le jeu.') : '') +
       opt('sync', 'Suspendre la synchronisation cloud', 'OneDrive, Dropbox et Google Drive sont fermés pendant la partie s’ils tournent (plus d’envoi ni de téléchargement de fichiers), puis relancés à l’arrêt.') +
       opt('dvr', 'Mettre en pause l’enregistrement en continu', 'Si l’option « Enregistrer ce qui s’est passé » de la Xbox Game Bar est active, elle est coupée pendant la partie (quelques % de carte graphique), puis rétablie. Agit sur les jeux lancés après le Boost.') +
       opt('relaunch', 'Relancer les applications fermées à l’arrêt', 'Discord, Spotify… reviennent après la partie.');
@@ -1132,6 +1161,7 @@
       if (S.tab === 'systeme' && S.sub === 'moniteur') monLoop();
       if (S.tab === 'accueil') miniLoop();
       if (S.tab === 'boost' || S.tab === 'accueil') jobs.push(api('sessions').then(r => { S.sessions = r || []; render(); }).catch(() => {}));
+      if (S.tab === 'boost' && S.sub === 'rapports') jobs.push(api('history').then(r => { S.history = r || []; render(); }).catch(() => {}));
       if (S.tab === 'boost') jobs.push(getCands().then(() => render())); // liste affichée tout de suite si préchargée, puis remise à jour
       if (S.tab === 'systeme' && S.sub === 'historique') jobs.push(api('history').then(r => { S.history = r; render(); }));
       await Promise.all(jobs);
@@ -1368,6 +1398,7 @@
       return render();
     }
     if (d.play !== undefined) return play(+d.play);
+    if (d.tips !== undefined) { const g = S.games[+d.tips], t = g && TIPS.find(g.exe, g.name); if (t) await modal('Conseils pour ' + g.name, '<p class="row-d" style="margin:0 0 10px">Réglages à faire dans le jeu (ZeroLag ne les change pas lui-même). Le rapport de partie indique ceux qui servent le plus sur votre PC.</p><ul class="tips-l">' + t.tips.map(x => '<li><i>' + ({ cpu: 'Processeur', gpu: 'Carte graphique', lat: 'Réactivité', vram: 'Mémoire vidéo', any: 'Général' })[x.k] + '</i>' + esc(x.t) + '</li>').join('') + '</ul>', [{ label: 'Fermer', cls: 'pri' }]); return; }
     if (d.rmgame !== undefined) { await api('removeGame', S.games[+d.rmgame].exe); S.games = await api('games'); return render(); }
     switch (d.act) {
       case 'svcWizard': return svcWizard();

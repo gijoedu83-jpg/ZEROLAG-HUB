@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **21/12** : mesures de partie : FPS par PresentMon (admin seulement, désactivable), bridage, ping de la box (privée seulement), comparaison avec la partie précédente du même jeu, conseils par jeu dans un catalogue local. Chaque mesure se coupe dans Boost.
 - **21/12** : Analyse : points matériels ou choix personnels ignorables (hors score, rétablissables), jamais la sécurité ni les disques défaillants ; démarrage rapide pris en compte pour « Dernier redémarrage » ; suppositions (vitesse mémoire inconnue) en information.
 - **21/12** : Mesures en direct : mise à jour en place avec barres animées ; Accueil 1 s (processeur, mémoire) et 4 s (carte graphique) ; Moniteur affiché à chaque nouvelle mesure (toutes les 2 s), sans mesure supplémentaire.
 - **21/12** : Nettoyage : ce qui ne peut pas être supprimé (fichiers utilisés) ne relance plus « Nettoyage recommandé » pendant 7 jours ; progression et résultat affichés sur l’Accueil ; le mode administrateur n’est pas un point à améliorer.

@@ -6,8 +6,19 @@
 const os = require('os');
 const R = require('../shared/session-report.js');
 
-function create({ engine, ps, stream, gameName, onReport, every = 5000, gpuEvery = 15000 }) {
-  let timer = null, sess = null, prev = null, gpuAt = 0, gpuBusy = false, lastGpu = null, gpuS = null;
+function create({ engine, ps, stream, gameName, gameExe, fpsStart, onReport, every = 5000, gpuEvery = 15000 }) {
+  let timer = null, sess = null, prev = null, gpuAt = 0, gpuBusy = false, lastGpu = null, gpuS = null, fps = null;
+  const cfg = () => engine.boostConfig() || {};
+  /* Images par seconde (PresentMon) : lancé quand le jeu est détecté, arrêté avec la partie. */
+  function fpsOn(exe) {
+    if (!fpsStart || cfg().repFps === false || !exe) return;
+    if (fps && fps.exe === exe && fps.alive()) return;
+    if (sess.fpsTried === exe) return; // déjà essayé pour ce jeu : pas de relance en boucle
+    fpsOff(); sess.fpsTried = exe;
+    const r = fpsStart(exe);
+    if (r && r.h) fps = r.h; else sess.fpsWhy = (r && r.why) || 'indisponible';
+  }
+  function fpsOff() { if (fps) { const f = fps; fps = null; const res = f.stop(); if (sess && res) sess.fpsRes = res; } }
 
   function cpuNow() {
     const c = os.cpus().map(x => { const t = x.times; return { idle: t.idle, all: t.user + t.nice + t.sys + t.idle + t.irq }; });
@@ -19,7 +30,7 @@ function create({ engine, ps, stream, gameName, onReport, every = 5000, gpuEvery
   function gpuStop() { if (gpuS) { const x = gpuS; gpuS = null; try { x.stop(); } catch (e) {} } }
   function gpuStart() {
     if (stream) { // lecture continue : PowerShell lancé une seule fois pour la partie
-      if (!gpuS) { const me = gpuS = stream('gpuLoop', { pp: process.pid }, r => { lastGpu = r; }, () => { if (gpuS === me) gpuS = null; }); }
+      if (!gpuS) { const me = gpuS = stream('gpuLoop', { pp: process.pid, ping: cfg().repPing !== false }, r => { lastGpu = r; }, () => { if (gpuS === me) gpuS = null; }); }
       return;
     }
     if (Date.now() - gpuAt >= gpuEvery) { gpuAt = Date.now(); readGpu(); }
@@ -30,9 +41,10 @@ function create({ engine, ps, stream, gameName, onReport, every = 5000, gpuEvery
     gpuBusy = false;
   }
   function finish() {
+    fpsOff();
     const s = sess; sess = null; prev = null; lastGpu = null; gpuStop();
     if (!s || s.samples.length < 2) return; // aucun jeu détecté pendant le Boost : pas de rapport plutôt qu'un rapport trompeur
-    const r = R.report(s.samples, { game: s.game });
+    const r = R.report(s.samples, { game: s.game, exe: s.exe, fps: s.fpsRes || null, fpsWhy: s.fpsRes ? '' : s.fpsWhy || (cfg().repFps === false ? 'off' : '') });
     if (onReport) onReport(r);
   }
   function tick() {
@@ -41,19 +53,21 @@ function create({ engine, ps, stream, gameName, onReport, every = 5000, gpuEvery
     if (!sess || sess.key !== st.at) { if (sess) finish(); sess = { key: st.at, samples: [], game: '' }; prev = null; cpuNow(); return; }
     const c = cpuNow();
     const g = gameName && gameName();
-    if (!g) { gpuStop(); lastGpu = null; return; } // jeu pas lancé (ou déjà fermé) : rien n'est compté
-    sess.game = g;
-    gpuStart();
+    if (!g) { gpuStop(); lastGpu = null; fpsOff(); return; } // jeu pas lancé (ou déjà fermé) : rien n'est compté
+    sess.game = g; const exe = gameExe && gameExe(); if (exe) sess.exe = exe;
+    gpuStart(); fpsOn(sess.exe);
     if (!c) return;
     const smp = { t: Date.now(), cpu: Math.round(c.cpu), core: Math.round(c.core), ram: Math.round((1 - os.freemem() / os.totalmem()) * 100) };
-    if (lastGpu && typeof lastGpu.gpu === 'number') { smp.gpu = lastGpu.gpu; if (lastGpu.vt > 0) smp.vram = Math.round(lastGpu.vu / lastGpu.vt * 100); lastGpu = null; }
+    if (lastGpu && typeof lastGpu.gpu === 'number') { smp.gpu = lastGpu.gpu; if (lastGpu.vt > 0) smp.vram = Math.round(lastGpu.vu / lastGpu.vt * 100);
+      if (typeof lastGpu.lim === 'number') smp.lim = lastGpu.lim; if (lastGpu.pg) smp.pg = lastGpu.pg; lastGpu = null; }
+    if (fps) { const f = fps.sample(); if (f) smp.fps = f; }
     sess.samples.push(smp);
     if (sess.samples.length > 3000) sess.samples.splice(0, sess.samples.length - 3000); // ~4 h de partie
   }
   return {
     start() { if (!timer) timer = setInterval(tick, every); },
     stop() { clearInterval(timer); timer = null; if (sess) finish(); },
-    _tick: tick, _sess: () => sess, _gpu: () => gpuS
+    _tick: tick, _sess: () => sess, _gpu: () => gpuS, _fps: () => fps
   };
 }
 module.exports = { create };

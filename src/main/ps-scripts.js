@@ -182,7 +182,11 @@ J @{ok=$true; pnp=$pnp; reboot=[bool]$rb; av=$av; rp=$rp; bat=$bat; trimOff=([in
   hlNet: String.raw`$Ad=New-Object System.Collections.ArrayList
 foreach($a in Get-NetAdapter -Physical | Where-Object { $_.Status -eq 'Up' }){ [void]$Ad.Add(@{n=[string]$a.InterfaceDescription; sp=[int64]$a.ReceiveLinkSpeed; wifi=[bool](([string]$a.PhysicalMediaType + ' ' + [string]$a.InterfaceDescription) -match '802\.11|Wireless|Wi-Fi|WLAN')}) }
 $sig=$null; foreach($ln in (netsh wlan show interfaces)){ if($ln -match '^\s*Signal\s*:\s*(\d+)\s*%'){ $sig=[int]$Matches[1] } }
-J @{ok=$true; list=@($Ad); signal=$sig}`,
+$pg=$null; try { $rt=Get-CimInstance Win32_IP4RouteTable -Filter 'Destination=''0.0.0.0''' | Sort-Object Metric1 | Select-Object -First 1
+if($rt -and ([string]$rt.NextHop) -match '^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)'){ $png=New-Object System.Net.NetworkInformation.Ping; $ok=0; $t=@()
+for($i=0;$i -lt 20;$i++){ try { $r=$png.Send([string]$rt.NextHop,1000,[byte[]]::new(32)); if($r.Status -eq 'Success'){ $ok++; $t+=[int]$r.RoundtripTime } } catch {}; Start-Sleep -Milliseconds 100 }
+$pg=@{n=20; ok=$ok; t=$t} } } catch {}
+J @{ok=$true; list=@($Ad); signal=$sig; pg=$pg}`,
   idxState: String.raw`$base='HKLM:\SOFTWARE\Microsoft\Windows Search\CrawlScopeManager\Windows\SystemIndex'
 $inc=New-Object System.Collections.ArrayList; $exc=New-Object System.Collections.ArrayList
 foreach($k in @('DefaultRules','WorkingSetRules')){ foreach($r in Get-ChildItem -LiteralPath (Join-Path $base $k)){ $pr=Get-ItemProperty -LiteralPath $r.PSPath; $u=[string]$pr.URL
@@ -223,13 +227,21 @@ J @{ok=$true; fixed=$done; total=@($P.items).Count; backup=$dir}`,
 
 /* Moniteur ouvert : un seul PowerShell qui mesure en continu (au lieu d'un nouveau toutes les 3 s).
    Il s'arrête seul si l'app disparaît ou au bout de 15 min ; l'app l'arrête dès que le moniteur n'est plus affiché. */
+const LOOP_HEAD = String.raw`$gw=$null; $wifi=$false; $png=$null
+if($P.ping){ try { $rt=Get-CimInstance Win32_IP4RouteTable -Filter 'Destination=''0.0.0.0''' | Sort-Object Metric1 | Select-Object -First 1
+if($rt -and ([string]$rt.NextHop) -match '^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)'){ $gw=[string]$rt.NextHop; $png=New-Object System.Net.NetworkInformation.Ping } } catch {}
+try { $wifi=[bool]@(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' -and $_.NdisPhysicalMedium -eq 9 }).Count -and -not @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' -and $_.NdisPhysicalMedium -eq 14 }).Count } catch {} }`;
+const LOOP_EXTRA = String.raw`$lim=$null; try { $lim=[int](Get-CimInstance Win32_PerfFormattedData_Counters_ProcessorInformation -Filter 'Name=''_Total''').PercentPerformanceLimit } catch {}
+$pg=$null; if($png){ $ok=0; $t=@(); for($i=0;$i -lt 10;$i++){ try { $r=$png.Send($gw,1000,[byte[]]::new(32)); if($r.Status -eq 'Success'){ $ok++; $t+=[int]$r.RoundtripTime } } catch {}; Start-Sleep -Milliseconds 200 }; $pg=@{n=10; ok=$ok; t=$t; wifi=$wifi} }`;
 {
   const body = S.monitor.replace(/\nJ @\{cpu=(.*)\}$/s, (m, x) => '\n[Console]::Out.WriteLine((J @{cpu=' + x + '})); [Console]::Out.Flush()');
   if (body === S.monitor) throw new Error('monitorLoop : script moniteur inattendu');
   /* Rapport de partie : un seul PowerShell en priorité basse pour toute la partie, une lecture de la carte graphique toutes les 15 s. */
-  const g = S.gpuLite.replace(/\nJ @\{gpu=(.*)\}$/s, (m, x) => '\n[Console]::Out.WriteLine((J @{gpu=' + x + '})); [Console]::Out.Flush()');
+  /* + bridage du processeur (% Performance Limit : 100 = aucune limite) et ping de la box (passerelle à adresse privée
+   * seulement, 10 pings de 32 octets toutes les 15 s, si $P.ping) : rien ne sort du réseau local. */
+  const g = S.gpuLite.replace(/\nJ @\{gpu=(.*)\}$/s, (m, x) => '\n' + LOOP_EXTRA + '\n[Console]::Out.WriteLine((J @{lim=$lim; pg=$pg; gpu=' + x + '})); [Console]::Out.Flush()');
   if (g === S.gpuLite) throw new Error('gpuLoop : script inattendu');
-  S.gpuLoop = '$t0=Get-Date\nwhile($true){\n' + g + '\nif(-not (Get-Process -Id $P.pp)){ break }; if(((Get-Date)-$t0).TotalHours -gt 6){ break }; Start-Sleep -Seconds 15 }';
+  S.gpuLoop = LOOP_HEAD + '\n$t0=Get-Date\nwhile($true){\n' + g + '\nif(-not (Get-Process -Id $P.pp)){ break }; if(((Get-Date)-$t0).TotalHours -gt 6){ break }; Start-Sleep -Seconds 15 }';
   S.monitorLoop = '$t0=Get-Date\nwhile($true){\n' + body + '\nif(-not (Get-Process -Id $P.pp)){ break }; if(((Get-Date)-$t0).TotalMinutes -gt 15){ break }; Start-Sleep -Milliseconds 2000 }';
 }
 

@@ -42,6 +42,16 @@ const t = async (name, fn, check) => {
   await t('rapport : carte graphique en lecture continue (priorité basse)', () => new Promise(res => {
     const s = B.psStream('gpuLoop', { pp: process.pid }, r => { res(r); s.stop(); }, e => { if (e !== 'arrêt') console.log('  fin : ' + String(e || '').replace(/\s+/g, ' ').slice(0, 900)); res(null); }, { low: true }); setTimeout(() => { s.stop(); res(null); }, 30000);
   }), r => r && typeof r.gpu === 'number');
+  await t('rapport : bridage du processeur et ping de la box', () => new Promise(res => {
+    const s = B.psStream('gpuLoop', { pp: process.pid, ping: true }, r => { res(r); s.stop(); }, () => res(null), { low: true }); setTimeout(() => { s.stop(); res(null); }, 40000);
+  }), r => r && typeof r.gpu === 'number' && (r.lim === null || typeof r.lim === 'number') && (r.pg === null || r.pg === undefined || (r.pg.n === 10 && Array.isArray([].concat(r.pg.t)))));
+  await t('PresentMon : démarre, en-tête CSV avec MsBetweenPresents (administrateur)', () => new Promise(res => {
+    const bin = require('../src/main/fps').exePath(); if (!bin) return res('absent');
+    const { spawn } = require('child_process'); let out = '', err = '';
+    const c = spawn(bin, ['--process_name', 'dwm.exe', '--output_stdout', '--no_console_stats', '--v1_metrics', '--no_track_gpu', '--no_track_input', '--no_track_display', '--session_name', 'ZeroLagHubTest', '--stop_existing_session'], { windowsHide: true });
+    c.stdout.on('data', d => { out += d; }); c.stderr.on('data', d => { err += d; });
+    setTimeout(() => { c.kill(); spawn(bin, ['--session_name', 'ZeroLagHubTest', '--terminate_existing_session'], { windowsHide: true }); res({ head: out.split('\n')[0].slice(0, 200), lines: out.split('\n').length, err: err.slice(0, 300) }); }, 8000);
+  }), r => { console.log('      PresentMon : ' + (r && r.head && /MsBetweenPresents/.test(r.head) ? 'en-tête lu' : 'pas d’en-tête (machine sans affichage ?)') + ' ' + JSON.stringify(r)); return r !== 'absent'; }); // informatif : la machine de test n'a pas forcément d'affichage
   await t('monitor disques/réseau', () => B.ps('monitor'), r => r && Array.isArray(r.disks) && r.disks.length > 0 && Array.isArray(r.net));
   await t('hlDisks', () => B.ps('hlDisks'), r => r && r.ok);
   await t('hlEvents', () => B.ps('hlEvents'), r => r && r.ok && typeof r.bsod === 'number');

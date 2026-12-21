@@ -522,7 +522,7 @@
     }
 
     /* ---- Boost (réglages temporaires pendant la partie) ---- */
-    const BOOST_DEF = { plan: true, close: [], priority: true, memCheck: true, pauseSearch: true, pauseUpdate: true, dvr: true, sync: true, report: false, relaunch: true };
+    const BOOST_DEF = { plan: true, close: [], priority: true, memCheck: true, pauseSearch: true, pauseUpdate: true, dvr: true, sync: true, report: false, repFps: true, repPing: true, relaunch: true };
     const DVR = ['HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR', 'HistoricalCaptureEnabled'];
     const LOW_MEM = 0.15; // alerte si moins de 15 % de mémoire libre
     function boostConfig(cfg) {

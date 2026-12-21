@@ -24,6 +24,11 @@ jobs:
         with: { node-version: 22 }
       - run: npm install --no-audit --no-fund
       - run: node tests/run.js
+      - name: PresentMon (mesure des FPS) depuis la release officielle, empreinte vérifiée
+        shell: bash
+        run: |
+          curl -sSfL -o build/presentmon/PresentMon.exe https://github.com/GameTechDev/PresentMon/releases/download/v2.6.1/PresentMon-2.6.1-x64.exe
+          echo "809c339627136cb618b1c702a330045614d90bed42a9a4c74f0d817d8142845a  build/presentmon/PresentMon.exe" | sha256sum -c -
       - name: Test sur Windows réel (lecture seule)
         run: node tests/win-smoke.js
       - name: Compilation (installateur + portable zip)

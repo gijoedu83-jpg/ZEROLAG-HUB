@@ -70,6 +70,16 @@
         "owner": "gijoedu83-jpg",
         "repo": "ZEROLAG-HUB"
       }
+    ],
+    "extraResources": [
+      {
+        "from": "build/presentmon",
+        "to": "presentmon",
+        "filter": [
+          "PresentMon.exe",
+          "LICENSE-PresentMon.txt"
+        ]
+      }
     ]
   },
   "dependencies": {

@@ -505,3 +505,53 @@ function fakeBackend(admin) {
   ok(/updCheck: true/.test(r('src/shared/engine.js')), 'réglage updCheck absent');
   console.log(bad ? 'mises à jour : ' + bad + ' échec(s)' : 'mises à jour : OK'); if (bad) process.exitCode = 1;
 })();
+
+/* Mesures de partie : images par seconde (PresentMon), bridage, ping de la box. */
+(() => {
+  let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('  ÉCHEC : ' + m); } };
+  const F = require('../src/main/fps'), R = require('../src/shared/session-report');
+  // Lecture CSV : en-tête puis une ligne par image ; 1000 images à 10 ms (100 FPS) puis 20 à 40 ms
+  const st = F._stats(); const feed = F._parser(ms => F._add(st, ms));
+  feed('Application,ProcessID,SwapChainAddress,Runtime,SyncInterval,PresentFlags,Dropped,TimeInSeconds,MsInPresentAPI,MsBetweenPresents\n');
+  let rows = ''; for (let i = 0; i < 1000; i++) rows += 'cs2.exe,1,0x1,DXGI,0,0,0,' + i + ',0.1,10.0\n';
+  feed(rows.slice(0, 5000)); feed(rows.slice(5000)); // ligne coupée entre deux morceaux
+  for (let i = 0; i < 20; i++) F._add(st, 60); F._add(st, 900); // 20 images de 60 ms, 1 pause (chargement)
+  const r = F._summary(st);
+  ok(r && r.frames === 1020 && r.pause === 1 && r.long === 20, 'images comptées (pause exclue) ' + JSON.stringify(r));
+  ok(r && r.fps === 91 && r.med === 100, 'moyenne et médiane ' + JSON.stringify(r));
+  ok(r && r.low1 <= 20, '1 % low reflète les saccades ' + JSON.stringify(r));
+  ok(F._summary(F._stats()) === null, 'pas de chiffre sans assez d’images');
+  ok(F.start('cs2.exe', { admin: false, bin: 'x' }) === null && F.start('../x', { admin: true, bin: 'x' }) === null, 'jamais sans administrateur ni avec un nom suspect');
+  // Rapport : bridage, ping, saccades
+  const t0 = 1e12, smp = [];
+  for (let i = 0; i < 40; i++) smp.push({ t: t0 + i * 5000, cpu: 40, core: 60, ram: 50, gpu: 95, lim: i % 2 ? 60 : 100, pg: { n: 10, ok: i % 4 ? 10 : 8, t: [2, 3, 40, 2, 3, 2, 45, 3], wifi: true } });
+  const rep = R.report(smp, { game: 'X', fps: { fps: 140, low1: 40, med: 150, frames: 30000, long: 80, pause: 0 } });
+  const ids = rep.verdicts.map(v => v.id);
+  ok(rep.thr && rep.thr.pct === 50 && rep.thr.min === 60 && ids.includes('thr'), 'bridage détecté ' + JSON.stringify(rep.thr));
+  ok(rep.net && rep.net.wifi && rep.net.loss === 5 && ids.includes('net') && /câble/.test(rep.verdicts.find(v => v.id === 'net').d), 'Wi-Fi instable détecté ' + JSON.stringify(rep.net));
+  ok(ids.includes('stutter') && ids[0] === 'gpu', 'saccades signalées après le verdict principal ' + ids);
+  const calm = R.report(smp.map(x => Object.assign({}, x, { lim: 100, pg: { n: 10, ok: 10, t: [2, 2, 3, 2], wifi: false } })), { game: 'X', fps: { fps: 140, low1: 110, med: 142, frames: 30000, long: 2, pause: 0 } });
+  ok(!calm.verdicts.some(v => /thr|net|stutter/.test(v.id)), 'rien de signalé sur une partie stable ' + calm.verdicts.map(v => v.id));
+  const PS = require('../src/main/ps-scripts');
+  ok(/PercentPerformanceLimit/.test(PS.S.gpuLoop) && /if\(\$P\.ping\)/.test(PS.S.gpuLoop) && /192\\\.168/.test(PS.S.gpuLoop), 'ping seulement sur demande, vers une adresse privée');
+  console.log(bad ? 'mesures de partie : ' + bad + ' échec(s)' : 'mesures de partie : OK'); if (bad) process.exitCode = 1;
+})();
+
+/* Conseils par jeu : reconnaissance par exe ou par nom, conseils choisis d'après le rapport */
+(() => {
+  let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('  ÉCHEC conseils : ' + m); } };
+  const T = require('../src/shared/game-tips');
+  ok(T.find('C:\\Steam\\cs2.exe').id === 'cs2', 'cs2 par exe');
+  ok(T.find('X:\\a\\FortniteLauncher.exe', 'Fortnite').id === 'fortnite', 'fortnite');
+  ok(T.find('', 'Call of Duty®: Black Ops 6').id === 'cod', 'cod par nom');
+  ok(T.find('C:\\Java\\javaw.exe', 'Autre jeu Java') === null, 'javaw sans nom Minecraft ignoré');
+  ok(T.find('C:\\x\\inconnu.exe', 'Jeu inconnu') === null, 'jeu inconnu');
+  const cpu = T.forReport({ exe: 'cs2.exe', verdicts: [{ id: 'cpu' }] });
+  ok(cpu.length === 1 && /processeur/.test(cpu[0]), 'conseil processeur pour cs2 ' + cpu);
+  ok(T.forReport({ exe: 'cyberpunk2077.exe', verdicts: [{ id: 'gpu' }, { id: 'vram' }] }).length === 2, 'deux conseils au plus');
+  ok(T.forReport({ exe: 'cs2.exe', verdicts: [{ id: 'ok' }] }).length >= 1, 'conseils généraux sinon');
+  ok(T.GAMES.every(g => g.tips.every(t => /^(cpu|gpu|lat|vram|any)$/.test(t.k) && !/"/.test(t.t))), 'catégories valides');
+  const html = require('fs').readFileSync(require('path').join(__dirname, '../src/renderer/index.html'), 'utf8');
+  ok(html.indexOf('game-tips.js') > 0 && html.indexOf('game-tips.js') < html.indexOf('app.js'), 'chargé avant app.js');
+  console.log(bad ? 'conseils par jeu : ' + bad + ' échec(s)' : 'conseils par jeu : OK'); if (bad) process.exitCode = 1;
+})();
