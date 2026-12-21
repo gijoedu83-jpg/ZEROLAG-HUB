@@ -10,6 +10,7 @@
   const fmtB = n => !n ? '0' : n >= GB * 1000 ? (n / GB / 1024).toFixed(1).replace('.', ',') + ' To' : n >= GB ? (n / GB).toFixed(1).replace('.', ',') + ' Go' : n >= MB ? Math.round(n / MB) + ' Mo' : Math.max(1, Math.round(n / 1024)) + ' Ko';
 
   const IC = {
+    bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
     trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>', chip: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
     bin: '<path d="M3 6h18M8 6V4h8v2M5 6l1.5 15h11L19 6"/>', update: '<path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/>', image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',
     disk: '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>', reg: '<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4z"/><path d="M16.5 14v6M13.5 17h6"/>',
@@ -63,6 +64,7 @@
       let n = '';
       // Compteur = réglages conseillés qui restent à faire (rien quand tout est fait).
       if (S.tab === 'optim') { const c = recoList().filter(x => x.t.sub === s.id).length + (s.id === 'services' && svcReco() ? 1 : 0); if (c) n = '<span class="count reco" title="' + c + ' réglage' + (c > 1 ? 's' : '') + ' conseillé' + (c > 1 ? 's' : '') + ' à faire">' + c + '</span>'; }
+      if (S.tab === 'boost' && s.id === 'rapports' && sessNew()) n = '<span class="count" title="Nouveau rapport">' + sessNew() + '</span>';
       return '<button data-sub="' + s.id + '" class="' + (S.sub === s.id ? 'on' : '') + '">' + esc(s.label) + n + '</button>';
     }).join('');
     document.body.classList.toggle('nosub', !$('#subNav').innerHTML);
@@ -687,7 +689,7 @@
     h += '<div class="card home-boost' + (live ? ' live' : '') + '"><div class="boost-top"><div class="boost-state"><i></i>' + (live ? 'Boost actif' : 'Boost inactif') + '</div></div>' +
       '<h3>Boost</h3><p>' + (live ? 'Votre PC est en configuration jeu : tout sera rétabli à l’arrêt.' : 'Pendant la partie : applis fermées, priorité au jeu, indexation et mises à jour en pause. Tout est rétabli après.') + '</p>' +
       '<label class="hb-auto" title="Active ou désactive le Boost automatique"><button class="sw sm' + (S.settings.autoBoost ? ' on' : '') + '" data-set="autoBoost" role="switch" aria-checked="' + !!S.settings.autoBoost + '"></button><span>Automatique au lancement d’un jeu</span></label>' +
-      '<div class="home-btns"><button class="btn pri" data-act="boost">' + icon('bolt') + (live ? 'Arrêter le Boost' : 'Activer maintenant') + '</button><button class="btn out" data-go="boost">' + icon('gear') + 'Réglages</button></div></div></div>';
+      '<div class="home-btns"><button class="btn pri" data-act="boost">' + icon('bolt') + (live ? 'Arrêter le Boost' : 'Activer maintenant') + '</button><button class="btn out" data-go="boost">' + icon('gear') + 'Réglages</button>' + ((S.sessions || []).length ? '<button class="btn out rp-btn" data-go="boost:rapports" title="' + (sessNew() ? sessNew() + ' rapport' + (sessNew() > 1 ? 's' : '') + ' de partie non lu' + (sessNew() > 1 ? 's' : '') : 'Ce qui a limité votre PC pendant les dernières parties') + '"><span class="bell">' + icon('bell') + (sessNew() ? '<i class="unread">' + (sessNew() > 9 ? '9+' : sessNew()) + '</i>' : '') + '</span><em class="rp-l">Rapports</em></button>' : '') + '</div></div></div>';
     { const names = cleanSel().map(id => (C.ACTIONS.find(a => a.id === id) || {}).title).filter(Boolean);
       h += '<div class="card home-clean"><span class="hc-ic">' + icon('trash') + '</span><div class="hc-t"><b>Nettoyage rapide</b><span>' + (names.length ? esc(names.join(' · ')) : 'Aucun nettoyage coché') + '</span></div>' +
         '<button class="btn out sm" data-go="entretien:nettoyage">Modifier la sélection</button><button class="btn pri" data-act="homeClean"' + (S.busy.cleanAll || !names.length ? ' disabled' : '') + '>' + icon('trash') + (S.busy.cleanAll ? 'Nettoyage…' : 'Nettoyer') + '</button></div>'; }
@@ -870,25 +872,33 @@
       '<button class="btn out" data-run="gpuSettings">Réglages graphiques Windows</button></div>';
   }
 
-  /* Rapports de partie : ce qui a limité le PC pendant les dernières parties. */
-  function sessionsHtml() {
-    const L = (S.sessions || []).slice(0, 3); if (!L.length) return '';
+  /* Rapports de partie : ce qui a limité le PC pendant les dernières parties (sous-onglet Boost › Rapports). */
+  const sessNew = () => (S.sessions || []).filter(r => r.at > ((S.settings && S.settings.sessSeen) || 0)).length;
+  async function sessSeen() { const L = S.sessions || []; if (L.length && sessNew()) { S.settings = await api('settings', { sessSeen: Math.max(...L.map(r => r.at)) }); renderChrome(); } }
+  function vReports() {
+    const L = S.sessions || [];
+    return '<div class="bar-top"><div><h1 class="h1">Rapports de partie</h1><div class="sub">Ce qui a limité votre PC pendant les dernières parties jouées avec le Boost. Les 20 derniers sont gardés sur ce PC.</div></div></div>' +
+      (L.length ? sessionsHtml(L) : '<div class="empty">Aucun rapport pour l’instant. Lancez un jeu avec le Boost (au moins 2 minutes) : le rapport apparaît ici à la fin de la partie.</div>') +
+      '<div class="row-d" style="padding:8px 2px 0">Mesures légères pendant le Boost : processeur et mémoire toutes les 5 s, carte graphique toutes les 15 s en priorité basse. Désactivable dans Boost › Rapport de partie.</div>';
+  }
+  function sessionsHtml(L) {
+    if (!L.length) return '';
     const dur = ms => { const m = Math.round(ms / 60000); return m >= 60 ? Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') : m + ' min'; };
     const when = t => { const d = new Date(t); return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); };
-    return '<div class="group" style="margin-top:24px">Rapports de partie</div><div class="sess-list">' + L.map(r => {
+    return '<div class="sess-list">' + L.map(r => {
       const v = r.verdicts || [], main = v[0] || {};
       return '<div class="card sess' + (main.id === 'short' ? ' short' : '') + '"><div class="sess-h"><b>' + esc(r.game || 'Partie') + '</b><span>' + when(r.at) + ' · ' + dur(r.dur) + '</span></div>' +
         (main.id === 'short' ? '' : '<div class="sess-m"><span>Processeur <b>' + r.cpu + ' %</b></span><span>Carte graphique <b>' + (r.gpu === null ? '–' : r.gpu + ' %') + '</b></span><span>Mémoire max <b>' + r.ram + ' %</b></span>' + (r.vram !== null && r.vram !== undefined ? '<span>Mémoire vidéo max <b>' + r.vram + ' %</b></span>' : '') + '</div>') +
         v.map(x => '<div class="sess-v v-' + x.id + '"><b>' + esc(x.t) + '</b><span>' + esc(x.d) + '</span></div>').join('') + '</div>';
-    }).join('') + '</div><div class="row-d" style="padding:6px 2px 18px">Indicatif : mesures espacées sur toute la partie, sans compteur d’images par seconde.</div>';
+    }).join('') + '</div><div class="row-d" style="padding:6px 2px 0">Indicatif : mesures espacées sur toute la partie, sans compteur d’images par seconde.</div>';
   }
   function vBoost() {
+    if (S.sub === 'rapports') { sessSeen(); return vReports(); }
     const cfg = S.boostCfg || { plan: true, priority: true, memCheck: true, pauseSearch: true, pauseUpdate: true, dvr: true, sync: true, report: true, relaunch: true, close: [] };
     const live = !!S.boost;
     let h = '<div class="boost-hero' + (live ? ' live' : '') + '"><i class="bg"></i><div><div class="boost-top"><div class="boost-state"><i></i>' + (live ? 'Boost actif' : 'Boost inactif') + '</div>' + (S.settings.autoBoost ? '<span class="auto-chip on">' + icon('bolt') + 'Automatique</span>' : '<span class="auto-chip">Manuel</span>') + '</div><h2>BOOST</h2><p>' +
       (live ? 'Votre PC est en configuration jeu. Arrêtez le Boost après la partie pour tout remettre comme avant.' : 'Coup de pouce pendant la partie : applications gourmandes fermées, jeu prioritaire, mises à jour en pause. Tout est rétabli à l’arrêt. (Le profil, lui, règle Windows une fois pour toutes.)') +
       '</p></div><button class="cta' + (live ? ' live' : '') + '" data-act="boost"><span class="cta-in"><svg viewBox="0 0 24 24"><path d="M13.5 2L5 13.5h6L9.5 22 19 9.5h-6.2z"/></svg><b>' + (live ? 'ARRÊTER' : 'BOOST') + '</b></span></button></div>';
-    h += sessionsHtml();
     const x3d = C.x3dDual(S.sys && S.sys.cpu), prof = { plan: !x3d && S.states.powerPlan === 2 };
     const opt = (k, t, d) => '<div class="row"><div><div class="row-t">' + t + (prof[k] ? '<span class="badge prof">Déjà réglé par votre profil</span>' : '') + '</div><div class="row-d">' + (prof[k] ? 'Votre profil d’optimisation le règle déjà en permanence : le Boost n’y change rien.' : d) + '</div></div><button class="sw' + (cfg[k] ? ' on' : '') + '" data-bcfg="' + k + '"></button></div>';
     const nGames = (S.games || []).length;
@@ -986,7 +996,7 @@
       if ((S.tab === 'apps' && S.sub === 'jeux') || S.tab === 'accueil' || S.tab === 'boost') jobs.push(getGames().then(() => render()));
       if (S.tab === 'systeme' && S.sub === 'moniteur') monLoop();
       if (S.tab === 'accueil') miniLoop();
-      if (S.tab === 'boost') jobs.push(api('sessions').then(r => { S.sessions = r || []; render(); }).catch(() => {}));
+      if (S.tab === 'boost' || S.tab === 'accueil') jobs.push(api('sessions').then(r => { S.sessions = r || []; render(); }).catch(() => {}));
       if (S.tab === 'boost') jobs.push(getCands().then(() => render())); // liste affichée tout de suite si préchargée, puis remise à jour
       if (S.tab === 'systeme' && S.sub === 'historique') jobs.push(api('history').then(r => { S.history = r; render(); }));
       await Promise.all(jobs);

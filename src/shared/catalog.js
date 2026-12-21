@@ -22,7 +22,7 @@
       { id: 'nettoyage', label: 'Nettoyage' }, { id: 'disques', label: 'Disques' }, { id: 'reparation', label: 'Réparation' }] },
     { id: 'apps', label: 'Applications', subs: [
       { id: 'jeux', label: 'Jeux' }, { id: 'detectees', label: 'Détectées' }] },
-    { id: 'boost', label: 'Boost', subs: [{ id: 'boost', label: 'Boost' }] },
+    { id: 'boost', label: 'Boost', subs: [{ id: 'boost', label: 'Boost' }, { id: 'rapports', label: 'Rapports de partie' }] },
     { id: 'systeme', label: 'Système', subs: [
       { id: 'infos', label: 'Infos' }, { id: 'moniteur', label: 'Moniteur' }, { id: 'historique', label: 'Historique' }, { id: 'reglages', label: 'Réglages' }] }
   ];

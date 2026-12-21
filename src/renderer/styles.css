@@ -788,3 +788,14 @@ body[data-tab=accueil] .pdiff .pcost, body[data-tab=accueil] .pdiff .pd-adapt { 
 .sess-v { display: flex; flex-direction: column; gap: 2px; padding: 7px 0 0; border-top: 1px solid var(--line); margin-top: 6px; font-size: 13px; }
 .sess-v b { color: var(--c1); } .sess-v.v-cpu b, .sess-v.v-ram b, .sess-v.v-vram b { color: var(--warn); } .sess-v.v-short b { color: var(--mut); }
 .sess-v span { color: var(--mut); line-height: 1.4; }
+/* Nouveaux rapports de partie : pastille sur le sous-onglet et le bouton de l'accueil */
+.sub-nav [data-sub=rapports] .count, .home-btns .btn .count { margin-left: 6px; color: var(--ink); background: var(--c2); padding: 1px 6px; border-radius: 5px; font: 800 12px/1.3 var(--ui, inherit); }
+/* Bouton « Rapports » de l'accueil : cloche + pastille de rapports non lus (comme une notification) */
+.rp-btn .bell { position: relative; display: inline-flex; }
+.rp-btn .bell svg { margin: 0; }
+.rp-btn .unread { position: absolute; top: -8px; right: -9px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: #ff4d5e; color: #fff; font: 800 10.5px/17px var(--ui, inherit); font-style: normal; text-align: center; box-shadow: 0 0 0 2px var(--panel, #0d131b); }
+.rp-btn .bell + * , .rp-btn { gap: 10px; }
+.rp-btn .bell { margin-right: 6px; }
+.rp-btn .rp-l { font-style: normal; }
+/* Fenêtre étroite : cloche seule pour garder les trois boutons sur une ligne */
+@media (max-width: 1240px) { .rp-btn { padding-left: 14px; padding-right: 14px; } .rp-btn .bell { margin-right: 0; } .rp-btn .rp-l { display: none; } }
