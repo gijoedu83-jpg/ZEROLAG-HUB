@@ -65,12 +65,18 @@ function create({ engine, ps, stream, gameName, gameExe, fpsStart, gpuTemp, onRe
       if (typeof lastGpu.lim === 'number') smp.lim = lastGpu.lim; if (lastGpu.pg) smp.pg = lastGpu.pg; if (lastGpu.top) smp.top = [].concat(lastGpu.top); lastGpu = null; }
     if (lastT) { smp.gt = lastT.t; if (lastT.clk) smp.gclk = lastT.clk; if (lastT.max) smp.gmax = lastT.max; lastT = null; }
     if (fps) { const f = fps.sample(); if (f) { smp.fps = f; const lg = fps.long ? fps.long() : 0; if (lg) smp.lg = lg; } }
-    sess.samples.push(smp);
+    sess.samples.push(smp); sess.last = smp;
     if (sess.samples.length > 3000) sess.samples.splice(0, sess.samples.length - 3000); // ~4 h de partie
   }
   return {
     start() { if (!timer) timer = setInterval(tick, every); },
     stop() { clearInterval(timer); timer = null; if (sess) finish(); },
+    /* Surcouche : chiffres en direct de la partie en cours (null si pas de rapport ou pas de jeu lancé). */
+    live() {
+      if (!sess || !sess.game || !gameName || !gameName()) return null;
+      const S = sess.samples, l = sess.last || {}, back = k => { for (let i = S.length - 1; i >= Math.max(0, S.length - 8); i--) if (typeof S[i][k] === 'number') return S[i][k]; return undefined; };
+      return { game: sess.game, exe: sess.exe || '', f: fps && fps.live ? fps.live() : null, fpsWhy: fps ? '' : (sess.fpsWhy || (cfg().repFps === false ? 'off' : '')), cpu: l.cpu, gpu: back('gpu'), gt: back('gt') };
+    },
     _tick: tick, _sess: () => sess, _gpu: () => gpuS, _fps: () => fps
   };
 }

@@ -21,7 +21,7 @@ function create({ engine, run, notify, onChange, onBoost, intervalMs, minRunMs }
       const set = engine.settings();
       n++;
       const bs = engine.boostState();
-      if (set.autoBoost || bs) await detect(); else playing = null; // pendant un Boost : savoir si un jeu tourne (rapport de partie)
+      if (set.autoBoost || bs || (engine.boostConfig() || {}).ov === true) await detect(); else playing = null; // pendant un Boost (rapport de partie) ou surcouche : savoir si un jeu tourne
       if (set.bgAlert !== false && engine.boostState() && n % ALERT_EVERY === 0) await alerts();
       else if (!engine.boostState()) { hot = {}; told = {}; }
     } catch (e) { /* silencieux : on réessaie au prochain passage */ }

@@ -645,3 +645,36 @@ function fakeBackend(admin) {
   ok(/AppsFolder/.test(require('fs').readFileSync(__dirname + '/../src/main/main.js', 'utf8')), 'jeux Xbox lancés par Windows');
   console.log(bad ? 'jeux : ' + bad + ' échec(s)' : 'jeux (autres lanceurs) : OK'); if (bad) process.exitCode = 1;
 })();
+
+/* Surcouche en jeu */
+(() => {
+  let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('  ÉCHEC surcouche : ' + m); } };
+  const F = require('../src/main/fps');
+  const L = F._liveBuf(), now = 1e12;
+  for (let i = 0; i < 2220; i++) F._liveAdd(L, i === 1500 ? 80 : 7, F._modeOf('Hardware: Independent Flip'), now - 19990 + i * 9);
+  const v = F._live(L, now);
+  ok(v && v.fps > 130 && v.fps < 150 && v.lg === 1 && v.pts.length === 60 && v.mode === 'direct', 'mesure en direct ' + JSON.stringify(v && { fps: v.fps, lg: v.lg, mode: v.mode }));
+  ok(F._modeOf('Composed: Flip') === 'composed' && F._modeOf('Hardware: Legacy Flip') === 'exclusive', 'modes d’affichage');
+  ok(F._parser((ms, md) => { ok(ms === 7.2 && md === 'composed', 'colonne PresentMode lue'); })('Application,MsBetweenPresents,PresentMode\nx,7.2,Composed: Flip\n') === undefined, 'parser');
+  // Fenêtre simulée
+  const OV = require('../src/main/overlay'); let shown = false, sent = null, notes = 0, keys = [];
+  class BW { constructor() { this.v = false; this.webContents = { send: (c, d) => { sent = d; }, setWindowOpenHandler() {}, on() {} }; } setAlwaysOnTop() {} setIgnoreMouseEvents(x) { this.ign = x; } loadFile() {} on() {} setBounds(b) { this.b = b; } isDestroyed() { return false; } isVisible() { return this.v; } showInactive() { this.v = shown = true; } hide() { this.v = false; } destroy() {} }
+  let cfg = { ov: false }, live = null, game = { exe: 'cs2.exe', name: 'CS2' };
+  const o = OV.create({ BrowserWindow: BW, screen: { getCursorScreenPoint: () => ({ x: 0, y: 0 }), getDisplayNearestPoint: () => ({ bounds: { x: 0, y: 0, width: 1920, height: 1080 } }), getPrimaryDisplay: () => ({ bounds: { x: 0, y: 0, width: 1920, height: 1080 } }) },
+    globalShortcut: { register: k => { keys.push(k); return true; }, unregister() {} }, engine: { boostConfig: () => cfg, boostState: () => null }, session: { live: () => live }, notify: () => notes++,
+    gameNow: () => game, fpsStart: () => ({ h: { alive: () => true, live: () => live && live.f, stop() {} } }), gpuRead: null, gpuTemp: null });
+  o._tick(); ok(!shown && !keys.length, 'désactivée par défaut : rien ne s’affiche');
+  cfg = { ov: true, ovAuto: false, ovPos: 'br' }; o._tick(); ok(shown && sent && sent.game === 'CS2' && keys[0] === 'Alt+Shift+Z', 'sans Boost ni rapport : affichée pendant un jeu de la liste');
+  game = null; live = null; o._tick(); ok(!o.state().visible, 'jeu fermé : masquée');
+  // Contrôle automatique : affichage direct sans la surcouche, puis recomposé avec elle → masquée pour la partie
+  const realNow = Date.now; let t = 5e12; Date.now = () => t;
+  game = { exe: 'x.exe', name: 'X' }; cfg = { ov: true }; live = { f: { fps: 140, mode: 'direct', pts: [7] } };
+  const o2 = OV.create({ BrowserWindow: BW, screen: { getCursorScreenPoint: () => ({}), getDisplayNearestPoint: () => ({ bounds: { x: 0, y: 0, width: 100, height: 100 } }) }, globalShortcut: { register: () => true, unregister() {} },
+    engine: { boostConfig: () => cfg, boostState: () => null }, session: { live: () => null }, notify: () => notes++, gameNow: () => game, fpsStart: () => ({ h: { alive: () => true, live: () => live.f, stop() {} } }) });
+  o2._tick(); ok(!o2.state().visible, '4 premières secondes : masquée (mode d’affichage noté)');
+  t += 5000; o2._tick(); ok(o2.state().visible && o2.state().base === 'direct', 'puis affichée');
+  live.f.mode = 'composed'; for (let i = 0; i < 3; i++) { t += 1000; o2._tick(); }
+  ok(!o2.state().visible && o2.state().blocked && notes === 1, 'affichage dégradé : masquée et signalée');
+  Date.now = realNow;
+  console.log(bad ? 'surcouche : ' + bad + ' échec(s)' : 'surcouche : OK'); if (bad) process.exitCode = 1;
+})();

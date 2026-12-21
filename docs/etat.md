@@ -140,3 +140,10 @@
 - **21/12 — Boost sur batterie (branche, non publié)** : portable sur batterie (`powerMonitor.isOnBatteryPower`, hook `backend.onBattery`) → mode d’alimentation inchangé, raison affichée dans le résumé ; le reste du Boost s’applique. Texte de l’option mis à jour. Tests 699.
 - **21/12 — 1.0.0** : version passée à 1.0.0 (Boost sur batterie + tout le reste), notes `docs/release-1.0.0.md`. Publication demandée par l’utilisateur.
 - **21/12 — 1.0.0 publiée** : https://github.com/gijoedu83-jpg/ZEROLAG-HUB/releases/tag/v1.0.0 (Latest), build et test Windows réussis. En attente : accord sur « Mesures en direct » (second écran + surcouche facultative, maquette faite).
+- **21/12 — Surcouche en jeu (branche, non publiée, non testée sur un vrai Windows)** :
+  - `src/main/overlay.js` : fenêtre transparente, toujours au premier plan, traversée par les clics, non focalisable (`renderer/overlay.html|css|js`, `main/ov-preload.js`), écran = celui de la souris au début de la partie, 4 coins, raccourci global (Alt+Shift+Z, Ctrl+Shift+Z, Ctrl+Alt+O). Rien d'injecté.
+  - Interrupteur propre `ov` (désactivé par défaut) : avec ou sans Boost ni rapport ; activer le rapport l'allume aussi (désactivable seule). Données : `session.live()` si le rapport tourne, sinon mesure propre (PresentMon, CPU Node, gpuLite + nvidia-smi toutes les 15 s). Watcher : détection aussi si `ov`.
+  - `fps.js` : 20 dernières secondes en direct (`live()` : FPS 1 s, 1 % bas, temps d'image, 60 points, saccades, mode d'affichage `PresentMode` direct / composed / exclusive).
+  - Contrôle auto `ovAuto` : 4 s sans surcouche pour noter le mode ; si « direct » puis « composé » 3 s avec elle → masquée pour la partie + notification.
+  - Boost › Surcouche : réglages, aperçu, conditions d'utilisation, bandeau si pas admin.
+  - Mode admin proposé à l'activation (surcouche ou rapport) et au clic « Jouer » (« Relancer en admin et jouer » : `relaunchAdmin(exe)` → `--play=<chemin encodé>`, jeu de la liste seulement, lancé 2,5 s après le démarrage). Relance en admin pendant un Boost : `--keep-boost`, le Boost n'est plus rétabli.

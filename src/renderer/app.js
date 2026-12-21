@@ -988,6 +988,40 @@
   /* Rapports de partie : ce qui a limité le PC pendant les dernières parties (sous-onglet Boost › Rapports). */
   const sessNew = () => (S.sessions || []).filter(r => r.at > ((S.settings && S.settings.sessSeen) || 0)).length;
   async function sessSeen() { const L = S.sessions || []; if (L.length && sessNew()) { S.settings = await api('settings', { sessSeen: Math.max(...L.map(r => r.at)) }); renderChrome(); } }
+  /* Boost › Surcouche : réglages et conditions d'utilisation (la surcouche va avec le rapport de partie). */
+  const OV_POS = [['tl', 'Haut gauche'], ['tr', 'Haut droite'], ['bl', 'Bas gauche'], ['br', 'Bas droite']];
+  const OV_KEYS = ['Alt+Shift+Z', 'Ctrl+Shift+Z', 'Ctrl+Alt+O'];
+  function ovPreview(cfg) {
+    let d = ''; for (let i = 0; i < 60; i++) { let v = 7 + Math.sin(i * 1.7) * 0.4 + Math.sin(i * 0.37) * 0.6; if (i === 23) v = 19; if (i === 43) v = 14; d += (i ? 'L' : 'M') + (i * 200 / 59).toFixed(1) + ' ' + (30 - Math.min(29, v / 21 * 29)).toFixed(1); }
+    return '<div class="ovp"><div class="hd"><img src="assets/icon64.png" alt=""><b>ZEROLAG</b><i>BOOST</i></div>' +
+      '<div class="big"><span>142</span><small>FPS</small><em>1 % bas <b>98</b><br>image <b>7,0 ms</b></em></div>' +
+      (cfg.ovSys !== false ? '<div class="row"><span>CPU <b>41 %</b></span><span>GPU <b>96 %</b></span><span><b>71 °C</b></span></div>' : '') +
+      '<div class="gr"><svg viewBox="0 0 200 30" preserveAspectRatio="none"><defs><linearGradient id="ovk" x1="0" x2="1"><stop offset="0" stop-color="#12d2ff"/><stop offset="1" stop-color="#2cff8c"/></linearGradient></defs><path d="' + d + 'L200 30L0 30Z" fill="url(#ovk)" opacity=".12"/><path d="' + d + '" fill="none" stroke="url(#ovk)" stroke-width="1.3" vector-effect="non-scaling-stroke"/></svg></div>' +
+      '<div class="lg"><span>stabilité · 20 s</span><span class="hot">2 saccades</span></div></div>';
+  }
+  function vOverlay() {
+    const cfg = S.boostCfg || {}, on = cfg.ov === true;
+    const sw = (k, t, d, dis) => '<div class="row' + (dis ? ' off' : '') + '"><div><div class="row-t">' + t + '</div><div class="row-d">' + d + '</div></div><button class="sw' + ((k === 'ov' ? cfg.ov === true : cfg[k] !== false) ? ' on' : '') + '" data-bcfg="' + k + '"' + (dis ? ' disabled' : '') + '></button></div>';
+    let h = '<div class="page-head"><div><h2>Surcouche <span class="hl">en jeu</span></h2><p class="lead">Images par seconde, stabilité et charge du PC par-dessus le jeu, avec ou sans Boost ni rapport de partie. Une fenêtre Windows ordinaire : rien n’est injecté dans le jeu.</p></div></div>';
+    h += '<div class="ov-grid"><div>';
+    if (!S.info.admin) h += '<div class="row ov-need"><div><div class="row-t">' + icon('lock') + 'Images par seconde : mode administrateur requis</div><div class="row-d">Sans lui, la surcouche n’affiche que le processeur et la carte graphique. Relancez ZeroLag en administrateur avant de jouer ; pendant une partie, c’est aussi possible : le jeu continue, le Boost en cours est gardé, et les images par seconde apparaissent quelques secondes plus tard.</div></div><button class="btn pri" data-act="relaunch">' + icon('shield') + 'Relancer en admin</button></div>';
+    h += sw('ov', 'Afficher la surcouche pendant les parties', 'Dès qu’un jeu de votre liste tourne, avec ou sans Boost. Masquée sur le bureau et dans les menus du lanceur. Si le rapport de partie tourne, elle reprend ses mesures (rien n’est mesuré deux fois).') +
+      sw('ovSys', 'Processeur, carte graphique et température', 'Ligne sous les images par seconde (température : cartes NVIDIA).', !on) +
+      sw('ovAuto', 'Masquer si elle ralentit l’affichage (recommandé)', 'Si Windows doit recomposer l’image du jeu à cause de la surcouche (une image de latence en plus, G-Sync / FreeSync coupé), elle se masque pour la partie et une notification le signale.', !on);
+    h += '<div class="row' + (on ? '' : ' off') + '"><div><div class="row-t">Position</div><div class="row-d">Sur l’écran du jeu.</div></div><div class="chips">' + OV_POS.map(([k, l]) => '<button class="chipt' + ((cfg.ovPos || 'tl') === k ? ' on' : '') + '" data-ovpos="' + k + '"' + (on ? '' : ' disabled') + '>' + l + '</button>').join('') + '</div></div>';
+    h += '<div class="row' + (on ? '' : ' off') + '"><div><div class="row-t">Raccourci pour masquer / afficher</div><div class="row-d">Fonctionne pendant la partie, sans quitter le jeu.</div></div><div class="chips">' + OV_KEYS.map(k => '<button class="chipt' + ((cfg.ovKey || OV_KEYS[0]) === k ? ' on' : '') + '" data-ovkey="' + k + '"' + (on ? '' : ' disabled') + '>' + k.replace(/Ctrl/, 'Ctrl') + '</button>').join('') + '</div></div>';
+    h += '</div><div class="ov-side"><div class="card ov-prev"><div class="group">Aperçu</div>' + ovPreview(cfg) + '</div></div></div>';
+    h += '<div class="card ov-cond"><h3>' + icon('shield') + 'Conditions d’utilisation</h3><ul class="ov-cl">' +
+      '<li><b>Jeux de votre liste</b> (Applications › Jeux) : elle s’affiche dès que l’un d’eux tourne (détection toutes les 8 s environ), sans Boost ni rapport nécessaires. Mesures arrêtées dès la fermeture du jeu.</li>' +
+      '<li><b>Rapport de partie</b> : l’activer allume aussi la surcouche ; vous pouvez ensuite la désactiver seule ici, le rapport continue.</li>' +
+      '<li><b>Images par seconde</b> : ZeroLag doit être en mode administrateur (lecture par PresentMon, outil Intel signé). Sans lui, la surcouche indique « mode admin requis » : relancez ZeroLag en administrateur (bouton en bas à gauche), même pendant la partie : le jeu continue et le Boost en cours est gardé.</li>' +
+      '<li><b>Mode d’affichage du jeu</b> : plein écran sans bordure ou fenêtré. En plein écran exclusif (anciens jeux, ou réglage « Plein écran classique » activé pour ce jeu), Windows n’affiche rien par-dessus : elle reste invisible, sans gêner.</li>' +
+      '<li><b>Écran</b> : celui où se trouve la souris au lancement du jeu (le jeu la garde au centre).</li>' +
+      '<li><b>Coût</b> : environ 1 à 2 % du processeur et de la carte graphique. Les 4 premières secondes, ZeroLag note le mode d’affichage du jeu sans la surcouche, puis la masque si elle le dégrade (option ci-dessus).</li>' +
+      '<li><b>Anti-triche</b> : rien n’est injecté ni lu dans le jeu ; la surcouche est une fenêtre que les clics traversent, comme une notification.</li>' +
+      '<li><b>Captures et diffusions</b> : absente d’une capture du jeu seul, visible dans une capture de l’écran entier.</li></ul></div>';
+    return h;
+  }
   function vReports() {
     const L = S.sessions || [];
     return '<div class="bar-top"><h1 class="h1">Rapports de <em>partie</em></h1></div><p class="lead">Ce qui a limité votre PC pendant les dernières parties jouées avec le Boost. Les 20 derniers sont gardés sur ce PC.</p>' +
@@ -1028,6 +1062,7 @@
   }
   function vBoost() {
     if (S.sub === 'rapports') { sessSeen(); return vReports(); }
+    if (S.sub === 'surcouche') return vOverlay();
     const cfg = S.boostCfg || { plan: true, priority: true, memCheck: true, pauseSearch: true, pauseUpdate: true, dvr: true, sync: true, report: false, repFps: true, repPing: true, repProc: true, repTemp: true, relaunch: true, close: [] };
     const live = !!S.boost;
     let h = '<div class="boost-hero' + (live ? ' live' : '') + '"><i class="bg"></i><div><div class="boost-top"><div class="boost-state"><i></i>' + (live ? 'Boost actif' : 'Boost inactif') + '</div>' + (S.settings.autoBoost ? '<span class="auto-chip on">' + icon('bolt') + 'Automatique</span>' : '<span class="auto-chip">Manuel</span>') + '</div><h2>BOOST</h2><p>' +
@@ -1482,6 +1517,15 @@
   }
   async function play(i) {
     const g = S.games[i]; if (!g) return;
+    // Surcouche ou rapport activés sans mode administrateur : proposé avant de lancer (pas besoin de quitter le jeu ensuite)
+    const bc = S.boostCfg || {};
+    if (!S.info.admin && (bc.ov === true || bc.report === true) && !S.noAdminOk) {
+      const go = await modal('Lancer en mode administrateur ?', '<p class="row-d" style="margin:0">' + (bc.ov === true ? 'La surcouche' : 'Le rapport de partie') + ' a besoin du mode administrateur pour les images par seconde. Relancez ZeroLag maintenant : ' + esc(g.name) + ' démarrera tout seul ensuite, avec le Boost.</p>',
+        [{ label: 'Jouer sans', value: 'no', cls: 'ghost' }, { label: 'Relancer en admin et jouer', value: 'yes', cls: 'pri' }]);
+      if (go === 'yes') { toast('Relance en administrateur…', 'Acceptez la demande de Windows ; ' + g.name + ' se lancera ensuite.'); const r = await api('relaunchAdmin', g.exe); if (r.ok) return; toast('Relance refusée', 'Lancement sans mode administrateur.', 'warn'); }
+      else if (go !== 'no') return; // fenêtre fermée : rien n'est lancé
+      S.noAdminOk = true; // demandé une fois par ouverture de l'app
+    }
     const r = await api('launch', g.exe, true);
     if (r.ok) { try { S.settings = await api('settings', { played: Object.assign({}, S.settings.played, { [g.exe]: Date.now() }) }); } catch (e) {} }
     S.boost = await api('boostState');
@@ -1538,7 +1582,20 @@
       toast(r.ok ? d.kill + ' fermé' : 'Fermeture impossible', r.msg || '', r.ok ? 'ok' : 'warn');
       try { S.mon = await api('monitor'); } catch (e) {} return render();
     }
-    if (d.bcfg) { const cfg = S.boostCfg || await api('boostConfig'); S.boostCfg = await api('boostConfig', { [d.bcfg]: !cfg[d.bcfg] }); return render(); }
+    if (d.ovpos || d.ovkey) { S.boostCfg = await api('boostConfig', d.ovpos ? { ovPos: d.ovpos } : { ovKey: d.ovkey }); return render(); }
+    if (d.bcfg) { const cfg = S.boostCfg || await api('boostConfig'), v = !cfg[d.bcfg], ch = { [d.bcfg]: v };
+      if (d.bcfg === 'report' && v) ch.ov = true; // activer le rapport allume aussi la surcouche (désactivable ensuite seule)
+      if (d.bcfg === 'ov' && v) ch.ov = true;
+      S.boostCfg = await api('boostConfig', ch);
+      if (ch.ov && !cfg.ov && d.bcfg === 'report') toast('Surcouche en jeu activée', 'Elle accompagne le rapport de partie. Désactivable seule dans Boost › Surcouche.');
+      // Images par seconde = mode administrateur : proposé dès l'activation (surcouche ou rapport)
+      if (v && (d.bcfg === 'ov' || d.bcfg === 'report') && !S.info.admin) {
+        render();
+        const go = await modal('Relancer en administrateur ?', '<p class="row-d" style="margin:0">Les images par seconde (FPS, saccades, courbe de stabilité) sont lues par PresentMon, que Windows réserve au mode administrateur. Sans lui, ' + (d.bcfg === 'ov' ? 'la surcouche' : 'le rapport') + ' n’affiche que le processeur et la carte graphique.</p><p class="row-d" style="margin:10px 0 0">Vos réglages sont gardés ; un Boost en cours aussi. Windows demande votre accord.</p>',
+          [{ label: 'Continuer sans', value: false, cls: 'ghost' }, { label: 'Relancer en admin', value: true, cls: 'pri' }]);
+        if (go) { toast('Relance en administrateur…', 'Acceptez la demande de Windows.'); const r = await api('relaunchAdmin'); if (!r.ok) toast('Relance refusée', r.msg || '', 'warn'); }
+      }
+      return render(); }
     if (d.set) { S.settings = await api('settings', { [d.set]: !S.settings[d.set] }); return render(); }
     if (d.close) { await api('closeApp', d.close); toast('Application fermée'); S.apps = await api('detectApps'); return render(); }
     if (d.run) return runAction(d.run, el);

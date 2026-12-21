@@ -1,0 +1,102 @@
+/* Surcouche en jeu (interrupteur propre, avec ou sans Boost ni rapport) : petite fenêtre transparente, toujours au premier plan, que les clics traversent.
+ * Rien n'est injecté dans le jeu (aucun anti-triche concerné) : c'est une fenêtre Windows ordinaire posée sur l'écran du jeu.
+ * Chiffres : ceux du rapport de partie s'il tourne ; sinon mesure propre et légère, seulement pendant que le jeu tourne :
+ * PresentMon (images, mode administrateur), processeur (Node), carte graphique et température toutes les 15 s en priorité basse.
+ * Contrôle automatique : si Windows doit composer l'image du jeu à cause de la surcouche (affichage direct perdu = une image
+ * de latence en plus, G-Sync / FreeSync parfois coupé), elle se masque pour la partie. */
+'use strict';
+const path = require('path'), os = require('os');
+
+const KEYS = ['Alt+Shift+Z', 'Ctrl+Shift+Z', 'Ctrl+Alt+O'];
+const POS = ['tl', 'tr', 'bl', 'br'];
+const W = 216, H = 160, M = 14;
+
+function create({ BrowserWindow, screen, globalShortcut, engine, session, notify, gameNow, fpsStart, gpuRead, gpuTemp, every = 1000 }) {
+  let win = null, timer = null, key = null, userHidden = false, ph = null, disp = null;
+  /* Mesure propre (sans rapport de partie) */
+  let own = null;
+  function ownStop() { if (own) { const o = own; own = null; if (o.fps) try { o.fps.stop(); } catch (e) {} } }
+  function cpuPct(o) {
+    const c = os.cpus().map(x => { const t = x.times; return { idle: t.idle, all: t.user + t.nice + t.sys + t.idle + t.irq }; });
+    const p = o.prev; o.prev = c; if (!p) return o.cpu;
+    let s = 0; c.forEach((x, i) => { const d = x.all - p[i].all; s += d > 0 ? 100 * (1 - (x.idle - p[i].idle) / d) : 0; });
+    return (o.cpu = Math.round(s / c.length));
+  }
+  function ownLive(g, c) {
+    if (!own || own.exe !== g.exe) { ownStop(); own = { exe: g.exe, fps: null, why: '', cpu: undefined, gpu: undefined, gt: undefined, at: 0 }; const r = fpsStart ? fpsStart(g.exe) : null; if (r && r.h) own.fps = r.h; else own.why = (r && r.why) || ''; }
+    const o = own, now = Date.now();
+    if (c.ovSys !== false && now - o.at >= 15000) {
+      o.at = now;
+      if (gpuRead) gpuRead().then(r => { if (own === o && r && typeof r.gpu === 'number') o.gpu = r.gpu; }).catch(() => {});
+      if (gpuTemp) gpuTemp.read().then(r => { if (own === o && r) o.gt = r.t; }).catch(() => {});
+    }
+    return { game: g.name, exe: g.exe, f: o.fps && o.fps.alive() ? o.fps.live() : null, fpsWhy: o.fps ? '' : o.why, cpu: cpuPct(o), gpu: o.gpu, gt: o.gt };
+  }
+  const cfg = () => engine.boostConfig() || {};
+
+  function hotkey(want) {
+    if (want === key) return;
+    if (key) { try { globalShortcut.unregister(key); } catch (e) {} key = null; }
+    if (want && KEYS.includes(want)) { try { if (globalShortcut.register(want, () => { userHidden = !userHidden; tick(); })) key = want; } catch (e) {} }
+  }
+  function place(pos) {
+    if (!win || !disp) return;
+    const b = disp.bounds, p = POS.includes(pos) ? pos : 'tl';
+    const x = p[1] === 'l' ? b.x + M : b.x + b.width - W - M, y = p[0] === 't' ? b.y + M : b.y + b.height - H - M;
+    win.setBounds({ x: Math.round(x), y: Math.round(y), width: W, height: H });
+  }
+  function make(pos) {
+    win = new BrowserWindow({ width: W, height: H, frame: false, transparent: true, resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false,
+      focusable: false, skipTaskbar: true, hasShadow: false, show: false, alwaysOnTop: true, backgroundColor: '#00000000',
+      webPreferences: { preload: path.join(__dirname, 'ov-preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false, backgroundThrottling: false } });
+    win.setAlwaysOnTop(true, 'screen-saver'); win.setIgnoreMouseEvents(true);
+    win.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); win.webContents.on('will-navigate', e => e.preventDefault());
+    win.loadFile(path.join(__dirname, '..', 'renderer', 'overlay.html'), { hash: 'p=' + pos });
+    win.on('closed', () => { win = null; });
+    place(pos);
+  }
+  function hide() { if (win && !win.isDestroyed() && win.isVisible()) win.hide(); }
+  function destroy() { if (win && !win.isDestroyed()) win.destroy(); win = null; }
+
+  function tick() {
+    const c = cfg(), on = c.ov === true;
+    hotkey(on ? (c.ovKey || KEYS[0]) : null);
+    let d = on && session && session.live ? session.live() : null; // le rapport de partie tourne : mêmes chiffres
+    if (d && d.f) ownStop();
+    else if (on) { const g = gameNow && gameNow(); if (g && g.exe) { const r = engine.boostState(); d = (r && c.report === true && d) ? d : ownLive(g, c); } else ownStop(); }
+    if (!on) ownStop();
+    if (!d) { hide(); if (!on) destroy(); ph = null; return; }
+    const k = d.exe || d.game;
+    if (!ph || ph.k !== k) { // nouvelle partie : écran du jeu = celui où se trouve la souris (le jeu la garde au centre)
+      ph = { k, f0: 0, base: null, bm: '', bad: 0, blocked: false, told: false };
+      try { disp = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()); } catch (e) { disp = screen.getPrimaryDisplay(); }
+      destroy();
+    }
+    const auto = c.ovAuto !== false, f = d.f, mode = f && f.mode;
+    // Mode d'affichage du jeu sans la surcouche (4 premières secondes d'images)
+    if (auto && f && ph.base === null) {
+      if (!ph.f0) ph.f0 = Date.now();
+      if (Date.now() - ph.f0 < 4000) { if (mode) ph.bm = mode; hide(); return; }
+      ph.base = ph.bm || '';
+    }
+    if (auto && ph.base === 'direct' && win && win.isVisible()) {
+      ph.bad = mode === 'composed' ? ph.bad + 1 : 0;
+      if (ph.bad >= 3 && !ph.blocked) {
+        ph.blocked = true;
+        if (!ph.told) { ph.told = true; notify('Surcouche masquée', 'Elle obligeait Windows à recomposer l’image du jeu (une image de latence en plus). Masquée pour cette partie ; le rapport continue.'); }
+      }
+    }
+    if (ph.blocked || userHidden) { hide(); return; }
+    const pos = POS.includes(c.ovPos) ? c.ovPos : 'tl';
+    if (!win) make(pos); else place(pos);
+    win.webContents.send('ov:data', Object.assign({}, d, { sys: c.ovSys !== false, pos, boost: !!engine.boostState() }));
+    if (!win.isVisible()) { win.setAlwaysOnTop(true, 'screen-saver'); win.showInactive(); }
+  }
+  return {
+    start() { if (!timer) timer = setInterval(() => { try { tick(); } catch (e) {} }, every); },
+    stop() { clearInterval(timer); timer = null; hotkey(null); ownStop(); destroy(); },
+    state: () => ({ visible: !!(win && win.isVisible()), blocked: !!(ph && ph.blocked), base: ph ? ph.base : null, userHidden }),
+    _tick: tick
+  };
+}
+module.exports = { create, KEYS, POS };

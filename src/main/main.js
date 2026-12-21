@@ -21,7 +21,8 @@ const HIDE_MS = 5 * 60000;
 let hideTimer = null;
 /* Mémoire de la fenêtre : réouverture instantanée depuis l'icône (quelques Ko, aucun travail en arrière-plan). */
 const uiCache = {};
-let updater = null, drivers = null, sessionRec = null, win = null, engine = null, backend = null, tray = null, watcher = null, quitting = false, opened = 0;
+let keepBoost = false;
+let updater = null, drivers = null, sessionRec = null, overlay = null, win = null, engine = null, backend = null, tray = null, watcher = null, quitting = false, opened = 0;
 
 function createWindow() {
   win = new BrowserWindow({
@@ -70,9 +71,10 @@ async function quit() {
     if (r === 0) { showWindow(); return; }
     drivers.stop();
   }
-  quitting = true; if (watcher) watcher.stop(); try { engine.monStop(); } catch (e) {} if (sessionRec) sessionRec.stop(); // rapport de la partie en cours enregistré
+  quitting = true; if (watcher) watcher.stop(); try { engine.monStop(); } catch (e) {} if (overlay) overlay.stop(); if (sessionRec) sessionRec.stop(); // rapport de la partie en cours enregistré
   // Quitter pendant un Boost : tout est rétabli avant de fermer (alimentation, services, priorité, applications).
-  try { if (engine && engine.boostState()) await Promise.race([engine.boost(false), sleep(8000)]); } catch (e) {}
+  // Relance en administrateur pendant une partie : le Boost reste en place, la nouvelle instance le reprend.
+  try { if (engine && engine.boostState() && !keepBoost) await Promise.race([engine.boost(false), sleep(8000)]); } catch (e) {}
   app.quit();
 }
 /* Notification de l'app (pas celle de Windows) : petite fenêtre sans cadre en bas à droite, au-dessus du jeu
@@ -250,13 +252,15 @@ app.whenReady().then(async () => {
       return { ok: !err, msg: err };
     },
     async icon(exe) { try { return (await app.getFileIcon(exe, { size: 'large' })).toDataURL(); } catch (e) { return null; } },
-    async relaunchAdmin() {
+    async relaunchAdmin(playExe) {
       // Version portable : process.execPath pointe vers un dossier temporaire supprimé à la fermeture → vrai .exe.
       const exe = process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
-      const args = (app.isPackaged ? '' : '"' + app.getAppPath() + '" ') + '--elevated';
+      const args = (app.isPackaged ? '' : '"' + app.getAppPath() + '" ') + '--elevated' + (engine.boostState() ? ' --keep-boost' : '') +
+        // Jeu à lancer juste après la relance (clic sur « Jouer ») : seulement un jeu de la liste, chemin encodé (pas d'espaces ni guillemets)
+        (playExe && (engine.cachedGames() || []).some(g => g.exe === playExe) ? ' --play=' + encodeURIComponent(playExe) : '');
       app.releaseSingleInstanceLock(); // sinon la nouvelle instance (admin) se ferme aussitôt
       const r = await backendWin.ps('relaunchAdmin', { exe, args });
-      if (r && r.ok) { if (win && !win.isDestroyed()) win.hide(); setTimeout(quit, 50); } // la fenêtre disparaît dès l'accord UAC
+      if (r && r.ok) { keepBoost = !!engine.boostState(); if (win && !win.isDestroyed()) win.hide(); setTimeout(quit, 50); } // la fenêtre disparaît dès l'accord UAC
       else gotLock = app.requestSingleInstanceLock(); // UAC refusé : on garde la main
       return r;
     },
@@ -275,7 +279,7 @@ app.whenReady().then(async () => {
     updCheck: () => updater.check(false),
     updDownload: () => updater.download(),
     updPage: () => shell.openExternal(updater.state().page),
-    updInstall: async () => { if (updater.state().status !== 'ready' || (drivers && drivers.busy())) return false; quitting = true; if (watcher) watcher.stop(); if (sessionRec) sessionRec.stop();
+    updInstall: async () => { if (updater.state().status !== 'ready' || (drivers && drivers.busy())) return false; quitting = true; if (watcher) watcher.stop(); if (overlay) overlay.stop(); if (sessionRec) sessionRec.stop();
       try { if (engine.boostState()) await Promise.race([engine.boost(false), sleep(8000)]); } catch (e) {} // Boost rétabli avant l'installation
       return updater.install(); }
   };
@@ -291,9 +295,12 @@ app.whenReady().then(async () => {
     else if (cmd === 'close') win.close();
   });
   // Boost resté actif après un plantage ou un arrêt du PC : on rétablit tout au démarrage.
-  if (engine.boostState() && !process.argv.includes('--boost')) {
+  if (engine.boostState() && !process.argv.includes('--boost') && !process.argv.includes('--keep-boost')) {
     try { const r = await engine.boost(false); setTimeout(() => notify('Boost interrompu', 'ZeroLag Hub avait été fermé pendant un Boost : réglages rétablis.' + ((r.steps || []).length ? ' ' + r.steps.join(' · ') : '')), 1500); } catch (e) {}
   }
+  // Relance en administrateur depuis « Jouer » : le jeu demandé est lancé avec le Boost dès que tout est prêt
+  const playArg = process.argv.find(a => a.startsWith('--play='));
+  if (playArg) setTimeout(() => { try { const exe = decodeURIComponent(playArg.slice(7)), g = (engine.cachedGames() || []).find(x => x.exe === exe); if (g) playGame(g); } catch (e) {} }, 2500);
   watcher = watcherMod.create({ engine, run: backendWin.run, notify, onBoost: boostNote, onChange: () => { applySettings(); refreshUi(); } });
   // Rapport de partie : mesures légères pendant le Boost, verdict à la fin (rien n'est envoyé en ligne)
   sessionRec = require('./session').create({ engine, gpuTemp: require('./gputemp').create(), ps: backend.ps, stream: (n, p, d, e) => backend.psStream(n, p, d, e, { low: true }),
@@ -302,6 +309,12 @@ app.whenReady().then(async () => {
     fpsStart: exe => { if (!backend.isAdmin()) return { why: 'admin' }; const h = require('./fps').start(exe, { admin: true }); return h ? { h } : { why: require('./fps').exePath() ? 'start' : 'missing' }; },
     onReport: r => { engine.addSession(r); const v = r.verdicts[0]; if (v && v.id !== 'short') notify('Rapport de partie' + (r.game ? ' : ' + r.game : ''), v.t + '. Détail dans l’onglet Boost.'); refreshUi(); } });
   sessionRec.start();
+  // Surcouche en jeu (va avec le rapport de partie) : fenêtre transparente sur l'écran du jeu, rien d'injecté
+  overlay = require('./overlay').create({ BrowserWindow, screen: require('electron').screen, globalShortcut: require('electron').globalShortcut, engine, session: sessionRec, notify,
+    gameNow: () => watcher && (watcher.current() || watcher.playing()),
+    fpsStart: exe => { if (!backend.isAdmin()) return { why: 'admin' }; const h = require('./fps').start(exe, { admin: true }); return h ? { h } : { why: 'start' }; },
+    gpuRead: () => backend.ps('gpuLite', undefined, { low: true }), gpuTemp: require('./gputemp').create() });
+  overlay.start();
   updater = createUpdater({ app, onChange: st => { if (win && !win.isDestroyed()) win.webContents.send('zl:upd', st); } });
   if (engine.settings().updCheck !== false) setTimeout(() => updater.check(true).catch(() => {}), 20000); // une vérification discrète après le démarrage
   jumpList();
