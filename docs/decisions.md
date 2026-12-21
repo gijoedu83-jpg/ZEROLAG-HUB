@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **21/12** : Bandeau du haut agrandi (104 px, onglets jusqu’à 23 px) pour être proportionné au reste de l’app.
 - **21/12** : Grilles de cartes à actions (Disques, outils Windows, Applications détectées, tuiles de stockage) : au plus 3 colonnes qui remplissent la largeur, 2 en petite fenêtre ; boutons d’action de même largeur.
 - **21/12** : Système : Stockage en tuiles (une par disque, barre d’utilisation) sur toute la largeur ; définition et fréquence de chaque écran. Disques : bouton dossier en haut de chaque carte, actions de même largeur.
 - **21/12** : Système › Infos : un pictogramme par composant ; carte mère et BIOS, écrans, type de mémoire ; espace libre pour tous les lecteurs ou aucun ; « Copier ma configuration » sans donnée personnelle (ni numéro de série ni nom de PC).

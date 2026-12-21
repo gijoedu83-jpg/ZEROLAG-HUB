@@ -854,3 +854,18 @@ body[data-tab=accueil] .pdiff .pcost, body[data-tab=accueil] .pdiff .pd-adapt { 
 .apps-g .app-f .btn { flex: 1 1 0; min-width: 0; justify-content: center; white-space: nowrap; }
 /* Réglages : boutons d'action de la même largeur, alignés à droite */
 .row > .btn[data-act="restoreOriginal"], .row > .btn[data-act="windowsDefaults"], .row > .btn[data-run="restorePoint"] { min-width: 132px; justify-content: center; flex-shrink: 0; }
+/* Bandeau du haut agrandi : proportionné au reste de l'app (noms des onglets au moins aussi grands que ceux des profils) */
+#app { grid-template-rows: 104px 52px 1fr 70px; }
+body.nosub:not(.srch) #app { grid-template-rows: 104px 0 1fr 70px; }
+.top { height: 104px; padding: 26px 36px 0; gap: clamp(14px, 1.6vw, 30px); }
+.brand { gap: 12px; }
+.brand-mark { width: clamp(42px, 3.3vw, 52px); height: clamp(42px, 3.3vw, 52px); border-radius: 12px; }
+.wordmark { font-size: clamp(25px, 2.15vw, 33px); }
+.wordmark small { font-size: clamp(11px, .85vw, 13px); }
+.brand .sig { font-size: clamp(10.5px, .8vw, 12.5px); }
+.main-nav { gap: clamp(2px, .4vw, 8px); }
+.main-nav button { font-size: clamp(15px, 1.48vw, 23px); padding: 11px clamp(8px, .95vw, 17px) 10px; }
+.top .search { width: 44px; height: 44px; border-radius: 12px; }
+.top .search svg { width: 20px; height: 20px; }
+.sub-nav button { font-size: 16.5px; }
+.sub-nav .count { font-size: 13px; }
