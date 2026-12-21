@@ -263,8 +263,8 @@ app.whenReady().then(async () => {
   }
   watcher = watcherMod.create({ engine, run: backendWin.run, notify, onBoost: boostNote, onChange: () => { applySettings(); refreshUi(); } });
   // Rapport de partie : mesures légères pendant le Boost, verdict à la fin (rien n'est envoyé en ligne)
-  sessionRec = require('./session').create({ engine, ps: backend.ps,
-    gameName: () => { const c = watcher && watcher.current(); if (c) return c.name; const st = engine.boostState(); return st && st.game ? st.game.replace(/\.exe$/i, '') : ''; },
+  sessionRec = require('./session').create({ engine, ps: backend.ps, stream: (n, p, d, e) => backend.psStream(n, p, d, e, { low: true }),
+    gameName: () => { const c = watcher && (watcher.current() || watcher.playing()); return c ? c.name : ''; }, // seulement un jeu en cours
     onReport: r => { engine.addSession(r); const v = r.verdicts[0]; if (v && v.id !== 'short') notify('Rapport de partie' + (r.game ? ' : ' + r.game : ''), v.t + '. Détail dans l’onglet Boost.'); refreshUi(); } });
   sessionRec.start();
   jumpList();

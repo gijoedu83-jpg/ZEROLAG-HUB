@@ -1,12 +1,13 @@
-/* Rapport de partie : mesures légères prises pendant le Boost.
- * Processeur et mémoire : lus par Node (aucun programme lancé). Carte graphique : une lecture toutes les 15 s,
- * en priorité basse. Arrêt dès la fin du Boost. Rien n'est envoyé en ligne : le rapport reste sur le PC. */
+/* Rapport de partie : mesures légères prises pendant le Boost, seulement quand un jeu de la liste tourne
+ * (menus du lanceur et bureau exclus).
+ * Processeur et mémoire : lus par Node (aucun programme lancé). Carte graphique : un seul PowerShell en priorité basse
+ * pour toute la partie (une lecture toutes les 15 s), arrêté avec la partie. Rien n'est envoyé en ligne. */
 'use strict';
 const os = require('os');
 const R = require('../shared/session-report.js');
 
-function create({ engine, ps, gameName, onReport, every = 5000, gpuEvery = 15000 }) {
-  let timer = null, sess = null, prev = null, gpuAt = 0, gpuBusy = false, lastGpu = null;
+function create({ engine, ps, stream, gameName, onReport, every = 5000, gpuEvery = 15000 }) {
+  let timer = null, sess = null, prev = null, gpuAt = 0, gpuBusy = false, lastGpu = null, gpuS = null;
 
   function cpuNow() {
     const c = os.cpus().map(x => { const t = x.times; return { idle: t.idle, all: t.user + t.nice + t.sys + t.idle + t.irq }; });
@@ -15,14 +16,22 @@ function create({ engine, ps, gameName, onReport, every = 5000, gpuEvery = 15000
     prev = c;
     return { cpu: per.reduce((s, x) => s + x, 0) / per.length, core: Math.max(...per) };
   }
+  function gpuStop() { if (gpuS) { const x = gpuS; gpuS = null; try { x.stop(); } catch (e) {} } }
+  function gpuStart() {
+    if (stream) { // lecture continue : PowerShell lancé une seule fois pour la partie
+      if (!gpuS) { const me = gpuS = stream('gpuLoop', { pp: process.pid }, r => { lastGpu = r; }, () => { if (gpuS === me) gpuS = null; }); }
+      return;
+    }
+    if (Date.now() - gpuAt >= gpuEvery) { gpuAt = Date.now(); readGpu(); }
+  }
   async function readGpu() {
     if (gpuBusy) return; gpuBusy = true;
     try { lastGpu = await ps('gpuLite', undefined, { low: true }); } catch (e) { lastGpu = null; }
     gpuBusy = false;
   }
   function finish() {
-    const s = sess; sess = null; prev = null; lastGpu = null;
-    if (!s || s.samples.length < 2) return;
+    const s = sess; sess = null; prev = null; lastGpu = null; gpuStop();
+    if (!s || s.samples.length < 2) return; // aucun jeu détecté pendant le Boost : pas de rapport plutôt qu'un rapport trompeur
     const r = R.report(s.samples, { game: s.game });
     if (onReport) onReport(r);
   }
@@ -30,18 +39,21 @@ function create({ engine, ps, gameName, onReport, every = 5000, gpuEvery = 15000
     const st = engine.boostState(), on = !!st && engine.boostConfig().report === true;
     if (!on) { if (sess) finish(); return; }
     if (!sess || sess.key !== st.at) { if (sess) finish(); sess = { key: st.at, samples: [], game: '' }; prev = null; cpuNow(); return; }
-    const g = gameName && gameName(); if (g) sess.game = g;
-    const c = cpuNow(); if (!c) return;
+    const c = cpuNow();
+    const g = gameName && gameName();
+    if (!g) { gpuStop(); lastGpu = null; return; } // jeu pas lancé (ou déjà fermé) : rien n'est compté
+    sess.game = g;
+    gpuStart();
+    if (!c) return;
     const smp = { t: Date.now(), cpu: Math.round(c.cpu), core: Math.round(c.core), ram: Math.round((1 - os.freemem() / os.totalmem()) * 100) };
     if (lastGpu && typeof lastGpu.gpu === 'number') { smp.gpu = lastGpu.gpu; if (lastGpu.vt > 0) smp.vram = Math.round(lastGpu.vu / lastGpu.vt * 100); lastGpu = null; }
     sess.samples.push(smp);
     if (sess.samples.length > 3000) sess.samples.splice(0, sess.samples.length - 3000); // ~4 h de partie
-    if (Date.now() - gpuAt >= gpuEvery) { gpuAt = Date.now(); readGpu(); }
   }
   return {
     start() { if (!timer) timer = setInterval(tick, every); },
     stop() { clearInterval(timer); timer = null; if (sess) finish(); },
-    _tick: tick, _sess: () => sess
+    _tick: tick, _sess: () => sess, _gpu: () => gpuS
   };
 }
 module.exports = { create };

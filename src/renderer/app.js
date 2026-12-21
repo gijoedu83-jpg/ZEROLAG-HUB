@@ -696,7 +696,7 @@
     h += '<div class="card home-boost' + (live ? ' live' : '') + '"><div class="boost-top"><div class="boost-state"><i></i>' + (live ? 'Boost actif' : 'Boost inactif') + '</div></div>' +
       '<h3>Boost</h3><p>' + (live ? 'Votre PC est en configuration jeu : tout sera rétabli à l’arrêt.' : 'Pendant la partie : applis fermées, priorité au jeu, indexation et mises à jour en pause. Tout est rétabli après.') + '</p>' +
       '<div class="hb-opts"><label class="hb-auto" title="Active ou désactive le Boost automatique"><button class="sw sm' + (S.settings.autoBoost ? ' on' : '') + '" data-set="autoBoost" role="switch" aria-checked="' + !!S.settings.autoBoost + '"></button><span>Automatique au lancement d’un jeu</span></label>' +
-      '<label class="hb-auto hb-rep" title="Après chaque partie avec le Boost, indique ce qui a limité votre PC (processeur, carte graphique, mémoire). Mesures légères, rien n’est envoyé en ligne."><button class="sw sm' + ((S.boostCfg || {}).report ? ' on' : '') + '" data-bcfg="report" role="switch" aria-checked="' + !!(S.boostCfg || {}).report + '"></button><span>Rapports de partie</span></label></div>' +
+      '<label class="hb-auto hb-rep" title="Après chaque partie avec le Boost (jeu de votre liste détecté), indique ce qui a limité votre PC : processeur, carte graphique, mémoire. Mesures légères, rien n’est envoyé en ligne."><button class="sw sm' + ((S.boostCfg || {}).report ? ' on' : '') + '" data-bcfg="report" role="switch" aria-checked="' + !!(S.boostCfg || {}).report + '"></button><span>Rapports de partie</span></label></div>' +
       '<div class="home-btns"><button class="btn pri" data-act="boost">' + icon('bolt') + (live ? 'Arrêter le Boost' : 'Activer maintenant') + '</button><button class="btn out" data-go="boost">' + icon('gear') + 'Réglages</button>' + ((S.sessions || []).length ? '<button class="btn out rp-btn" data-go="boost:rapports" title="' + (sessNew() ? sessNew() + ' rapport' + (sessNew() > 1 ? 's' : '') + ' de partie non lu' + (sessNew() > 1 ? 's' : '') : 'Ce qui a limité votre PC pendant les dernières parties') + '"><span class="bell">' + icon('bell') + (sessNew() ? '<i class="unread">' + (sessNew() > 9 ? '9+' : sessNew()) + '</i>' : '') + '</span><em class="rp-l">Rapports</em></button>' : '') + '</div></div></div>';
     { const names = cleanSel().map(id => (C.ACTIONS.find(a => a.id === id) || {}).title).filter(Boolean);
       h += '<div class="card home-clean"><span class="hc-ic">' + icon('trash') + '</span><div class="hc-t"><b>Nettoyage rapide</b><span>' + (names.length ? esc(names.join(' · ')) : 'Aucun nettoyage coché') + '</span></div>' +
@@ -924,7 +924,7 @@
       opt('memCheck', 'Surveiller la mémoire vive', 'Prévient si moins de 15 % de mémoire est libre, pour fermer des applications avant de jouer.') +
       opt('pauseSearch', 'Mettre l’indexation en pause' + (S.info.admin ? '' : ' <span class="badge adm">Admin</span>'), 'Arrête la recherche Windows (indexation) pendant le jeu, relancée à l’arrêt. Évite les pics disque et processeur.') +
       opt('pauseUpdate', 'Mettre Windows Update en pause' + (S.info.admin ? '' : ' <span class="badge adm">Admin</span>'), 'Pas de téléchargement ni d’installation pendant la partie (sauf installation déjà en cours). Relancé à l’arrêt.') +
-      opt('report', 'Rapport de partie', 'Pendant le Boost, mesure légère du processeur, de la carte graphique et de la mémoire (toutes les 5 à 15 s, priorité basse) ; à la fin, ce qui a limité votre PC. Reste sur le PC.') +
+      opt('report', 'Rapport de partie', 'Pendant qu’un jeu de votre liste tourne avec le Boost, mesure légère du processeur, de la carte graphique et de la mémoire (toutes les 5 à 15 s, priorité basse) ; à la fin, ce qui a limité votre PC. Reste sur le PC.') +
       opt('sync', 'Suspendre la synchronisation cloud', 'OneDrive, Dropbox et Google Drive sont fermés pendant la partie s’ils tournent (plus d’envoi ni de téléchargement de fichiers), puis relancés à l’arrêt.') +
       opt('dvr', 'Mettre en pause l’enregistrement en continu', 'Si l’option « Enregistrer ce qui s’est passé » de la Xbox Game Bar est active, elle est coupée pendant la partie (quelques % de carte graphique), puis rétablie. Agit sur les jeux lancés après le Boost.') +
       opt('relaunch', 'Relancer les applications fermées à l’arrêt', 'Discord, Spotify… reviennent après la partie.');
@@ -1090,6 +1090,11 @@
     } catch (e) { toast('Boost impossible', e.message, 'bad'); }
     render();
   }
+  /* Nettoyage terminé : « X libérés » quelques secondes, puis la carte affiche la nouvelle taille mesurée. */
+  function flashRes(id, res) {
+    S.results[id] = res;
+    setTimeout(() => { if (S.results[id] === res) { delete S.results[id]; if (S.tab === 'entretien' || S.tab === 'accueil') render(); } }, 4000);
+  }
   async function runAction(id, btn) {
     const a = C.ACTIONS.find(x => x.id === id);
     if (a.admin && !S.info.admin) return needAdmin();
@@ -1104,8 +1109,8 @@
       if (id === 'restorePoint') msg = r.ok ? 'Point de restauration créé.' : r.code === 'LIMIT' ? 'Windows limite à un point par 24 h.' : (r.msg || 'Échec');
       if (r.list) { const o = r.list.filter(b => b.open).map(b => b.n); if (o.length) msg = fmtB(r.freed) + ' libérés · ignoré' + (o.length > 1 ? 's' : '') + ' (ouvert' + (o.length > 1 ? 's' : '') + ') : ' + o.join(', '); }
       if (r.code === 'ADMIN') msg = 'Droits administrateur requis';
-      S.results[id] = { ok: r.ok !== false, msg };
-      if (a.scan) S.scans[id] = await api('action', id, 'scan');
+      if (a.scan) { S.scans[id] = await api('action', id, 'scan'); if (r.ok !== false && r.code !== 'ADMIN') flashRes(id, { ok: true, msg }); else S.results[id] = { ok: r.ok !== false, msg }; }
+      else S.results[id] = { ok: r.ok !== false, msg };
       if (a.reboot && r.ok !== false) toast(a.title + ' : terminé', 'Redémarrez le PC pour finir.', 'warn');
     } catch (e) { S.results[id] = { ok: false, msg: e.message }; }
     S.busy[id] = false; render();
@@ -1152,7 +1157,7 @@
     if (ids.includes('browserClean') && !(await browserConfirm())) return;
     S.busy.cleanAll = true;
     let freed = 0;
-    for (const id of ids) { S.busy[id] = true; render(); try { const r = await api('action', id); freed += r.freed || 0; S.results[id] = { ok: true, msg: fmtB(r.freed) + ' libérés' }; S.scans[id] = await api('action', id, 'scan'); } catch (e) {} S.busy[id] = false; }
+    for (const id of ids) { S.busy[id] = true; render(); try { const r = await api('action', id); freed += r.freed || 0; S.scans[id] = await api('action', id, 'scan'); flashRes(id, { ok: true, msg: fmtB(r.freed) + ' libérés' }); } catch (e) {} S.busy[id] = false; }
     S.busy.cleanAll = false; render();
     toast(fmtB(freed) + ' libérés', Array.isArray(only) || ids.includes('recycleClean') ? '' : 'Seuls les nettoyages cochés ont été faits.');
   }

@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **21/12** : Rapport de partie : mesures seulement pendant qu'un jeu détecté tourne, carte graphique par un seul PowerShell en priorité basse ; sans jeu détecté, pas de rapport. Nettoyage : résultat affiché 4 s puis nouvelle taille.
 - **21/12** : Retirés ou déclassés car inutiles en jeu : services cartes/démo/fax (retiré), miniatures (hors nettoyage par défaut), menus instantanés et suggestions (« Confort »), cache des shaders (dépannage seulement, jamais dans les nettoyages groupés).
 - **21/12** : Audit : moniteur = un seul PowerShell en continu tant qu'il est affiché ; alertes pendant le jeu sans WMI, en priorité basse ; bilan + simple canal mémoire et jeux sur disque dur. Retraits « inutiles en jeu » seulement après accord.
 - **21/12** : Boost automatique au lancement d’un jeu désactivé par défaut.

@@ -218,6 +218,10 @@ J @{ok=$true; fixed=$done; total=@($P.items).Count; backup=$dir}`,
 {
   const body = S.monitor.replace(/\nJ @\{cpu=(.*)\}$/s, (m, x) => '\n[Console]::Out.WriteLine((J @{cpu=' + x + '})); [Console]::Out.Flush()');
   if (body === S.monitor) throw new Error('monitorLoop : script moniteur inattendu');
+  /* Rapport de partie : un seul PowerShell en priorité basse pour toute la partie, une lecture de la carte graphique toutes les 15 s. */
+  const g = S.gpuLite.replace(/\nJ @\{gpu=(.*)\}$/s, (m, x) => '\n[Console]::Out.WriteLine((J @{gpu=' + x + '})); [Console]::Out.Flush()');
+  if (g === S.gpuLite) throw new Error('gpuLoop : script inattendu');
+  S.gpuLoop = '$t0=Get-Date\nwhile($true){\n' + g + '\nif(-not (Get-Process -Id $P.pp)){ break }; if(((Get-Date)-$t0).TotalHours -gt 6){ break }; Start-Sleep -Seconds 15 }';
   S.monitorLoop = '$t0=Get-Date\nwhile($true){\n' + body + '\nif(-not (Get-Process -Id $P.pp)){ break }; if(((Get-Date)-$t0).TotalMinutes -gt 15){ break }; Start-Sleep -Milliseconds 2000 }';
 }
 

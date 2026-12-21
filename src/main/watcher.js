@@ -10,7 +10,7 @@ function parseTasklist(out) {
 
 function create({ engine, run, notify, onChange, onBoost, intervalMs, minRunMs }) {
   const MIN_RUN = minRunMs === undefined ? 60000 : minRunMs;
-  let timer = null, games = [], gamesAt = 0, current = null, busy = false, n = 0;
+  let timer = null, games = [], gamesAt = 0, current = null, playing = null, busy = false, n = 0;
   let hot = {}, told = {}; // alertes : application gourmande sur 2 mesures de suite, une seule notification par Boost
   const ALERT_EVERY = 4, ALERT_CPU = 10; // une mesure toutes les ~32 s, seulement pendant un Boost
   const base = p => String(p).split('\\').pop().toLowerCase();
@@ -21,7 +21,7 @@ function create({ engine, run, notify, onChange, onBoost, intervalMs, minRunMs }
       const set = engine.settings();
       n++;
       const bs = engine.boostState();
-      if (set.autoBoost || (bs && bs.game)) await detect();
+      if (set.autoBoost || bs) await detect(); else playing = null; // pendant un Boost : savoir si un jeu tourne (rapport de partie)
       if (set.bgAlert !== false && engine.boostState() && n % ALERT_EVERY === 0) await alerts();
       else if (!engine.boostState()) { hot = {}; told = {}; }
     } catch (e) { /* silencieux : on réessaie au prochain passage */ }
@@ -44,9 +44,10 @@ function create({ engine, run, notify, onChange, onBoost, intervalMs, minRunMs }
       const bs = engine.boostState();
       const linked = bs && bs.game ? bs.game : null; // Boost lancé par « Jouer »
       const list = games.slice(); if (linked && !list.some(g => base(g.exe) === linked)) list.push({ exe: linked, name: linked.replace(/\.exe$/, '') });
-      if (!list.length) return;
+      if (!list.length) { playing = null; return; }
       const r = await run('tasklist.exe', ['/fo', 'csv', '/nh']);
       const running = parseTasklist(r.out);
+      { const p = list.find(g => running.has(base(g.exe))); playing = p ? { exe: base(p.exe), name: p.name } : null; }
       const found = (linked && running.has(linked) ? list.find(g => base(g.exe) === linked) : null) || (engine.settings().autoBoost ? list.find(g => running.has(base(g.exe))) : null);
       // Jeu lancé par « Jouer » qui ne démarre jamais (lanceur fermé, erreur) : on ne bloque pas le Boost, il reste manuel après 3 min
       if (!found && !current && linked && Date.now() - (bs.gameAt || 0) > 180000) engine.clearGame();
@@ -67,6 +68,7 @@ function create({ engine, run, notify, onChange, onBoost, intervalMs, minRunMs }
     stop() { clearInterval(timer); timer = null; },
     refreshGames() { gamesAt = 0; },
     current: () => current,
+    playing: () => playing,
     _tick: tick
   };
 }

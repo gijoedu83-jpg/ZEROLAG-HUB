@@ -35,6 +35,11 @@ const URL = 'file://' + path.resolve(__dirname, '..', 'src', 'renderer', 'index.
   await shot('03d-services-recap'); await page.click('#modal [data-i="1"]'); await page.waitForTimeout(2500); await shot('03e-services-applique');
   await page.click('[data-sub=demarrage]'); await page.waitForTimeout(600); await shot('04-demarrage');
   await page.click('[data-tab=entretien]'); await page.waitForTimeout(800); await shot('05-entretien');
+  // nettoyage : « libérés » puis la nouvelle taille quelques secondes après
+  { const f = () => page.evaluate(() => document.querySelector('[data-run=thumbClean]').closest('.card').querySelector('.act-f').innerText);
+    await page.waitForTimeout(1500); await page.click('[data-run=thumbClean]'); await page.waitForTimeout(1200); const t1 = await f();
+    await page.waitForTimeout(4500); const t2 = await f();
+    if (!/libérés/.test(t1) || /libérés/.test(t2) || !/\d/.test(t2)) errs.push('nettoyage : taille non actualisée (' + t1.replace(/\n/g, ' ') + ' → ' + t2.replace(/\n/g, ' ') + ')'); }
   await page.click('[data-sub=reparation]'); await shot('06-reparation');
   await page.click('[data-tab=apps]'); await page.waitForTimeout(1200); await shot('07-applications');
   await page.click('[data-sub=jeux]'); await page.waitForTimeout(1500); await shot('08-jeux');

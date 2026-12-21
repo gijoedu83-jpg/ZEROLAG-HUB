@@ -45,7 +45,7 @@ function ps(name, params, opt) {
 }
 
 /* Mesure continue (moniteur ouvert) : un PowerShell qui écrit une ligne JSON par mesure. stop() le ferme. */
-function psStream(name, params, onData, onEnd) {
+function psStream(name, params, onData, onEnd, opt) {
   const script = PS.build(name, params);
   const child = spawn(PSEXE, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script],
     { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'], env: Object.assign({}, process.env, PS.envFor(params)) });
@@ -58,6 +58,7 @@ function psStream(name, params, onData, onEnd) {
     if (buf.length > 8 * 1024 * 1024) buf = '';
   });
   child.on('exit', end); child.on('error', end);
+  if (opt && opt.low && child.pid) { try { os.setPriority(child.pid, os.constants.priority.PRIORITY_LOW); } catch (e) {} } // pendant une partie : le jeu passe avant
   return { stop() { try { child.kill(); } catch (e) {} end(); } };
 }
 

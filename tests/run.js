@@ -184,6 +184,22 @@ function fakeBackend(admin) {
     ok(rec._sess().samples.some(x => x.gpu === 90 && x.vram === 50), 'utilisation et mémoire vidéo enregistrées');
     bs = null; rec._tick(); ok(rep && rep.game === 'Jeu' && !rec._sess(), 'rapport produit à la fin du Boost');
     const e = createEngine(fakeBackend(true)); e.addSession(rep); eq(e.sessions().length, 1, 'rapport gardé sur le PC');
+    eq(SR.report(mk(60, () => ({ cpu: 40, core: 75, ram: 50, gpu: 62 }))).verdicts[0].id, 'cpu', 'cœur à 75 % (fil principal qui change de cœur) et carte graphique à 62 % : le processeur limite');
+    eq(SR.report(mk(60, () => ({ cpu: 25, core: 50, ram: 50, gpu: 50 }))).verdicts[0].id, 'cap', 'tout peu chargé : limite d’images');
+    // seulement pendant le jeu + carte graphique par un seul PowerShell en priorité basse
+    let bs2 = null, game = '', rep2 = null, opened = 0, closed = 0, push = null;
+    const rec2 = require('../src/main/session.js').create({ engine: { boostState: () => bs2, boostConfig: () => ({ report: true }) }, ps: async () => { throw new Error('pas de lancement répété'); },
+      stream: (n, p, d, e) => { opened++; ok(n === 'gpuLoop' && p.pp > 0, 'lecture continue de la carte graphique'); push = d; return { stop() { closed++; if (e) e(); } }; }, gameName: () => game, onReport: r => { rep2 = r; } });
+    bs2 = { at: 5 }; rec2._tick(); rec2._tick(); rec2._tick();
+    ok(rec2._sess().samples.length === 0 && opened === 0, 'Boost sans jeu lancé : rien n’est mesuré');
+    game = 'Jeu2'; for (let i = 0; i < 4; i++) { rec2._tick(); if (push) push({ gpu: 80, vu: 1, vt: 2 }); await new Promise(r => setTimeout(r, 2)); }
+    ok(opened === 1 && rec2._sess().samples.length >= 2 && rec2._sess().samples.some(x => x.gpu === 80), 'jeu lancé : mesures, un seul PowerShell pour la partie');
+    game = ''; rec2._tick(); ok(closed === 1 && !rec2._gpu(), 'jeu fermé : lecture de la carte graphique arrêtée');
+    bs2 = null; rec2._tick(); ok(rep2 && rep2.game === 'Jeu2', 'rapport de la partie');
+    let bs3 = { at: 1 }, rep3 = 0; const rec3 = require('../src/main/session.js').create({ engine: { boostState: () => bs3, boostConfig: () => ({ report: true }) }, ps: async () => null, gameName: () => '', onReport: () => { rep3++; } });
+    rec3._tick(); rec3._tick(); rec3._tick(); bs3 = null; rec3._tick(); eq(rep3, 0, 'Boost sans jeu détecté : pas de rapport trompeur');
+    ok(/while\(\$true\)/.test(PS.S.gpuLoop) && /Get-Process -Id \$P\.pp/.test(PS.S.gpuLoop) && /Start-Sleep -Seconds 15/.test(PS.S.gpuLoop), 'lecture continue : toutes les 15 s, arrêt si l’app disparaît');
+    ok(/os\.constants\.priority\.PRIORITY_LOW/.test(fs.readFileSync(path.join(__dirname, '../src/main/backend-win.js'), 'utf8').split('function psStream')[1].split('function create')[0]) && /psStream\(n, p, d, e, \{ low: true \}\)/.test(fs.readFileSync(path.join(__dirname, '../src/main/main.js'), 'utf8')), 'lecture continue en priorité basse');
     ok(e.boostConfig().report === false, 'rapport de partie désactivé par défaut');
     ok(/Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine/.test(PS.build('gpuLite')) && !/Set-|Remove-|New-/.test(PS.build('gpuLite').split('function sumDirs').pop().split('\n').slice(1).join('\n')), 'lecture carte graphique : lecture seule');
   }
@@ -380,6 +396,12 @@ function fakeBackend(admin) {
   const wL = W.create({ engine: engL, run: async () => ({ code: 0, out: '"cs2.exe","9"' }), notify: (t, x) => notes4.push(x), onChange: () => {} });
   for (let i = 0; i < 12; i++) await wL._tick();
   chk(notes4.length === 1 && monCalls === 0, 'alertes par lecture légère, jamais le moniteur complet');
+  let bsP = { at: 9 }, outP = '"cs2.exe","9"'; const boostCalls = [];
+  const engP = { settings: () => ({ autoBoost: false, bgAlert: false }), cachedGames: () => [{ name: 'CS2', exe: 'C:\\G\\cs2.exe' }], boostState: () => bsP, boost: async on => { boostCalls.push(on); return { ok: true }; }, boostGame: async () => ({}), clearGame: () => {} };
+  const wP = W.create({ engine: engP, run: async () => ({ code: 0, out: outP }), notify: () => {}, onChange: () => {} });
+  await wP._tick(); const pl = wP.playing();
+  outP = ''; await wP._tick();
+  chk(pl && pl.name === 'CS2' && !wP.playing() && !boostCalls.length && !wP.current(), 'Boost manuel : jeu en cours repéré pour le rapport, sans toucher au Boost');
   // « Jouer » : Boost lié au jeu → arrêté à sa fermeture, même sans Boost automatique ; un simple lanceur (< 1 min) ne l'arrête pas
   let bst = null, pr3 = '';
   const eng3 = { settings: () => ({ autoBoost: false }), cachedGames: () => [], boostState: () => bst, boost: async on => { bst = on ? { at: 1 } : null; return { ok: true }; }, boostGame: async () => ({}), clearGame: () => { if (bst) delete bst.game; }, monitor: async () => null };
@@ -389,7 +411,7 @@ function fakeBackend(admin) {
   const w4 = W.create({ engine: eng3, run: async () => ({ code: 0, out: pr3 }), notify: () => {}, onChange: () => {} });
   bst = { at: 1, game: 'launcher.exe', gameAt: Date.now() }; pr3 = '"launcher.exe","5"'; await w4._tick(); pr3 = ''; await w4._tick();
   chk(bst && !bst.game, 'lanceur fermé en moins d’1 min : Boost conservé (manuel)');
-  console.log(f ? 'watcher : ' + f + ' échec(s)' : 'watcher : 10 réussis');
+  console.log(f ? 'watcher : ' + f + ' échec(s)' : 'watcher : 11 réussis');
   if (f) process.exitCode = 1;
 })();
 

@@ -37,6 +37,9 @@ const t = async (name, fn, check) => {
     const at = []; const s = B.psStream('monitorLoop', { pp: process.pid }, r => { at.push({ ms: Date.now() - t0, ok: !!(r && r.ramTotal > 0 && Array.isArray(r.procs)) }); if (at.length === 2) { s.stop(); res(at); } }, () => res(at));
     const t0 = Date.now(); setTimeout(() => { s.stop(); res(at); }, 30000);
   }), r => r.length === 2 && r.every(x => x.ok));
+  await t('rapport : carte graphique en lecture continue (priorité basse)', () => new Promise(res => {
+    const s = B.psStream('gpuLoop', { pp: process.pid }, r => { s.stop(); res(r); }, () => res(null), { low: true }); setTimeout(() => { s.stop(); res(null); }, 30000);
+  }), r => r && typeof r.gpu === 'number');
   await t('monitor disques/réseau', () => B.ps('monitor'), r => r && Array.isArray(r.disks) && r.disks.length > 0 && Array.isArray(r.net));
   await t('hlDisks', () => B.ps('hlDisks'), r => r && r.ok);
   await t('hlEvents', () => B.ps('hlEvents'), r => r && r.ok && typeof r.bsod === 'number');
