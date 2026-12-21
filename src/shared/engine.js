@@ -568,8 +568,11 @@
         try { pre = await monitor(); ns.before = sumUp(pre); } catch (e) {} // mesure avant Boost (comparaison dans le moniteur)
         // Ryzen X3D à deux blocs de cœurs : le pilote AMD place le jeu sur les cœurs à cache 3D seulement en mode Équilibré
         let x3d = false; try { const c = await b.regGet('HKLM\\HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0', 'ProcessorNameString'); x3d = C.x3dDual(c && c.data); } catch (e) {}
+        // Portable sur batterie : Performances ultimes viderait la batterie et chaufferait sans gain (Windows bride sur batterie)
+        let bat = false; try { bat = !!(b.onBattery && await b.onBattery()); } catch (e) {}
         if (cfg.plan && x3d) steps.push('Mode d’alimentation laissé en Équilibré (Ryzen X3D : nécessaire pour placer le jeu sur les bons cœurs)');
-        if (cfg.plan && !x3d) {
+        else if (cfg.plan && bat) steps.push('Sur batterie : mode d’alimentation inchangé (branchez le chargeur pour les Performances ultimes)');
+        if (cfg.plan && !x3d && !bat) {
           const t = C.byId('powerPlan');
           try { ns.plan = await H.powerPlan.get(t); if (ns.plan !== 2) { await H.powerPlan.set(t, 2); } steps.push('Performances ultimes'); }
           catch (e) { steps.push('Alimentation : ' + e.message); }

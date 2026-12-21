@@ -145,6 +145,10 @@ function fakeBackend(admin) {
     b.R['HKLM\\HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0|ProcessorNameString'] = { type: 'REG_SZ', data: 'AMD Ryzen 7 7800X3D 8-Core Processor' };
     await e.boost(true); ok(b.getPlan() !== p0, 'Ryzen 7 X3D (un seul bloc) : Performances ultimes appliquées'); await e.boost(false);
     eq(b.getPlan(), p0, 'mode d’alimentation rétabli après le Boost');
+    b.R['HKLM\\HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0|ProcessorNameString'] = { type: 'REG_SZ', data: 'Intel Core i7-12700H' };
+    b.onBattery = async () => true; const rb = await e.boost(true);
+    eq(b.getPlan(), p0, 'portable sur batterie : mode d’alimentation inchangé'); ok(rb.steps.some(x => /batterie/.test(x)), 'sur batterie : raison affichée'); await e.boost(false);
+    b.onBattery = async () => false; await e.boost(true); ok(b.getPlan() !== p0, 'sur secteur : Performances ultimes'); await e.boost(false); delete b.onBattery;
   }
   console.log('Boost : réglages propres à un jeu');
   {

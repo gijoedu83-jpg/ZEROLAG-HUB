@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **21/12** : Boost : sur batterie, pas de Performances ultimes (mode d’alimentation inchangé). Rapports de partie toujours désactivés par défaut.
 - **21/12** : détection automatique des jeux EA, Ubisoft, GOG, Battle.net et Xbox (lecture seule), en plus de Steam et Epic.
 - **21/12** : rapport de partie : applications actives pendant les saccades et température NVIDIA (désactivables) ; réglages du Boost propres à chaque jeu, appliqués seulement quand ce jeu lance le Boost.
 - **21/12** : onglet Système › Pilotes : mises à jour de pilotes installées par Windows Update lui-même depuis l’app (jamais la carte graphique : infos + outil du fabricant), garde-fous contre les conflits avec Windows Update et le Boost, point de restauration avant.

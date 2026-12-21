@@ -183,7 +183,7 @@ app.whenReady().then(async () => {
   await backend.init();
   engine = createEngine(backend);
   drivers = require('./drivers').create({ backend, engine, log: engine.note });
-  backend.wuBusy = () => drivers.busy(); // le Boost ne met pas Windows Update en pause pendant une installation de pilotes
+  backend.wuBusy = () => drivers.busy(); backend.onBattery = () => require('electron').powerMonitor.isOnBatteryPower(); // le Boost ne met pas Windows Update en pause pendant une installation de pilotes
   engine.retireOld().catch(() => {}); // réglages retirés : valeur d’origine rétablie si une ancienne version les avait appliqués
 
   /* Méthodes autorisées depuis l'interface (liste fermée). */
