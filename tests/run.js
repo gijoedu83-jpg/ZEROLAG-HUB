@@ -130,12 +130,8 @@ function fakeBackend(admin) {
     await e.apply([{ id: 'pagefile', value: false }]);
     eq(pfSt.set, [{ n: 'C:\\pagefile.sys', i: 1024, m: 2048 }], 'ancien fichier d’échange rétabli à l’identique');
     ok(!pfSt.auto, 'gestion automatique retirée au retour arrière');
-    // Ne pas déranger pendant le Boost : coupé puis rétabli
-    const TK = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\PushNotifications|ToastEnabled';
-    b.R[TK] = { type: 'REG_DWORD', data: 1 };
-    await e.boost(true); eq(Number(b.R[TK].data), 0, 'notifications Windows en pause pendant le Boost');
-    await e.boost(false); eq(b.R[TK], { type: 'REG_DWORD', data: 1 }, 'notifications Windows rétablies');
-    delete b.R[TK]; await e.boost(true); await e.boost(false); ok(!b.R[TK], 'valeur absente au départ : supprimée au retour');
+    // Notifications Windows jamais coupées (ToastEnabled : bloquait le téléchargement dans Chrome)
+    { const TK = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\PushNotifications|ToastEnabled'; b.R[TK] = { type: 'REG_DWORD', data: 1 }; await e.boost(true); eq(Number(b.R[TK].data), 1, 'notifications Windows jamais touchées'); await e.boost(false); }
   }
   console.log('Boost : rien de placebo');
   {
@@ -158,15 +154,13 @@ function fakeBackend(admin) {
     procsExtra = [{ n: 'OneDrive', path: 'C:\\OD\\OneDrive.exe', mem: 1 }, { n: 'explorer', path: 'C:\\Windows\\explorer.exe', mem: 1 }];
     psLog.length = 0;
     const r = await e.boost(true); const st = e.boostState();
-    eq(st.wlan, ['Wi-Fi'], 'Wi-Fi : recherche de réseaux coupée sur la carte connectée');
     eq(Number(b.R[DK].data), 0, 'enregistrement en continu en pause pendant le Boost');
     ok(st.closed.some(c => c.id === 'onedrive'), 'OneDrive fermé pendant le Boost (synchronisation cloud)');
     await e.boost(false);
-    ok(psLog.some(([n, p]) => n === 'wlanScan' && p.on === true && p.names[0] === 'Wi-Fi'), 'Wi-Fi : recherche rétablie à l’arrêt');
     eq(b.R[DK], { type: 'REG_DWORD', data: 1 }, 'enregistrement en continu rétabli');
     b.R[DK] = { type: 'REG_DWORD', data: 0 }; await e.boost(true); ok(!e.boostState().dvr, 'enregistrement déjà coupé : rien n’est touché'); await e.boost(false);
     const b2 = fakeBackend(false), e2 = createEngine(b2); psLog.length = 0; await e2.boost(true);
-    ok(!psLog.some(([n]) => n === 'wlanScan'), 'Wi-Fi : rien sans droits admin'); await e2.boost(false);
+    ok(!psLog.some(([n]) => n === 'wlanScan'), 'aucune commande Wi-Fi (netsh) : bloquait le téléchargement dans Chrome'); await e2.boost(false);
     procsExtra = [];
   }
   console.log('Moteur : jeux et boost');
