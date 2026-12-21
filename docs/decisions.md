@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **21/12** : **Internet autorisé** (précision de l’utilisateur) : la règle « aucune connexion en ligne » est levée. Seule contrainte : ne pas déclencher le blocage de téléchargement de Chrome, SmartScreen ni l’antivirus. Donc l’app ne télécharge ni n’exécute d’installateur elle-même ; toujours aucune donnée personnelle envoyée.
 - **21/12** : mesures de partie : FPS par PresentMon (admin seulement, désactivable), bridage, ping de la box (privée seulement), comparaison avec la partie précédente du même jeu, conseils par jeu dans un catalogue local. Chaque mesure se coupe dans Boost.
 - **21/12** : Analyse : points matériels ou choix personnels ignorables (hors score, rétablissables), jamais la sécurité ni les disques défaillants ; démarrage rapide pris en compte pour « Dernier redémarrage » ; suppositions (vitesse mémoire inconnue) en information.
 - **21/12** : Mesures en direct : mise à jour en place avec barres animées ; Accueil 1 s (processeur, mémoire) et 4 s (carte graphique) ; Moniteur affiché à chaque nouvelle mesure (toutes les 2 s), sans mesure supplémentaire.
