@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **21/12** : Audit : moniteur = un seul PowerShell en continu tant qu'il est affiché ; alertes pendant le jeu sans WMI, en priorité basse ; bilan + simple canal mémoire et jeux sur disque dur. Retraits « inutiles en jeu » seulement après accord.
 - **21/12** : Boost automatique au lancement d’un jeu désactivé par défaut.
 - **21/12** : Accueil : halo en vague de « Automatique » visible qu’il soit activé ou éteint ; l’interrupteur « Rapports de partie » n’a jamais de lumière.
 - **21/12** : Rapports de partie désactivés par défaut (activables depuis l’Accueil ou les réglages du Boost).

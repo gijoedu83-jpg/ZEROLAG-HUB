@@ -96,7 +96,7 @@
     { kind: 'muicache', key: 'HKEY_CURRENT_USER\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache', name: 'C:\\Temp\\setup_x64.exe.FriendlyAppName', detail: 'C:\\Temp\\setup_x64.exe' }
   ];
   const PSM = {
-    sysinfo: () => ({ modules: 2, ramMhz: 4800, ramFree: 17.2 * GB, cpu: 'AMD Ryzen 7 7800X3D 8-Core Processor', cores: 8, threads: 16, mhz: 4201, ram: 34359738368, maker: 'Micro-Star International', model: 'MS-7D76',
+    sysinfo: () => ({ modules: /[?&]chan/.test(location.search) ? 1 : 2, ramMhz: 4800, ramFree: 17.2 * GB, cpu: 'AMD Ryzen 7 7800X3D 8-Core Processor', cores: 8, threads: 16, mhz: 4201, ram: 34359738368, maker: 'Micro-Star International', model: 'MS-7D76',
       gpus: [{ name: 'NVIDIA GeForce RTX 4070 SUPER', driver: '32.0.15.6614', hz: 60, maxHz: 165, drvAge: 410, w: q.has('igpu') ? null : 2560, h: q.has('igpu') ? null : 1440 }, { name: 'AMD Radeon(TM) Graphics', driver: '31.0.21912.14', hz: q.has('igpu') ? 60 : null, maxHz: q.has('igpu') ? 165 : null, drvAge: 300, w: q.has('igpu') ? 2560 : null, h: q.has('igpu') ? 1440 : null }],
       ramParts: ['F5-6000J3038F16G', 'F5-6000J3038F16G'], ramRated: 4800, pf: (({ auto, set, use }) => ({ auto, set, use }))(PSM.pfGet()), vram: [{ name: 'NVIDIA GeForce RTX 4070 SUPER', bytes: 12884901888 }],
       os: 'Microsoft Windows 11 Famille', build: '26100', ver: '24H2', uptime: 2875, laptop: false, onBattery: false, sysMedia: 'SSD', vbs: 2, ramType: 34,

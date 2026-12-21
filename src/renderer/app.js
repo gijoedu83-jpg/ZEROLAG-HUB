@@ -571,6 +571,11 @@
           const pc = v.free / v.size;
           if (v.free < 30 * GB || pc < 0.10) L.push({ id: 'gspace' + v.l, ok: false, icon: 'disk', t: 'Disque des jeux ' + v.l + ': presque plein', d: fmtB(v.free) + ' libres : les mises à jour de jeux (souvent 20 à 50 Go) risquent d’échouer' + (/ssd/i.test(v.media || '') ? ', et un SSD presque plein ralentit les chargements' : ''), go: 'entretien:nettoyage', w: v.free < 10 * GB ? 8 : 4 });
         }
+        // Jeux installés sur un disque dur : chargements longs et saccades (le SSD est le vrai gain)
+        for (const v of vols) if (gl.has(String(v.l).toUpperCase()) && /^hdd$/i.test(v.media || '') && !(v.sys && S.sys && /hdd/i.test(S.sys.sysMedia || ''))) {
+          const n = (S.games || []).filter(g => String(g.exe || '').slice(0, 1).toUpperCase() === String(v.l).toUpperCase()).length;
+          L.push({ id: 'ghdd' + v.l, ok: false, icon: 'disk', t: 'Jeux sur disque dur (' + v.l + ':)', d: n + ' jeu' + (n > 1 ? 'x' : '') + ' sur un disque dur : chargements longs et saccades dans les grands jeux. Déplacez-' + (n > 1 ? 'les' : 'le') + ' sur un SSD (Steam, Epic : « Déplacer le dossier d’installation »)', go: 'apps:jeux', w: 5 });
+        }
         if (!L.some(x => /^(health|space|gspace)/.test(x.id))) L.push({ id: 'disk', ok: true, icon: 'disk', t: 'Disques', d: vols.length + ' disque' + (vols.length > 1 ? 's' : '') + ' en bon état, espace suffisant' });
       } else {
         const tot = S.sys.cFree + S.sys.cUsed, pc = tot ? S.sys.cFree / tot : 1;
@@ -586,6 +591,7 @@
       else if (pr.lowRam) L.push({ id: 'lowram', ok: false, icon: 'chart', t: 'Mémoire limitée', d: Math.round(s.ram / GB) + ' Go de RAM : le Boost (fermeture des applis) et l’arrêt des applis en arrière-plan comptent beaucoup', go: 'boost', w: 3 });
       if (pr.hdd) L.push({ id: 'hdd', ok: false, icon: 'disk', t: 'Windows sur disque dur', d: 'Un SSD est le plus gros gain possible (démarrage, chargements). Gardez SysMain actif et défragmentez régulièrement', go: 'entretien:disques', w: 6 });
       if (pr.igpuOut) L.push({ id: 'igpu', ok: false, icon: 'gear', t: 'Écran branché sur la carte mère ?', d: 'L’image passe par le processeur graphique intégré alors que vous avez une ' + pr.igpuOut.replace(/^(NVIDIA|AMD)\s+/i, '') + ' : branchez le câble de l’écran sur la carte graphique (prises horizontales, plus bas à l’arrière du boîtier). Gros gain de FPS', w: 15 });
+      if (!pr.laptop && s.modules === 1) L.push({ id: 'chan', ok: false, icon: 'chart', t: 'Une seule barrette de mémoire', d: 'Le processeur n’utilise que la moitié du débit mémoire (simple canal). Une 2e barrette identique (même référence) donne souvent 10 à 25 % d’images par seconde en plus dans les jeux limités par le processeur', go: 'systeme:infos', w: 8 });
       if (pr.xmp) L.push({ id: 'xmp', ok: false, icon: 'chart', t: 'Vitesse de la mémoire', d: pr.ramRated ? 'Barrettes vendues pour ' + pr.ramRated + ' MHz mais réglées à ' + pr.xmp + ' MHz : activez le profil XMP (Intel) ou EXPO (AMD) dans le BIOS, souvent 5 à 15 % de FPS en plus' : 'RAM à ' + pr.xmp + ' MHz (vitesse de base) : si vos barrettes sont vendues plus rapides, activez le profil XMP/EXPO dans le BIOS', go: 'systeme:infos', w: pr.ramRated ? 8 : 4 });
       const pf = s.pf;
       if (pf && !pf.auto) {
