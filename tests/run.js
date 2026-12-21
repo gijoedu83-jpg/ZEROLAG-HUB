@@ -163,6 +163,30 @@ function fakeBackend(admin) {
     ok(!psLog.some(([n]) => n === 'wlanScan'), 'aucune commande Wi-Fi (netsh) : bloquait le téléchargement dans Chrome'); await e2.boost(false);
     procsExtra = [];
   }
+  console.log('Rapport de partie');
+  {
+    const SR = require('../src/shared/session-report.js');
+    const mk = (n, f) => Array.from({ length: n }, (_, i) => Object.assign({ t: i * 5000 }, f(i)));
+    eq(SR.report(mk(10, () => ({ cpu: 30, core: 50, ram: 50, gpu: 99 }))).verdicts[0].id, 'short', 'partie de moins de 2 min : pas de verdict');
+    eq(SR.report(mk(60, () => ({ cpu: 30, core: 60, ram: 50, gpu: 97 }))).verdicts[0].id, 'gpu', 'carte graphique à fond : elle limite');
+    eq(SR.report(mk(60, () => ({ cpu: 45, core: 96, ram: 50, gpu: 55 }))).verdicts[0].id, 'cpu', 'carte graphique à 55 % et un cœur saturé : le processeur limite');
+    eq(SR.report(mk(60, () => ({ cpu: 20, core: 40, ram: 50, gpu: 45 }))).verdicts[0].id, 'cap', 'rien à fond : limite d’images');
+    const rr = SR.report(mk(60, () => ({ cpu: 30, core: 60, ram: 93, gpu: 97, vram: 98 })));
+    ok(rr.verdicts.some(v => v.id === 'ram') && rr.verdicts.some(v => v.id === 'vram'), 'mémoire vive et vidéo saturées signalées');
+    // enregistreur : démarre avec le Boost, s'arrête avec lui, carte graphique en priorité basse
+    let bs = null, rep = null; const calls = [];
+    const fakeEng = { boostState: () => bs, boostConfig: () => ({ report: true }) };
+    const rec = require('../src/main/session.js').create({ engine: fakeEng, ps: async (n, p, o) => { calls.push([n, o]); return { gpu: 90, vu: 4, vt: 8 }; }, gameName: () => 'Jeu', onReport: r => { rep = r; }, gpuEvery: 0 });
+    rec._tick(); ok(!rec._sess(), 'aucune mesure sans Boost');
+    bs = { at: 1 }; rec._tick(); rec._tick(); await new Promise(r => setTimeout(r, 5)); rec._tick(); rec._tick();
+    ok(rec._sess() && rec._sess().samples.length >= 2, 'mesures pendant le Boost');
+    ok(calls.length && calls.every(([n, o]) => n === 'gpuLite' && o && o.low), 'carte graphique lue en priorité basse');
+    ok(rec._sess().samples.some(x => x.gpu === 90 && x.vram === 50), 'utilisation et mémoire vidéo enregistrées');
+    bs = null; rec._tick(); ok(rep && rep.game === 'Jeu' && !rec._sess(), 'rapport produit à la fin du Boost');
+    const e = createEngine(fakeBackend(true)); e.addSession(rep); eq(e.sessions().length, 1, 'rapport gardé sur le PC');
+    ok(e.boostConfig().report === true, 'rapport de partie activé par défaut');
+    ok(/Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine/.test(PS.build('gpuLite')) && !/Set-|Remove-|New-/.test(PS.build('gpuLite').split('function sumDirs').pop().split('\n').slice(1).join('\n')), 'lecture carte graphique : lecture seule');
+  }
   console.log('Moteur : jeux et boost');
   const exe = 'C:\\Jeux\\cs2.exe';
   await E.apply([{ id: 'exe:gpu:' + exe, value: true }]);

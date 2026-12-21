@@ -776,3 +776,15 @@ body[data-tab=accueil] .pdiff .pcost, body[data-tab=accueil] .pdiff .pd-adapt { 
 /* Avertissement sous un réglage (services Xbox) */
 .row-warn { display: flex; align-items: flex-start; gap: 6px; margin-top: 5px; font-size: 12px; color: var(--warn); line-height: 1.35; }
 .row-warn svg { width: 13px; height: 13px; flex: none; margin-top: 1px; }
+
+/* Rapports de partie (onglet Boost) */
+.sess-list { display: grid; gap: 10px; }
+.card.sess { padding: 14px 18px; }
+.sess-h { display: flex; align-items: baseline; gap: 12px; margin-bottom: 8px; }
+.sess-h b { font: 800 italic 16px/1.2 var(--disp); }
+.sess-h span { font-size: 12px; color: var(--mut); }
+.sess-m { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12.5px; color: var(--mut); margin-bottom: 8px; }
+.sess-m b { color: var(--text); }
+.sess-v { display: flex; flex-direction: column; gap: 2px; padding: 7px 0 0; border-top: 1px solid var(--line); margin-top: 6px; font-size: 13px; }
+.sess-v b { color: var(--c1); } .sess-v.v-cpu b, .sess-v.v-ram b, .sess-v.v-vram b { color: var(--warn); } .sess-v.v-short b { color: var(--mut); }
+.sess-v span { color: var(--mut); line-height: 1.4; }

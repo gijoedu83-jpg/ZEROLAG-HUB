@@ -20,7 +20,7 @@ const HIDE_MS = 5 * 60000;
 let hideTimer = null;
 /* Mémoire de la fenêtre : réouverture instantanée depuis l'icône (quelques Ko, aucun travail en arrière-plan). */
 const uiCache = {};
-let win = null, engine = null, backend = null, tray = null, watcher = null, quitting = false, opened = 0;
+let sessionRec = null, win = null, engine = null, backend = null, tray = null, watcher = null, quitting = false, opened = 0;
 
 function createWindow() {
   win = new BrowserWindow({
@@ -63,7 +63,7 @@ function showWindow() {
   if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } else createWindow();
 }
 async function quit() {
-  quitting = true; if (watcher) watcher.stop();
+  quitting = true; if (watcher) watcher.stop(); if (sessionRec) sessionRec.stop(); // rapport de la partie en cours enregistré
   // Quitter pendant un Boost : tout est rétabli avant de fermer (alimentation, services, priorité, applications).
   try { if (engine && engine.boostState()) await Promise.race([engine.boost(false), sleep(8000)]); } catch (e) {}
   app.quit();
@@ -194,6 +194,7 @@ app.whenReady().then(async () => {
     games: async () => { const g = await engine.games(); watcher.refreshGames(); buildTray(); return g; },
     removeGame: exe => engine.removeGame(exe),
     exeStates: exe => engine.exeStates(exe),
+    sessions: () => engine.sessions(),
     boost: async on => { const r = await engine.boost(on); applySettings(); return r; },
     monitor: () => engine.monitor(),
     /* Mini-moniteur de l'Accueil : processeur et mémoire lus par Node (aucun PowerShell), carte graphique seulement si demandé. */
@@ -260,6 +261,11 @@ app.whenReady().then(async () => {
     try { const r = await engine.boost(false); setTimeout(() => notify('Boost interrompu', 'ZeroLag Hub avait été fermé pendant un Boost : réglages rétablis.' + ((r.steps || []).length ? ' ' + r.steps.join(' · ') : '')), 1500); } catch (e) {}
   }
   watcher = watcherMod.create({ engine, run: backendWin.run, notify, onBoost: boostNote, onChange: () => { applySettings(); refreshUi(); } });
+  // Rapport de partie : mesures légères pendant le Boost, verdict à la fin (rien n'est envoyé en ligne)
+  sessionRec = require('./session').create({ engine, ps: backend.ps,
+    gameName: () => { const c = watcher && watcher.current(); if (c) return c.name; const st = engine.boostState(); return st && st.game ? st.game.replace(/\.exe$/i, '') : ''; },
+    onReport: r => { engine.addSession(r); const v = r.verdicts[0]; if (v && v.id !== 'short') notify('Rapport de partie' + (r.game ? ' : ' + r.game : ''), v.t + '. Détail dans l’onglet Boost.'); refreshUi(); } });
+  sessionRec.start();
   jumpList();
   applySettings();
   const first = process.argv.slice(1);

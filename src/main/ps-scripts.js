@@ -94,6 +94,12 @@ $em=Join-Path $env:ProgramData 'Epic\\EpicGamesLauncher\\Data\\Manifests'
 Get-ChildItem -LiteralPath $em -Filter *.item | ForEach-Object { $j=Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 | ConvertFrom-Json; if($j.LaunchExecutable -and $j.InstallLocation -and ($j.AppCategories -contains 'games')){ [void]$G.Add(@{name=[string]$j.DisplayName; exe=(Join-Path $j.InstallLocation $j.LaunchExecutable); store='Epic'}) } }
 J @($G)`,
 
+  /* Rapport de partie : utilisation 3D de la carte graphique la plus chargée et sa mémoire vidéo (lecture seule, toutes les 15 s). */
+  gpuLite: `$u=@{}; foreach($x in Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine){ if($x.Name -match 'luid_(0x[0-9A-Fa-f]+_0x[0-9A-Fa-f]+).*engtype_3D$'){ $k=$matches[1]; $u[$k]=[int]$u[$k]+[int]$x.UtilizationPercentage } }
+$g=0; foreach($v in $u.Values){ if($v -gt $g){ $g=$v } }; if($g -gt 100){ $g=100 }
+$vu=[int64]0; foreach($x in Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory){ if([int64]$x.DedicatedUsage -gt $vu){ $vu=[int64]$x.DedicatedUsage } }
+$vt=[int64]0; foreach($x in @(Get-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}\\0*')){ $m=[int64]$x.'HardwareInformation.qwMemorySize'; if($m -gt $vt){ $vt=$m } }
+J @{gpu=$g; vu=$vu; vt=$vt}`,
   /* Fichier d'échange : lecture, gestion automatique par Windows, retour aux réglages sauvegardés ($P.auto, $P.set). */
   pfGet: `$cs=Get-CimInstance Win32_ComputerSystem
 J @{auto=[bool]$cs.AutomaticManagedPagefile; set=@(Get-CimInstance Win32_PageFileSetting | ForEach-Object { @{n=[string]$_.Name; i=[int]$_.InitialSize; m=[int]$_.MaximumSize} }); use=@(Get-CimInstance Win32_PageFileUsage | ForEach-Object { @{n=[string]$_.Name; a=[int]$_.AllocatedBaseSize} })}`,

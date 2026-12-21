@@ -496,7 +496,7 @@
     }
 
     /* ---- Boost (réglages temporaires pendant la partie) ---- */
-    const BOOST_DEF = { plan: true, close: [], priority: true, memCheck: true, pauseSearch: true, pauseUpdate: true, dvr: true, sync: true, relaunch: true };
+    const BOOST_DEF = { plan: true, close: [], priority: true, memCheck: true, pauseSearch: true, pauseUpdate: true, dvr: true, sync: true, report: true, relaunch: true };
     const DVR = ['HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR', 'HistoricalCaptureEnabled'];
     const LOW_MEM = 0.15; // alerte si moins de 15 % de mémoire libre
     function boostConfig(cfg) {
@@ -583,7 +583,11 @@
       return { ok: true, steps };
     }
 
-    return { retireOld, health, openProcs, addGameProc, svcList, svcHw, volumes, volAction, idxState, uninstallApp, snapshot, restoreOriginal, windowsDefaults, original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, states, apply, action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame, exeStates,
+    /* Rapports de partie (gardés sur le PC, 20 derniers). */
+    function addSession(r) { const l = S.get('sessions') || []; l.unshift(r); S.set('sessions', l.slice(0, 20)); log('session', 'Rapport de partie', (r.verdicts[0] || {}).t || ''); return true; }
+    const sessions = () => S.get('sessions') || [];
+
+    return { retireOld, addSession, sessions, health, openProcs, addGameProc, svcList, svcHw, volumes, volAction, idxState, uninstallApp, snapshot, restoreOriginal, windowsDefaults, original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, states, apply, action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame, exeStates,
       cachedGames: () => S.get('gamesCache') || [], boost, boostGame, markGame, clearGame, boostConfig, closeCandidates, setClose, addCloseExe, monitor, killProc, isSysProc, boostState: () => S.get('boostState') || null,
       history: () => S.get('history') || [], backups,
       settings(p) { if (p) S.set('settings', Object.assign({}, S.get('settings'), p)); return Object.assign({ intro: true, restoreFirst: true, tray: true, autoBoost: true, autostart: false, bgAlert: true, boostNotify: true }, S.get('settings')); },

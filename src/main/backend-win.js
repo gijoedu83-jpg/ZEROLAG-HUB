@@ -2,6 +2,7 @@
 'use strict';
 const { execFile, spawn } = require('child_process');
 const path = require('path');
+const os = require('os');
 const reg = require('./reg');
 const PS = require('./ps-scripts');
 const BRW = require('./browsers');
@@ -26,11 +27,11 @@ const NATIVE = {
   }
 };
 
-function ps(name, params) {
+function ps(name, params, opt) {
   if (NATIVE[name]) return NATIVE[name](params);
   const script = PS.build(name, params);
   return new Promise((resolve, reject) => {
-    execFile(PSEXE, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script],
+    const child = execFile(PSEXE, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script],
       { windowsHide: true, timeout: 10 * 60000, maxBuffer: 64 * 1024 * 1024, encoding: 'utf8', env: Object.assign({}, process.env, PS.envFor(params)) },
       (err, stdout) => {
         const txt = String(stdout || '').trim();
@@ -38,6 +39,8 @@ function ps(name, params) {
         if (!last) return err ? reject(new Error('PowerShell : ' + (err.message || 'échec'))) : resolve(null);
         try { resolve(JSON.parse(last)); } catch (e) { reject(new Error('Réponse illisible de PowerShell')); }
       });
+    // Lecture pendant une partie (rapport) : priorité basse, le jeu passe toujours avant
+    if (opt && opt.low && child && child.pid) { try { os.setPriority(child.pid, os.constants.priority.PRIORITY_LOW); } catch (e) {} }
   });
 }
 
