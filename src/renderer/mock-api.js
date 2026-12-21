@@ -186,6 +186,7 @@
     history: async () => eng.history().concat([{ at: DEMO_T - 40 * 3600e3, id: 'gameDvr', title: 'Enregistrement en arrière-plan', what: 'désactivé' }, { at: DEMO_T - 41 * 3600e3, id: 'powerPlan', title: 'Mode d’alimentation', what: 'Performances élevées' }]), settings: async p => eng.settings(p), sysinfo: async () => { const r = await eng.sysinfo(); const c = JSON.parse(sessionStorage.getItem('zl.cache') || '{}'); c.sys = r; sessionStorage.setItem('zl.cache', JSON.stringify(c)); return r; },
     addGame: async () => eng.addGame('C:\\Jeux\\Valorant\\VALORANT.exe', 'VALORANT'),
     launch: async (exe, b) => { if (b) { await eng.boost(true, exe); await eng.boostGame(exe); } return { ok: true }; },
+    fpsTask: async () => ({ ok: !!store.get('_fpsTask'), on: store.get('_fpsOn') !== false, admin: ADMIN }), fpsTaskSet: async on => { store.set('_fpsOn', !!on); if (!ADMIN) return { ok: false, need: 'admin' }; store.set('_fpsTask', !!on); return { ok: true }; },
     icon: async () => null, relaunchAdmin: async () => ({ ok: false, msg: 'Aperçu : non disponible' }), openBackups: async () => {},
     // Mises à jour (aperçu) : ?upd simule une nouvelle version disponible
     updState: async () => Object.assign({ portable: /[?&]port/.test(location.search), dev: false, page: 'https://github.com/gijoedu83-jpg/ZEROLAG-HUB/releases' }, upd),

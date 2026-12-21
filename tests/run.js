@@ -678,3 +678,26 @@ function fakeBackend(admin) {
   Date.now = realNow;
   console.log(bad ? 'surcouche : ' + bad + ' échec(s)' : 'surcouche : OK'); if (bad) process.exitCode = 1;
 })();
+
+/* FPS sans mode administrateur : tâche planifiée, lecture du CSV au fil de l'eau */
+(async () => {
+  let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('  ÉCHEC fps sans admin : ' + m); } };
+  const F = require('../src/main/fps'), fs = require('fs'), os = require('os'), path = require('path');
+  const out = path.join(os.tmpdir(), 'zl-fps-' + process.pid + '.csv'), calls = [];
+  fs.writeFileSync(out, 'vieux,fichier\n'); fs.utimesSync(out, new Date(Date.now() - 600000), new Date(Date.now() - 600000));
+  const h = F.startTask('Game.exe', { run: async (f, a) => { calls.push(a[0]); return { code: 0 }; }, name: 'ZeroLag Hub - mesure des FPS (u)', out });
+  ok(h && calls[0] === '/run', 'tâche lancée par schtasks /run');
+  await new Promise(r => setTimeout(r, 400)); ok(!h.live(), 'ancien fichier ignoré');
+  let txt = 'Application,ProcessID,MsBetweenPresents,PresentMode\n';
+  for (let i = 0; i < 400; i++) txt += 'game.exe,1,8.0,Hardware: Independent Flip\nchrome.exe,2,40,Composed: Flip\n';
+  fs.writeFileSync(out, txt); await new Promise(r => setTimeout(r, 900));
+  const s = h.stop(); ok(calls.includes('/end'), 'tâche arrêtée par schtasks /end');
+  ok(s && s.fps === 125 && s.frames === 400, 'seules les images du jeu comptées ' + JSON.stringify(s));
+  ok(require('../src/main/overlay').scaleOf({ ovScale: 2 }) === 1 && require('../src/main/overlay').scaleOf({ ovScale: 0.5 }) === 0.5, 'taille limitée à 50–150 %');
+  { const O = require('../src/main/overlay'); ok([0.5, 1, 1.5].every(k => O.gapFor(k) + 2 * k === 16), 'même écart visible avec le bord à 50, 100 et 150 %'); }
+  const PS = require('../src/main/ps-scripts').S;
+  ok(/Get-AuthenticodeSignature/.test(PS.fpsTaskInstall) && /RunLevel Highest/.test(PS.fpsTaskInstall) && !/-AtLogon|New-ScheduledTaskTrigger/.test(PS.fpsTaskInstall), 'tâche : signature Intel vérifiée, aucun démarrage automatique');
+  ok(/ProgramFiles/.test(PS.fpsTaskInstall) && /StartsWith\(\$dir/.test(PS.fpsTaskInstall), 'outil et sortie dans un dossier protégé');
+  try { fs.unlinkSync(out); } catch (e) {}
+  console.log(bad ? 'fps sans admin : ' + bad + ' échec(s)' : 'fps sans admin : OK'); if (bad) process.exitCode = 1;
+})();

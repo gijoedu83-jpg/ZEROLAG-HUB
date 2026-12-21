@@ -22,6 +22,36 @@ let hideTimer = null;
 /* Mémoire de la fenêtre : réouverture instantanée depuis l'icône (quelques Ko, aucun travail en arrière-plan). */
 const uiCache = {};
 let keepBoost = false;
+/* Mesure des FPS sans mode administrateur (activée par défaut) : tâche planifiée installée une seule fois en mode admin. */
+const FPS_TASK = (() => {
+  const u = String(require('os').userInfo().username || 'user').replace(/[^\w.-]/g, '_'), dir = path.join(process.env.ProgramFiles || 'C:\\Program Files', 'ZeroLag Hub FPS');
+  return { name: 'ZeroLag Hub - mesure des FPS (' + u + ')', dir, out: path.join(dir, 'live-' + u + '.csv') };
+})();
+let fpsTaskOk = false;
+async function fpsTaskCheck() {
+  try { const r = await backendWin.run('schtasks.exe', ['/query', '/tn', FPS_TASK.name]); fpsTaskOk = !!(r && r.code === 0) && require('fs').existsSync(path.join(FPS_TASK.dir, 'PresentMon.exe')); } catch (e) { fpsTaskOk = false; }
+  return fpsTaskOk;
+}
+async function fpsTaskInstall() {
+  const src = require('./fps').exePath(); if (!src || !backend.isAdmin()) return { ok: false, msg: src ? 'mode administrateur requis' : 'PresentMon absent' };
+  const r = (await backend.ps('fpsTaskInstall', { src, out: FPS_TASK.out, name: FPS_TASK.name }).catch(e => ({ ok: false, msg: e.message }))) || { ok: false };
+  await fpsTaskCheck();
+  try { engine.note('fpsTask', 'Mesure des FPS sans mode administrateur : autorisée (tâche planifiée « ' + FPS_TASK.name + ' »)', r.ok ? 'exécuté' : 'échec : ' + (r.msg || '')); } catch (e) {}
+  return r;
+}
+async function fpsTaskRemove() {
+  if (!backend.isAdmin()) return { ok: false, msg: 'mode administrateur requis' };
+  const r = (await backend.ps('fpsTaskRemove', { name: FPS_TASK.name }).catch(e => ({ ok: false, msg: e.message }))) || { ok: false };
+  await fpsTaskCheck();
+  try { engine.note('fpsTask', 'Mesure des FPS sans mode administrateur : retirée', r.ok ? 'exécuté' : 'échec : ' + (r.msg || '')); } catch (e) {}
+  return r;
+}
+function fpsStartFor(exe) {
+  const F = require('./fps');
+  if (backend.isAdmin()) { const h = F.start(exe, { admin: true }); return h ? { h } : { why: F.exePath() ? 'start' : 'missing' }; }
+  if (fpsTaskOk) { const h = F.startTask(exe, { run: backendWin.run, name: FPS_TASK.name, out: FPS_TASK.out }); return h ? { h } : { why: 'start' }; }
+  return { why: 'admin' };
+}
 let updater = null, drivers = null, sessionRec = null, overlay = null, win = null, engine = null, backend = null, tray = null, watcher = null, quitting = false, opened = 0;
 
 function createWindow() {
@@ -252,12 +282,18 @@ app.whenReady().then(async () => {
       return { ok: !err, msg: err };
     },
     async icon(exe) { try { return (await app.getFileIcon(exe, { size: 'large' })).toDataURL(); } catch (e) { return null; } },
-    async relaunchAdmin(playExe) {
+    fpsTask: async () => ({ ok: await fpsTaskCheck(), on: engine.settings().fpsTask !== false, admin: backend.isAdmin() }),
+    async fpsTaskSet(on) {
+      engine.settings({ fpsTask: !!on });
+      if (!backend.isAdmin()) return { ok: false, need: 'admin' };
+      return on ? fpsTaskInstall() : fpsTaskRemove();
+    },
+    async relaunchAdmin(playExe, extra) {
       // Version portable : process.execPath pointe vers un dossier temporaire supprimé à la fermeture → vrai .exe.
       const exe = process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
       const args = (app.isPackaged ? '' : '"' + app.getAppPath() + '" ') + '--elevated' + (engine.boostState() ? ' --keep-boost' : '') +
         // Jeu à lancer juste après la relance (clic sur « Jouer ») : seulement un jeu de la liste, chemin encodé (pas d'espaces ni guillemets)
-        (playExe && (engine.cachedGames() || []).some(g => g.exe === playExe) ? ' --play=' + encodeURIComponent(playExe) : '');
+        (playExe && (engine.cachedGames() || []).some(g => g.exe === playExe) ? ' --play=' + encodeURIComponent(playExe) : '') + (extra === 'fpstask-off' ? ' --fpstask-off' : '');
       app.releaseSingleInstanceLock(); // sinon la nouvelle instance (admin) se ferme aussitôt
       const r = await backendWin.ps('relaunchAdmin', { exe, args });
       if (r && r.ok) { keepBoost = !!engine.boostState(); if (win && !win.isDestroyed()) win.hide(); setTimeout(quit, 50); } // la fenêtre disparaît dès l'accord UAC
@@ -298,6 +334,12 @@ app.whenReady().then(async () => {
   if (engine.boostState() && !process.argv.includes('--boost') && !process.argv.includes('--keep-boost')) {
     try { const r = await engine.boost(false); setTimeout(() => notify('Boost interrompu', 'ZeroLag Hub avait été fermé pendant un Boost : réglages rétablis.' + ((r.steps || []).length ? ' ' + r.steps.join(' · ') : '')), 1500); } catch (e) {}
   }
+  // Mesure des FPS sans mode admin : vérifiée au démarrage ; installée d'office dès que ZeroLag tourne en admin (option activée par défaut)
+  fpsTaskCheck().then(async ok => {
+    if (!backend.isAdmin()) return;
+    if (process.argv.includes('--fpstask-off')) { engine.settings({ fpsTask: false }); if (ok) await fpsTaskRemove(); refreshUi(); return; }
+    if (!ok && engine.settings().fpsTask !== false) { const r = await fpsTaskInstall(); if (r.ok) notify('FPS sans mode administrateur', 'Autorisé une fois pour toutes : la surcouche et le rapport afficheront les FPS sans relancer ZeroLag en admin.'); refreshUi(); }
+  }).catch(() => {});
   // Relance en administrateur depuis « Jouer » : le jeu demandé est lancé avec le Boost dès que tout est prêt
   const playArg = process.argv.find(a => a.startsWith('--play='));
   if (playArg) setTimeout(() => { try { const exe = decodeURIComponent(playArg.slice(7)), g = (engine.cachedGames() || []).find(x => x.exe === exe); if (g) playGame(g); } catch (e) {} }, 2500);
@@ -306,13 +348,13 @@ app.whenReady().then(async () => {
   sessionRec = require('./session').create({ engine, gpuTemp: require('./gputemp').create(), ps: backend.ps, stream: (n, p, d, e) => backend.psStream(n, p, d, e, { low: true }),
     gameName: () => { const c = watcher && (watcher.current() || watcher.playing()); return c ? c.name : ''; }, // seulement un jeu en cours
     gameExe: () => { const c = watcher && (watcher.current() || watcher.playing()); return c ? c.exe : ''; },
-    fpsStart: exe => { if (!backend.isAdmin()) return { why: 'admin' }; const h = require('./fps').start(exe, { admin: true }); return h ? { h } : { why: require('./fps').exePath() ? 'start' : 'missing' }; },
+    fpsStart: fpsStartFor,
     onReport: r => { engine.addSession(r); const v = r.verdicts[0]; if (v && v.id !== 'short') notify('Rapport de partie' + (r.game ? ' : ' + r.game : ''), v.t + '. Détail dans l’onglet Boost.'); refreshUi(); } });
   sessionRec.start();
   // Surcouche en jeu (va avec le rapport de partie) : fenêtre transparente sur l'écran du jeu, rien d'injecté
   overlay = require('./overlay').create({ BrowserWindow, screen: require('electron').screen, globalShortcut: require('electron').globalShortcut, engine, session: sessionRec, notify,
     gameNow: () => watcher && (watcher.current() || watcher.playing()),
-    fpsStart: exe => { if (!backend.isAdmin()) return { why: 'admin' }; const h = require('./fps').start(exe, { admin: true }); return h ? { h } : { why: 'start' }; },
+    fpsStart: fpsStartFor,
     gpuRead: () => backend.ps('gpuLite', undefined, { low: true }), gpuTemp: require('./gputemp').create() });
   overlay.start();
   updater = createUpdater({ app, onChange: st => { if (win && !win.isDestroyed()) win.webContents.send('zl:upd', st); } });

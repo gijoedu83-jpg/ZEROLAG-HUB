@@ -988,12 +988,16 @@
   /* Rapports de partie : ce qui a limité le PC pendant les dernières parties (sous-onglet Boost › Rapports). */
   const sessNew = () => (S.sessions || []).filter(r => r.at > ((S.settings && S.settings.sessSeen) || 0)).length;
   async function sessSeen() { const L = S.sessions || []; if (L.length && sessNew()) { S.settings = await api('settings', { sessSeen: Math.max(...L.map(r => r.at)) }); renderChrome(); } }
+  /* FPS mesurables : mode admin, ou tâche installée une fois (mesure des FPS sans mode administrateur) */
+  const fpsOk = () => !!(S.info && S.info.admin) || !!(S.fpsTask && S.fpsTask.ok);
+  const ONCE = 'Une seule fois : ZeroLag installe alors la mesure des FPS sans mode administrateur, et les prochains lancements n’auront plus besoin de ce mode.';
   /* Boost › Surcouche : réglages et conditions d'utilisation (la surcouche va avec le rapport de partie). */
   const OV_POS = [['tl', 'Haut gauche'], ['tr', 'Haut droite'], ['bl', 'Bas gauche'], ['br', 'Bas droite']];
   const OV_KEYS = ['Alt+Shift+Z', 'Ctrl+Shift+Z', 'Ctrl+Alt+O'];
+  const OV_SIZES = [0.5, 0.75, 1, 1.25, 1.5];
   function ovPreview(cfg) {
     let d = ''; for (let i = 0; i < 60; i++) { let v = 7 + Math.sin(i * 1.7) * 0.4 + Math.sin(i * 0.37) * 0.6; if (i === 23) v = 19; if (i === 43) v = 14; d += (i ? 'L' : 'M') + (i * 200 / 59).toFixed(1) + ' ' + (30 - Math.min(29, v / 21 * 29)).toFixed(1); }
-    return '<div class="ovp"><div class="hd"><img src="assets/icon64.png" alt=""><b>ZEROLAG</b><i>BOOST</i></div>' +
+    return '<div class="ovp" style="zoom:' + (cfg.ovScale || 1) + '"><div class="hd"><img src="assets/icon64.png" alt=""><b>ZEROLAG</b><i>BOOST</i></div>' +
       '<div class="big"><span>142</span><small>FPS</small><em>1 % bas <b>98</b><br>image <b>7,0 ms</b></em></div>' +
       (cfg.ovSys !== false ? '<div class="row"><span>CPU <b>41 %</b></span><span>GPU <b>96 %</b></span><span><b>71 °C</b></span></div>' : '') +
       '<div class="gr"><svg viewBox="0 0 200 30" preserveAspectRatio="none"><defs><linearGradient id="ovk" x1="0" x2="1"><stop offset="0" stop-color="#12d2ff"/><stop offset="1" stop-color="#2cff8c"/></linearGradient></defs><path d="' + d + 'L200 30L0 30Z" fill="url(#ovk)" opacity=".12"/><path d="' + d + '" fill="none" stroke="url(#ovk)" stroke-width="1.3" vector-effect="non-scaling-stroke"/></svg></div>' +
@@ -1004,17 +1008,22 @@
     const sw = (k, t, d, dis) => '<div class="row' + (dis ? ' off' : '') + '"><div><div class="row-t">' + t + '</div><div class="row-d">' + d + '</div></div><button class="sw' + ((k === 'ov' ? cfg.ov === true : cfg[k] !== false) ? ' on' : '') + '" data-bcfg="' + k + '"' + (dis ? ' disabled' : '') + '></button></div>';
     let h = '<div class="page-head"><div><h2>Surcouche <span class="hl">en jeu</span></h2><p class="lead">Images par seconde, stabilité et charge du PC par-dessus le jeu, avec ou sans Boost ni rapport de partie. Une fenêtre Windows ordinaire : rien n’est injecté dans le jeu.</p></div></div>';
     h += '<div class="ov-grid"><div>';
-    if (!S.info.admin) h += '<div class="row ov-need"><div><div class="row-t">' + icon('lock') + 'Images par seconde : mode administrateur requis</div><div class="row-d">Sans lui, la surcouche n’affiche que le processeur et la carte graphique. Relancez ZeroLag en administrateur avant de jouer ; pendant une partie, c’est aussi possible : le jeu continue, le Boost en cours est gardé, et les images par seconde apparaissent quelques secondes plus tard.</div></div><button class="btn pri" data-act="relaunch">' + icon('shield') + 'Relancer en admin</button></div>';
+    if (!fpsOk()) h += '<div class="row ov-need"><div><div class="row-t">' + icon('lock') + 'Images par seconde : mode administrateur requis</div><div class="row-d">Sans lui, la surcouche n’affiche que le processeur et la carte graphique. Relancez ZeroLag en administrateur une seule fois : la mesure des FPS sans mode administrateur s’installe, et vous n’aurez plus à le refaire.</div></div><button class="btn pri" data-act="relaunch">' + icon('shield') + 'Relancer en admin</button></div>';
     h += sw('ov', 'Afficher la surcouche pendant les parties', 'Dès qu’un jeu de votre liste tourne, avec ou sans Boost. Masquée sur le bureau et dans les menus du lanceur. Si le rapport de partie tourne, elle reprend ses mesures (rien n’est mesuré deux fois).') +
       sw('ovSys', 'Processeur, carte graphique et température', 'Ligne sous les images par seconde (température : cartes NVIDIA).', !on) +
       sw('ovAuto', 'Masquer si elle ralentit l’affichage (recommandé)', 'Si Windows doit recomposer l’image du jeu à cause de la surcouche (une image de latence en plus, G-Sync / FreeSync coupé), elle se masque pour la partie et une notification le signale.', !on);
+    { const ft = S.fpsTask || {}, ok = !!ft.ok, want = ft.on !== false;
+      h += '<div class="row"><div><div class="row-t">Mesure des FPS sans mode administrateur' + (ok ? ' <span class="badge ok">Autorisée</span>' : '') + '</div><div class="row-d">' +
+        (ok ? 'Installée : les FPS sont mesurés même quand ZeroLag n’est pas en admin. Désactiver retire l’autorisation (Windows demande votre accord).' : 'Recommandé. Windows demande votre accord une seule fois (relance en admin), puis plus jamais pour les FPS. Seul l’outil de mesure (PresentMon, signé Intel, copié dans un dossier protégé) reçoit les droits, uniquement pendant vos parties.') +
+        '</div></div><button class="sw' + (want ? ' on' : '') + '" data-fpstask="' + (want ? 0 : 1) + '"></button></div>'; }
     h += '<div class="row' + (on ? '' : ' off') + '"><div><div class="row-t">Position</div><div class="row-d">Sur l’écran du jeu.</div></div><div class="chips">' + OV_POS.map(([k, l]) => '<button class="chipt' + ((cfg.ovPos || 'tl') === k ? ' on' : '') + '" data-ovpos="' + k + '"' + (on ? '' : ' disabled') + '>' + l + '</button>').join('') + '</div></div>';
+    h += '<div class="row' + (on ? '' : ' off') + '"><div><div class="row-t">Taille</div><div class="row-d">De 50 % à 150 % de la taille normale.</div></div><div class="chips">' + OV_SIZES.map(k => '<button class="chipt' + ((cfg.ovScale || 1) === k ? ' on' : '') + '" data-ovsize="' + k + '"' + (on ? '' : ' disabled') + '>' + Math.round(k * 100) + ' %</button>').join('') + '</div></div>';
     h += '<div class="row' + (on ? '' : ' off') + '"><div><div class="row-t">Raccourci pour masquer / afficher</div><div class="row-d">Fonctionne pendant la partie, sans quitter le jeu.</div></div><div class="chips">' + OV_KEYS.map(k => '<button class="chipt' + ((cfg.ovKey || OV_KEYS[0]) === k ? ' on' : '') + '" data-ovkey="' + k + '"' + (on ? '' : ' disabled') + '>' + k.replace(/Ctrl/, 'Ctrl') + '</button>').join('') + '</div></div>';
     h += '</div><div class="ov-side"><div class="card ov-prev"><div class="group">Aperçu</div>' + ovPreview(cfg) + '</div></div></div>';
     h += '<div class="card ov-cond"><h3>' + icon('shield') + 'Conditions d’utilisation</h3><ul class="ov-cl">' +
       '<li><b>Jeux de votre liste</b> (Applications › Jeux) : elle s’affiche dès que l’un d’eux tourne (détection toutes les 8 s environ), sans Boost ni rapport nécessaires. Mesures arrêtées dès la fermeture du jeu.</li>' +
       '<li><b>Rapport de partie</b> : l’activer allume aussi la surcouche ; vous pouvez ensuite la désactiver seule ici, le rapport continue.</li>' +
-      '<li><b>Images par seconde</b> : ZeroLag doit être en mode administrateur (lecture par PresentMon, outil Intel signé). Sans lui, la surcouche indique « mode admin requis » : relancez ZeroLag en administrateur (bouton en bas à gauche), même pendant la partie : le jeu continue et le Boost en cours est gardé.</li>' +
+      '<li><b>Images par seconde</b> : lues par PresentMon (outil Intel signé). Il faut le mode administrateur, ou la « mesure des FPS sans mode administrateur » installée une fois (tâche planifiée Windows qui ne démarre jamais seule). Sans lui, la surcouche indique « mode admin requis » : relancez ZeroLag en administrateur (bouton en bas à gauche), même pendant la partie : le jeu continue et le Boost en cours est gardé.</li>' +
       '<li><b>Mode d’affichage du jeu</b> : plein écran sans bordure ou fenêtré. En plein écran exclusif (anciens jeux, ou réglage « Plein écran classique » activé pour ce jeu), Windows n’affiche rien par-dessus : elle reste invisible, sans gêner.</li>' +
       '<li><b>Écran</b> : celui où se trouve la souris au lancement du jeu (le jeu la garde au centre).</li>' +
       '<li><b>Coût</b> : environ 1 à 2 % du processeur et de la carte graphique. Les 4 premières secondes, ZeroLag note le mode d’affichage du jeu sans la surcouche, puis la masque si elle le dégrade (option ci-dessus).</li>' +
@@ -1519,8 +1528,8 @@
     const g = S.games[i]; if (!g) return;
     // Surcouche ou rapport activés sans mode administrateur : proposé avant de lancer (pas besoin de quitter le jeu ensuite)
     const bc = S.boostCfg || {};
-    if (!S.info.admin && (bc.ov === true || bc.report === true) && !S.noAdminOk) {
-      const go = await modal('Lancer en mode administrateur ?', '<p class="row-d" style="margin:0">' + (bc.ov === true ? 'La surcouche' : 'Le rapport de partie') + ' a besoin du mode administrateur pour les images par seconde. Relancez ZeroLag maintenant : ' + esc(g.name) + ' démarrera tout seul ensuite, avec le Boost.</p>',
+    if (!fpsOk() && (bc.ov === true || bc.report === true) && !S.noAdminOk) {
+      const go = await modal('Lancer en mode administrateur ?', '<p class="row-d" style="margin:0">' + (bc.ov === true ? 'La surcouche' : 'Le rapport de partie') + ' a besoin du mode administrateur pour les images par seconde. Relancez ZeroLag maintenant : ' + esc(g.name) + ' démarrera tout seul ensuite, avec le Boost.</p>' + (S.fpsTask && S.fpsTask.on === false ? '' : '<p class="row-d" style="margin:10px 0 0">' + ONCE + '</p>'),
         [{ label: 'Jouer sans', value: 'no', cls: 'ghost' }, { label: 'Relancer en admin et jouer', value: 'yes', cls: 'pri' }]);
       if (go === 'yes') { toast('Relance en administrateur…', 'Acceptez la demande de Windows ; ' + g.name + ' se lancera ensuite.'); const r = await api('relaunchAdmin', g.exe); if (r.ok) return; toast('Relance refusée', 'Lancement sans mode administrateur.', 'warn'); }
       else if (go !== 'no') return; // fenêtre fermée : rien n'est lancé
@@ -1582,16 +1591,25 @@
       toast(r.ok ? d.kill + ' fermé' : 'Fermeture impossible', r.msg || '', r.ok ? 'ok' : 'warn');
       try { S.mon = await api('monitor'); } catch (e) {} return render();
     }
-    if (d.ovpos || d.ovkey) { S.boostCfg = await api('boostConfig', d.ovpos ? { ovPos: d.ovpos } : { ovKey: d.ovkey }); return render(); }
+    if (d.fpstask !== undefined) {
+      const on = d.fpstask === '1', r = await api('fpsTaskSet', on); S.fpsTask = await api('fpsTask');
+      if (r && r.need === 'admin' && (on ? !S.fpsTask.ok : S.fpsTask.ok)) {
+        const go = await modal(on ? 'Autoriser les FPS sans mode administrateur ?' : 'Retirer l’autorisation ?', '<p class="row-d" style="margin:0">' + (on ? ONCE : 'ZeroLag doit être relancé en administrateur pour supprimer la tâche planifiée et l’outil copié.') + '</p>',
+          [{ label: 'Plus tard', value: false, cls: 'ghost' }, { label: 'Relancer en admin', value: true, cls: 'pri' }]);
+        if (go) { toast('Relance en administrateur…', 'Acceptez la demande de Windows.'); const x = await api('relaunchAdmin', null, on ? '' : 'fpstask-off'); if (!x.ok) toast('Relance refusée', x.msg || '', 'warn'); }
+      } else if (r && r.ok === false && r.msg) toast('Mesure des FPS', r.msg, 'warn');
+      return render();
+    }
+    if (d.ovpos || d.ovkey || d.ovsize) { S.boostCfg = await api('boostConfig', d.ovpos ? { ovPos: d.ovpos } : d.ovkey ? { ovKey: d.ovkey } : { ovScale: Math.min(1.5, Math.max(0.5, +d.ovsize || 1)) }); return render(); }
     if (d.bcfg) { const cfg = S.boostCfg || await api('boostConfig'), v = !cfg[d.bcfg], ch = { [d.bcfg]: v };
       if (d.bcfg === 'report' && v) ch.ov = true; // activer le rapport allume aussi la surcouche (désactivable ensuite seule)
       if (d.bcfg === 'ov' && v) ch.ov = true;
       S.boostCfg = await api('boostConfig', ch);
       if (ch.ov && !cfg.ov && d.bcfg === 'report') toast('Surcouche en jeu activée', 'Elle accompagne le rapport de partie. Désactivable seule dans Boost › Surcouche.');
       // Images par seconde = mode administrateur : proposé dès l'activation (surcouche ou rapport)
-      if (v && (d.bcfg === 'ov' || d.bcfg === 'report') && !S.info.admin) {
+      if (v && (d.bcfg === 'ov' || d.bcfg === 'report') && !fpsOk()) {
         render();
-        const go = await modal('Relancer en administrateur ?', '<p class="row-d" style="margin:0">Les images par seconde (FPS, saccades, courbe de stabilité) sont lues par PresentMon, que Windows réserve au mode administrateur. Sans lui, ' + (d.bcfg === 'ov' ? 'la surcouche' : 'le rapport') + ' n’affiche que le processeur et la carte graphique.</p><p class="row-d" style="margin:10px 0 0">Vos réglages sont gardés ; un Boost en cours aussi. Windows demande votre accord.</p>',
+        const go = await modal('Relancer en administrateur ?', '<p class="row-d" style="margin:0">Les images par seconde (FPS, saccades, courbe de stabilité) sont lues par PresentMon, que Windows réserve au mode administrateur. Sans lui, ' + (d.bcfg === 'ov' ? 'la surcouche' : 'le rapport') + ' n’affiche que le processeur et la carte graphique.</p><p class="row-d" style="margin:10px 0 0">' + (S.fpsTask && S.fpsTask.on === false ? '' : ONCE + ' ') + 'Vos réglages sont gardés ; un Boost en cours aussi. Windows demande votre accord.</p>',
           [{ label: 'Continuer sans', value: false, cls: 'ghost' }, { label: 'Relancer en admin', value: true, cls: 'pri' }]);
         if (go) { toast('Relance en administrateur…', 'Acceptez la demande de Windows.'); const r = await api('relaunchAdmin'); if (!r.ok) toast('Relance refusée', r.msg || '', 'warn'); }
       }
@@ -1703,7 +1721,7 @@
   if (window.zlBridge) window.zlBridge.onWin(st => { if (st !== 'show' || !S.info) return; refreshStates().then(() => render()).catch(() => {}); api('boostState').then(b => { S.boost = b; render(); }).catch(() => {}); });
   const onUpd = u => { S.upd = u || {}; render(); };
   if (window.zlBridge && window.zlBridge.onUpd) window.zlBridge.onUpd(onUpd); else if (window.zlMock && window.zlMock.onUpd) window.zlMock.onUpd(onUpd);
-  if (window.zlBridge && window.zlBridge.onRefresh) window.zlBridge.onRefresh(async () => { try { S.sessions = await api('sessions'); } catch (e) {} S.boost = await api('boostState'); S.settings = await api('settings'); await refreshStates(); render(); });
+  if (window.zlBridge && window.zlBridge.onRefresh) window.zlBridge.onRefresh(async () => { api('fpsTask').then(f => { S.fpsTask = f || null; if (S.tab === 'boost') render(); }).catch(() => {}); try { S.sessions = await api('sessions'); } catch (e) {} S.boost = await api('boostState'); S.settings = await api('settings'); await refreshStates(); render(); });
 
   /* ---------- démarrage + intro ---------- */
   // Réouverture : l'intro est masquée tout de suite (avant même la lecture des réglages), sans fondu.
@@ -1720,7 +1738,7 @@
     // Réouverture depuis l'icône : affichage immédiat avec les données gardées par le processus principal, mise à jour en fond.
     const cache = skipIntro && !reload ? await api('bootCache').catch(() => null) : null;
     if (cache) {
-      S.info = await api('info'); api('updState').then(u => { S.upd = u || {}; }).catch(() => {}); S.states = cache.states; S.sys = cache.sys || null; S.original = cache.original || null;
+      S.info = await api('info'); api('updState').then(u => { S.upd = u || {}; }).catch(() => {}); api('fpsTask').then(f => { S.fpsTask = f || null; }).catch(() => {}); S.states = cache.states; S.sys = cache.sys || null; S.original = cache.original || null;
       S.boost = await api('boostState'); S.boostCfg = await api('boostConfig');
       render(true); document.documentElement.dataset.ready = '1';
       setTimeout(loadFor, 300); setTimeout(prefetch, 2500);
@@ -1731,7 +1749,7 @@
     // Réouverture sans données gardées (fenêtre libérée) : logo + barre de chargement plutôt qu'une page vide.
     if (skipIntro && !reload && /[?&]nointro/.test(location.search)) { intro.style.transition = ''; intro.classList.remove('out'); }
     step(15, 'Connexion à Windows…');
-    S.info = await api('info'); api('updState').then(u => { S.upd = u || {}; }).catch(() => {});
+    S.info = await api('info'); api('updState').then(u => { S.upd = u || {}; }).catch(() => {}); api('fpsTask').then(f => { S.fpsTask = f || null; }).catch(() => {});
     // Lectures en parallèle (chacune lance Windows PowerShell) ; aucune analyse : elle se lance à la main.
     step(35, 'Lecture de vos réglages…'); let n = 0;
     const done = () => step(35 + (++n) * 15, n >= 4 ? 'Prêt' : null);

@@ -55,15 +55,16 @@ function live(L, now, pts) {
 }
 
 /* Lecture d'une sortie CSV de PresentMon (--v1_metrics) : colonnes MsBetweenPresents et PresentMode. */
-function parser(onFrame) {
-  let buf = '', col = -1, mcol = -1;
+function parser(onFrame, app) {
+  let buf = '', col = -1, mcol = -1, acol = -1; app = app ? String(app).toLowerCase() : '';
   return chunk => {
     buf += chunk; let i;
     while ((i = buf.indexOf('\n')) >= 0) {
       const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
       if (!l) continue;
       const c = l.split(',');
-      if (col < 0) { col = c.indexOf('MsBetweenPresents'); mcol = c.indexOf('PresentMode'); continue; } // ligne d'en-tête
+      if (col < 0) { col = c.indexOf('MsBetweenPresents'); mcol = c.indexOf('PresentMode'); acol = c.indexOf('Application'); continue; } // ligne d'en-tête
+      if (app && acol >= 0 && String(c[acol]).toLowerCase() !== app) continue; // sortie de la tâche : tous les programmes, on garde le jeu
       onFrame(parseFloat(c[col]), mcol >= 0 ? modeOf(c[mcol]) : '');
     }
     if (buf.length > 1 << 20) buf = '';
@@ -101,4 +102,31 @@ function start(exe, opt) {
     }
   };
 }
-module.exports = { start, exePath, _live: live, _liveBuf: liveBuf, _liveAdd: liveAdd, _modeOf: modeOf, _stats: stats, _add: add, _summary: summary, _parser: parser, _window: window_ };
+/* Sans mode administrateur : PresentMon lancé par la tâche planifiée installée une fois (droits élevés, dossier protégé).
+ * Il écrit un CSV de tous les programmes ; ZeroLag le lit au fur et à mesure et ne garde que le jeu. */
+function startTask(exe, opt) {
+  if (!opt || !opt.run || !opt.name || !opt.out || !/^[\w .()+-]{1,80}\.exe$/i.test(exe || '')) return null;
+  const st = stats(), L = liveBuf(), t0 = Date.now();
+  let off = 0, feed = null, alive = true, err = '', timer = null, seen = false, busy = false;
+  opt.run('schtasks.exe', ['/run', '/tn', opt.name]).then(r => { if (r && r.code) { alive = false; err = 'tâche introuvable'; } }).catch(() => { alive = false; err = 'tâche'; });
+  function poll() {
+    if (busy || !alive) return; busy = true;
+    fs.stat(opt.out, (e, f) => {
+      if (e || f.mtimeMs < t0 - 2000) { busy = false; if (!seen && Date.now() - t0 > 20000) { alive = false; err = 'aucune mesure'; } return; } // fichier d'une partie précédente : pas encore réécrit
+      if (!seen || f.size < off) { seen = true; off = 0; feed = parser((ms, md) => { add(st, ms); liveAdd(L, ms, md, Date.now()); }, exe); }
+      if (f.size === off) { busy = false; return; }
+      const len = Math.min(f.size - off, 4 << 20);
+      fs.open(opt.out, 'r', (e2, fd) => {
+        if (e2) { busy = false; return; }
+        const b = Buffer.alloc(len);
+        fs.read(fd, b, 0, len, off, (e3, n) => { fs.close(fd, () => {}); if (!e3 && n) { off += n; feed(b.toString('utf8', 0, n)); } busy = false; });
+      });
+    });
+  }
+  timer = setInterval(poll, 300);
+  return {
+    exe, task: true, sample: () => window_(st), live: () => live(L), long: () => st.lastLg, result: () => summary(st), alive: () => alive, error: () => err,
+    stop() { clearInterval(timer); if (alive) opt.run('schtasks.exe', ['/end', '/tn', opt.name]).catch(() => {}); alive = false; return summary(st); }
+  };
+}
+module.exports = { start, startTask, exePath, _live: live, _liveBuf: liveBuf, _liveAdd: liveAdd, _modeOf: modeOf, _stats: stats, _add: add, _summary: summary, _parser: parser, _window: window_ };

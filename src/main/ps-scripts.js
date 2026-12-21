@@ -295,6 +295,30 @@ foreach($it in @($P.items)){
 }
 J @{ok=$true; fixed=$done; total=@($P.items).Count; backup=$dir}`,
 
+  /* Mesure des FPS sans mode administrateur : copie de PresentMon (signature Intel vérifiée) dans un dossier protégé
+   * (Program Files, non modifiable sans droits admin) et tâche planifiée « droits les plus élevés » qui ne démarre jamais seule :
+   * seulement quand ZeroLag la lance pendant une partie. Sortie CSV dans le même dossier protégé. */
+  fpsTaskInstall: `try {
+$src=[string]$P.src; $sig=Get-AuthenticodeSignature -LiteralPath $src
+if($sig.Status -ne 'Valid' -or ([string]$sig.SignerCertificate.Subject) -notmatch 'Intel'){ J @{ok=$false; msg='signature Intel invalide'}; return }
+$dir=Join-Path $env:ProgramFiles 'ZeroLag Hub FPS'; New-Item -ItemType Directory -Force -Path $dir | Out-Null
+$exe=Join-Path $dir 'PresentMon.exe'; Copy-Item -LiteralPath $src -Destination $exe -Force
+$out=[string]$P.out; if(-not $out.StartsWith($dir+'\\')){ J @{ok=$false; msg='chemin refusé'}; return }
+$q=[char]34
+$arg='--output_file '+$q+$out+$q+' --v1_metrics --no_track_gpu --no_track_input --no_track_display --no_console_stats --session_name ZeroLagHubTask --stop_existing_session --exclude dwm.exe --timed 21600 --terminate_after_timed'
+$a=New-ScheduledTaskAction -Execute $exe -Argument $arg
+$pr=New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive -RunLevel Highest
+$st=New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 7) -MultipleInstances IgnoreNew
+Register-ScheduledTask -TaskName $P.name -Action $a -Principal $pr -Settings $st -Description 'ZeroLag Hub : mesure des images par seconde (PresentMon, Intel) pendant les parties. Lancée seulement par ZeroLag ; retrait depuis ZeroLag (Boost › Surcouche).' -Force | Out-Null
+J @{ok=$true}
+} catch { J @{ok=$false; msg=$_.Exception.Message} }`,
+  fpsTaskRemove: `try {
+Unregister-ScheduledTask -TaskName $P.name -Confirm:$false -ErrorAction SilentlyContinue
+$dir=Join-Path $env:ProgramFiles 'ZeroLag Hub FPS'
+$left=@(Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { $_.TaskName -like 'ZeroLag Hub - mesure des FPS*' })
+if(-not $left.Count -and (Test-Path -LiteralPath $dir)){ Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue }
+J @{ok=$true}
+} catch { J @{ok=$false; msg=$_.Exception.Message} }`,
   relaunchAdmin: "try { if($P.args){ Start-Process -FilePath $P.exe -ArgumentList $P.args -Verb RunAs -ErrorAction Stop } else { Start-Process -FilePath $P.exe -Verb RunAs -ErrorAction Stop }; J @{ok=$true} } catch { J @{ok=$false; msg=$_.Exception.Message} }"
 };
 

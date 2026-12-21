@@ -10,6 +10,9 @@ const path = require('path'), os = require('os');
 const KEYS = ['Alt+Shift+Z', 'Ctrl+Shift+Z', 'Ctrl+Alt+O'];
 const POS = ['tl', 'tr', 'bl', 'br'];
 const W = 216, H = 160, M = 14;
+/* Écart visible constant avec le bord de l'écran, quelle que soit la taille : la marge interne de 2 px suit le zoom, on la compense. */
+const gapFor = sc => M + 2 - 2 * (sc || 1);
+const scaleOf = c => { const v = Number(c && c.ovScale); return v >= 0.5 && v <= 1.5 ? v : 1; }; // taille : 50 % à 150 %
 
 function create({ BrowserWindow, screen, globalShortcut, engine, session, notify, gameNow, fpsStart, gpuRead, gpuTemp, every = 1000 }) {
   let win = null, timer = null, key = null, userHidden = false, ph = null, disp = null;
@@ -39,13 +42,16 @@ function create({ BrowserWindow, screen, globalShortcut, engine, session, notify
     if (key) { try { globalShortcut.unregister(key); } catch (e) {} key = null; }
     if (want && KEYS.includes(want)) { try { if (globalShortcut.register(want, () => { userHidden = !userHidden; tick(); })) key = want; } catch (e) {} }
   }
-  function place(pos) {
+  let zoom = 1;
+  function place(pos, sc) {
     if (!win || !disp) return;
-    const b = disp.bounds, p = POS.includes(pos) ? pos : 'tl';
-    const x = p[1] === 'l' ? b.x + M : b.x + b.width - W - M, y = p[0] === 't' ? b.y + M : b.y + b.height - H - M;
-    win.setBounds({ x: Math.round(x), y: Math.round(y), width: W, height: H });
+    sc = sc || 1; const w = Math.round(W * sc), h = Math.round(H * sc);
+    const b = disp.bounds, p = POS.includes(pos) ? pos : 'tl', g = gapFor(sc);
+    const x = p[1] === 'l' ? b.x + g : b.x + b.width - w - g, y = p[0] === 't' ? b.y + g : b.y + b.height - h - g;
+    win.setBounds({ x: Math.round(x), y: Math.round(y), width: w, height: h });
+    if (zoom !== sc) { zoom = sc; try { win.webContents.setZoomFactor(sc); } catch (e) {} }
   }
-  function make(pos) {
+  function make(pos, sc) {
     win = new BrowserWindow({ width: W, height: H, frame: false, transparent: true, resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false,
       focusable: false, skipTaskbar: true, hasShadow: false, show: false, alwaysOnTop: true, backgroundColor: '#00000000',
       webPreferences: { preload: path.join(__dirname, 'ov-preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false, backgroundThrottling: false } });
@@ -53,7 +59,8 @@ function create({ BrowserWindow, screen, globalShortcut, engine, session, notify
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); win.webContents.on('will-navigate', e => e.preventDefault());
     win.loadFile(path.join(__dirname, '..', 'renderer', 'overlay.html'), { hash: 'p=' + pos });
     win.on('closed', () => { win = null; });
-    place(pos);
+    zoom = 1; win.webContents.on('did-finish-load', () => { zoom = 0; place(pos, sc); });
+    place(pos, sc);
   }
   function hide() { if (win && !win.isDestroyed() && win.isVisible()) win.hide(); }
   function destroy() { if (win && !win.isDestroyed()) win.destroy(); win = null; }
@@ -88,7 +95,8 @@ function create({ BrowserWindow, screen, globalShortcut, engine, session, notify
     }
     if (ph.blocked || userHidden) { hide(); return; }
     const pos = POS.includes(c.ovPos) ? c.ovPos : 'tl';
-    if (!win) make(pos); else place(pos);
+    const sc = scaleOf(c);
+    if (!win) make(pos, sc); else place(pos, sc);
     win.webContents.send('ov:data', Object.assign({}, d, { sys: c.ovSys !== false, pos, boost: !!engine.boostState() }));
     if (!win.isVisible()) { win.setAlwaysOnTop(true, 'screen-saver'); win.showInactive(); }
   }
@@ -99,4 +107,4 @@ function create({ BrowserWindow, screen, globalShortcut, engine, session, notify
     _tick: tick
   };
 }
-module.exports = { create, KEYS, POS };
+module.exports = { create, KEYS, POS, scaleOf, gapFor };
