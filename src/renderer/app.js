@@ -83,7 +83,7 @@
   }
   function renderBottom() {
     const n = Object.keys(S.pending).length;
-    const vv = S.info.version || '0.2.0', beta = /^0\./.test(vv);
+    const vv = S.info.version || '0.3.0', beta = /^0\./.test(vv);
     $('#ver').innerHTML = '<span class="ver-t"><small>Version</small><b>v' + esc(vv) + (S.info.mock ? '<em class="ver-tag">Aperçu</em>' : beta ? '<em class="ver-tag">Bêta</em>' : '') + '</b></span>';
     const profName = () => { const a = presetActive(); return a === 'custom' ? 'Personnalisé' : (C.PRESETS.find(p => p.id === a) || {}).label || 'Personnalisé'; };
     const cta = $('#cta');

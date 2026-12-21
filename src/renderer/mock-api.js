@@ -161,7 +161,7 @@
   const eng = E.createEngine(backend);
   const api = {
     bootCache: async () => { try { return JSON.parse(sessionStorage.getItem('zl.cache')); } catch (e) { return null; } }, // imite la mémoire du processus principal
-    info: async () => ({ version: '0.2.0', admin: ADMIN, platform: 'win32', mock: true }),
+    info: async () => ({ version: '0.3.0', admin: ADMIN, platform: 'win32', mock: true }),
     snapshot: f => eng.snapshot(f), restoreOriginal: () => eng.restoreOriginal(), windowsDefaults: () => eng.windowsDefaults(), original: async () => eng.original(),
     states: async ids => { const r = await eng.states(ids); if (!ids) { const c = JSON.parse(sessionStorage.getItem('zl.cache') || '{}'); c.states = r; sessionStorage.setItem('zl.cache', JSON.stringify(c)); } return r; }, apply: c => eng.apply(c), action: (i, p, x) => eng.action(i, p, x),
     openProcs: () => eng.openProcs(), addGameProc: exe => eng.addGameProc(exe),
