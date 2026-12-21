@@ -869,3 +869,8 @@ body.nosub:not(.srch) #app { grid-template-rows: 104px 0 1fr 70px; }
 .top .search svg { width: 20px; height: 20px; }
 .sub-nav button { font-size: 16.5px; }
 .sub-nav .count { font-size: 13px; }
+/* Accueil « entre deux » : boutons en icône, total du nettoyage rapide en couleur */
+.btn.ico { width: 42px; padding: 0; justify-content: center; flex: none; }
+.btn.ico svg { margin: 0; }
+.home-clean .hc-v { font-style: normal; color: var(--c1); font-weight: 700; }
+.home-boost .home-btns { flex-wrap: nowrap; }
