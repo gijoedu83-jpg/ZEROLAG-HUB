@@ -48,9 +48,10 @@ function ps(name, params, opt) {
 function psStream(name, params, onData, onEnd, opt) {
   const script = PS.build(name, params);
   const child = spawn(PSEXE, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script],
-    { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'], env: Object.assign({}, process.env, PS.envFor(params)) });
+    { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: Object.assign({}, process.env, PS.envFor(params)) });
+  let errTxt = ''; child.stderr.setEncoding('utf8'); child.stderr.on('data', d => { errTxt = (errTxt + d).slice(-2000); });
   let buf = '', ended = false;
-  const end = () => { if (!ended) { ended = true; if (onEnd) onEnd(); } };
+  const end = code => { if (!ended) { ended = true; if (onEnd) onEnd(errTxt.trim() || (typeof code === 'number' ? 'code ' + code : '')); } };
   child.stdout.setEncoding('utf8');
   child.stdout.on('data', d => {
     buf += d; let i;

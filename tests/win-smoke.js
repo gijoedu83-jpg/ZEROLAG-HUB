@@ -38,8 +38,9 @@ const t = async (name, fn, check) => {
     const t0 = Date.now(); setTimeout(() => { s.stop(); res(at); }, 30000);
   }), r => r.length === 2 && r.every(x => x.ok));
   await t('rapport : carte graphique en lecture continue (priorité basse)', () => new Promise(res => {
-    const s = B.psStream('gpuLoop', { pp: process.pid }, r => { s.stop(); res(r); }, () => res(null), { low: true }); setTimeout(() => { s.stop(); res(null); }, 30000);
+    const s = B.psStream('gpuLoop', { pp: process.pid }, r => { s.stop(); res(r); }, e => { console.log('  fin : ' + String(e || '').replace(/\s+/g, ' ').slice(0, 900)); res(null); }, { low: true }); setTimeout(() => { s.stop(); res(null); }, 30000);
   }), r => r && typeof r.gpu === 'number');
+  await t('diagnostic : même script sans priorité basse', () => new Promise(res => { const s = B.psStream('gpuLoop', { pp: process.pid }, r => { s.stop(); res(r); }, e => { console.log('  fin : ' + String(e || '').replace(/\s+/g, ' ').slice(0, 900)); res(null); }); setTimeout(() => { s.stop(); res(null); }, 30000); }), r => r && typeof r.gpu === 'number');
   await t('monitor disques/réseau', () => B.ps('monitor'), r => r && Array.isArray(r.disks) && r.disks.length > 0 && Array.isArray(r.net));
   await t('hlDisks', () => B.ps('hlDisks'), r => r && r.ok);
   await t('hlEvents', () => B.ps('hlEvents'), r => r && r.ok && typeof r.bsod === 'number');
