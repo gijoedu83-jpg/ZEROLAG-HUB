@@ -381,6 +381,7 @@
   }
 
   /* Nettoyages cochés pour « Tout nettoyer » / « Tout optimiser » (choix conservés). */
+  const actTags = a => (a.admin ? '<span class="badge adm">' + (S.info.admin ? 'Admin' : '🔒 Admin') + '</span>' : '') + (a.reboot ? '<span class="badge rb">Redémarrage</span>' : '') + (a.console ? '<span class="badge">Fenêtre séparée</span>' : '') + (a.ext ? '<span class="badge">Outil Windows</span>' : '');
   const cleanSel = () => (S.settings.cleanSel || C.CLEAN_DEF).filter(id => { const a = C.ACTIONS.find(x => x.id === id) || {}; return !a.repairOnly && (S.info.admin || !a.admin); }); // dépannage (shaders) : jamais dans « Tout nettoyer »
   const bMode = () => C.BROWSER_MODES.find(m => m.id === (S.settings.browserMode || 'cache')) || C.BROWSER_MODES[0];
   function vMaint() {
@@ -403,8 +404,9 @@
       const lbl = a.fix ? 'Analyser' : a.console ? 'Lancer' : a.open ? 'Ouvrir' : a.scan ? 'Nettoyer' : 'Exécuter';
       const inc = a.scan && !a.repairOnly && S.sub === 'nettoyage' ? '<button class="incl' + (cleanSel().includes(a.id) ? ' on' : '') + (lock ? ' locked' : '') + '" data-ckclean="' + a.id + '" title="Inclure dans « Tout nettoyer » et « Tout optimiser » (choix conservé)" aria-label="Inclure dans Tout nettoyer"><i>' + icon('ok') + '</i></button>' : '';
       return '<div class="card act">' + inc + '<div class="act-h"><span class="ico">' + icon(a.icon) + '</span><div><h4>' + esc(a.title) + '</h4>' + (a.desc ? '<p>' + esc(a.desc) + '</p>' : '') + (a.hint ? '<p class="hint">' + esc(a.hint) + '</p>' : '') + (a.note ? '<p class="note">' + esc(a.note) + '</p>' : '') + '</div></div>' + (a.modes ? browserBox(sc) : '') +
-        '<div style="display:flex;gap:6px">' + (a.admin ? '<span class="badge adm">' + (S.info.admin ? 'Admin' : '🔒 Admin') + '</span>' : '') + (a.reboot ? '<span class="badge rb">Redémarrage</span>' : '') + (a.console ? '<span class="badge">Fenêtre séparée</span>' : '') + (a.ext ? '<span class="badge">Outil Windows</span>' : '') + '</div>' +
-        '<div class="act-f">' + (left || '<span></span>') + '<button class="btn' + (busy ? ' busy' : '') + (lock ? ' locked' : '') + '" data-run="' + a.id + '">' + (busy ? 'En cours' : lbl) + '</button></div></div>';
+        // Vignettes (Admin, Redémarrage, Fenêtre séparée…) toujours au même endroit : en bas à gauche, à côté du bouton (ou juste au-dessus quand une taille y est affichée)
+        ((tg => left && tg ? '<div class="act-tags">' + tg + '</div>' : '')(actTags(a))) +
+        '<div class="act-f">' + (left || (actTags(a) ? '<div class="act-tags in">' + actTags(a) + '</div>' : '<span></span>')) + '<button class="btn' + (busy ? ' busy' : '') + (lock ? ' locked' : '') + '" data-run="' + a.id + '">' + (busy ? 'En cours' : lbl) + '</button></div></div>';
     }).join('') + '</div>';
     return h;
   }

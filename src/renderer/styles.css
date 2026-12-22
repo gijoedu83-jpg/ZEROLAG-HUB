@@ -1107,3 +1107,9 @@ body[data-tab=accueil] .home-row2 { margin-top: 0; }
 .grid.even .card.act .act-h .ico svg { width: 16px; height: 16px; }
 .grid.even .card.act .btn { padding-top: 7px; padding-bottom: 7px; }
 .grid.even { grid-auto-rows: auto; } /* hauteur par rangée (avant : toutes les rangées à la hauteur de la plus grande carte) */
+.act-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; } .act-tags.in { margin: 0; min-width: 0; }
+.act-tags + .act-f { margin-top: 0; }
+/* Disques : même grille et mêmes marges que Nettoyage / Réparation (3 cartes par rangée) */
+.vols { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.card.vol { padding: 12px 14px; gap: 7px; }
+.card.vol .vol-a .btn { padding-left: 10px; padding-right: 10px; flex: 1 1 auto; }
