@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **22/12** : pictos de la mise à jour de l’app : loupe (rechercher), téléchargement (flèche sur un trait), « Redémarrer » façon Windows (installer), lien externe (page portable).
 - **21/12** : FPS sans mode administrateur par tâche planifiée (outil signé Intel copié dans Program Files, aucun démarrage automatique), activé par défaut ; surcouche redimensionnable 50–150 % avec marge fixe de 16 px.
 - **21/12** : surcouche en jeu (fenêtre transparente, rien d’injecté), interrupteur propre désactivé par défaut, allumée avec le rapport, masquée automatiquement si elle dégrade l’affichage ; mode admin proposé avant de jouer (relance puis lancement du jeu).
 - **21/12** : Boost : sur batterie, pas de Performances ultimes (mode d’alimentation inchangé). Rapports de partie toujours désactivés par défaut.

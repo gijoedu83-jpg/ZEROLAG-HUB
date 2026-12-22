@@ -153,4 +153,5 @@
 - **21/12 — Version 1.1.0** : surcouche en jeu, FPS sans mode administrateur, taille 50–150 %.
 - **22/12 — 1.1.0 publiée (Latest)** : https://github.com/gijoedu83-jpg/ZEROLAG-HUB/releases/tag/v1.1.0
 - **22/12** — Liste des jeux : emplacement réservé à la croix « Retirer » sur toutes les cartes dès qu'un jeu est ajouté à la main (Boost et Conseils restent alignés). Branche, non publié.
-- **22/12 — À PUBLIER (1.1.1)** : correction d'alignement de la liste des jeux (61d9326). L'utilisateur teste d'abord la 1.1.0 ; le lui rappeler s'il oublie (rappel programmé le 23/12).
+- **22/12 — À PUBLIER (1.1.1)** : correction d'alignement de la liste des jeux (61d9326).
+  + pictos de la mise à jour de l’app : Rechercher = loupe, Télécharger = flèche sur un trait, Redémarrer et installer = icône « Redémarrer » de Windows (aussi sur le bouton de version), page portable = lien externe. L'utilisateur teste d'abord la 1.1.0 ; le lui rappeler s'il oublie (rappel programmé le 23/12).

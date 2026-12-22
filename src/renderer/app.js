@@ -10,7 +10,7 @@
   const fmtB = n => !n ? '0' : n >= GB * 1000 ? (n / GB / 1024).toFixed(1).replace('.', ',') + ' To' : n >= GB ? (n / GB).toFixed(1).replace('.', ',') + ' Go' : n >= MB ? Math.round(n / MB) + ' Mo' : Math.max(1, Math.round(n / 1024)) + ' Ko';
 
   const IC = {
-    down: '<path d="M6 9l6 6 6-6"/>',
+    down: '<path d="M6 9l6 6 6-6"/>', dl: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', restart: '<path d="M4.6 15A8 8 0 1 0 6 6.3"/><path d="M4 3v4.5h4.5"/>', ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
     up: '<path d="M6 15l6-6 6 6"/>',
     gpu: '<rect x="2" y="6" width="20" height="11" rx="2"/><circle cx="9" cy="11.5" r="3"/><path d="M15 9.5h4M15 13.5h4M5 17v3M2 6V4"/>',
     ram: '<rect x="2" y="7" width="20" height="9" rx="1.5"/><path d="M6 10v3M10 10v3M14 10v3M18 10v3M5 16v2M9 16v2M15 16v2M19 16v2"/>',
@@ -91,7 +91,7 @@
       us === 'latest' ? ['À jour', 'Vous avez la dernière version. Cliquer pour vérifier à nouveau', 'ok'] : us === 'error' ? ['Vérification impossible', (u.msg || '') + ' Cliquer pour réessayer', 'err'] : ['Version', 'Cliquer pour rechercher une mise à jour', ''];
     ve.className = 'ver' + (cl ? ' upd-' + cl : ''); ve.title = tip; ve.disabled = us === 'checking' || us === 'downloading';
     ve.innerHTML = '<span class="ver-t"><small>' + esc(lab) + '</small><b>v' + esc(vv) + (S.info.mock ? '<em class="ver-tag">Aperçu</em>' : beta ? '<em class="ver-tag">Bêta</em>' : '') + '</b></span>' +
-      (us === 'available' || us === 'ready' ? '<span class="ver-up">' + icon(us === 'ready' ? 'refresh' : 'down') + '</span>' : '') + (us === 'downloading' ? '<i class="ver-prog" style="width:' + (u.percent || 0) + '%"></i>' : '');
+      (us === 'available' || us === 'ready' ? '<span class="ver-up">' + icon(us === 'ready' ? 'restart' : 'dl') + '</span>' : '') + (us === 'downloading' ? '<i class="ver-prog" style="width:' + (u.percent || 0) + '%"></i>' : '');
     const profName = () => { const a = presetActive(); return a === 'custom' ? 'Personnalisé' : (C.PRESETS.find(p => p.id === a) || {}).label || 'Personnalisé'; };
     const cta = $('#cta');
     cta.className = 'cta' + (n ? ' apply' : S.burning ? ' burn' : S.boost ? ' live' : ' idle');
@@ -1294,12 +1294,12 @@
     const u = S.upd, st = u.status;
     let d, b = '';
     if (u.dev) d = 'Disponible dans la version installée de ZeroLag Hub.';
-    else if (u.portable && st === 'available') { d = 'Version ' + esc(u.version) + ' disponible. Version portable : téléchargez le nouveau zip sur la page des versions et remplacez le dossier (vos réglages sont conservés).'; b = '<button class="btn pri" data-act="updPage">' + icon('right') + 'Ouvrir la page</button>'; }
-    else if (st === 'checking') { d = 'Recherche en cours…'; b = '<button class="btn" disabled>' + icon('refresh') + 'Rechercher</button>'; }
-    else if (st === 'available') { d = 'Version ' + esc(u.version) + ' disponible. Téléchargement seulement sur votre demande ; vos réglages et sauvegardes sont conservés.'; b = '<button class="btn pri" data-act="updDownload">' + icon('down') + 'Télécharger v' + esc(u.version) + '</button>'; }
+    else if (u.portable && st === 'available') { d = 'Version ' + esc(u.version) + ' disponible. Version portable : téléchargez le nouveau zip sur la page des versions et remplacez le dossier (vos réglages sont conservés).'; b = '<button class="btn pri" data-act="updPage">' + icon('ext') + 'Ouvrir la page</button>'; }
+    else if (st === 'checking') { d = 'Recherche en cours…'; b = '<button class="btn" disabled>' + icon('search') + 'Rechercher</button>'; }
+    else if (st === 'available') { d = 'Version ' + esc(u.version) + ' disponible. Téléchargement seulement sur votre demande ; vos réglages et sauvegardes sont conservés.'; b = '<button class="btn pri" data-act="updDownload">' + icon('dl') + 'Télécharger v' + esc(u.version) + '</button>'; }
     else if (st === 'downloading') d = 'Téléchargement de la version ' + esc(u.version) + '… ' + (u.percent || 0) + ' %<div class="vol-bar upd-bar"><i style="width:' + (u.percent || 0) + '%"></i></div>';
-    else if (st === 'ready') { d = 'Version ' + esc(u.version) + ' prête. Le Boost est rétabli, puis ZeroLag Hub redémarre à jour.'; b = '<button class="btn pri" data-act="updInstall">' + icon('refresh') + 'Redémarrer et installer</button>'; }
-    else { d = st === 'latest' ? 'Vous avez la dernière version (v' + esc(S.info.version) + ').' : st === 'error' ? esc(u.msg || 'Recherche impossible.') : 'Version installée : v' + esc(S.info.version) + '.'; b = '<button class="btn" data-act="updCheck">' + icon('refresh') + 'Rechercher</button>'; }
+    else if (st === 'ready') { d = 'Version ' + esc(u.version) + ' prête. Le Boost est rétabli, puis ZeroLag Hub redémarre à jour.'; b = '<button class="btn pri" data-act="updInstall">' + icon('restart') + 'Redémarrer et installer</button>'; }
+    else { d = st === 'latest' ? 'Vous avez la dernière version (v' + esc(S.info.version) + ').' : st === 'error' ? esc(u.msg || 'Recherche impossible.') : 'Version installée : v' + esc(S.info.version) + '.'; b = '<button class="btn" data-act="updCheck">' + icon('search') + 'Rechercher</button>'; }
     return '<div class="row"><div><div class="row-t">Mise à jour de ZeroLag Hub</div><div class="row-d">' + d + '</div></div>' + b + '</div>';
   }
   async function updInstallAsk() {
