@@ -42,12 +42,14 @@
         const a = age(d.d), gpu = c === 'DISPLAY', v = vendor(d.p + ' ' + d.n), sup = gpu ? HW.support(d.n) : ''; // même règle que l'analyse de l'accueil
         L.push({ n: d.n, v: d.v, nv: gpu && v === 'nvidia' ? nvVer(d.v) : '', d: d.d, date: fmtDate(d.d), age: a, p: d.p || '', gpu, vendor: v, sup, old: gpu && v && a !== null && sup !== 'old' && a > (sup === 'sec' ? 365 : 180) });
       }
+      // Puce graphique intégrée à côté d'une vraie carte : elle ne sert pas aux jeux, son âge n'est pas un problème
+      if (c === 'DISPLAY' && L.some(g => HW.dedicated(g.n))) { L.forEach(g => { if (!HW.dedicated(g.n)) { g.aux = true; g.old = false; } }); L.sort((a, b) => (a.aux ? 1 : 0) - (b.aux ? 1 : 0)); }
       if (L.length) out.push({ c, label, list: L.slice(0, 12) });
     }
     return out;
   }
   /* Pilotes proposés par Windows Update : carte graphique à part (jamais installée par ZeroLag),
-     pilote plus ancien que celui en place décoché par défaut. */
+     pilote plus ancien que celui en place et micrologiciel (BIOS, batterie…) décochés par défaut. */
   function offers(res, scan) {
     const inst = ((scan && scan.drv) || []).filter(d => d.n);
     const L = ((res && res.list) || []).map(u => {
@@ -55,7 +57,7 @@
       const older = !!(mine && Date.parse(u.d) && Date.parse(mine.d) && Date.parse(u.d) < Date.parse(mine.d));
       return { id: u.id, t: u.t, c: String(u.c || '').toUpperCase(), m: u.m || '', mo: u.mo || '', d: u.d, date: fmtDate(u.d), sz: u.sz || 0, eula: !!u.eula, rb: u.rb > 0, older, cur: mine ? { v: mine.v, date: fmtDate(mine.d) } : null };
     });
-    return { gpu: L.filter(u => u.c === 'DISPLAY'), list: L.filter(u => u.c !== 'DISPLAY').map(u => Object.assign(u, { def: !u.older })) };
+    return { gpu: L.filter(u => u.c === 'DISPLAY'), list: L.filter(u => u.c !== 'DISPLAY').map(u => Object.assign(u, { fw: u.c === 'FIRMWARE' || /\bfirmware\b|\bbios\b/i.test(u.t), def: !u.older })).map(u => Object.assign(u, { def: u.def && !u.fw })) };
   }
   const WHY = { busy: 'Windows Update installe déjà quelque chose : réessayez quand il a fini.', eula: 'Licence non acceptée : pilote laissé de côté.', dl: 'Téléchargement impossible (connexion ou serveur de Windows Update).', inst: 'Installation refusée par Windows.', search: 'Windows Update ne répond pas.', boost: 'Le Boost a mis Windows Update en pause : arrêtez le Boost d’abord.', admin: 'Droits administrateur requis.' };
   const api = { CODES, errors, groups, offers, nvVer, vendor, TOOLS, WHY, age, fmtDate };

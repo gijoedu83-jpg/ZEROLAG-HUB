@@ -792,6 +792,9 @@ function fakeBackend(admin) {
   ok(net && net.list.length === 1 && /Realtek PCIe/.test(net.list[0].n), 'pilotes génériques Microsoft retirés, Realtek PCIe gardé');
   ok(sys && sys.list.length === 1, 'carte mère : un paquet par fabricant et version');
   ok(gpu && gpu.list[0].old && gpu.list[0].nv === '560.94', 'carte graphique ancienne signalée');
+  { const GP = l => (D.groups({ drv: l.map(n => ({ n, c: 'DISPLAY', v: '31.0.1.1', d: '2020-01-01', p: n })) }).find(g => g.c === 'DISPLAY') || { list: [] }).list.map(g => g.n + (g.aux ? ' (intégrée)' : '') + (g.old ? ' ancien' : ''));
+    eq(GP(['AMD Radeon(TM) Graphics', 'NVIDIA GeForce RTX 4070']), ['NVIDIA GeForce RTX 4070 ancien', 'AMD Radeon(TM) Graphics (intégrée)'], 'puce intégrée à côté d’une carte : après, jamais « ancienne »'); eq(GP(['AMD Radeon(TM) Graphics']), ['AMD Radeon(TM) Graphics ancien'], 'puce intégrée seule : jugée normalement');
+    const F = D.offers({ list: [{ id: 'f', t: 'Lenovo - Firmware - 1.12', c: 'Firmware', d: '2026-01-01' }, { id: 'g', t: 'Intel - Net - 23', c: 'Net', d: '2026-01-01' }] }, { drv: [] }).list; eq(F.map(u => [u.fw, u.def]), [[true, false], [false, true]], 'micrologiciel (BIOS, batterie) : décoché par défaut'); }
   const O = D.offers({ list: [{ id: 'a', t: 'Realtek', c: 'Net', mo: 'Realtek PCIe GbE Family Controller', d: '2022-01-01' }, { id: 'b', t: 'NVIDIA', c: 'Display', d: '2024-01-01' }, { id: 'c', t: 'BT', c: 'Bluetooth', d: '2024-01-01' }] }, scan);
   ok(O.gpu.length === 1 && O.list.every(u => u.c !== 'DISPLAY'), 'carte graphique jamais proposée à l’installation');
   ok(O.list.find(u => u.id === 'a').older && !O.list.find(u => u.id === 'a').def && O.list.find(u => u.id === 'c').def, 'pilote plus ancien décoché');

@@ -28,7 +28,7 @@ function create({ backend, engine, log }) {
     if (boostPaused()) return { ok: false, why: 'boost' };
     if (busy) return { ok: false, why: 'busy' };
     busy = true; last = null; prog = { phase: 'rp', i: 0, n: ids.length, done: [] };
-    (async () => {
+    (async () => { try {
     let rp = null; try { rp = await backend.ps('restorePoint'); } catch (e) {}
     prog.rp = rp && rp.ok ? 'created' : rp && rp.code === 'LIMIT' ? 'recent' : 'off';
     stream = backend.psStream('wuInstall', { ids, eula }, o => {
@@ -40,7 +40,7 @@ function create({ backend, engine, log }) {
       if (!last) last = { ok: false, why: 'stop', rp: prog.rp, done: prog.done };
       prog = null;
     });
-    })();
+    } catch (e) { busy = false; stream = null; last = { ok: false, why: 'stop', rp: prog && prog.rp, done: (prog && prog.done) || [] }; prog = null; } })(); // lancement impossible : jamais bloqué sur « installation »
     return { ok: true, started: true };
   }
 

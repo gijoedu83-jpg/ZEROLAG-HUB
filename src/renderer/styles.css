@@ -1488,3 +1488,4 @@ body[data-tab=accueil] #view { padding-top: 20px; }
 .pdiff .pd-cost { color: #ffc04d; } .pdiff .pdiff-h small { line-height: 1.4; } body[data-tab=accueil] .pdiff { padding-top: 14px; padding-bottom: 14px; }
 .vol-note.warn { color: #ffc04d; } .vol-note.warn b { color: inherit; }
 .vol-s { gap: 8px; } .vol-s span { white-space: nowrap; }
+.side .drv-i .drv-g { padding: 0 0 10px; border: 0; } .side .drv-i p { margin: 0 0 7px; } .side .drv-i p span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; } .side .drv-i p small { color: var(--mut); font-size: 12px; } .side .drv-i .sub { margin: 2px 0 0; }
