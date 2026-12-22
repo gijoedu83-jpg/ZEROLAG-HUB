@@ -635,7 +635,7 @@
       hdd: /hdd/i.test(s.sysMedia || ''), ssd: /ssd/i.test(s.sysMedia || ''),
       weakCpu: (s.threads || 8) <= 4, hybrid: HW.hybrid(s.cpu, s.cores, s.threads), win11: HW.win11(s.build), scr, topHz,
       laptop: !!s.laptop, onBat: !!s.onBattery,
-      hzLow: scr.hz && topHz && scr.hz <= 75 && topHz >= scr.hz + 20 ? topHz : 0,
+      hzLow: scr.hz >= 24 && topHz && scr.hz <= 75 && topHz >= scr.hz + 20 ? topHz : 0,
       xmp: !s.laptop && mhz > 0 && !HW.ramSerie(s.ramParts) && (rated ? rated >= mhz + 200 : ((rt === 26 || (!rt && mhz < 3000)) ? mhz <= 2400 : (rt === 34 || mhz >= 4000) ? mhz <= 4800 : false)) ? mhz : 0,
       ramRated: rated,
       // Écran relié à la carte mère : sur un PC fixe, l'image sort du processeur graphique intégré alors qu'une carte graphique est présente
