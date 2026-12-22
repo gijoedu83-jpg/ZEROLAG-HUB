@@ -131,6 +131,7 @@
       { name: 'Rocket League', exe: 'C:\\Program Files\\Epic Games\\rocketleague\\Binaries\\Win64\\RocketLeague.exe', store: 'Epic' },
       { name: 'Fortnite', exe: 'C:\\Program Files\\Epic Games\\Fortnite\\FortniteGame\\Binaries\\Win64\\FortniteLauncher.exe', store: 'Epic' },
       { name: 'Apex Legends', exe: 'C:\\Program Files\\EA Games\\Apex\\r5apex.exe', store: 'EA' },
+      { name: 'Jeu ajouté', exe: 'D:\\Jeux\\jeu.exe', store: 'Ajouté' },
       { name: 'Rainbow Six Siege', exe: 'D:\\Ubisoft\\Tom Clancy\'s Rainbow Six Siege\\RainbowSix.exe', store: 'Ubisoft' },
       { name: 'Overwatch', exe: 'C:\\Program Files (x86)\\Overwatch\\_retail_\\Overwatch.exe', store: 'Battle.net' },
       { name: 'Forza Horizon 5', exe: 'E:\\XboxGames\\Forza Horizon 5\\Content\\ForzaHorizon5.exe', store: 'Xbox', app: 'Microsoft.624F8B84B80_8wekyb3d8bbwe!ForzaHorizon5' }],

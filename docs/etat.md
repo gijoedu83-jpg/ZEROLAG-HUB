@@ -152,3 +152,4 @@
   - Taille de la surcouche 50 / 75 / 100 / 125 / 150 % (`ovScale`, zoom de la fenêtre) ; écart visible avec le bord de l'écran constant (16 px, `gapFor`) ; aperçu de l'onglet zoomé.
 - **21/12 — Version 1.1.0** : surcouche en jeu, FPS sans mode administrateur, taille 50–150 %.
 - **22/12 — 1.1.0 publiée (Latest)** : https://github.com/gijoedu83-jpg/ZEROLAG-HUB/releases/tag/v1.1.0
+- **22/12** — Liste des jeux : emplacement réservé à la croix « Retirer » sur toutes les cartes dès qu'un jeu est ajouté à la main (Boost et Conseils restent alignés). Branche, non publié.
