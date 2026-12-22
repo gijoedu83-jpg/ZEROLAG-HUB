@@ -203,17 +203,30 @@ function fakeBackend(admin) {
     eq(SR.report(mk(60, () => ({ cpu: 20, core: 40, ram: 50, gpu: 45 }))).verdicts[0].id, 'cap', 'rien à fond : limite d’images');
     const rr = SR.report(mk(60, () => ({ cpu: 30, core: 60, ram: 93, gpu: 97, vram: 98 })));
     ok(rr.verdicts.some(v => v.id === 'ram') && rr.verdicts.some(v => v.id === 'vram'), 'mémoire vive et vidéo saturées signalées');
+    // batterie, puce intégrée, courbe
+    const fpsI = { fps: { fps: 100, low1: 70, med: 100, frames: 30000, long: 3, pause: 0 } };
+    const rb = SR.report(mk(60, i => ({ cpu: 40, core: 60, ram: 50, gpu: 97, bat: 1, lim: 60 })));
+    ok(rb.verdicts[0].id === 'bat' && rb.verdicts[1].id === 'gpu' && !rb.verdicts.some(v => v.id === 'thr'), 'sur batterie : dit en premier, bridage non répété');
+    ok(!SR.report(mk(60, i => ({ cpu: 40, core: 60, ram: 50, gpu: 97, bat: i < 6 ? 1 : 0 }))).verdicts.some(v => v.id === 'bat'), 'batterie quelques instants : rien');
+    const ch = (gus, gpu) => SR.report(mk(60, i => Object.assign({ cpu: 40, core: 60, ram: 50 }, i % 3 === 0 ? { gpu } : i % 3 === 1 ? { gus } : {}))).verdicts.map(v => v.id);
+    ok(ch(2, 95)[0] === 'chip' && !ch(2, 95).includes('gpu') && ch(95, 96)[0] === 'gpu' && !ch(3, 20).includes('chip'), 'jeu sur la puce intégrée : carte NVIDIA inactive et autre puce chargée');
+    const rc = SR.report(mk(720, i => ({ cpu: 40, core: 60, ram: 50, gpu: 97, fps: i < 360 ? 100 : 60, lg: i === 100 ? 2 : 0, off: i >= 500 && i < 600 ? 1 : undefined })), fpsI).c;
+    ok(rc && rc.f.length === 72 && rc.s.length === 72 && rc.f[5] === 100 && rc.f[70] === 60 && rc.s.reduce((x, y) => x + y) === 2 && Math.abs(rc.d * 72 - 619 * 5000) < 200, 'courbe : 72 points, saccades placées, jeu réduit exclu ' + (rc && rc.d * 72));
+    ok(!SR.report(mk(60, () => ({ cpu: 40, core: 60, ram: 50, gpu: 97 }))).c, 'sans mesure des FPS : pas de courbe');
     // enregistreur : démarre avec le Boost, s'arrête avec lui, carte graphique en priorité basse
     let bs = null, rep = null; const calls = [];
     const fakeEng = { boostState: () => bs, boostConfig: () => ({ report: true }) };
-    const rec = require('../src/main/session.js').create({ engine: fakeEng, ps: async (n, p, o) => { calls.push([n, o]); return { gpu: 90, vu: 4, vt: 8 }; }, gameName: () => 'Jeu', onReport: r => { rep = r; }, gpuEvery: 0 });
+    const RealNow = Date.now; let skew = 0; Date.now = () => RealNow() + skew; // parties de plus de 2 minutes sans attendre
+    const long = r => { for (let i = 0; i < 12; i++) { skew += 14000; r._tick(); } };
+    const rec = require('../src/main/session.js').create({ engine: fakeEng, onBattery: () => true, ps: async (n, p, o) => { calls.push([n, o]); return { gpu: 90, vu: 4, vt: 8 }; }, gameName: () => 'Jeu', onReport: r => { rep = r; }, gpuEvery: 0 });
     rec._tick(); ok(!rec._sess(), 'aucune mesure sans Boost');
     bs = { at: 1 }; rec._tick(); rec._tick(); await new Promise(r => setTimeout(r, 5)); rec._tick(); rec._tick();
     ok(rec._sess() && rec._sess().samples.length >= 2, 'mesures pendant le Boost');
     ok(calls.length && calls.every(([n, o]) => n === 'gpuLite' && o && o.low), 'carte graphique lue en priorité basse');
     ok(rec._sess().samples.some(x => x.gpu === 90 && x.vram === 50), 'utilisation et mémoire vidéo enregistrées');
-    bs = null; rec._tick(); ok(rep && rep.game === 'Jeu' && !rec._sess(), 'rapport produit à la fin du Boost');
-    const e = createEngine(fakeBackend(true)); e.addSession(rep); eq(e.sessions().length, 1, 'rapport gardé sur le PC');
+    bs = null; rec._tick(); ok(!rep && !rec._sess(), 'partie de moins de 2 minutes : pas de rapport');
+    bs = { at: 2 }; rec._tick(); long(rec); bs = null; rec._tick(); ok(rep && rep.game === 'Jeu' && !rec._sess() && rep.verdicts[0].id === 'bat', 'rapport produit à la fin du Boost, batterie notée');
+    const e = createEngine(fakeBackend(true)); e.addSession(rep); e.addSession({ at: 1, dur: 5000, verdicts: [{ id: 'short', t: 'x' }] }); eq(e.sessions().length, 1, 'rapport gardé sur le PC, anciens rapports trop courts masqués');
     eq(SR.report(mk(60, () => ({ cpu: 40, core: 75, ram: 50, gpu: 62 }))).verdicts[0].id, 'cpu', 'cœur à 75 % (fil principal qui change de cœur) et carte graphique à 62 % : le processeur limite');
     eq(SR.report(mk(60, () => ({ cpu: 25, core: 50, ram: 50, gpu: 50 }))).verdicts[0].id, 'cap', 'tout peu chargé : limite d’images');
     // seulement pendant le jeu + carte graphique par un seul PowerShell en priorité basse
@@ -224,10 +237,10 @@ function fakeBackend(admin) {
     ok(rec2._sess().samples.length === 0 && opened === 0, 'Boost sans jeu lancé : rien n’est mesuré');
     game = 'Jeu2'; for (let i = 0; i < 4; i++) { rec2._tick(); if (push) push({ gpu: 80, vu: 1, vt: 2 }); await new Promise(r => setTimeout(r, 2)); }
     ok(opened === 1 && rec2._sess().samples.length >= 2 && rec2._sess().samples.some(x => x.gpu === 80), 'jeu lancé : mesures, un seul PowerShell pour la partie');
-    game = ''; rec2._tick(); ok(closed === 1 && !rec2._gpu(), 'jeu fermé : lecture de la carte graphique arrêtée');
+    long(rec2); game = ''; rec2._tick(); ok(closed === 1 && !rec2._gpu(), 'jeu fermé : lecture de la carte graphique arrêtée');
     bs2 = null; rec2._tick(); ok(rep2 && rep2.game === 'Jeu2', 'rapport de la partie');
     let bs3 = { at: 1 }, rep3 = 0; const rec3 = require('../src/main/session.js').create({ engine: { boostState: () => bs3, boostConfig: () => ({ report: true }) }, ps: async () => null, gameName: () => '', onReport: () => { rep3++; } });
-    rec3._tick(); rec3._tick(); rec3._tick(); bs3 = null; rec3._tick(); eq(rep3, 0, 'Boost sans jeu détecté : pas de rapport trompeur');
+    rec3._tick(); rec3._tick(); rec3._tick(); bs3 = null; rec3._tick(); eq(rep3, 0, 'Boost sans jeu détecté : pas de rapport trompeur'); Date.now = RealNow;
     ok(/while\(\$true\)/.test(PS.S.gpuLoop) && /Get-Process -Id \$P\.pp/.test(PS.S.gpuLoop) && /Start-Sleep -Seconds 15/.test(PS.S.gpuLoop), 'lecture continue : toutes les 15 s, arrêt si l’app disparaît');
     ok(/os\.constants\.priority\.PRIORITY_LOW/.test(fs.readFileSync(path.join(__dirname, '../src/main/backend-win.js'), 'utf8').split('function psStream')[1].split('function create')[0]) && /psStream\(n, p, d, e, \{ low: true \}\)/.test(fs.readFileSync(path.join(__dirname, '../src/main/main.js'), 'utf8')), 'lecture continue en priorité basse');
     ok(e.boostConfig().report === false, 'rapport de partie désactivé par défaut');
@@ -400,7 +413,8 @@ function fakeBackend(admin) {
     await e.apply([{ id: 'windowedOpt', value: true }, { id: 'vrrWindow', value: true }]); const s = await e.states(['windowedOpt', 'vrrWindow']);
     ok(s.windowedOpt === true && s.vrrWindow === true && /AutoHDREnable=1;/.test(b.R[D].data) && /VRROptimizeEnable=1;/.test(b.R[D].data), 'fréquence variable : même entrée que les jeux fenêtrés, sans rien perdre ' + b.R[D].data);
     await e.apply([{ id: 'vrrWindow', value: false }]); ok(/VRROptimizeEnable=0;/.test(b.R[D].data) && /SwapEffectUpgradeEnable=1;/.test(b.R[D].data), 'annulée seule');
-    ok(['stickyKeys', 'vrrWindow'].every(id => !C.byId(id).admin && C.PRESETS.every(p => !(id in p.values)) && !C.byId(id).gain.f && !C.byId(id).gain.l), 'au choix : hors des profils, aucun gain annoncé');
+    ok(['stickyKeys', 'vrrWindow'].every(id => !C.byId(id).admin && !C.byId(id).gain.f && !C.byId(id).gain.l) && C.PRESETS.every(p => !('vrrWindow' in p.values)), 'sans gain annoncé ; fréquence variable au choix, hors des profils');
+    eq(C.PRESETS.map(p => p.values.stickyKeys), [false, undefined, true, true], 'touches rémanentes coupées dans Performances et Compétitif');
     const G = require('../src/main/gputemp'), q = (f, x) => '==NVSMI LOG==\r\n\r\nAttached GPUs : 1\r\nGPU 00000000:01:00.0\r\n    FB Memory Usage\r\n        Total                             : ' + f + ' MiB\r\n        Reserved                          : 300 MiB\r\n    BAR1 Memory Usage\r\n        Total                             : ' + x + ' MiB\r\n        Used                              : 1 MiB\r\n';
     ok(G.parseBar(q(12282, 16384)).on === true && G.parseBar(q(12282, 256)).on === false && G.parseBar('N/A') === null, 'Resizable BAR lu dans nvidia-smi');
     const b4 = fakeBackend(true); const seen = []; const run0 = b4.run; b4.run = async (f, a) => { if (f === 'netsh.exe') { seen.push(a.join(' ')); return { code: a[0] === 'int' ? 1 : 0, out: '' }; } return run0(f, a); };
@@ -702,8 +716,19 @@ function fakeBackend(admin) {
   const v = (s, f, sys) => ({ size: s * GB, free: f * GB, sys });
   ok(!H.space(v(3725, 360, true), true) && H.space(v(465, 40, true)) === 'low' && H.space(v(465, 28), true) === 'games' && !H.space(v(465, 28)) && H.space(v(1863, 25)) === 'low' && H.space(v(100, 4)) === 'low' && !H.space(v(3725, 120), true), 'place libre réelle, pas le seul pourcentage');
   ok(!H.ramFull(64 * GB, 8 * GB) && !H.ramFull(32 * GB, 4.6 * GB) && H.ramFull(16 * GB, 2.2 * GB) && H.ramFull(8 * GB, GB) && !H.ramFull(8 * GB, 2 * GB), 'mémoire vive presque pleine');
+  const T = require('../src/shared/game-tips');
+  ok(['Counter-Strike 2', 'Fortnite', 'Rocket League', 'Marvel Rivals', 'Battlefield 6', 'EA SPORTS FC 26'].every(n => T.competitive('', n)) && !['Cyberpunk 2077', 'Elden Ring', 'Minecraft', 'Baldur’s Gate 3', 'Forza Horizon 5', 'Jeu ajouté'].some(n => T.competitive('', n)) && T.competitive('D:\\x\\cs2.exe', 'Autre'), 'jeux compétitifs reconnus');
   ok(H.win11('26100') && !H.win11('19045') && H.win11(''), 'Windows 10 / 11');
   console.log(bad ? 'matériel : ' + bad + ' échec(s)' : 'reconnaissance du matériel : OK'); if (bad) process.exitCode = 1;
+})();
+
+/* Pictogrammes : un nom inconnu afficherait la roue dentée sans prévenir. */
+(() => {
+  const rd = f => fs.readFileSync(path.join(__dirname, '../src', f), 'utf8'), app = rd('renderer/app.js'), cat = rd('shared/catalog.js');
+  const def = new Set([...app.slice(app.indexOf('const IC = {'), app.indexOf('const icon = n =>')).matchAll(/(?:^|[\s,{])([a-z_]+): (?:'<|IC\.)/g)].map(m => m[1]));
+  const maps = [...app.matchAll(/const (?:PAN_IC|VI|OI) = \{([^}]*)\}/g)].map(m => [...m[1].matchAll(/: '([a-z_]+)'/g)].map(x => x[1])).flat();
+  const used = new Set([...(app + cat).matchAll(/icon(?:\(|: )'([a-z_]+)'/g)].map(m => m[1]).concat(maps)), miss = [...used].filter(n => !def.has(n) && n !== 'n_'); // n_ : panneau de gauche, nom complété à l'affichage
+  if (miss.length || def.size < 60 || maps.length < 40) { console.log('  ÉCHEC pictogrammes : ' + (miss.join(', ') || def.size + ' / ' + maps.length)); process.exitCode = 1; } else console.log('pictogrammes : OK (' + used.size + ' utilisés, ' + def.size + ' définis)');
 })();
 
 /* Conseils par jeu : reconnaissance par exe ou par nom, conseils choisis d'après le rapport */

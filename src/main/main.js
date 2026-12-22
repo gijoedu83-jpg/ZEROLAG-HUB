@@ -408,8 +408,8 @@ app.whenReady().then(async () => {
     gameExe: () => { const c = watcher && (watcher.current() || watcher.playing()); return c ? c.exe : ''; },
     gameAlt: () => { const c = watcher && (watcher.current() || watcher.playing()), g = c && (engine.cachedGames() || []).find(x => x.name === c.name); return g ? [g.exe].concat(g.alt || []) : []; },
     pcInfo: () => { const { screen } = require('electron'); return { ramGb: Math.round(require('os').totalmem() / 1073741824), hz: Math.round(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).displayFrequency || 0) }; }, // écran où se trouve la souris au lancement du jeu
-    fpsStart: fpsStartFor,
-    onReport: r => { engine.addSession(r); const v = r.verdicts[0]; if (v && v.id !== 'short') notify('Rapport de partie' + (r.game ? ' : ' + r.game : ''), v.t + '. Détail dans Jeux › Rapports de partie.'); refreshUi(); } });
+    fpsStart: fpsStartFor, onBattery: () => require('electron').powerMonitor.isOnBatteryPower(),
+    onReport: r => { engine.addSession(r); const v = r.verdicts[0]; if (v) notify('Rapport de partie' + (r.game ? ' : ' + r.game : ''), v.t + '. Détail dans Jeux › Rapports de partie.'); refreshUi(); } });
   sessionRec.start();
   // Surcouche en jeu (va avec le rapport de partie) : fenêtre transparente sur l'écran du jeu, rien d'injecté
   overlay = require('./overlay').create({ metrics: () => app.getAppMetrics(), BrowserWindow, screen: require('electron').screen, globalShortcut: require('electron').globalShortcut, engine, session: sessionRec, notify,

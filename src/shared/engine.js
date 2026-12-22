@@ -734,7 +734,7 @@
 
     /* Rapports de partie (gardés sur le PC, 20 derniers). */
     function addSession(r) { const l = S.get('sessions') || []; l.unshift(r); S.set('sessions', l.slice(0, 20)); log('session', 'Rapport de partie', (r.verdicts[0] || {}).t || ''); return true; }
-    const sessions = () => S.get('sessions') || [];
+    const sessions = () => (S.get('sessions') || []).filter(r => ((r.verdicts || [])[0] || {}).id !== 'short'); // anciens rapports de moins de 2 minutes : plus affichés
 
     return { retireOld: serial(retireOld), retired, addSession, sessions, health, openProcs, ovApps, addGameProc, svcList, svcHw, volumes, volAction, idxState, uninstallApp, snapshot, restoreOriginal: serial(restoreOriginal), windowsDefaults: serial(windowsDefaults), original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, states, apply: serial(apply), action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame, exeStates,
       cachedGames: () => S.get('gamesCache') || [], boost, gameCfg, gameCfgs, effConfig, markGame, clearGame, boostConfig, closeCandidates, setClose, addCloseExe, monitor, monStop, procCpu, killProc, isSysProc, boostState: () => S.get('boostState') || null,

@@ -12,6 +12,7 @@
   const fmtB = n => !n ? '0' : n >= GB * 1000 ? (n / GB / 1024).toFixed(1).replace('.', ',') + ' To' : n >= GB ? (n / GB).toFixed(1).replace('.', ',') + ' Go' : n >= MB ? Math.round(n / MB) + ' Mo' : Math.max(1, Math.round(n / 1024)) + ' Ko';
 
   const IC = {
+    gauge: '<path d="M4 17a8.5 8.5 0 1 1 16 0M12 15l4-5"/><circle cx="12" cy="15" r="1.4"/>', temp: '<path d="M10 13.5V5a2 2 0 1 1 4 0v8.5a4 4 0 1 1-4 0ZM12 9v7"/>',
     down: '<path d="M6 9l6 6 6-6"/>', pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>', dl: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', restart: '<path d="M4.6 15A8 8 0 1 0 6 6.3"/><path d="M4 3v4.5h4.5"/>', ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
     up: '<path d="M6 15l6-6 6 6"/>',
     gpu: '<rect x="2" y="6" width="20" height="11" rx="2"/><circle cx="9" cy="11.5" r="3"/><path d="M15 9.5h4M15 13.5h4M5 17v3M2 6V4"/>',
@@ -36,6 +37,33 @@
     n_optim: '<path d="M4 7h7M15.500 7H20M4 12h2.500M11 12h9M4 17h9M17.500 17H20"/><circle cx="13.200" cy="7" r="2.200"/><circle cx="8.700" cy="12" r="2.200"/><circle cx="15.200" cy="17" r="2.200"/>',
     n_entretien: '<path d="M14.700 6.300a4.300 4.300 0 0 0-5.600 5.500L4 16.900 7.100 20l5.100-5.100a4.300 4.300 0 0 0 5.500-5.600l-2.700 2.700-2.700-.700-.700-2.700z"/>',
     n_pc: '<rect x="3.500" y="4.500" width="17" height="11.500" rx="2"/><path d="M9 20h6M12 16v4M7 11.500l2.500-2.600 2.200 2 3-3.300"/>'
+  });
+  /* Pictogrammes des pages : un dessin par sens (même trait que ceux du panneau de gauche). */
+  Object.assign(IC, {
+    pad: IC.n_jeux, sliders: IC.n_optim, wrench: IC.n_entretien,
+    layers: '<path d="M12 3.500 21 8.500l-9 5-9-5z"/><path d="M3.500 13.200l8.500 4.700 8.500-4.700"/>',
+    power: '<path d="M12 3v8.500"/><path d="M6.900 6.700a7.700 7.700 0 1 0 10.200 0"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4.500 20.500c.8-4 3.800-6 7.500-6s6.700 2 7.500 6"/>',
+    cloud: '<path d="M7 18.500a4.500 4.500 0 0 1-.6-9 6 6 0 0 1 11.500 1.200 4 4 0 0 1-.4 7.800z"/>',
+    pause: '<circle cx="12" cy="12" r="9"/><path d="M9.700 8.800v6.400M14.300 8.800v6.400"/>',
+    undo: '<path d="M8.500 13.500L4 9l4.500-4.500"/><path d="M4 9h10.200a5.500 5.500 0 0 1 0 11H10"/>',
+    history: '<path d="M3.700 12.500a8.400 8.400 0 1 0 2.500-6.600"/><path d="M3.500 4v4.500H8M12 7.800V12.300l3 1.900"/>',
+    alert: '<path d="M12 4 2.800 19.500h18.400z"/><path d="M12 10v4.300M12 16.900h.01"/>',
+    doc: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h4"/>',
+    docbug: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M12 11v3.800M12 17.500h.01"/>',
+    cube: '<path d="M12 3l8 4.500v9L12 21l-8-4.500v-9z"/><path d="M4 7.500l8 4.500 8-4.500M12 12v9"/>',
+    share: '<circle cx="6" cy="12" r="2.600"/><circle cx="17.500" cy="6" r="2.600"/><circle cx="17.500" cy="18" r="2.600"/><path d="M8.400 10.800l6.800-3.500M8.400 13.200l6.800 3.500"/>',
+    taskbar: '<rect x="2.500" y="4" width="19" height="16" rx="2"/><path d="M2.500 15.500h19M6 17.800h2M10.500 17.800h2"/>',
+    swap: '<path d="M4 8.500h15.500L16 5M20 15.500H4.500L8 19"/>',
+    spark: '<path d="M10.500 4l1.900 5.600L18 11.500l-5.600 1.900-1.900 5.600-1.900-5.600L3 11.500l5.600-1.900z"/><path d="M19 16v4M17 18h4M18.500 3.500v3M17 5h3"/>',
+    mouse: '<rect x="6.500" y="3" width="11" height="18" rx="5.500"/><path d="M12 7v3.500"/>',
+    printer: '<path d="M7 8V3.500h10V8M7 17H4V9.500A1.500 1.500 0 0 1 5.500 8h13A1.500 1.500 0 0 1 20 9.500V17h-3"/><path d="M7 14h10v6.500H7z"/>',
+    bt: '<path d="M7 7.500l10 9-5 4.500V3l5 4.500-10 9"/>',
+    battery: '<rect x="2.500" y="7.500" width="16" height="9" rx="2"/><path d="M21.500 10.500v3M6 10.500v3M9.500 10.500v3"/>',
+    appx: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8.500h18M9.700 12l4.600 4.600M14.300 12l-4.600 4.600"/>',
+    net: '<rect x="8.500" y="3" width="7" height="5.500" rx="1"/><rect x="2.500" y="15.500" width="7" height="5.500" rx="1"/><rect x="14.500" y="15.500" width="7" height="5.500" rx="1"/><path d="M12 8.500V12M6 15.500V12h12v3.500"/>',
+    keyb: '<rect x="2.500" y="6" width="19" height="12" rx="2"/><path d="M6.500 10h.01M10 10h.01M14 10h.01M17.500 10h.01M8 14h8"/>',
+    bulb: '<path d="M9.500 18h5M10.500 21h3"/><path d="M8.700 14.800a6.200 6.200 0 1 1 6.600 0c-.5.300-.8.800-.8 1.400H9.500c0-.6-.3-1.100-.8-1.400z"/>'
   });
   const icon = n => '<svg viewBox="0 0 24 24">' + (IC[n] || IC.gear) + '</svg>';
 
@@ -200,12 +228,12 @@
     return '<button class="sw' + (on ? ' on' : '') + (lock ? ' locked' : '') + '" data-tw="' + t.id + '" role="switch" aria-checked="' + on + '"' + (t.sub === 'services' ? ' title="' + (on ? 'Service actif : cliquer pour le désactiver' : 'Service désactivé : cliquer pour le réactiver') + '"' : '') + '></button>';
   }
   /* Panneaux : chaque titre « .group » d'une page ouvre un cadre qui contient ses réglages, jusqu'au titre suivant. */
-  const PAN_IC = { 'Windows': 'win', 'Carte graphique': 'gpu', 'Souris': 'gear', 'Impression': 'save', 'Bluetooth': 'plug', 'Connexion': 'lock', 'Accès à distance': 'screen', 'Xbox': 'play', 'Confidentialité': 'shield', 'Réseau': 'globe', 'Capteurs': 'chip', 'Déclenchement': 'bolt', 'Pendant le Boost': 'gear', 'Applications à fermer': 'x', 'Général': 'gear', 'Arrière-plan': 'win', 'Mises à jour': 'update', 'Restauration': 'refresh', 'Sécurité': 'shield', 'Périphériques': 'plug', 'Mises à jour par Windows Update': 'update', 'Pilotes installés': 'chip', 'Ouverture de session': 'win', 'Affichage': 'screen', 'Apparence': 'image', 'Raccourci': 'gear' };
+  const PAN_IC = { 'Windows': 'win', 'Carte graphique': 'gpu', 'Souris': 'mouse', 'Impression': 'printer', 'Bluetooth': 'bt', 'Connexion': 'lock', 'Accès à distance': 'screen', 'Xbox': 'pad', 'Confidentialité': 'shield', 'Réseau': 'net', 'Capteurs': 'chip', 'Déclenchement': 'play', 'Pendant le Boost': 'sliders', 'Applications à fermer': 'appx', 'Général': 'sliders', 'Arrière-plan': 'layers', 'Mises à jour': 'dl', 'Restauration': 'history', 'Sécurité': 'shield', 'Périphériques': 'plug', 'Mises à jour par Windows Update': 'dl', 'Pilotes installés': 'chip', 'Ouverture de session': 'user', 'Affichage': 'screen', 'Apparence': 'image', 'Raccourci': 'keyb' };
   function pans(h) {
     return h.split(/(?=<div class="group")/).map(p => {
       const m = p.match(/^<div class="group"[^>]*>([\s\S]*?)<\/div>/);
       if (!m) return p.trim() ? '<section class="pan bare">' + p + '</section>' : '';
-      return '<section class="pan"><header class="pan-h">' + icon(PAN_IC[m[1].replace(/<[\s\S]*$/, '').trim()] || (/programme/.test(m[1]) ? 'win' : 'gear')) + '<h2>' + m[1] + '</h2></header>' + p.slice(m[0].length) + '</section>';
+      return '<section class="pan"><header class="pan-h">' + icon(PAN_IC[m[1].replace(/<[\s\S]*$/, '').trim()] || (/programme/.test(m[1]) ? 'power' : 'gear')) + '<h2>' + m[1] + '</h2></header>' + p.slice(m[0].length) + '</section>';
     }).join('');
   }
   /* Droits administrateur : déjà accordés = simple écusson (inutile de le répéter en toutes lettres) ; absents = cadenas bien visible. */
@@ -268,7 +296,7 @@
       (['f', 'l', 'r'].some(k => Math.abs(b.g[k] - a.g[k]) / (a.max[k] || 1) >= 0.005) ? '<div class="st-leg"><span><i class="n"></i>Actuel</span><span><i class="up"></i>Amélioration</span><span><i class="dn"></i>Dégradation</span></div>' : '') + '</div>';
     h += '<div class="side-btns">';
     h += '<button class="btn" data-act="diff"' + (n ? '' : ' disabled') + '>Voir les modifications <span class="n">(' + n + ')</span></button>';
-    h += '<button class="btn out" data-go="reglages:historique">' + icon('save') + 'Restaurer mon PC d’origine…</button>';
+    h += '<button class="btn out" data-go="reglages:historique">' + icon('history') + 'Restaurer mon PC d’origine…</button>';
     if (n) h += '<button class="btn out warn" data-act="cancelPending">' + icon('x') + 'Annuler les modifications en attente</button>';
     return h + '</div>';
   }
@@ -288,11 +316,11 @@
   function vOptim() {
     const ri = recoIds(), all = C.TWEAKS.filter(t => isSec(t.sub)), act = presetActive(), pl = act === 'custom' ? 'Personnalisé' : (C.PRESETS.find(p => p.id === act) || {}).label;
     const nr = all.filter(t => ri.has(t.id)).length, hp = homePreset().label, ok = recoList().filter(x => isSec(x.t.sub) && !x.lock);
-    const bar = '<div class="hint-bar">' + icon('gear') + '<span>Profil actuel : <b>' + esc(pl) + '</b>. ' + (nr ? '<b class="c-reco">' + nr + ' réglage' + (nr > 1 ? 's' : '') + ' conseillé' + (nr > 1 ? 's' : '') + '</b> ici pour le profil ' + esc(hp) + '.' : 'Rien de conseillé ici pour le profil ' + esc(hp) + '.') +
+    const bar = '<div class="hint-bar">' + icon('sliders') + '<span>Profil actuel : <b>' + esc(pl) + '</b>. ' + (nr ? '<b class="c-reco">' + nr + ' réglage' + (nr > 1 ? 's' : '') + ' conseillé' + (nr > 1 ? 's' : '') + '</b> ici pour le profil ' + esc(hp) + '.' : 'Rien de conseillé ici pour le profil ' + esc(hp) + '.') +
       ' <span class="legend-i"><span class="badge bact">Actif</span> optimisé sur ce PC · <span class="badge reco">Conseillé</span> le profil le modifierait</span></span>' + '<button class="btn out sm" data-go="accueil">Changer de profil</button></div>';
     const secs = C.SECS.map(x => { const l = all.filter(t => t.sub === x.id), v = S.recoOnly ? l.filter(t => ri.has(t.id)) : l, n = l.filter(t => valOk(S.states[t.id]) && isOn(t, S.states[t.id])).length, k = ok.filter(y => y.t.sub === x.id).length; if (!v.length) return '';
       return '<section class="pan" id="sec-' + x.id + '"><header class="pan-h">' + icon(x.icon) + '<h2>' + esc(x.label) + '<span class="pan-n' + (n ? ' on' : '') + '">' + n + ' / ' + l.length + ' actif' + (n > 1 ? 's' : '') + '</span></h2>' +
-        (S.recoOnly ? (k ? '<button class="btn sm pan-b1" data-act="applyRecoSub" data-sub="' + x.id + '">' + icon('ok') + 'Appliquer (' + k + ')</button>' : '') : '') + '<button class="pan-r" data-act="resetSub" data-sub="' + x.id + '" title="Rétablir Windows pour cette section : ' + esc(x.label) + '" aria-label="Rétablir Windows pour cette section">' + icon('refresh') + '</button></header>' + v.map(t => S.recoOnly ? recoRow(t) : rowHtml(t)).join('') + '</section>'; }).join('');
+        (S.recoOnly ? (k ? '<button class="btn sm pan-b1" data-act="applyRecoSub" data-sub="' + x.id + '">' + icon('ok') + 'Appliquer (' + k + ')</button>' : '') : '') + '<button class="pan-r" data-act="resetSub" data-sub="' + x.id + '" title="Rétablir Windows pour cette section : ' + esc(x.label) + '" aria-label="Rétablir Windows pour cette section">' + icon('undo') + '</button></header>' + v.map(t => S.recoOnly ? recoRow(t) : rowHtml(t)).join('') + '</section>'; }).join('');
     return '<div class="bar-top"><h1 class="h1">' + recoTitle() + '</h1><span class="grow"></span>' + recoFilter(nr) + '</div>' + bar + '<div class="cols"><div>' + (S.recoOnly && ok.length ? '<div class="reco-apply"><button class="btn pri" data-act="applyRecoSub">' + icon('ok') + 'Appliquer ' + (ok.length > 1 ? 'ces ' + ok.length + ' réglages' : 'ce réglage') + '</button></div>' : '') +
       (secs || '<div class="empty">Rien de conseillé pour le profil ' + esc(hp) + '.</div>') + '</div><aside class="side long">' + sidePanelBody() + '</aside></div>';
   }
@@ -337,8 +365,8 @@
     h += '<div class="card"><h3>Ce PC</h3><div class="kv"><span>Services listés</span><b>' + (S.svc ? list.length : '…') + '</b></div><div class="kv"><span>En cours</span><b>' + (S.svc ? run : '…') + '</b></div><div class="kv"><span>Désactivés par vous</span><b>' + (S.svc ? off : '…') + '</b></div></div>';
     h += '<div class="side-btns">';
     h += '<button class="btn" data-act="diff"' + (n ? '' : ' disabled') + '>Voir les modifications <span class="n">(' + n + ')</span></button>';
-    h += '<button class="btn out" data-act="resetSub" data-sub="services">' + icon('refresh') + 'Réactiver tous ces services</button>';
-    h += '<button class="btn out" data-go="reglages:historique">' + icon('save') + 'Restaurer mon PC d’origine…</button>';
+    h += '<button class="btn out" data-act="resetSub" data-sub="services">' + icon('undo') + 'Réactiver tous ces services</button>';
+    h += '<button class="btn out" data-go="reglages:historique">' + icon('history') + 'Restaurer mon PC d’origine…</button>';
     if (n) h += '<button class="btn out warn" data-act="cancelPending">' + icon('x') + 'Annuler les modifications en attente</button>';
     return h + '</div>';
   }
@@ -469,7 +497,7 @@
     const extra = [...new Set((x.inc || []).map(low))].filter(p => p && !personal(p) && !exc.includes(p));
     if (!extra.length) return '<div class="idx ok">' + icon('ok') + '<span><b>Recherche classique</b> : seuls vos dossiers personnels sont indexés. Rien à faire.</span></div>';
     const show = extra.map(p => p.length === 2 ? p.toUpperCase() + '\\ (disque entier)' : p.replace(/^[a-z]:/, m => m.toUpperCase()));
-    return '<div class="idx warn">' + icon('lock') + '<span><b>Indexé en plus de vos dossiers</b> : ' + esc(show.slice(0, 4).join(', ')) + (show.length > 4 ? '…' : '') + '.<br>Si c’est un disque de jeux : bouton ci-dessous, puis « Classique », ou ajoutez-le dans « Exclure des dossiers ».</span></div>';
+    return '<div class="idx warn">' + icon('alert') + '<span><b>Indexé en plus de vos dossiers</b> : ' + esc(show.slice(0, 4).join(', ')) + (show.length > 4 ? '…' : '') + '.<br>Si c’est un disque de jeux : bouton ci-dessous, puis « Classique », ou ajoutez-le dans « Exclure des dossiers ».</span></div>';
   }
   async function volRun(l, k) {
     const v = (S.vols || []).find(x => x.l === l); if (!v) return;
@@ -606,7 +634,7 @@
           // Boost auto et Compteur FPS : actifs par défaut, désactivables jeu par jeu (choix gardé si le jeu est détecté de nouveau). « Jouer » lance toujours le Boost.
           ex(noAuto(), 'data-noauto', 'Boost auto', 'le lancement de ce jeu déclenche le Boost automatique. Cliquer pour l’exclure.', 'exclu. Le bouton « Jouer » lance toujours le Boost.') +
           ex(noOv(), 'data-noov', 'Compteur FPS', 'affiché pendant ce jeu (si le compteur est activé dans Jeux › Compteur FPS). Cliquer pour le masquer pour ce jeu.', 'jamais affiché pendant ce jeu.') + '</div>' +
-        '<div class="game-btns">' + '<button class="btn ghost gcfg-b' + (gcfgOf(g.exe) ? ' on' : '') + '" data-gcfgopen="' + i + '" title="Réglages du Boost pour ce jeu">' + icon('bolt') + '<span class="tips-lbl">Boost' + (gcfgOf(g.exe) ? ' perso' : '') + '</span></button>' + (TIPS.find(g.exe, g.name) ? '<button class="btn ghost" data-tips="' + i + '" title="Réglages conseillés dans ce jeu">' + icon('search') + '<span class="tips-lbl">Conseils</span></button>' : anyTips ? '<button class="btn ghost ph" tabindex="-1" aria-hidden="true">' + icon('search') + '<span class="tips-lbl">Conseils</span></button>' : '') + (g.store === 'Ajouté' ? '<button class="btn ghost" data-rmgame="' + i + '" title="Retirer">' + icon('x') + '</button>' : anyAdded ? '<button class="btn ghost ph" tabindex="-1" aria-hidden="true">' + icon('x') + '</button>' : '') + '<button class="btn pri" data-play="' + i + '">' + icon('play') + 'Jouer</button></div></div>';
+        '<div class="game-btns">' + '<button class="btn ghost gcfg-b' + (gcfgOf(g.exe) ? ' on' : '') + '" data-gcfgopen="' + i + '" title="Réglages du Boost pour ce jeu">' + icon('bolt') + '<span class="tips-lbl">Boost' + (gcfgOf(g.exe) ? ' perso' : '') + '</span></button>' + (TIPS.find(g.exe, g.name) ? '<button class="btn ghost" data-tips="' + i + '" title="Réglages conseillés dans ce jeu">' + icon('bulb') + '<span class="tips-lbl">Conseils</span></button>' : anyTips ? '<button class="btn ghost ph" tabindex="-1" aria-hidden="true">' + icon('bulb') + '<span class="tips-lbl">Conseils</span></button>' : '') + (g.store === 'Ajouté' ? '<button class="btn ghost" data-rmgame="' + i + '" title="Retirer">' + icon('x') + '</button>' : anyAdded ? '<button class="btn ghost ph" tabindex="-1" aria-hidden="true">' + icon('x') + '</button>' : '') + '<button class="btn pri" data-play="' + i + '">' + icon('play') + 'Jouer</button></div></div>';
     }).join('') + '</div>';
   }
 
@@ -620,7 +648,10 @@
     return skipped;
   }
   const homePreset = () => C.PRESETS.find(p => p.id === S.homePreset) || recoPreset();
-  const recoPreset = () => C.PRESETS.find(p => p.id === (S.sys && S.sys.laptop ? 'perf' : 'compet')) || C.PRESETS[C.PRESETS.length - 1];
+  /* Profil conseillé : Compétitif seulement avec un jeu compétitif installé (effets visuels coupés et souris sans accélération n'apportent rien aux autres). */
+  const compGame = () => (S.games || []).find(g => TIPS.competitive(g.exe, g.name));
+  const recoPreset = () => C.PRESETS.find(p => p.id === (compGame() ? 'compet' : 'perf')) || C.PRESETS[C.PRESETS.length - 1];
+  const recoWhy = () => { const g = compGame(); return g ? 'Conseillé : jeu compétitif installé (' + g.name + ')' : 'Conseillé : aucun jeu compétitif trouvé sur ce PC'; };
   /* ---------- Profil matériel (analyse adaptée à chaque PC) ---------- */
   function pcProf() {
     const s = S.sys; if (!s) return null;
@@ -648,9 +679,9 @@
   function adapt(p) {
     const pr = pcProf(), values = Object.assign({}, p.values), notes = [];
     if (!pr || p.id === 'eco') return { values, notes };
-    if (pr.laptop && values.powerPlan === 2) { values.powerPlan = 1; notes.push('portable : Hautes performances au lieu de Performances ultimes'); }
-    if (C.x3dDual(S.sys && S.sys.cpu) && values.powerPlan) { values.powerPlan = 0; notes.push('Ryzen X3D : mode Équilibré gardé (le pilote AMD y place le jeu sur les cœurs à cache 3D)'); }
-    if (!pr.win11) { delete values.windowedOpt; delete values.widgets; notes.push('Windows 10 : réglages propres à Windows 11 laissés de côté'); }
+    if (C.x3dDual(S.sys && S.sys.cpu) && values.powerPlan) { values.powerPlan = 0; notes.push('mode Équilibré gardé pour ce Ryzen X3D (le pilote AMD y place le jeu sur les cœurs à cache 3D)'); }
+    if (pr.laptop && values.powerPlan) { values.powerPlan = 0; notes.push('mode Équilibré gardé sur portable, le Boost monte la puissance pendant le jeu'); }
+    if (!pr.win11) { delete values.windowedOpt; delete values.widgets; notes.push('sans les réglages propres à Windows 11'); }
     if (!pr.hagsOk && 'hags' in values) { delete values.hags; notes.push('planification GPU non proposée par cette carte graphique'); }
     if ((pr.igpu || pr.weakCpu) && p.id === 'perf') { values.visualFx = true; notes.push('effets visuels allégés (' + (pr.igpu ? 'graphique intégré' : 'processeur ' + S.sys.threads + ' threads') + ')'); }
     if (pr.lowRam && p.id === 'equilibre') { values.bgApps = true; notes.push('applis en arrière-plan coupées (8 Go de RAM)'); }
@@ -736,7 +767,7 @@
     L.push({ id: 'clean', ok: !need, icon: 'trash', t: need ? 'Nettoyage recommandé' : 'Fichiers inutiles', d: need ? fmtB(cp.total) + ' récupérables' + (cp.parts.length ? ' : ' + cp.parts.slice(0, 3).join(' · ') : '') : 'Rien d’important à nettoyer', go: 'entretien:nettoyage', w: cp.total > 5 * GB ? 10 : need ? 5 : 0 });
     const heavy = (S.startup || []).filter(x => x.enabled).map(x => C.APPS.find(a => a.heavy && (a.run.test(x.name) || a.procs.some(p => String(x.cmd || '').toLowerCase().indexOf(p.toLowerCase()) >= 0)))).filter(Boolean);
     const hn = [...new Set(heavy.map(a => a.name))];
-    L.push({ id: 'startup', ok: !hn.length, icon: 'plug', t: 'Démarrage de Windows', d: hn.length ? hn.length + ' programme' + (hn.length > 1 ? 's' : '') + ' gourmand' + (hn.length > 1 ? 's' : '') + ' : ' + hn.slice(0, 3).join(', ') + (hn.length > 3 ? '…' : '') : 'Aucun programme gourmand au démarrage', go: 'optim:demarrage', w: Math.min(12, hn.length * 3) });
+    L.push({ id: 'startup', ok: !hn.length, icon: 'power', t: 'Démarrage de Windows', d: hn.length ? hn.length + ' programme' + (hn.length > 1 ? 's' : '') + ' gourmand' + (hn.length > 1 ? 's' : '') + ' : ' + hn.slice(0, 3).join(', ') + (hn.length > 3 ? '…' : '') : 'Aucun programme gourmand au démarrage', go: 'optim:demarrage', w: Math.min(12, hn.length * 3) });
     if (S.sys) {
       const vols = (S.vols || []).filter(v => v.size > 0);
       if (vols.length) {
@@ -761,28 +792,29 @@
         L.push({ id: 'disk', ok: !low, icon: 'disk', t: 'Espace sur C:', d: fmtB(S.sys.cFree) + ' libres (' + Math.round(pc * 100) + ' %)', go: 'entretien:nettoyage', w: low ? 10 : 0 });
       }
       // Démarrage rapide de Windows : « Arrêter » met Windows en veille prolongée, seul « Redémarrer » repart de zéro
-      L.push({ id: 'uptime', ok: S.sys.uptime <= 10080, icon: 'refresh', t: 'Dernier redémarrage', d: S.sys.uptime > 10080 ? 'Il y a ' + Math.floor(S.sys.uptime / 1440) + ' jours : ' + (S.sys.fastBoot ? 'avec le démarrage rapide de Windows, « Arrêter » ne repart pas de zéro. Choisissez « Redémarrer » de temps en temps pour libérer la mémoire' : 'redémarrez pour libérer la mémoire') : 'Récent', go: 'pc:infos', w: S.sys.uptime > 10080 ? 5 : 0 });
+      L.push({ id: 'uptime', ok: S.sys.uptime <= 10080, icon: 'restart', t: 'Dernier redémarrage', d: S.sys.uptime > 10080 ? 'Il y a ' + Math.floor(S.sys.uptime / 1440) + ' jours : ' + (S.sys.fastBoot ? 'avec le démarrage rapide de Windows, « Arrêter » ne repart pas de zéro. Choisissez « Redémarrer » de temps en temps pour libérer la mémoire' : 'redémarrez pour libérer la mémoire') : 'Récent', go: 'pc:infos', w: S.sys.uptime > 10080 ? 5 : 0 });
     }
     const pr = pcProf();
     if (pr) {
       const s = S.sys;
-      if (pr.hzLow) L.push({ id: 'hz', ok: false, icon: 'gear', t: 'Fréquence de l’écran', d: 'Réglé à ' + pr.scr.hz + ' Hz alors que l’écran semble accepter ' + pr.hzLow + ' Hz : image plus fluide et moins de latence en le changeant', run: 'displaySettings', w: 8 });
-      if (HW.ramFull(s.ram, s.ramFree)) L.push({ id: 'ramsat', ok: false, icon: 'chart', t: 'Mémoire saturée', d: fmtB(s.ramFree) + ' libres seulement (' + pr.ramPct + ' % utilisés) au moment de l’analyse : fermez les applications gourmandes (Moniteur) ou utilisez le Boost', go: 'pc:moniteur', w: 6 });
-      else if (pr.lowRam) L.push({ id: 'lowram', ok: false, icon: 'chart', t: 'Mémoire limitée', d: Math.round(s.ram / GB) + ' Go de RAM : le Boost (fermeture des applis) et l’arrêt des applis en arrière-plan comptent beaucoup', go: 'jeux:boost', w: 3 });
+      if (pr.hzLow) L.push({ id: 'hz', ok: false, icon: 'screen', t: 'Fréquence de l’écran', d: 'Réglé à ' + pr.scr.hz + ' Hz alors que l’écran semble accepter ' + pr.hzLow + ' Hz : image plus fluide et moins de latence en le changeant', run: 'displaySettings', w: 8 });
+      if (HW.ramFull(s.ram, s.ramFree)) L.push({ id: 'ramsat', ok: false, icon: 'ram', t: 'Mémoire saturée', d: fmtB(s.ramFree) + ' libres seulement (' + pr.ramPct + ' % utilisés) au moment de l’analyse : fermez les applications gourmandes (Moniteur) ou utilisez le Boost', go: 'pc:moniteur', w: 6 });
+      else if (pr.lowRam) L.push({ id: 'lowram', ok: false, icon: 'ram', t: 'Mémoire limitée', d: Math.round(s.ram / GB) + ' Go de RAM : le Boost (fermeture des applis) et l’arrêt des applis en arrière-plan comptent beaucoup', go: 'jeux:boost', w: 3 });
       if (pr.hdd) L.push({ id: 'hdd', ok: false, icon: 'disk', t: 'Windows sur disque dur', d: 'Un SSD est le plus gros gain possible (démarrage, chargements). Windows le défragmente de lui-même chaque semaine : rien d’autre à régler', go: 'entretien:disques', w: 6 });
-      if (pr.igpuOut) L.push({ id: 'igpu', ok: false, icon: 'gear', t: 'Écran branché sur la carte mère ?', d: 'L’image passe par le processeur graphique intégré alors que vous avez une ' + pr.igpuOut.replace(/^(NVIDIA|AMD)\s+/i, '') + ' : branchez le câble de l’écran sur la carte graphique (prises horizontales, plus bas à l’arrière du boîtier). Sinon vos jeux perdent des images, ou tournent sur la puce intégrée', w: 15 });
-      if (!pr.laptop && s.modules === 1) L.push({ id: 'chan', ok: false, icon: 'chart', t: 'Une seule barrette de mémoire', d: 'Le processeur n’utilise que la moitié du débit mémoire (simple canal). Une 2e barrette identique (même référence) donne souvent 10 à 25 % d’images par seconde en plus dans les jeux limités par le processeur', go: 'pc:infos', w: 8 });
-      if (pr.xmp && !pr.ramRated) L.push({ id: 'xmp', info: true, ok: true, icon: 'chart', t: 'Vitesse de la mémoire à vérifier', d: 'RAM à ' + pr.xmp + ' MHz (vitesse de base) : si vos barrettes sont vendues plus rapides, activez le profil XMP (Intel) ou EXPO (AMD) dans le BIOS', go: 'pc:infos' });
-      else if (pr.xmp) L.push({ id: 'xmp', ok: false, icon: 'chart', t: 'Vitesse de la mémoire', d: pr.ramRated ? 'Barrettes vendues pour ' + pr.ramRated + ' MHz mais réglées à ' + pr.xmp + ' MHz : activez le profil XMP (Intel) ou EXPO (AMD) dans le BIOS, souvent 5 à 15 % de FPS en plus' : 'RAM à ' + pr.xmp + ' MHz (vitesse de base) : si vos barrettes sont vendues plus rapides, activez le profil XMP/EXPO dans le BIOS', go: 'pc:infos', w: pr.ramRated ? 8 : 4 });
+      if (pr.igpuOut) L.push({ id: 'igpu', ok: false, icon: 'screen', t: 'Écran branché sur la carte mère ?', d: 'L’image passe par le processeur graphique intégré alors que vous avez une ' + pr.igpuOut.replace(/^(NVIDIA|AMD)\s+/i, '') + ' : branchez le câble de l’écran sur la carte graphique (prises horizontales, plus bas à l’arrière du boîtier). Sinon vos jeux perdent des images, ou tournent sur la puce intégrée', w: 15 });
+      if (!pr.laptop && s.modules === 1) L.push({ id: 'chan', ok: false, icon: 'ram', t: 'Une seule barrette de mémoire', d: 'Le processeur n’utilise que la moitié du débit mémoire (simple canal). Une 2e barrette identique (même référence) donne souvent 10 à 25 % d’images par seconde en plus dans les jeux limités par le processeur', go: 'pc:infos', w: 8 });
+      if (pr.xmp && !pr.ramRated) L.push({ id: 'xmp', info: true, ok: true, icon: 'ram', t: 'Vitesse de la mémoire à vérifier', d: 'RAM à ' + pr.xmp + ' MHz (vitesse de base) : si vos barrettes sont vendues plus rapides, activez le profil XMP (Intel) ou EXPO (AMD) dans le BIOS', go: 'pc:infos' });
+      else if (pr.xmp) L.push({ id: 'xmp', ok: false, icon: 'ram', t: 'Vitesse de la mémoire', d: pr.ramRated ? 'Barrettes vendues pour ' + pr.ramRated + ' MHz mais réglées à ' + pr.xmp + ' MHz : activez le profil XMP (Intel) ou EXPO (AMD) dans le BIOS, souvent 5 à 15 % de FPS en plus' : 'RAM à ' + pr.xmp + ' MHz (vitesse de base) : si vos barrettes sont vendues plus rapides, activez le profil XMP/EXPO dans le BIOS', go: 'pc:infos', w: pr.ramRated ? 8 : 4 });
       if (rebarOff()) L.push({ id: 'rebar', info: true, ok: true, icon: 'gpu', t: 'Resizable BAR inactif', d: 'Le processeur n’accède qu’à 256 Mo de la mémoire de la carte graphique à la fois : ' + REBAR_HOW, go: 'pc:infos' });
       const pf = s.pf;
       if (pf && !pf.auto) {
         const none = !(pf.use || []).length, sysMan = (pf.set || []).some(x => !x.m), maxMb = (pf.set || []).reduce((t, x) => t + (x.m || 0), 0);
-        if (none) L.push({ id: 'pf', ok: false, icon: 'chart', t: 'Fichier d’échange désactivé', d: 'Quand la mémoire est pleine, les jeux gourmands plantent au lieu de ralentir : laissez Windows le gérer (réglage d’origine, redémarrage requis)', go: 'optim:fond', w: 6 });
-        else if (!sysMan && maxMb < 4096) L.push({ id: 'pf', ok: false, icon: 'chart', t: 'Fichier d’échange trop petit', d: 'Limité à ' + maxMb + ' Mo : plantages possibles dans les jeux gourmands. Laissez Windows le gérer (réglage d’origine, redémarrage requis)', go: 'optim:fond', w: 4 });
+        if (none) L.push({ id: 'pf', ok: false, icon: 'disk', t: 'Fichier d’échange désactivé', d: 'Quand la mémoire est pleine, les jeux gourmands plantent au lieu de ralentir : laissez Windows le gérer (réglage d’origine, redémarrage requis)', go: 'optim:fond', w: 6 });
+        else if (!sysMan && maxMb < 4096) L.push({ id: 'pf', ok: false, icon: 'disk', t: 'Fichier d’échange trop petit', d: 'Limité à ' + maxMb + ' Mo : plantages possibles dans les jeux gourmands. Laissez Windows le gérer (réglage d’origine, redémarrage requis)', go: 'optim:fond', w: 4 });
       }
-      if (pr.drvOld) L.push({ id: 'drv', ok: false, icon: 'refresh', t: 'Pilote graphique', d: 'Installé il y a ' + Math.round(pr.drvOld / 30) + ' mois : ' + (pr.drvSup === 'sec' ? 'cette carte ne reçoit plus que des correctifs de sécurité, une mise à jour par an suffit' : 'mettez-le à jour (' + (/nvidia|geforce/i.test(pr.main.name) ? 'application NVIDIA' : /radeon/i.test(pr.main.name) ? 'AMD Adrenalin' : 'Intel Graphics Software') + ') pour les optimisations des jeux récents'), go: 'entretien:pilotes', w: pr.drvSup !== 'sec' && pr.drvOld > 365 ? 5 : 3 });
-      if (pr.onBat) L.push({ id: 'bat', ok: false, icon: 'plug', t: 'Sur batterie', d: 'Branchez le secteur pour jouer : sur batterie, Windows bride le processeur et la carte graphique', go: 'optim:alim', w: 0 });
+      if (pr.drvOld) L.push({ id: 'drv', ok: false, icon: 'gpu', t: 'Pilote graphique', d: 'Installé il y a ' + Math.round(pr.drvOld / 30) + ' mois : ' + (pr.drvSup === 'sec' ? 'cette carte ne reçoit plus que des correctifs de sécurité, une mise à jour par an suffit' : 'mettez-le à jour (' + (/nvidia|geforce/i.test(pr.main.name) ? 'application NVIDIA' : /radeon/i.test(pr.main.name) ? 'AMD Adrenalin' : 'Intel Graphics Software') + ') pour les optimisations des jeux récents'), go: 'entretien:pilotes', w: pr.drvSup !== 'sec' && pr.drvOld > 365 ? 5 : 3 });
+      if (!pr.win11 && !/ltsc|server|iot/i.test(s.os || '')) L.push({ id: 'w10', info: true, ok: true, icon: 'win', t: 'Windows 10', d: Date.now() < Date.UTC(2027, 9, 13) ? 'Windows 10 ne reçoit plus que des correctifs de sécurité, gratuits si ce PC est inscrit (Paramètres › Windows Update), jusqu’au 12 octobre 2027. Windows 11 est gratuit si votre PC est compatible' : 'Windows 10 ne reçoit plus aucun correctif de sécurité : passez à Windows 11 (gratuit si votre PC est compatible)' });
+      if (pr.onBat) L.push({ id: 'bat', ok: false, icon: 'battery', t: 'Sur batterie', d: 'Branchez le secteur pour jouer : sur batterie, Windows bride le processeur et la carte graphique', go: 'optim:alim', w: 0 });
       if (pr.vbs === 2) L.push({ id: 'vbs', info: true, ok: true, icon: 'lock', t: 'Intégrité de la mémoire active', d: 'Protection de Windows (coût de 0 à 5 % en jeu selon les PC). ZeroLag Hub ne la désactive pas : c’est votre choix, dans Sécurité Windows › Isolation du noyau' });
     }
     healthChecks(L);
@@ -817,24 +849,24 @@
     const Y = H.sys;
     if (Y) {
       if (Y.pnp.length) L.push({ id: 'pnp', ok: false, icon: 'gear', t: Y.pnp.length + ' périphérique' + (Y.pnp.length > 1 ? 's' : '') + ' en erreur', d: Y.pnp.slice(0, 2).map(x => x.n + ' (' + ((DRV && DRV.CODES[x.c]) || 'code ' + x.c).toLowerCase() + ')').join(', ') + (Y.pnp.length > 2 ? '…' : '') + ' : voir Entretien › Pilotes', go: 'entretien:pilotes', w: Math.min(9, Y.pnp.length * 3) });
-      else L.push({ id: 'pnp', ok: true, icon: 'gear', t: 'Périphériques', d: 'Aucun en erreur', go: 'entretien:pilotes' });
+      else L.push({ id: 'pnp', ok: true, icon: 'plug', t: 'Périphériques', d: 'Aucun en erreur', go: 'entretien:pilotes' });
       const wo = S.drvWu && S.drvWu.ok && DRV ? DRV.offers(S.drvWu, S.drv).list.filter(u => u.def) : [];
       if (wo.length) L.push({ id: 'wudrv', info: true, ok: true, icon: 'update', t: wo.length + ' pilote' + (wo.length > 1 ? 's' : '') + ' proposé' + (wo.length > 1 ? 's' : '') + ' par Windows Update', d: 'Installation depuis Entretien › Pilotes, par Windows Update lui-même', go: 'entretien:pilotes' });
-      if (Y.reboot) L.push({ id: 'reboot', ok: false, icon: 'refresh', t: 'Redémarrage en attente', d: 'Redémarrez pour terminer l’installation des mises à jour', run: 'winUpdate', w: 4 });
+      if (Y.reboot) L.push({ id: 'reboot', ok: false, icon: 'restart', t: 'Redémarrage en attente', d: 'Redémarrez pour terminer l’installation des mises à jour', run: 'winUpdate', w: 4 });
       const av = Y.av;
       if (av && /normal|edr/i.test(av.mode || '')) {
-        if (!av.rt) L.push({ id: 'av', ok: false, icon: 'lock', t: 'Protection en temps réel désactivée', d: 'L’antivirus de Windows ne surveille plus les fichiers : réactivez-la', run: 'winSecurity', w: 10 });
-        else if (av.age > 7) L.push({ id: 'av', ok: false, icon: 'lock', t: 'Antivirus pas à jour', d: 'Définitions vieilles de ' + av.age + ' jours : lancez Windows Update', run: 'winUpdate', w: 5 });
-        else L.push({ id: 'av', ok: true, icon: 'lock', t: 'Antivirus', d: 'Microsoft Defender actif et à jour' });
-      } else if (av && /passive/i.test(av.mode || '')) L.push({ id: 'av', ok: true, icon: 'lock', t: 'Antivirus', d: 'Un autre antivirus protège ce PC (Microsoft Defender en veille)' });
+        if (!av.rt) L.push({ id: 'av', ok: false, icon: 'shield', t: 'Protection en temps réel désactivée', d: 'L’antivirus de Windows ne surveille plus les fichiers : réactivez-la', run: 'winSecurity', w: 10 });
+        else if (av.age > 7) L.push({ id: 'av', ok: false, icon: 'shield', t: 'Antivirus pas à jour', d: 'Définitions vieilles de ' + av.age + ' jours : lancez Windows Update', run: 'winUpdate', w: 5 });
+        else L.push({ id: 'av', ok: true, icon: 'shield', t: 'Antivirus', d: 'Microsoft Defender actif et à jour' });
+      } else if (av && /passive/i.test(av.mode || '')) L.push({ id: 'av', ok: true, icon: 'shield', t: 'Antivirus', d: 'Un autre antivirus protège ce PC (Microsoft Defender en veille)' });
       if (Y.rp) {
-        if (!Y.rp.n) L.push({ id: 'rp', ok: false, icon: 'save', t: 'Aucun point de restauration', d: 'Activez la protection du système sur C: pour pouvoir revenir en arrière après un problème', run: 'sysProtect', w: 4 });
-        else if (Y.rp.days > 60) L.push({ id: 'rp', ok: false, icon: 'save', t: 'Point de restauration ancien', d: 'Le dernier date de ' + Y.rp.days + ' jours : créez-en un (Entretien › Réparation)', go: 'entretien:reparation', w: 2 });
-        else L.push({ id: 'rp', ok: true, icon: 'save', t: 'Points de restauration', d: Y.rp.n + ' disponible' + (Y.rp.n > 1 ? 's' : '') });
+        if (!Y.rp.n) L.push({ id: 'rp', ok: false, icon: 'history', t: 'Aucun point de restauration', d: 'Activez la protection du système sur C: pour pouvoir revenir en arrière après un problème', run: 'sysProtect', w: 4 });
+        else if (Y.rp.days > 60) L.push({ id: 'rp', ok: false, icon: 'history', t: 'Point de restauration ancien', d: 'Le dernier date de ' + Y.rp.days + ' jours : créez-en un (Entretien › Réparation)', go: 'entretien:reparation', w: 2 });
+        else L.push({ id: 'rp', ok: true, icon: 'history', t: 'Points de restauration', d: Y.rp.n + ' disponible' + (Y.rp.n > 1 ? 's' : '') });
       } else if (!Y.admin) nv('rp', 'save', 'Points de restauration');
       if (Y.bat && Y.bat.design > 0) {
         const pc = Math.round(Y.bat.full / Y.bat.design * 100);
-        L.push({ id: 'batw', ok: pc >= 70, icon: 'plug', t: 'Batterie', d: pc + ' % de sa capacité d’origine' + (pc < 70 ? ' : autonomie réduite, remplacement à envisager' : ''), w: pc < 70 ? 3 : 0 });
+        L.push({ id: 'batw', ok: pc >= 70, icon: 'battery', t: 'Batterie', d: pc + ' % de sa capacité d’origine' + (pc < 70 ? ' : autonomie réduite, remplacement à envisager' : ''), w: pc < 70 ? 3 : 0 });
       }
       const ssds = (S.vols || []).some(v => /ssd/i.test(v.media || '')) || (H.disks || []).some(d => /ssd/i.test(d.m || ''));
       if (ssds && Y.trimOff) L.push({ id: 'trim', ok: false, icon: 'disk', t: 'TRIM désactivé', d: 'Les SSD ne sont plus informés des données effacées : ils ralentissent avec le temps', run: 'trimOn', w: 6 });
@@ -842,16 +874,16 @@
     if (H.net && H.net.list.length) {
       const eth = H.net.list.filter(a => !a.wifi), wifi = H.net.list.filter(a => a.wifi);
       const slow = eth.filter(a => a.sp > 0 && a.sp <= 100e6);
-      if (slow.length) L.push({ id: 'eth', ok: false, icon: 'chart', t: 'Ethernet à ' + Math.round(slow[0].sp / 1e6) + ' Mb/s', d: 'Au lieu de 1 Gb/s habituellement : câble abîmé ou trop ancien, ou port de la box à vérifier', run: 'netStatus', w: 4 });
-      if (wifi.length && !eth.length && H.net.signal !== null && H.net.signal !== undefined && H.net.signal < 50) L.push({ id: 'wifi', ok: false, icon: 'chart', t: 'Signal Wi-Fi faible (' + H.net.signal + ' %)', d: 'Rapprochez-vous de la box ou passez en câble pour jouer : moins de latence et de coupures', run: 'netStatus', w: 3 });
+      if (slow.length) L.push({ id: 'eth', ok: false, icon: 'net', t: 'Ethernet à ' + Math.round(slow[0].sp / 1e6) + ' Mb/s', d: 'Au lieu de 1 Gb/s habituellement : câble abîmé ou trop ancien, ou port de la box à vérifier', run: 'netStatus', w: 4 });
+      if (wifi.length && !eth.length && H.net.signal !== null && H.net.signal !== undefined && H.net.signal < 50) L.push({ id: 'wifi', ok: false, icon: 'net', t: 'Signal Wi-Fi faible (' + H.net.signal + ' %)', d: 'Rapprochez-vous de la box ou passez en câble pour jouer : moins de latence et de coupures', run: 'netStatus', w: 3 });
       // Ping de la box (20 pings locaux) : pertes et variations = « lag » en ligne, surtout en Wi-Fi
       const pg = H.net.pg, tt = pg ? [].concat(pg.t || []) : [];
       let lat = null;
       if (pg && pg.n) { let j = 0; for (let i = 1; i < tt.length; i++) j += Math.abs(tt[i] - tt[i - 1]); const so = tt.slice().sort((a, b) => a - b);
         lat = { avg: tt.length ? Math.round(tt.reduce((a, b) => a + b, 0) / tt.length) : null, max: so.length ? so[so.length - 1] : null, jit: tt.length > 1 ? Math.round(j / (tt.length - 1)) : 0, loss: Math.round(100 * (1 - (pg.ok || 0) / pg.n)) }; }
       const latBad = lat && (lat.loss >= 5 || lat.jit >= 10 || lat.max >= 60);
-      if (latBad) L.push({ id: 'lat', ok: false, icon: 'chart', t: 'Connexion à la box instable', d: 'Ping de la box : ' + (lat.avg !== null ? lat.avg + ' ms en moyenne, pointes à ' + lat.max + ' ms, variation ' + lat.jit + ' ms' : 'aucune réponse') + (lat.loss ? ', ' + lat.loss + ' % de pertes' : '') + (wifi.length && !eth.length ? ' : en Wi-Fi, rapprochez-vous de la box ou passez en câble pour jouer en ligne' : ' : vérifiez le câble et les téléchargements en cours'), run: 'netStatus', w: 4 });
-      if (!slow.length && !latBad && !(wifi.length && !eth.length && H.net.signal < 50)) L.push({ id: 'net', ok: true, icon: 'chart', t: 'Connexion locale', d: (eth.length ? 'Ethernet à ' + (eth[0].sp >= 1e9 ? (eth[0].sp / 1e9).toFixed(1).replace('.0', '').replace('.', ',') + ' Gb/s' : Math.round(eth[0].sp / 1e6) + ' Mb/s') : 'Wi-Fi' + (H.net.signal ? ', signal ' + H.net.signal + ' %' : '')) + (lat && lat.avg !== null ? ' · box à ' + lat.avg + ' ms, stable' : '') });
+      if (latBad) L.push({ id: 'lat', ok: false, icon: 'net', t: 'Connexion à la box instable', d: 'Ping de la box : ' + (lat.avg !== null ? lat.avg + ' ms en moyenne, pointes à ' + lat.max + ' ms, variation ' + lat.jit + ' ms' : 'aucune réponse') + (lat.loss ? ', ' + lat.loss + ' % de pertes' : '') + (wifi.length && !eth.length ? ' : en Wi-Fi, rapprochez-vous de la box ou passez en câble pour jouer en ligne' : ' : vérifiez le câble et les téléchargements en cours'), run: 'netStatus', w: 4 });
+      if (!slow.length && !latBad && !(wifi.length && !eth.length && H.net.signal < 50)) L.push({ id: 'net', ok: true, icon: 'net', t: 'Connexion locale', d: (eth.length ? 'Ethernet à ' + (eth[0].sp >= 1e9 ? (eth[0].sp / 1e9).toFixed(1).replace('.0', '').replace('.', ',') + ' Gb/s' : Math.round(eth[0].sp / 1e6) + ' Mb/s') : 'Wi-Fi' + (H.net.signal ? ', signal ' + H.net.signal + ' %' : '')) + (lat && lat.avg !== null ? ' · box à ' + lat.avg + ' ms, stable' : '') });
     }
   }
   function checksHtml(L) {
@@ -956,13 +988,13 @@
   function homeProfiles() {
     const sel = homePreset(), reco = recoPreset(), act = presetActive();
     let h = '<div class="bar-top hsec"><div class="group" style="margin:0;padding:0">Profil d’optimisation</div><span class="grow"></span></div>';
-    const tag = id => (act === id ? '<em class="pbadge cur">Actuel</em>' : '') + (id === reco.id ? '<em class="pbadge">Conseillé</em>' : '');
+    const tag = id => (act === id ? '<em class="pbadge cur">Actuel</em>' : '') + (id === reco.id ? '<em class="pbadge" title="' + esc(recoWhy()) + '">Conseillé</em>' : '');
     h += '<div class="presets home-presets">' + C.PRESETS.map(p => '<button class="preset' + (act === p.id ? ' cur' : '') + (sel.id === p.id && act !== p.id ? ' sel' : '') + '" data-hpreset="' + p.id + '" title="' + (act === p.id ? 'Profil appliqué sur ce PC' : 'Voir ce que ce profil changerait') + '"><i class="wmc"><i class="wm"></i></i><span><b>' + esc(p.label) + '</b><small>' + esc(p.hint) + '</small></span><span class="pbadges">' + tag(p.id) + '</span></button>').join('') +
       '<button class="preset custom' + (act === 'custom' ? ' cur' : '') + '" data-go="optim:jeu" title="Régler chaque option dans Optimisation"><i class="wmc"><i class="wm"></i></i><span><b>Personnalisé</b><small>Réglage par réglage</small></span><span class="pbadges">' + tag('custom') + '</span></button></div>';
     const skip = S.pdSkip || new Set(), d = presetDiff(sel), lk = d.filter(x => x.lock), ok = d.filter(x => !x.lock && !skip.has(x.t.id)), nSkip = d.filter(x => !x.lock && skip.has(x.t.id)).length;
     if (S.pdHide) return h; // profil appliqué : cadre replié (la rangée de jeux remonte) jusqu'au prochain choix de profil
-    h += '<div class="card pdiff"><div class="pdiff-h"><div><b>' + esc(sel.label) + ' : ' + (d.length ? d.length + ' réglage' + (d.length > 1 ? 's' : '') + ' à modifier' : 'déjà appliqué') + '</b>' + (lk.length ? '<small>' + lk.length + ' demande' + (lk.length > 1 ? 'nt' : '') + ' les droits administrateur.</small>' : '') + '<small>Tout est sauvegardé et réversible.</small>' + (nSkip ? '<small class="pd-skip">' + nSkip + ' décoché' + (nSkip > 1 ? 's' : '') + ' : votre PC passera en profil <b>Personnalisé</b>.</small>' : '') + (adapt(sel).notes.length ? '<small class="pd-adapt">' + icon('gear') + esc(adaptNote(sel)) + '</small>' : '') + '</div>' +
-      '<div class="home-btns">' + (d.length ? '<button class="btn out" data-act="pdToggle">' + (S.pdOpen ? 'Masquer le détail' : 'Voir le détail') + '</button>' : '') + (lk.length ? '<button class="btn out" data-act="relaunch">' + icon('lock') + 'Relancer en admin</button>' : '') + (ok.length ? '<button class="btn pri" data-act="applyHomePreset"' + (S.applying ? ' disabled' : '') + ' title="' + esc([sel.cost, adaptNote(sel) && !adapt(sel).notes.length ? adaptNote(sel) : ''].filter(Boolean).join(' ')) + '">' + icon('ok') + (nSkip ? 'Appliquer ' + ok.length + ' réglage' + (ok.length > 1 ? 's' : '') : lk.length ? 'Appliquer ' + ok.length + ' sur ' + d.length : 'Appliquer ce profil (' + ok.length + ')') + '</button>' : '') + '</div></div>' +
+    h += '<div class="card pdiff"><div class="pdiff-h"><div><b>' + esc(sel.label) + ' : ' + (d.length ? d.length + ' réglage' + (d.length > 1 ? 's' : '') + ' à modifier' : 'déjà appliqué') + '</b>' + (lk.length ? '<small>' + lk.length + ' demande' + (lk.length > 1 ? 'nt' : '') + ' les droits administrateur.</small>' : '') + '<small>Tout est sauvegardé et réversible.</small>' + (nSkip ? '<small class="pd-skip">' + nSkip + ' décoché' + (nSkip > 1 ? 's' : '') + ' : votre PC passera en profil <b>Personnalisé</b>.</small>' : '') + (adapt(sel).notes.length ? '<small class="pd-adapt">' + icon('chip') + esc(adaptNote(sel)) + '</small>' : '') + '</div>' +
+      '<div class="home-btns">' + (d.length ? '<button class="btn out" data-act="pdToggle">' + (S.pdOpen ? 'Masquer le détail' : 'Voir le détail') + '</button>' : '') + (lk.length ? '<button class="btn out" data-act="relaunch">' + icon('lock') + 'Relancer en admin</button>' : '') + (ok.length ? '<button class="btn pri" data-act="applyHomePreset"' + (S.applying ? ' disabled' : '') + ' title="' + esc([adapt(sel).values.powerPlan ? sel.cost : sel.cost.replace(/consommation( et chaleur)? en hausse, /, ''), adaptNote(sel) && !adapt(sel).notes.length ? adaptNote(sel) : ''].filter(Boolean).join(' ')) + '">' + icon('ok') + (nSkip ? 'Appliquer ' + ok.length + ' réglage' + (ok.length > 1 ? 's' : '') : lk.length ? 'Appliquer ' + ok.length + ' sur ' + d.length : 'Appliquer ce profil (' + ok.length + ')') + '</button>' : '') + '</div></div>' +
       (d.length && S.pdOpen ? '<div class="pdiff-l">' + d.map(x => '<div class="' + (x.lock ? 'lk' : skip.has(x.t.id) ? 'off' : '') + '">' + (x.lock ? '<span class="pd-ck lk" title="Droits administrateur requis">🔒</span>' : '<button class="incl pd-ck' + (skip.has(x.t.id) ? '' : ' on') + '" data-pdskip="' + x.t.id + '" title="Inclure ce réglage quand vous appliquez le profil"><i>' + icon('ok') + '</i></button>') + '<span class="pd-sub">' + esc(x.sub || '') + '</span><b>' + esc(x.t.title) + '</b><span class="pd-v">' + esc(x.from) + ' → <i>' + esc(x.to) + '</i>' + (x.lock ? ' · admin' : '') + '</span></div>').join('') + '</div>' : '') + '</div>';
     return h;
   }
@@ -1178,7 +1210,7 @@
   function overlayGuide() {
     const run = n => (S.ovRun || []).some(x => n.test(x)); // programmes ouverts, relus à l'ouverture de la page
     const L = [
-      ['Xbox Game Bar', /^gamebar/i, 'Paramètres Windows › Jeux › Game Bar : désactiver l’ouverture par la manette. La capture en arrière-plan se coupe dans Optimisation › Réglages Windows.', '<button class="btn out sm" data-run="gamebarSettings">' + icon('gear') + 'Ouvrir</button>'],
+      ['Xbox Game Bar', /^gamebar/i, 'Paramètres Windows › Jeux › Game Bar : désactiver l’ouverture par la manette. La capture en arrière-plan se coupe dans Optimisation › Réglages Windows.', '<button class="btn out sm" data-run="gamebarSettings">' + icon('ext') + 'Ouvrir</button>'],
       ['Steam', /^gameoverlayui/i, 'Steam › Paramètres › En jeu : décocher « Activer la surcouche Steam en jeu ».', ''],
       ['Discord', /^discord/i, 'Discord › Paramètres › Surcouche de jeu : désactiver.', ''],
       ['NVIDIA', /^nvidia overlay|^nvcontainer/i, 'Application NVIDIA › Paramètres : désactiver la surcouche en jeu (sauf si vous enregistrez vos parties).', ''],
@@ -1222,40 +1254,58 @@
     return h + overlayGuide();
   }
   function vReports() {
-    const L = S.sessions || [];
-    return '<div class="bar-top"><h1 class="h1">Rapports de <em>partie</em></h1></div><p class="lead">Ce qui a limité votre PC pendant les dernières parties jouées avec le Boost. Les 20 derniers sont gardés sur ce PC.</p>' +
-      (L.length ? sessionsHtml(L) : '<div class="empty">Aucun rapport pour l’instant. Lancez un jeu avec le Boost (au moins 2 minutes) : le rapport apparaît ici à la fin de la partie.</div>') +
-      '<div class="foot-n">Mesures légères pendant le Boost : processeur et mémoire toutes les 5 s, carte graphique, température (NVIDIA), applications en fond, bridage et ping de la box toutes les 15 s en priorité basse ; images par seconde lues par PresentMon (Intel) en mode administrateur. Chaque mesure se désactive dans Jeux › Boost › Pendant le Boost.</div>';
+    const L = S.sessions || [], on = !!(S.boostCfg || {}).report;
+    return '<div class="bar-top"><h1 class="h1">Rapports de <em>partie</em></h1><span class="grow"></span><label class="rp-on"><span>' + (on ? 'Rapport à chaque partie avec le Boost' : 'Rapport désactivé') + '</span><button class="sw' + (on ? ' on' : '') + '" data-bcfg="report"></button></label></div>' +
+      '<p class="lead">Ce qui a limité votre PC pendant vos parties avec le Boost. Les 20 dernières restent sur ce PC.</p>' +
+      (L.length ? sessionsHtml(L) : '<div class="empty">' + (on ? 'Aucun rapport pour l’instant. Jouez au moins 2 minutes avec le Boost : il arrive à la fermeture du jeu.' : 'Activez le rapport, puis jouez au moins 2 minutes avec le Boost : il arrive à la fermeture du jeu.') + '</div>') +
+      '<div class="foot-n">Mesures légères : processeur et mémoire toutes les 5 s, le reste toutes les 15 s en priorité basse. FPS lus par PresentMon (Intel). Rien n’est envoyé en ligne.</div>';
   }
   /* Carte NVIDIA présente ? undefined tant que le matériel n'est pas lu : textes NVIDIA gardés. */
   const hasNv = () => S.sys && (S.sys.gpus || []).length ? S.sys.gpus.some(g => /nvidia|geforce/i.test(g.name || '')) : undefined;
   /* Partie précédente du même jeu (la liste est de la plus récente à la plus ancienne). */
   const sessKey = r => (r.exe || r.game || '').toLowerCase();
-  const sessPrev = (L, i) => { const k = sessKey(L[i]); if (!k || L[i].verdicts.some(v => v.id === 'short')) return null; for (let j = i + 1; j < L.length; j++) if (sessKey(L[j]) === k && !L[j].verdicts.some(v => v.id === 'short')) return L[j]; return null; };
+  const sessPrev = (L, i) => { const k = sessKey(L[i]); if (!k) return null; for (let j = i + 1; j < L.length; j++) if (sessKey(L[j]) === k) return L[j]; return null; };
   /* Réglages ZeroLag changés entre deux parties (Boost, rapports et fermetures exclus). */
   const histBetween = (a, b) => (S.history || []).filter(h => h.at > a && h.at < b && !/^(boost|session|kill:|close:)/.test(h.id || ''));
+  /* Courbe des FPS de la partie : une ligne, saccades en rouge sous la courbe. c = { f: [moyennes], s: [saccades], d: durée d'un point (ms) } */
+  function sessCurve(r) {
+    const c = r.c; if (!c || c.f.length < 8) return '';
+    const W = 1000, H = 84, n = c.f.length, mx = Math.max(...c.f) * 1.08, x = i => +(i * W / (n - 1)).toFixed(1), y = v => +(H - v / mx * H).toFixed(1), top = niceTop(mx);
+    const pts = c.f.map((v, i) => x(i) + ' ' + y(v)), mn = k => { const m = Math.round(k * c.d / 60000); return m >= 60 ? Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') : m + ' min'; };
+    return '<div class="sc" data-curve="' + r.at + '"><div class="sc-y"><span style="top:' + (100 - top / mx * 100) + '%">' + top + '</span><span style="top:' + (100 - top / 2 / mx * 100) + '%">' + top / 2 + '</span></div><div class="sc-p"><svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none"><path class="g" d="M0 ' + y(top) + 'H' + W + 'M0 ' + y(top / 2) + 'H' + W + '"/><path class="a" d="M' + pts.join('L') + 'L' + W + ' ' + H + 'L0 ' + H + 'Z"/><path class="l" d="M' + pts.join('L') + '"/></svg>' +
+      '<div class="sc-s">' + c.s.map((k, i) => k ? '<i style="left:' + (i * 100 / (n - 1)).toFixed(1) + '%;height:' + Math.min(9, 4 + k) + 'px"></i>' : '').join('') + '</div><u hidden></u><em hidden></em></div>' +
+      '<div class="sc-x"><span>FPS pendant la partie</span><span class="k"><i></i>saccades</span><span class="grow"></span><span>' + mn(n) + '</span></div></div>';
+  }
+  const niceTop = m => { const L = [30, 60, 80, 100, 120, 144, 160, 200, 240, 300, 360, 400, 500, 600, 800, 1000]; return L.filter(v => v <= m).pop() || 20; };
+  const VI = { gpu: 'gpu', cpu: 'chip', ram: 'ram', vram: 'ram', thr: 'gauge', net: 'net', stutter: 'chart', cul: 'appx', bg: 'appx', cap: 'screen', gtemp: 'temp', ok: 'ok', nogpu: 'gpu', bat: 'battery', chip: 'gpu' };
   function sessionsHtml(L) {
-    if (!L.length) return '';
     const dur = ms => { const m = Math.round(ms / 60000); return m >= 60 ? Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') : m + ' min'; };
     const when = t => { const d = new Date(t); return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); };
-    const why = { admin: 'images par seconde : relancez ZeroLag en administrateur', missing: 'images par seconde : composant PresentMon absent', start: 'images par seconde : lecture impossible pour ce jeu', off: '' };
-    const VI = { gpu: 'gpu', cpu: 'chip', ram: 'ram', vram: 'gpu', thr: 'plug', net: 'globe', stutter: 'chart', cul: 'x', bg: 'x', cap: 'screen', gtemp: 'gpu', ok: 'ok' };
-    const num = v => v !== null && v !== undefined;
+    const why = { admin: 'FPS non mesurés : ouvrez ZeroLag en administrateur', missing: 'FPS non mesurés : composant PresentMon absent', start: 'FPS non mesurés : lecture impossible pour ce jeu' };
+    const num = v => v !== null && v !== undefined, open = S.sessOpen === undefined ? (L[0] || {}).at : S.sessOpen;
+    /* Saccades rapportées à la durée : deux parties de longueur différente restent comparables. */
+    const every = r => { const k = (r.fps || {}).long || 0; if (!k) return 'aucune'; const s = r.dur / 1000 / k; return '1 / ' + (s < 90 ? Math.max(1, Math.round(s)) + ' s' : Math.round(s / 60) + ' min'); };
     return '<div class="sess-list">' + L.map((r, i) => {
-      const v = r.verdicts || [], main = v[0] || {}, short = main.id === 'short', F = r.fps, T = r.thr, N = r.net, p = short ? null : sessPrev(L, i), tips = short ? [] : TIPS.forReport(r, 2, hasNv());
-      const g = (S.games || []).find(x => gkey(x.exe) === gkey(r.exe) || x.name === r.game), ic = g && S.icons[g.exe], P = p && p.fps;
-      const kpi = (l, a, b, inv) => { const d = num(b) ? a - b : null; return '<div class="kpi"><span>' + l + '</span><b>' + a + '</b>' + (d === null ? '' : '<small class="' + (!d ? '' : (d > 0) !== !!inv ? 'up' : 'down') + '">' + (d > 0 ? '+' : d < 0 ? '−' : '±') + Math.abs(d) + ' <i>avant : ' + b + '</i></small>') + '</div>'; };
+      const v = r.verdicts || [], main = v[0] || {}, F = r.fps, T = r.thr, N = r.net, isO = r.at === open;
+      const g = (S.games || []).find(x => gkey(x.exe) === gkey(r.exe) || x.name === r.game), ic = g && S.icons[g.exe];
+      const head = '<span class="game-ic"' + (ic ? ' style="background-image:url(' + ic + ')"' : '') + '>' + (ic ? '' : esc((r.game || 'P')[0])) + '</span><div><b>' + esc(r.game || 'Partie') + '</b><span>' + when(r.at) + ' · ' + dur(r.dur) + '</span></div>' +
+        (isO ? '' : '<span class="sess-q">' + (F ? '<b>' + F.fps + '</b> FPS<i></i>1% low <b>' + F.low1 + '</b>' : '') + '</span>') + (main.t ? '<em class="sess-m v-' + main.id + '">' + icon(VI[main.id] || 'chart') + esc(main.t) + '</em>' : '') + icon('down');
+      if (!isO) return '<article class="card sess fold"><button class="sess-h" data-sess="' + r.at + '">' + head + '</button></article>';
+      const p = sessPrev(L, i), P = p && p.fps && p.v === r.v ? p.fps : null, tips = TIPS.forReport(r, 2, hasNv());
+      /* Écart de moins de 3 % : même résultat, une partie n'est jamais identique à la suivante. */
+      const cmp = (a, b) => { if (!num(b) || !b) return ''; const d = a - b, same = Math.abs(d) < b * 0.03; return '<small class="' + (same ? '' : d > 0 ? 'up' : 'down') + '">' + (same ? 'stable' : (d > 0 ? '+' : '−') + Math.abs(d)) + ' <i>avant : ' + b + '</i></small>'; };
+      const rate = x => ((x.fps || {}).long || 0) / Math.max(1, x.dur), sr = P ? rate(r) / (rate(p) || 1e-9) : 1;
+      const kpi = (l, a, s) => '<div class="kpi"><span>' + l + '</span><b>' + a + '</b>' + (s || '') + '</div>';
       const bar = (l, x, hot, prev) => { const d = num(prev) && num(x) ? x - prev : null; return '<div class="ub' + (hot ? ' hot' : '') + '"><span>' + l + '</span><i><i style="width:' + Math.min(100, x || 0) + '%"></i></i><b>' + (num(x) ? x + ' %' : '–') + '</b><small>' + (d ? (d > 0 ? '+' : '−') + Math.abs(d) + ' pt' : '') + '</small></div>'; };
-      const fact = (l, t, hot) => '<span class="fact' + (hot ? ' hot' : '') + '">' + l + ' <b>' + t + '</b></span>';
-      const ch = p ? histBetween(p.at, r.at) : [];
-      return '<article class="card sess' + (short ? ' short' : '') + '"><header class="sess-h"><span class="game-ic"' + (ic ? ' style="background-image:url(' + ic + ')"' : '') + '>' + (ic ? '' : esc((r.game || 'P')[0])) + '</span><div><b>' + esc(r.game || 'Partie') + '</b><span>' + when(r.at) + ' · ' + dur(r.dur) + '</span></div>' + (short || !main.t ? '' : '<em class="sess-m v-' + main.id + '">' + icon(VI[main.id] || 'chart') + esc(main.t) + '</em>') + '</header>' +
-        (short ? '' : '<div class="sess-g"><div class="kpis">' + (F ? kpi('FPS moyen', F.fps, P && P.fps) + kpi('1% low', F.low1, P && P.low1) + kpi('Saccades', F.long || 0, P ? P.long || 0 : null, true) : '<div class="sess-why">' + esc(why[r.fpsWhy] || 'images par seconde non mesurées') + '</div>') + '</div>' +
-          '<div class="ubs">' + bar('Processeur', r.cpu, r.cpu >= 90, p && p.cpu) + bar('Carte graphique', r.gpu, false, p && p.gpu) + bar('Mémoire max', r.ram, r.ram >= 90, p && p.ram) + (num(r.vram) ? bar('Mémoire vidéo max', r.vram, r.vram >= 95, p && p.vram) : '') + '</div></div>' +
-          '<div class="facts">' + (T ? fact('Bridage', T.pct ? T.pct + ' % du temps' : 'aucun', T.pct >= 10) : '') + (N && N.avg !== null ? fact('Ping box', N.avg + ' ms' + (N.loss ? ' · ' + N.loss + ' % perdus' : ''), N.loss > 0) : '') + (r.gtemp ? fact('Carte graphique', r.gtemp.avg + ' °C · max ' + r.gtemp.max + ' °C', r.gtemp.max >= 84) : '') +
-          (p ? '<span class="fact cmp">Comparé au ' + new Date(p.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + (ch.length ? ' · changé depuis : ' + ch.slice(0, 3).map(h => esc(h.title) + (h.what ? ' (' + esc(h.what) + ')' : '')).join(', ') + (ch.length > 3 ? ' et ' + (ch.length - 3) + ' autre' + (ch.length > 4 ? 's' : '') : '') : ' · aucun réglage ZeroLag changé depuis') + '</span>' : '') + '</div>') +
+      const fact = (l, t, hot) => '<span class="fact' + (hot ? ' hot' : '') + '">' + l + ' <b>' + t + '</b></span>', has = id => v.some(x => x.id === id), ch = p ? histBetween(p.at, r.at) : [];
+      return '<article class="card sess open"><button class="sess-h" data-sess="' + r.at + '">' + head + '</button>' +
+        '<div class="sess-g"><div class="kpis">' + (F ? kpi('FPS moyen', F.fps, cmp(F.fps, P && P.fps)) + kpi('1% low', F.low1, cmp(F.low1, P && P.low1)) + kpi('Saccades', F.long || 0, '<small class="' + (sr < 0.8 ? 'up' : sr > 1.25 ? 'down' : '') + '">' + every(r) + (P ? ' <i>avant : ' + every(p) + '</i>' : '') + '</small>') : '<div class="sess-why">' + esc(why[r.fpsWhy] || 'FPS non mesurés') + '</div>') + '</div>' +
+          '<div class="ubs">' + bar('Processeur', r.cpu, false, p && p.cpu) + bar('Carte graphique', r.gpu, false, p && p.gpu) + bar('Mémoire max', r.ram, has('ram'), p && p.ram) + (num(r.vram) ? bar('Mémoire vidéo max', r.vram, has('vram'), p && p.vram) : '') + '</div></div>' + sessCurve(r) +
+        '<div class="facts">' + (T ? fact('Bridage du processeur', T.pct ? T.pct + ' % du temps' : 'aucun', has('thr')) : '') + (N && num(N.avg) ? fact('Ping de la box', N.avg + ' ms' + (N.loss ? ' · ' + N.loss + ' % perdus' : ''), has('net')) : '') + (r.gtemp ? fact('Carte graphique', r.gtemp.avg + ' °C, max ' + r.gtemp.max + ' °C', has('gtemp')) : '') +
+          (p ? '<span class="fact cmp">Comparé au ' + new Date(p.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + (ch.length ? ' · changé depuis : ' + ch.slice(0, 3).map(h => esc(h.title) + (h.what ? ' (' + esc(h.what) + ')' : '')).join(', ') + (ch.length > 3 ? ' et ' + (ch.length - 3) + ' autre' + (ch.length > 4 ? 's' : '') : '') : ' · aucun réglage ZeroLag changé depuis') + '</span>' : '') + '</div>' +
         '<div class="vds">' + v.map(x => '<div class="vd v-' + x.id + '"><span class="ri">' + icon(VI[x.id] || 'chart') + '</span><div><b>' + esc(x.t) + '</b><span>' + esc(x.d) + '</span></div></div>').join('') +
-        (tips.length ? '<div class="vd tip"><span class="ri">' + icon('bolt') + '</span><div><b>Conseils pour ce jeu</b>' + tips.map(t => '<span>' + esc(t) + '</span>').join('') + '</div></div>' : '') + '</div></article>';
-    }).join('') + '</div><div class="foot-n">Indicatif : moyennes sur toute la partie ; la comparaison se fait avec la partie précédente du même jeu.</div>';
+        (tips.length ? '<div class="vd tip"><span class="ri">' + icon('bulb') + '</span><div><b>Conseils pour ce jeu</b>' + tips.map(t => '<span>' + esc(t) + '</span>').join('') + '</div></div>' : '') + '</div></article>';
+    }).join('') + '</div>';
   }
   /* Applications gourmandes ouvertes et pas encore choisies. Jamais proposées : discussion (vocal en cours), périphériques (profils de la souris), capture, lanceurs ; le cloud a son réglage. */
   const heavyOpen = cfg => (S.cands || []).filter(x => x.running && !(cfg.close || []).includes(x.id)).map(x => C.APPS.find(p => p.id === x.id)).filter(p => p && p.heavy && ['Navigateur', 'Personnalisation', 'Création', 'Musique'].includes(p.cat));
@@ -1268,12 +1318,12 @@
       (live ? 'Votre PC est en configuration jeu. Arrêtez le Boost après la partie pour tout remettre comme avant.' : 'Coup de pouce pendant la partie : processeur à pleine vitesse, applications fermées, mises à jour en pause. Tout est rétabli à l’arrêt. (Le profil, lui, règle Windows une fois pour toutes.)') +
       '</p></div><div class="bh-k">' + [['bolt', 'Alimentation', cfg.plan ? 'Performances ultimes' : 'Inchangée'], ['x', 'Applications fermées', (cfg.close || []).length], ['update', 'Windows Update', !cfg.pauseUpdate ? 'Inchangé' : S.info.admin ? 'En pause' : 'Admin requis'], ['refresh', 'Rétablissement', 'À l’arrêt du Boost']].map(x => '<div>' + icon(x[0]) + '<span>' + x[1] + '</span><b>' + x[2] + '</b></div>').join('') + '</div></div>';
     const x3d = C.x3dDual(S.sys && S.sys.cpu), prof = { plan: !x3d && S.states.powerPlan === 2 };
-    const OI = { plan: 'bolt', memCheck: 'ram', pauseUpdate: 'update', report: 'chart', sync: 'globe', awake: 'screen', relaunch: 'refresh' };
+    const OI = { plan: 'bolt', memCheck: 'ram', pauseUpdate: 'pause', report: 'chart', sync: 'cloud', awake: 'screen', relaunch: 'restart' };
     const opt = (k, t, d, full) => '<div class="row ric' + (OI[k] ? '' : ' subo') + (cfg[k] ? ' is-on' : '') + '"><span class="ri">' + (OI[k] ? icon(OI[k]) : '') + '</span><div><div class="row-t">' + t + (prof[k] ? '<span class="badge prof">Déjà réglé par votre profil</span>' : '') + '</div><div class="row-d"' + (full && !prof[k] ? ' title="' + esc(full) + '"' : '') + '>' + (prof[k] ? 'Le Boost n’y change rien.' : d) + '</div></div><button class="sw' + (cfg[k] ? ' on' : '') + '" data-bcfg="' + k + '"></button></div>';
     const nGames = watchedGames().length, nOut = (S.games || []).length - nGames;
     let b = '<div class="group">Déclenchement</div>' +
       '<div class="row hl"><div><div class="row-t">Boost automatique au lancement d’un jeu</div><div class="row-d" title="À la fermeture du jeu, tout est rétabli. Contrôle léger toutes les 8 s.">' + (S.settings.autoBoost ? 'S’active quand un jeu de votre liste démarre.' : 'Désactivé : seulement avec le bouton Boost ou « Jouer ».') + '</div></div><button class="sw' + (S.settings.autoBoost ? ' on' : '') + '" data-set="autoBoost"></button></div>' +
-      '<div class="row"><div><div class="row-t">' + (S.games ? nGames + ' jeu' + (nGames > 1 ? 'x' : '') + ' surveillé' + (nGames > 1 ? 's' : '') + (nOut ? ' <span class="badge">' + nOut + ' exclu' + (nOut > 1 ? 's' : '') + '</span>' : '') : 'Jeux surveillés') + '</div><div class="row-d">Steam, Epic, EA, Ubisoft, GOG, Battle.net, Xbox et vos ajouts.</div></div><button class="btn out sm" data-go="jeux:jeux">' + icon('play') + 'Gérer</button></div>' +
+      '<div class="row"><div><div class="row-t">' + (S.games ? nGames + ' jeu' + (nGames > 1 ? 'x' : '') + ' surveillé' + (nGames > 1 ? 's' : '') + (nOut ? ' <span class="badge">' + nOut + ' exclu' + (nOut > 1 ? 's' : '') + '</span>' : '') : 'Jeux surveillés') + '</div><div class="row-d">Steam, Epic, EA, Ubisoft, GOG, Battle.net, Xbox et vos ajouts.</div></div><button class="btn out sm" data-go="jeux:jeux">' + icon('pad') + 'Gérer</button></div>' +
       (() => { const k = Object.keys(S.gameCfgs || {}); return k.length ? '<div class="row"><div><div class="row-t">' + k.length + ' jeu' + (k.length > 1 ? 'x' : '') + ' avec réglages personnalisés</div><div class="row-d">' + k.map(x => esc(gameLabel(x))).join(', ') + ' : ' + (k.length > 1 ? 'leurs propres réglages remplacent ceux ci-dessous quand ils lancent' : 'ses propres réglages remplacent ceux ci-dessous quand il lance') + ' le Boost.</div></div><button class="btn out sm" data-go="jeux:jeux">' + icon('bolt') + 'Modifier</button></div>' : ''; })() +
       '<div class="group" style="margin-top:24px">Pendant le Boost</div>' +
       // Une ligne par fonction ; le détail est dans l'info-bulle
@@ -1432,7 +1482,7 @@
         const t = DRV.TOOLS[g.vendor];
         h += '<div class="row' + (g.old ? ' hl' : '') + '"><div><div class="row-t">' + esc(g.n) + (g.old ? ' <span class="badge adm">' + (g.sup === 'sec' ? 'Plus d’un an' : 'Plus de 6 mois') + '</span>' : '') + '</div><div class="row-d">Version ' + esc(g.nv ? g.nv + ' (' + g.v + ')' : g.v) + ' · ' + esc(g.date) + (g.age !== null ? ' · il y a ' + (g.age > 60 ? Math.round(g.age / 30) + ' mois' : g.age + ' jours') : '') +
           (g.sup === 'old' ? '. Cette carte ne reçoit plus de nouveaux pilotes : rien à faire.' : g.sup === 'sec' ? '. Cette carte ne reçoit plus que des correctifs de sécurité' + (g.old ? ' : mettez-la à jour avec l’outil du fabricant, une fois par an suffit.' : '.') : g.old ? '. Les pilotes récents apportent les optimisations des nouveaux jeux : mettez-le à jour avec l’outil du fabricant.' : '. ZeroLag ne met pas à jour la carte graphique : l’outil du fabricant a toujours la version la plus récente.') + '</div></div>' +
-          (t ? '<button class="btn out sm" data-drvtool="' + g.vendor + '" title="Ouvre l’application du fabricant si elle est installée, sinon sa page officielle">' + icon('globe') + esc(t.name) + '</button>' : '') + '</div>';
+          (t ? '<button class="btn out sm" data-drvtool="' + g.vendor + '" title="Ouvre l’application du fabricant si elle est installée, sinon sa page officielle">' + icon('ext') + esc(t.name) + '</button>' : '') + '</div>';
       }
       if (o.gpu.length) h += '<div class="row-d" style="padding:0 16px 8px">Windows Update propose aussi un pilote graphique (' + esc(o.gpu[0].date) + ') : laissé de côté, souvent plus ancien que celui du fabricant.</div>';
     }
@@ -1443,7 +1493,7 @@
     if (!D) h += '<div class="row"><div class="row-d">Lecture…</div></div>';
     else if (!E.length) h += '<div class="row"><div><div class="row-t">' + icon('ok') + ' Aucun périphérique en erreur</div></div></div>';
     else h += E.map(e => '<div class="row' + (e.info ? '' : ' hl') + '"><div><div class="row-t">' + esc(e.n) + (e.info ? ' <span class="badge">' + esc(e.t) + '</span>' : ' <span class="badge adm">' + esc(e.t) + '</span>') + '</div><div class="row-d">' + (e.info ? 'Pas une panne : périphérique désactivé ou débranché.' : 'Code ' + e.e + ' de Windows. ' + (e.e === 28 ? 'Cherchez son pilote ci-dessous (Windows Update) ou sur le site du fabricant.' : 'Mettez à jour ou réinstallez son pilote ; redémarrez si ça persiste.')) + '</div></div></div>').join('') +
-      (bad.length ? '<div class="row"><div class="row-d">Détail et réinstallation dans le Gestionnaire de périphériques de Windows.</div><button class="btn out sm" data-run="devMgr">' + icon('gear') + 'Ouvrir</button></div>' : '');
+      (bad.length ? '<div class="row"><div class="row-d">Détail et réinstallation dans le Gestionnaire de périphériques de Windows.</div><button class="btn out sm" data-run="devMgr">' + icon('ext') + 'Ouvrir</button></div>' : '');
     // Windows Update
     h += '<div class="group" style="margin-top:24px">Mises à jour par Windows Update</div>';
     if (st.busy) {
@@ -1456,20 +1506,20 @@
     else if (W.off) h += '<div class="row"><div><div class="row-t">Pilotes exclus de Windows Update</div><div class="row-d">Une stratégie de ce PC (entreprise ou réglage manuel) empêche Windows Update de proposer des pilotes. ZeroLag ne la modifie pas.</div></div></div>';
     else {
       const o = drvOffers(), n = o.list.filter(u => S.drvSel.has(u.id)).length;
-      if (W.reboot) h += '<div class="row hl"><div><div class="row-t">Redémarrage en attente</div><div class="row-d">Windows attend un redémarrage pour terminer une installation. Redémarrez avant d’installer d’autres pilotes.</div></div><button class="btn sm" data-act="drvReboot">' + icon('refresh') + 'Redémarrer</button></div>';
+      if (W.reboot) h += '<div class="row hl"><div><div class="row-t">Redémarrage en attente</div><div class="row-d">Windows attend un redémarrage pour terminer une installation. Redémarrez avant d’installer d’autres pilotes.</div></div><button class="btn sm" data-act="drvReboot">' + icon('restart') + 'Redémarrer</button></div>';
       if (!o.list.length) h += '<div class="row"><div><div class="row-t">' + icon('ok') + ' Aucun pilote proposé</div><div class="row-d">Windows Update n’a pas de pilote plus adapté pour ce PC' + (W.wsus ? ' (PC géré par un serveur d’entreprise)' : '') + '.</div></div></div>';
       else {
         h += o.list.map(u => '<label class="row drv-u' + (S.drvSel.has(u.id) ? ' on' : '') + '"><button class="sw sm' + (S.drvSel.has(u.id) ? ' on' : '') + '" data-drvsel="' + esc(u.id) + '"></button><div style="flex:1;min-width:0"><div class="row-t">' + esc(u.t) +
           (u.older ? ' <span class="badge adm">Plus ancien que le vôtre</span>' : '') + (u.eula ? ' <span class="badge">Licence</span>' : '') + (u.rb ? ' <span class="badge">Redémarrage</span>' : '') + '</div><div class="row-d">' + esc(DRV_CLS[u.c] || 'Pilote') + ' · ' + esc(u.date) + (u.sz ? ' · ' + fmtB(u.sz) : '') +
           (u.cur ? ' · le vôtre : ' + esc(u.cur.v) + ' du ' + esc(u.cur.date) : '') + (u.older ? '. Windows le classe « plus adapté » mais il est plus ancien : décoché par prudence.' : '') + '</div></div></label>').join('');
-        h += '<div class="row"><div class="row-d">Installés par Windows Update lui-même (téléchargement et installation), un par un. Point de restauration créé avant.</div><button class="btn pri" data-act="drvInstall"' + (n && !W.reboot ? '' : ' disabled') + '>' + icon('update') + 'Installer' + (n ? ' (' + n + ')' : '') + (S.info.admin ? '' : ' <span class="badge adm">Admin</span>') + '</button></div>';
+        h += '<div class="row"><div class="row-d">Installés par Windows Update lui-même (téléchargement et installation), un par un. Point de restauration créé avant.</div><button class="btn pri" data-act="drvInstall"' + (n && !W.reboot ? '' : ' disabled') + '>' + icon('dl') + 'Installer' + (n ? ' (' + n + ')' : '') + (S.info.admin ? '' : ' <span class="badge adm">Admin</span>') + '</button></div>';
       }
     }
     const L = st.last;
     if (L && !st.busy && (L.done || []).length) {
       h += '<div class="card drv-res"><h3>Dernière installation</h3>' + L.done.map(x => '<div class="kv"><span>' + esc(x.t || 'Pilote') + '</span><b class="' + (x.ok ? 'ok' : 'bad') + '">' + (x.ok ? 'Installé' + (x.rb ? ' · redémarrage' : '') : esc(DRV.WHY[x.why] || 'Échec') + (x.code && x.code !== '0x00000000' ? ' (' + esc(x.code) + ')' : '')) + '</b></div>').join('') +
         '<div class="row-d" style="margin-top:6px">' + (L.rp === 'created' ? 'Point de restauration créé avant l’installation.' : L.rp === 'recent' ? 'Point de restauration récent déjà présent (Windows en limite un par 24 h).' : 'Protection du système inactive : pas de point de restauration.') + '</div>' +
-        (L.reboot ? '<div class="row" style="padding:10px 0 0"><div class="row-d">Redémarrez pour terminer l’installation.</div><button class="btn sm" data-act="drvReboot">' + icon('refresh') + 'Redémarrer</button></div>' : '') + '</div>';
+        (L.reboot ? '<div class="row" style="padding:10px 0 0"><div class="row-d">Redémarrez pour terminer l’installation.</div><button class="btn sm" data-act="drvReboot">' + icon('restart') + 'Redémarrer</button></div>' : '') + '</div>';
     }
     // Pilotes installés (hors carte graphique)
     if (D) {
@@ -1496,17 +1546,17 @@
     }
     render(false, true);
   }
-  const retiredRow = () => { const w = [...new Set((S.retired || {}).wait || [])]; return w.length ? '<div class="row ov-need"><div><div class="row-t">' + icon('lock') + 'Fonctions retirées : valeurs d’avant à remettre</div><div class="row-d">' + esc(w.join(', ')) + '. ' + (S.info.admin ? 'Windows a refusé le changement : ZeroLag réessaie à chaque ouverture.' : 'ZeroLag le fait dès qu’il est ouvert en administrateur.') + '</div></div>' + (S.info.admin ? '' : '<button class="btn pri" data-act="relaunch">' + icon('shield') + 'Relancer en admin</button>') + '</div>' : ''; };
+  const retiredRow = () => { const w = [...new Set((S.retired || {}).wait || [])]; return w.length ? '<div class="row ov-need"><div><div class="row-t">' + icon('history') + 'Fonctions retirées : valeurs d’avant à remettre</div><div class="row-d">' + esc(w.join(', ')) + '. ' + (S.info.admin ? 'Windows a refusé le changement : ZeroLag réessaie à chaque ouverture.' : 'ZeroLag le fait dès qu’il est ouvert en administrateur.') + '</div></div>' + (S.info.admin ? '' : '<button class="btn pri" data-act="relaunch">' + icon('shield') + 'Relancer en admin</button>') + '</div>' : ''; };
   const restoreHtml = () => retiredRow() + pans('<div class="group">Restauration</div>' +
-      '<div class="row"><div><div class="row-t">Restaurer mon PC d’origine</div><div class="row-d">Remet exactement les réglages relevés au premier lancement de ZeroLag Hub' + (S.original ? ' (le ' + new Date(S.original.at).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' }) + ')' : '') + ' : registre, mode d’alimentation, services, DNS, programmes au démarrage.</div></div><button class="btn" data-act="restoreOriginal"' + (S.original ? '' : ' disabled') + '>' + icon('refresh') + 'Restaurer</button></div>' +
-      '<div class="row"><div><div class="row-t">Valeurs par défaut de Windows</div><div class="row-d">Remet les réglages d’usine de Windows pour tout ce que gère ZeroLag Hub, même si le PC était déjà modifié avant.</div></div><button class="btn" data-act="windowsDefaults">' + icon('shield') + 'Rétablir</button></div>' +
-      '<div class="row"><div><div class="row-t">Point de restauration Windows</div><div class="row-d">Sécurité ultime : retour complet de Windows depuis « Récupération » des paramètres Windows.</div></div><button class="btn" data-run="restorePoint">' + icon('save') + 'Créer</button></div>' +
+      '<div class="row"><div><div class="row-t">Restaurer mon PC d’origine</div><div class="row-d">Remet exactement les réglages relevés au premier lancement de ZeroLag Hub' + (S.original ? ' (le ' + new Date(S.original.at).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' }) + ')' : '') + ' : registre, mode d’alimentation, services, DNS, programmes au démarrage.</div></div><button class="btn" data-act="restoreOriginal"' + (S.original ? '' : ' disabled') + '>' + icon('history') + 'Restaurer</button></div>' +
+      '<div class="row"><div><div class="row-t">Valeurs par défaut de Windows</div><div class="row-d">Remet les réglages d’usine de Windows pour tout ce que gère ZeroLag Hub, même si le PC était déjà modifié avant.</div></div><button class="btn" data-act="windowsDefaults">' + icon('undo') + 'Rétablir</button></div>' +
+      '<div class="row"><div><div class="row-t">Point de restauration Windows</div><div class="row-d">Sécurité ultime : retour complet de Windows depuis « Récupération » des paramètres Windows.</div></div><button class="btn" data-run="restorePoint">' + icon('plus') + 'Créer</button></div>' +
       '<div class="row"><div><div class="row-t">Tout est réversible</div><div class="row-d">Chaque valeur est sauvegardée avant d’être modifiée ; désactiver une optimisation remet exactement la valeur d’origine.</div></div></div>');
   function vHistory() {
     const h = S.history || [], day = t => new Date(t).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     const IC = [[/boost/, 'bolt'], [/clean|nettoy/i, 'trash'], [/^exe:/, 'play'], [/svc|service/i, 'gear'], [/startup|démarrage/i, 'win']], days = [...new Set(h.map(e => day(e.at)))];
     return '<div class="bar-top"><h1 class="h1">Historique et <em>restauration</em></h1><span class="grow"></span><button class="btn" data-act="openBackups">' + icon('folder') + 'Sauvegardes du registre</button></div><p class="lead">Annuler, revenir en arrière et voir tout ce que ZeroLag Hub a changé sur ce PC.</p><div class="rst">' + restoreHtml() + '</div><h3 class="sec-t">Historique des modifications</h3>' +
-      (h.length ? days.map(d => { const l = h.filter(e => day(e.at) === d); return '<section class="pan hday"><header class="pan-h">' + icon('save') + '<h2>' + esc(d) + '<span class="pan-n">' + l.length + ' modification' + (l.length > 1 ? 's' : '') + '</span></h2></header>' + l.map(e => '<div class="hrow"><time>' + new Date(e.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + '</time><span class="ri">' + icon((IC.find(x => x[0].test((e.id || '') + ' ' + e.title)) || [0, 'gear'])[1]) + '</span><b>' + esc(e.title) + '</b><span class="hw">' + esc(e.what) + '</span></div>').join('') + '</section>'; }).join('') : '<div class="empty">Aucune modification pour l’instant.</div>');
+      (h.length ? days.map(d => { const l = h.filter(e => day(e.at) === d); return '<section class="pan hday"><header class="pan-h">' + icon('history') + '<h2>' + esc(d) + '<span class="pan-n">' + l.length + ' modification' + (l.length > 1 ? 's' : '') + '</span></h2></header>' + l.map(e => '<div class="hrow"><time>' + new Date(e.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + '</time><span class="ri">' + icon((IC.find(x => x[0].test((e.id || '') + ' ' + e.title)) || [0, 'gear'])[1]) + '</span><b>' + esc(e.title) + '</b><span class="hw">' + esc(e.what) + '</span></div>').join('') + '</section>'; }).join('') : '<div class="empty">Aucune modification pour l’instant.</div>');
   }
   function updRow() {
     const u = S.upd, st = u.status;
@@ -1788,6 +1838,12 @@
   }
 
   /* ---------- événements ---------- */
+  document.addEventListener('pointermove', e => { // lecture de la courbe au survol : FPS et moment de la partie
+    const b = e.target.closest && e.target.closest('.sc-p'), old = document.querySelector('.sc-p.ho'); if (old && old !== b) { old.classList.remove('ho'); old.querySelector('u').hidden = old.querySelector('em').hidden = true; }
+    if (!b) return; const r = (S.sessions || []).find(x => x.at === +b.parentNode.dataset.curve), c = r && r.c; if (!c) return;
+    const q = b.getBoundingClientRect(), i = Math.max(0, Math.min(c.f.length - 1, Math.round((e.clientX - q.left) / q.width * (c.f.length - 1)))), u = b.querySelector('u'), t = b.querySelector('em'), px = i * 100 / (c.f.length - 1);
+    b.classList.add('ho'); u.hidden = t.hidden = false; u.style.left = t.style.left = px + '%'; t.classList.toggle('r', px > 80); t.textContent = c.f[i] + ' FPS' + (c.s[i] ? ' · ' + c.s[i] + ' saccade' + (c.s[i] > 1 ? 's' : '') : '') + ' · ' + Math.round(i * c.d / 60000) + ' min';
+  });
   document.addEventListener('click', async e => {
     const el = e.target.closest('button, [data-go]');
     if (!el) return;
@@ -1883,6 +1939,7 @@
     if (d.gclose !== undefined) return gcfgClose(d.gclose);
     if (d.drvsel !== undefined) { e.preventDefault(); drvOffers(); if (S.drvSel.has(d.drvsel)) S.drvSel.delete(d.drvsel); else S.drvSel.add(d.drvsel); return render(false, true); }
     if (d.drvtool !== undefined) { api('drvTool', d.drvtool); return; }
+    if (d.sess !== undefined) { const L = S.sessions || [], cur = S.sessOpen === undefined ? (L[0] || {}).at : S.sessOpen; S.sessOpen = cur === +d.sess ? null : +d.sess; return render(false, true); }
     if (d.tips !== undefined) { const g = S.games[+d.tips], t = g && TIPS.find(g.exe, g.name); if (t) await modal('Conseils pour ' + g.name, '<p class="row-d" style="margin:0 0 10px">Conseils généraux, à appliquer dans le jeu : ZeroLag ne lit pas vos réglages actuels et ne les modifie pas. Le rapport de partie indique ceux qui servent le plus sur votre PC.</p><ul class="tips-l">' + TIPS.tipsFor(t, hasNv()).map(x => '<li><i>' + ({ cpu: 'Processeur', gpu: 'Carte graphique', lat: 'Réactivité', vram: 'Mémoire vidéo', any: 'Général' })[x.k] + '</i>' + esc(x.t) + '</li>').join('') + '</ul>', [{ label: 'Fermer', cls: 'pri' }]); return; }
     if (d.atips !== undefined) { const x = (S.apps || []).find(k => k.id === d.atips); if (x) await modal('Conseils pour ' + x.name, '<p class="row-d" style="margin:0 0 10px">À régler dans l’application : ZeroLag ne modifie pas les réglages des autres logiciels.</p><ul class="tips-l">' + x.tips.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>', [{ label: 'Fermer', cls: 'pri' }]); return; }
     if (d.hgslot !== undefined) return pickSlot(+d.hgslot);

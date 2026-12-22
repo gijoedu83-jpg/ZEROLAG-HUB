@@ -6,7 +6,7 @@
 const os = require('os');
 const R = require('../shared/session-report.js');
 
-function create({ engine, ps, stream, gameName, gameExe, gameAlt, fpsStart, gpuTemp, pcInfo, onReport, every = 5000, gpuEvery = 15000, gap = 45000 }) {
+function create({ engine, ps, stream, gameName, gameExe, gameAlt, fpsStart, gpuTemp, pcInfo, onBattery, onReport, every = 5000, gpuEvery = 15000, gap = 45000 }) {
   let lastT = null, tAt = 0, tBusy = false;
   let timer = null, sess = null, prev = null, gpuAt = 0, gpuBusy = false, lastGpu = null, gpuS = null, fps = null;
   /* Images par seconde (PresentMon) : lancé quand le jeu est détecté, arrêté avec la partie. Mesure perdue en route : 3 essais au plus, espacés. */
@@ -47,7 +47,7 @@ function create({ engine, ps, stream, gameName, gameExe, gameAlt, fpsStart, gpuT
     const s = sess; sess = null; prev = null; lastGpu = null; gpuStop();
     if (!s || s.samples.length < 2) return; // aucun jeu détecté pendant le Boost : pas de rapport plutôt qu'un rapport trompeur
     const r = R.report(s.samples, Object.assign({ game: s.game, exe: s.fpsExe || s.exe, fps: s.fpsRes || null, fpsWhy: s.fpsRes ? '' : s.fpsWhy || '' }, s.pc));
-    if (onReport) onReport(r);
+    if (onReport && r.verdicts[0].id !== 'short') onReport(r); // moins de 2 minutes : rien à en dire, pas de rapport
   }
   const bare = p => String(p || '').split(/[\\/]/).pop().toLowerCase().replace(/\.exe$/, '');
   function open(key) { sess = { key, samples: [], game: '', own: new Set() }; prev = null; cpuNow(); }
@@ -70,6 +70,7 @@ function create({ engine, ps, stream, gameName, gameExe, gameAlt, fpsStart, gpuT
     if (gpuTemp && !tBusy && Date.now() - tAt >= gpuEvery) { tAt = Date.now(); tBusy = true; gpuTemp.read().then(r => { lastT = r; }).catch(() => {}).then(() => { tBusy = false; }); }
     if (!c) return;
     const smp = { t: Date.now(), cpu: Math.round(c.cpu), core: Math.round(c.core), ram: Math.round((1 - os.freemem() / os.totalmem()) * 100), rf: Math.round(os.freemem() / 1048576) };
+    try { if (onBattery && onBattery()) smp.bat = 1; } catch (e) {}
     if (lastGpu && typeof lastGpu.gpu === 'number') { smp.gpu = lastGpu.gpu; if (lastGpu.vt > 0 && !R.IGPU.test(lastGpu.vn || '')) smp.vram = Math.min(100, Math.round(lastGpu.vu / lastGpu.vt * 100)); // graphique intégré : sa petite mémoire réservée est toujours pleine, le reste vient de la mémoire vive
       // Applications en fond : sans le jeu lui-même (lanceur puis vrai programme)
       if (typeof lastGpu.lim === 'number') smp.lim = lastGpu.lim; if (lastGpu.pg) smp.pg = lastGpu.pg; if (lastGpu.top) smp.top = [].concat(lastGpu.top).filter(p => p && !sess.own.has(bare(p.n))); lastGpu = null; }

@@ -78,6 +78,10 @@
     if (!L.length) L = tips.filter(t => t.k === 'any' || t.k === 'lat');
     return L.slice(0, max || 2).map(t => t.t);
   }
-  const api = { GAMES: G, find, tipsFor, forReport };
+  /* Jeu compétitif (viser, réagir vite) : le profil Compétitif n'est conseillé qu'avec un jeu de ce type. */
+  const COMP = ['cs2', 'valorant', 'fortnite', 'apex', 'cod', 'overwatch', 'lol', 'dota2', 'rl', 'r6', 'pubg'];
+  const COMP_RE = /marvel rivals|the finals|battlefield|halo infinite|splitgate|deadlock|tarkov|hunt: ?showdown|street fighter|tekken|mortal kombat|trackmania|\bosu!?|quake|team fortress|smite|paladins|ea sports fc|easports fc|\bfc ?2\d\b|naraka|delta force|black ops|modern warfare/i;
+  const competitive = (exe, name) => { const g = find(exe, name); return g ? COMP.indexOf(g.id) >= 0 : COMP_RE.test(String(name || '')); };
+  const api = { GAMES: G, competitive, find, tipsFor, forReport };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ZL_TIPS = api;
 })(typeof window !== 'undefined' ? window : globalThis);

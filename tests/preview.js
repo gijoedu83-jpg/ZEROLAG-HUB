@@ -88,6 +88,12 @@ const URL = 'file://' + path.resolve(__dirname, '..', 'src', 'renderer', 'index.
   await page.click('[data-tab=optim]'); await page.click('[data-sub=detectees]'); await page.waitForTimeout(1200); await shot('07-applications');
   await page.click('[data-tab=jeux]'); await page.waitForTimeout(1500); await shot('08-jeux');
   await page.click('[data-sub=boost]'); await page.waitForTimeout(600); await shot('09-boost');
+  // Rapports : dernière partie ouverte, courbe et bulle au survol, une seule partie ouverte à la fois
+  { await page.click('[data-sub=rapports]'); await page.waitForTimeout(500); const st = () => page.evaluate(() => [document.querySelectorAll('.sess.open').length, document.querySelectorAll('.sess.fold').length, document.querySelectorAll('.sc .l').length, (document.querySelector('.sess.open b') || {}).textContent]);
+    const a = await st(); if (a[0] !== 1 || a[1] < 2 || a[2] !== 1) errs.push('rapports : ' + a);
+    await page.hover('.sc-p'); await page.waitForTimeout(100); if (!/FPS/.test(await page.evaluate(() => { const e = document.querySelector('.sc-p em'); return e.hidden ? '' : e.textContent; }))) errs.push('rapports : bulle de la courbe absente');
+    await page.click('.sess.fold .sess-h'); await page.waitForTimeout(200); const b = await st(); if (b[0] !== 1 || b[3] === a[3]) errs.push('rapports : ouverture ' + b); await page.click('.sess.open .sess-h'); await page.waitForTimeout(200); if ((await st())[0] !== 0) errs.push('rapports : fermeture');
+    const on = () => page.evaluate(() => document.querySelector('.rp-on .sw').classList.contains('on')), o = await on(); await page.click('.rp-on .sw'); await page.waitForTimeout(400); if ((await on()) === o) errs.push('rapports : interrupteur sans effet'); await shot('09b-rapports'); }
   await page.click('[data-tab=pc]'); await page.waitForSelector('.mon-r:not(.wait)', { timeout: 15000 }); await shot('10-moniteur');
   // moniteur : deux clics sur une colonne = ordre inverse ; « — » toujours en bas ; noms de A à Z puis de Z à A
   { const col = n => page.evaluate(k => [...document.querySelectorAll('.mon-r')].map(r => r.children[k].innerText.trim()), n), num = a => a.filter(x => x !== '—').map(x => { const v = parseFloat(x.replace(',', '.')); return /Go/.test(x) ? v * 1024 : /Ko/.test(x) ? v / 1024 : v; });

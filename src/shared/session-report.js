@@ -1,9 +1,10 @@
 /* ZeroLag Hub — rapport de partie : à partir des mesures prises pendant le Boost, dit ce qui a limité le PC.
  * Mesures espacées (processeur et mémoire toutes les 5 s, carte graphique toutes les 15 s) : on cherche la tendance
  * sur toute la partie, pas les images une par une. Indicatif : les seuils sont volontairement prudents.
- * sample = { t, cpu, core, ram, rf?, gpu?, vram?, lim?, pg?, fps?, lg?, off?, gt?, gth?, gus? }   (pourcentages ; gpu/vram/lim/pg absents entre deux lectures)
+ * sample = { t, cpu, core, ram, rf?, gpu?, vram?, lim?, pg?, fps?, lg?, off?, gt?, gth?, gus?, bat? }   (pourcentages ; gpu/vram/lim/pg absents entre deux lectures)
  *   rf : mémoire vive libre (Mo) · lg : saccades depuis la mesure précédente · off : jeu réduit ou caché (aucune image affichée) ·
  *   gt / gth / gus : NVIDIA, température, fréquence baissée par la chaleur, utilisation
+ *   bat : PC sur batterie
  *   lim : % Performance Limit du processeur (100 = aucune limite) · pg : pings de la box { n, ok, t: [ms], wifi } · fps : moyenne sur 5 s
  * info.fps = { fps, low1, med, frames, long, pause } (PresentMon, toute la partie) ou absent ; info.fpsWhy : raison de l'absence
  * info.ramGb, info.hz : mémoire installée et fréquence de l'écran du jeu (les seuils et les textes en dépendent)
@@ -40,6 +41,15 @@
     const sum = {};
     for (const t of tops) for (const p of t) { const k = procLabel(p.n).l; const o = sum[k] || (sum[k] = { n: p.n, l: k, c: 0, io: 0 }); o.c += p.c || 0; o.io += p.io || 0; }
     return Object.values(sum).map(o => ({ n: o.n, l: o.l, c: +(o.c / tops.length).toFixed(1), io: +(o.io / tops.length).toFixed(1) }));
+  }
+
+  /* Courbe de la partie : 72 points au plus. { f: [FPS moyens], s: [saccades], d: durée d'un point (ms) } ; jeu réduit et pauses exclus. */
+  function curve(all, dur) {
+    const n = Math.min(72, Math.floor(dur / 10000)); if (n < 8 || all.filter(x => typeof x.fps === 'number').length < 8) return null;
+    const d = dur / n, B = Array.from({ length: n }, () => ({ f: [], s: 0 })); let t = 0;
+    all.forEach((x, i) => { if (x.off) return; if (i) t += Math.min(15000, x.t - all[i - 1].t); const b = B[Math.min(n - 1, Math.floor(t / d))]; if (typeof x.fps === 'number') b.f.push(x.fps); b.s += x.lg || 0; });
+    let last = (B.find(b => b.f.length) || { f: [0] }).f[0]; // point sans mesure : valeur précédente gardée
+    return { f: B.map(b => (last = b.f.length ? Math.round(avg(b.f)) : Math.round(last))), s: B.map(b => b.s), d: Math.round(d) };
   }
 
   function report(samples, info) {
@@ -99,13 +109,20 @@
     const F = out.fps, hz = info.hz >= 50 ? info.hz : 0;
     if (dur < 115000) { V('short', 'Partie trop courte', 'Au moins 2 minutes de jeu sont nécessaires pour un rapport fiable.'); return out; }
     // Images plafonnées : la moyenne de chaque tranche de 5 s reste collée au même maximum (un PC à fond varie avec les scènes)
+    const cv = out.fps && curve(all, dur); if (cv) out.c = cv;
+    // Sur batterie, tout est ralenti : dit en premier, c'est l'explication principale
+    const bat = share(s, x => x.bat);
+    if (bat >= 0.2) V('bat', 'Sur batterie', (bat >= 0.95 ? 'Partie jouée sur batterie' : 'Sur batterie pendant ' + Math.round(100 * bat) + ' % de la partie') + ' : Windows et le fabricant réduisent la puissance du processeur et de la carte graphique. Branchez le chargeur pour retrouver tous vos FPS.');
+    // Carte NVIDIA presque inactive pendant qu'une autre puce travaille : Windows a lancé le jeu sur le graphique intégré
+    const nvU = s.filter(x => typeof x.gus === 'number'), rawG = s.filter(x => typeof x.gpu === 'number'), chip = nvU.length >= 4 && rawG.length >= 4 && share(nvU, x => x.gus < 10) >= 0.9 && avg(rawG.map(x => x.gpu)) >= 50;
     const fs = s.filter(x => typeof x.fps === 'number').map(x => x.fps), top = pctl(fs, 0.9), cap = fs.length >= 12 && share(fs, x => x >= top * 0.97) >= 0.5 ? Math.round(top) : 0;
     const atHz = !!cap && !!hz && cap >= hz * 0.9 && cap <= hz * 1.03; // G-Sync / FreeSync + Reflex : un peu sous la fréquence de l'écran
     if (cap) out.cap = cap;
     // Le fil principal d'un jeu change souvent de cœur : sur 5 s, le cœur le plus chargé dépasse rarement 90 %.
     // Un cœur à 70 % ou plus la moitié du temps (ou le processeur entier chargé) suffit à montrer qu'il retient la carte graphique.
     const gpuHigh = share(g, x => x.gpu >= 90), cpuBusy = share(s, x => x.core >= 70 || x.cpu >= 70), full = out.gpu >= 90 || gpuHigh >= 0.6;
-    if (g.length < 4) V('nogpu', 'Carte graphique non mesurée', 'Windows n’a pas donné son utilisation pendant cette partie : impossible de dire ce qui limitait le PC. Les autres mesures restent valables.');
+    if (chip) V('chip', 'Le jeu tourne sur la puce intégrée', 'Votre carte NVIDIA est restée presque inactive (' + Math.round(avg(nvU.map(x => x.gus))) + ' %) : le jeu utilisait l’autre puce graphique, bien moins puissante. Dans Jeux › Mes jeux, activez « GPU dédié » pour ce jeu, puis relancez-le.');
+    else if (g.length < 4) V('nogpu', 'Carte graphique non mesurée', 'Windows n’a pas donné son utilisation pendant cette partie : impossible de dire ce qui limitait le PC. Les autres mesures restent valables.');
     else if (cap && (atHz || !full)) {
       if (atHz) V('cap', 'Au maximum de votre écran', 'Environ ' + cap + ' images par seconde, tenues presque tout le temps, pour un écran à ' + hz + ' Hz : rien à gagner, le PC suit.');
       else V('cap', 'Images par seconde limitées', 'Bloqué à environ ' + cap + ' images par seconde alors que le PC pouvait faire plus : limite dans le jeu, dans le pilote ou synchronisation verticale.' + (hz && cap < hz * 0.9 ? ' Votre écran monte à ' + hz + ' Hz : relevez cette limite si le jeu le permet.' : ' C’est normal si vous l’avez choisie (moins de chaleur et de bruit).'));
@@ -126,7 +143,7 @@
         : lowRam ? 'La mémoire vive pleine en est la cause la plus probable.'
         : fullV ? 'La mémoire vidéo pleine en est la cause la plus probable : baissez la qualité des textures.'
         : 'Causes fréquentes : shaders préparés pendant le jeu (laissez-le finir au premier lancement), jeu installé sur un disque dur, chargements entre les zones.'));
-    if (out.thr && out.thr.pct >= 25) V('thr', 'Processeur bridé', 'Fréquence limitée par Windows ' + out.thr.pct + ' % du temps (jusqu’à ' + out.thr.min + ' % de sa vitesse) : surchauffe (poussière, ventilateurs, pâte thermique) ou alimentation (mode économie d’énergie, portable sur batterie ou chargeur trop faible). Vérifiez la température et le mode d’alimentation.');
+    if (out.thr && out.thr.pct >= 25 && bat < 0.5) V('thr', 'Processeur bridé', 'Fréquence limitée par Windows ' + out.thr.pct + ' % du temps (jusqu’à ' + out.thr.min + ' % de sa vitesse) : surchauffe (poussière, ventilateurs, pâte thermique) ou alimentation (mode économie d’énergie, portable sur batterie ou chargeur trop faible). Vérifiez la température et le mode d’alimentation.');
     if (out.net && ((out.net.loss >= 2 && out.net.lost >= 3) || out.net.jit >= 8 || out.net.p95 >= 30)) V('net', 'Connexion locale instable', 'Ping de la box : ' + out.net.avg + ' ms en moyenne, pointes à ' + out.net.p95 + ' ms, variation ' + out.net.jit + ' ms' + (out.net.loss ? ', ' + out.net.loss + ' % de pertes' : '') + '. ' + (out.net.wifi ? 'En Wi-Fi : rapprochez-vous de la box ou, mieux, passez en câble Ethernet pour jouer en ligne.' : 'Vérifiez le câble, le port de la box et les téléchargements en cours sur le réseau.'));
     if (out.cul && out.cul.list.length) { const c = out.cul.list, a = procLabel(c[0].n).a;
       V('cul', 'Actif pendant les saccades', c.map(p => p.l + ' (' + (p.c >= 3 ? p.c + ' % du processeur' : '') + (p.c >= 3 && p.io >= 5 ? ', ' : '') + (p.io >= 5 ? p.io + ' Mo/s lus ou écrits' : '') + ')').join(', ') + ', nettement plus que le reste de la partie.' + (a ? ' ' + a : '')); }

@@ -1,5 +1,8 @@
 # Décisions (la plus récente en haut)
 
+- **22/12** : Profil Compétitif conseillé seulement si un jeu compétitif est installé, sinon Performances. Portables : mode Équilibré gardé, le Boost monte la puissance en jeu. Touches rémanentes coupées dans Performances et Compétitif (remplace « hors profils » ; la fréquence variable reste au choix).
+- **22/12** : Rapport de partie : dernière partie ouverte, les autres repliées ; aucune partie de moins de 2 minutes gardée ; batterie et puce intégrée signalées.
+- **22/12** : Pictogrammes : un seul dessin par sens dans les pages, même trait que le panneau de gauche. Flèche ronde = actualiser, et rien d’autre.
 - **22/12** : Boost : jamais de changement de priorité du jeu (anti-triche, son, enregistrement) ni de l’enregistrement en continu (choix de l’utilisateur). Boost auto activé par défaut pour les nouvelles installations seulement (remplace la décision du 21/12). Rapport de partie : un seul interrupteur, tout est mesuré.
 - **22/12** : Compteur FPS : style de la refonte, taille et informations inchangées.
 - **22/12** : Fonctions sans effet en jeu retirées (bridage d’énergie, services Xbox, cache ARP, réparation du registre, « Priorité haute » par jeu). Toute fonction retirée remet la valeur d’avant chez ceux qui mettent à jour ; les anciennes copies .reg ne sont pas réimportées (entrées mortes).

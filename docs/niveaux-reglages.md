@@ -20,6 +20,7 @@ Principe : l'**analyse** corrige ce qui est sans aucun inconvénient pour un PC 
 | Mode d'alimentation | | Équilibré | Perf. élevées | Perf. ultimes | consommation et chaleur en hausse |
 | Désactiver la transparence | | | ● | ● | barre des tâches et menus opaques |
 | Bloquer les applications en arrière-plan | | | ● | ● | applis du Store : plus de notifications quand elles sont fermées |
+| Couper le raccourci des touches rémanentes | | | ● | ● | raccourci d'accessibilité à réactiver si besoin |
 | Couper la télémétrie | | | ● | ● | aucun pour l'usage, rapports à Microsoft réduits |
 | Services inutiles (fax, démo, cartes hors ligne) | | | ● | ● | aucun pour la plupart |
 | Effets visuels : priorité aux performances | | | | ● | Windows moins joli (animations, ombres) |
@@ -41,3 +42,5 @@ L'analyse peut **suggérer** un profil selon le matériel, sans l'appliquer. « 
 | Applications | Détectées, Jeux | **Jeux**, Détectées |
 | Boost | — | inchangé |
 | Système | Infos, Moniteur, Historique, Réglages | inchangé |
+
+**Depuis le 22/12** : Compétitif n'est conseillé qu'avec un jeu compétitif installé, sinon Performances. Portables : mode Équilibré gardé dans tous les profils, le Boost monte la puissance pendant le jeu.

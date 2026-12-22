@@ -23,7 +23,7 @@
     { id: 'reglages', label: 'Réglages', gear: true, subs: [{ id: 'reglages', label: 'Réglages de l’app' }, { id: 'historique', label: 'Historique et restauration' }] }
   ];
   /* Sections de la page « Réglages Windows » (sub des optimisations). */
-  const SECS = [{ id: 'jeu', label: 'Jeu, souris, clavier', icon: 'play' }, { id: 'alim', label: 'Alimentation', icon: 'bolt' }, { id: 'visuel', label: 'Affichage de Windows', icon: 'screen' }, { id: 'reseau', label: 'Réseau', icon: 'globe' }, { id: 'fond', label: 'Arrière-plan', icon: 'win' }];
+  const SECS = [{ id: 'jeu', label: 'Jeu, souris, clavier', icon: 'pad' }, { id: 'alim', label: 'Alimentation', icon: 'bolt' }, { id: 'visuel', label: 'Affichage de Windows', icon: 'screen' }, { id: 'reseau', label: 'Réseau', icon: 'globe' }, { id: 'fond', label: 'Arrière-plan', icon: 'layers' }];
 
   const TWEAKS = [
     /* ---------- Jeu ---------- */
@@ -195,13 +195,13 @@
   /* Profils cumulatifs : chaque niveau reprend le précédent et ajoute des réglages plus stricts (cost = ce que ça coûte). */
   const BASE = { gameMode: true, gameDvr: true, windowedOpt: true, menuDelay: true, tipsAds: true, deliveryOpt: true, startupDelay: true };
   const EQUI = Object.assign({}, BASE, { hags: true, widgets: true, powerPlan: 0 });
-  const PERF = Object.assign({}, EQUI, { powerPlan: 1, transparency: true, bgApps: true, telemetry: true });
+  const PERF = Object.assign({}, EQUI, { powerPlan: 1, transparency: true, bgApps: true, telemetry: true, stickyKeys: true });
   const COMP = Object.assign({}, PERF, { powerPlan: 2, visualFx: true, mouseAccel: true });
   const PRESETS = [
     { id: 'eco', label: 'Windows', hint: 'Réglages d’origine', cost: '', values: {
       gameMode: true, gameDvr: false, hags: false, windowedOpt: false, mouseAccel: false,
       powerPlan: 0, visualFx: false, transparency: false, menuDelay: false,
-      deliveryOpt: false, bgApps: false, tipsAds: false, widgets: false, startupDelay: false, telemetry: false } },
+      deliveryOpt: false, bgApps: false, tipsAds: false, widgets: false, startupDelay: false, telemetry: false, stickyKeys: false } },
     { id: 'equilibre', label: 'Équilibré', hint: 'Sans inconvénient', cost: 'À savoir : les widgets (actualités, météo) disparaissent.', values: EQUI },
     { id: 'perf', label: 'Performances', hint: 'PC de jeu', cost: 'À savoir : consommation en hausse, barre des tâches opaque, applications du Store (WhatsApp, Courrier…) sans notification une fois fermées.', values: PERF },
     { id: 'compet', label: 'Compétitif', hint: 'Latence minimale', cost: 'À savoir : consommation et chaleur en hausse, effets visuels coupés, souris sans accélération, applications du Store sans notification une fois fermées.', values: COMP }
@@ -229,24 +229,24 @@
     { id: 'cache', label: 'Cache', d: 'Cache seulement : rien n’est perdu, vous restez connecté aux sites.' }]; // cache seul : l'app ne vise aucune donnée personnelle (antivirus)
   const CLEAN_DEF = ['tempClean', 'browserClean', 'wuClean', 'doClean']; // sans risque (navigateurs : mode Cache ; admin : sautés sans droits). Shaders, rapports, corbeille : au choix
   const ACTIONS = [
-    { id: 'tempClean', sub: 'nettoyage', title: 'Fichiers temporaires', desc: 'Vide les dossiers Temp de l’utilisateur et de Windows (fichiers en cours d’utilisation ignorés).', ps: 'tempClean', scan: 'tempScan', icon: 'trash' },
-    { id: 'shaderClean', sub: 'nettoyage', title: 'Cache des shaders', desc: 'Effets graphiques précompilés par DirectX et le pilote.', hint: 'Dépannage seulement : à vider en cas de problème graphique, jamais pour gagner en performance.', repairOnly: true, ps: 'shaderClean', scan: 'shaderScan', icon: 'chip' },
-    { id: 'recycleClean', sub: 'nettoyage', title: 'Corbeille', desc: 'Vide la corbeille de tous les disques.', ps: 'recycleClean', scan: 'recycleScan', icon: 'bin', confirm: 'Vider définitivement la corbeille ?' },
-    { id: 'wuClean', sub: 'nettoyage', title: 'Cache de Windows Update', desc: 'Supprime les mises à jour déjà installées et téléchargées.', ps: 'wuClean', scan: 'wuScan', admin: true, icon: 'update' },
-    { id: 'doClean', sub: 'nettoyage', title: 'Cache de distribution Windows', desc: 'Mises à jour gardées pour les partager avec d’autres PC (Optimisation de la distribution).', ps: 'doClean', scan: 'doScan', admin: true, icon: 'refresh' },
-    { id: 'werClean', sub: 'nettoyage', title: 'Rapports d’erreurs et vidages', desc: 'Rapports de plantage et fichiers de vidage mémoire de Windows.', note: 'À garder seulement si vous enquêtez sur un plantage.', ps: 'werClean', scan: 'werScan', icon: 'wrench' },
+    { id: 'tempClean', sub: 'nettoyage', title: 'Fichiers temporaires', desc: 'Vide les dossiers Temp de l’utilisateur et de Windows (fichiers en cours d’utilisation ignorés).', ps: 'tempClean', scan: 'tempScan', icon: 'doc' },
+    { id: 'shaderClean', sub: 'nettoyage', title: 'Cache des shaders', desc: 'Effets graphiques précompilés par DirectX et le pilote.', hint: 'Dépannage seulement : à vider en cas de problème graphique, jamais pour gagner en performance.', repairOnly: true, ps: 'shaderClean', scan: 'shaderScan', icon: 'cube' },
+    { id: 'recycleClean', sub: 'nettoyage', title: 'Corbeille', desc: 'Vide la corbeille de tous les disques.', ps: 'recycleClean', scan: 'recycleScan', icon: 'trash', confirm: 'Vider définitivement la corbeille ?' },
+    { id: 'wuClean', sub: 'nettoyage', title: 'Cache de Windows Update', desc: 'Supprime les mises à jour déjà installées et téléchargées.', ps: 'wuClean', scan: 'wuScan', admin: true, icon: 'dl' },
+    { id: 'doClean', sub: 'nettoyage', title: 'Cache de distribution Windows', desc: 'Mises à jour gardées pour les partager avec d’autres PC (Optimisation de la distribution).', ps: 'doClean', scan: 'doScan', admin: true, icon: 'share' },
+    { id: 'werClean', sub: 'nettoyage', title: 'Rapports d’erreurs et vidages', desc: 'Rapports de plantage et fichiers de vidage mémoire de Windows.', note: 'À garder seulement si vous enquêtez sur un plantage.', ps: 'werClean', scan: 'werScan', icon: 'docbug' },
     { id: 'browserClean', sub: 'nettoyage', title: 'Navigateurs internet', desc: '', ps: 'browsers', scan: 'browsers', icon: 'globe', modes: true },
     { id: 'cleanmgr', sub: 'nettoyage', title: 'Nettoyage de disque Windows', desc: 'Ouvre l’outil Windows pour les nettoyages avancés.', open: 'cleanmgr', icon: 'disk', ext: true },
 
     { id: 'dism', sub: 'reparation', title: 'Réparer l’image Windows', desc: 'DISM : restaure les composants de Windows depuis Windows Update.', note: 'À lancer en premier, puis « Vérifier les fichiers système » : SFC répare à partir de cette image.', console: 'DISM /Online /Cleanup-Image /RestoreHealth', admin: true, icon: 'wrench' },
     { id: 'sfc', sub: 'reparation', title: 'Vérifier les fichiers système', desc: 'SFC : répare les fichiers de Windows endommagés (10 à 20 min).', note: 'Après « Réparer l’image Windows » : sinon SFC peut échouer à réparer.', console: 'sfc /scannow', admin: true, icon: 'shield' },
     { id: 'iconCache', sub: 'reparation', title: 'Réparer icônes et miniatures', desc: 'Corrige les icônes blanches ou fausses et les miniatures manquantes : Windows les recrée.', ps: 'iconsReset', icon: 'image', confirm: 'L’Explorateur redémarre : la barre des tâches disparaît quelques secondes et les dossiers ouverts se ferment. Continuer ?' },
-    { id: 'explorer', sub: 'reparation', title: 'Redémarrer l’Explorateur', desc: 'Relance la barre des tâches et le bureau sans redémarrer le PC.', ps: 'restartExplorer', icon: 'refresh' },
-    { id: 'restorePoint', sub: 'reparation', title: 'Créer un point de restauration', desc: 'Photo de Windows avant de modifier quoi que ce soit (1 par 24 h imposé par Windows).', ps: 'restorePoint', admin: true, icon: 'save' },
+    { id: 'explorer', sub: 'reparation', title: 'Redémarrer l’Explorateur', desc: 'Relance la barre des tâches et le bureau sans redémarrer le PC.', ps: 'restartExplorer', icon: 'taskbar' },
+    { id: 'restorePoint', sub: 'reparation', title: 'Créer un point de restauration', desc: 'Photo de Windows avant de modifier quoi que ce soit (1 par 24 h imposé par Windows).', ps: 'restorePoint', admin: true, icon: 'history' },
 
     { id: 'flushDns', sub: 'reparation', title: 'Vider le cache DNS', desc: 'Résout les sites ou serveurs injoignables après un changement réseau.', run: ['ipconfig.exe', ['/flushdns']], icon: 'globe' },
     { id: 'netReset', sub: 'reparation', title: 'Réinitialiser la connexion', desc: 'Winsock et TCP/IP remis à zéro, quand Internet ne marche plus. Redémarrage requis.', runs: [['netsh.exe', ['winsock', 'reset']], ['netsh.exe', ['int', 'ip', 'reset']]], done: 'Connexion réinitialisée. Redémarrez le PC pour finir.', confirm: 'La connexion revient à ses réglages d’origine (une adresse IP fixe est effacée). Le PC devra redémarrer. Continuer ?', admin: true, reboot: true, icon: 'plug' },
-    { id: 'ipRenew', sub: 'reparation', title: 'Renouveler l’adresse IP', desc: 'Coupe la connexion quelques secondes et redemande une adresse au routeur.', ps: 'ipRenew', icon: 'refresh', confirm: 'La connexion sera coupée quelques secondes. Continuer ?' },
+    { id: 'ipRenew', sub: 'reparation', title: 'Renouveler l’adresse IP', desc: 'Coupe la connexion quelques secondes et redemande une adresse au routeur.', ps: 'ipRenew', icon: 'swap', confirm: 'La connexion sera coupée quelques secondes. Continuer ?' },
 
     { id: 'optimizeC', sub: 'disques', hidden: true, title: 'Optimiser le disque système', desc: 'TRIM pour un SSD, défragmentation pour un disque dur (choisi automatiquement).', ps: 'optimizeC', admin: true, icon: 'disk' },
     { id: 'chkdsk', sub: 'disques', hidden: true, title: 'Analyser le disque système', desc: 'CHKDSK en ligne : recherche les erreurs sans redémarrer.', console: 'chkdsk C: /scan', admin: true, icon: 'search' },
@@ -260,7 +260,7 @@
     { id: 'netStatus', sub: 'reparation', hidden: true, title: 'État du réseau', desc: 'Cartes réseau de Windows.', open: 'ms-settings:network-status', icon: 'gear', ext: true },
     { id: 'trimOn', sub: 'disques', hidden: true, admin: true, title: 'Réactiver le TRIM', desc: 'Windows informe de nouveau les SSD des données effacées.', ps: 'trimOn', icon: 'disk' },
     { id: 'gamebarSettings', sub: 'boost', hidden: true, title: 'Xbox Game Bar', desc: 'Réglages de la Game Bar.', open: 'ms-settings:gaming-gamebar', icon: 'gear', ext: true },
-    { id: 'storageSense', sub: 'disques', title: 'Assistant de stockage', desc: 'Nettoyage automatique de Windows : fichiers temporaires et corbeille vidés régulièrement.', open: 'ms-settings:storagesense', icon: 'gear', ext: true }
+    { id: 'storageSense', sub: 'disques', title: 'Assistant de stockage', desc: 'Nettoyage automatique de Windows : fichiers temporaires et corbeille vidés régulièrement.', open: 'ms-settings:storagesense', icon: 'spark', ext: true }
   ];
 
   /* Applications tierces connues : détection (nom installé, processus) et conseils. */

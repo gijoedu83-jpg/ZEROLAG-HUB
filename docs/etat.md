@@ -301,5 +301,9 @@
   - Disque presque plein : place réelle et non le seul pourcentage, même règle dans l’analyse, Disques et Infos. Mémoire vive : moins de 1,5 à 3 Go libres, et non 85 %. Redémarrage : une semaine au lieu de 3 jours.
   - Pilote graphique : GTX 900 / 10, RX 400 / 500 / Vega = correctifs de sécurité seulement (seuil d’un an) ; cartes plus anciennes = plus de rappel. Même règle dans Entretien › Pilotes.
   - Profils : Ryzen 7945HX3D / 9955HX3D reconnus (mode Équilibré gardé) ; planification GPU seulement si le pilote la propose (pas RX 6000 ni Arc A) ; réglages propres à Windows 11 laissés de côté sous Windows 10.
-- **EN ATTENTE DE L’ACCORD de l’utilisateur (22/12)** : nouvelle page Rapports (`docs/maquettes/rapport/`) et ajouts / retraits proposés pour le rapport, l’analyse et les profils.
-- **Pictogrammes des sous-menus vérifiés (22/12), aperçu EN ATTENTE DE L’ACCORD** (`docs/maquettes/pictos/`) : 23 dessins ajoutés, un seul par sens (la flèche ronde servait à 7 fonctions, la clé était minuscule, un cadenas pour un avertissement). Rien n’est appliqué dans l’app.
+- **Accord « Tout appliquer » (22/12), fait** :
+  - Page Rapports : dernière partie ouverte, les autres repliées, interrupteur du rapport sur la page, courbe des FPS avec saccades (`c` = { f, s, d }, 72 points, calculée dans `session-report.js`), écarts de moins de 3 % « stable ».
+  - Rapport : conclusions « Sur batterie » (`bat`, en premier) et « Le jeu tourne sur la puce intégrée » (`chip`, NVIDIA < 10 % et autre puce ≥ 50 %) ; parties de moins de 2 minutes jamais enregistrées, anciennes masquées.
+  - Profils : Compétitif conseillé seulement avec un jeu compétitif installé (`competitive()` dans `game-tips.js`), sinon Performances ; portables toujours en Équilibré, le Boost monte la puissance ; touches rémanentes coupées dans Performances et Compétitif.
+  - Analyse : information « Windows 10 » (correctifs gratuits sur inscription jusqu’au 12 octobre 2027 ; LTSC exclu).
+  - Pictogrammes des sous-menus : un dessin par sens, 23 ajoutés ; un essai refuse tout nom inconnu.
