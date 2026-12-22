@@ -49,13 +49,13 @@ function create({ engine, run, notify, onChange, onBoost, intervalMs, minRunMs }
       const running = parseTasklist(r.out);
       // Programme du jeu en cours : celui déclaré par le magasin ou son vrai programme (alt, ex. lanceur Epic → …-Shipping.exe)
       const live = g => [base(g.exe)].concat((g.alt || []).map(base)).find(n => running.has(n));
-      { const p = list.find(live); playing = p ? { exe: live(p), name: p.name } : null; }
+      { const p = list.find(live); playing = p ? { exe: live(p), name: p.name, key: base(p.exe) } : null; }
       const found = (linked && running.has(linked) ? list.find(g => base(g.exe) === linked) : null) || (engine.settings().autoBoost ? list.find(g => live(g) && !(engine.settings().noAuto || []).includes(base(g.exe))) : null);
       // Jeu lancé par « Jouer » qui ne démarre jamais (lanceur fermé, erreur) : on ne bloque pas le Boost, il reste manuel après 3 min
       if (!found && !current && linked && Date.now() - (bs.gameAt || 0) > 180000) engine.clearGame();
       if (found && !current) {
         const st = engine.boostState();
-        current = { exe: live(found) || base(found.exe), name: found.name, at: Date.now(), auto: !st || (!!linked && base(found.exe) === linked) };
+        current = { exe: live(found) || base(found.exe), name: found.name, key: base(found.exe), at: Date.now(), auto: !st || (!!linked && base(found.exe) === linked) };
         if (!st) { const r = await engine.boost(true, found.exe); if (onBoost) onBoost(found.name, r); else notify('Boost activé', found.name + ' détecté : PC en configuration jeu.'); onChange(); }
         if (engine.boostState()) await engine.boostGame(String(found.exe).replace(/[^\\]+$/, live(found) || base(found.exe))); // priorité Élevée sur le jeu (Boost auto ou manuel)
       } else if (!found && current) {

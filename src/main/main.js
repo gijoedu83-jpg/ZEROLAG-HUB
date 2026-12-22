@@ -379,7 +379,7 @@ app.whenReady().then(async () => {
   sessionRec.start();
   // Surcouche en jeu (va avec le rapport de partie) : fenêtre transparente sur l'écran du jeu, rien d'injecté
   overlay = require('./overlay').create({ BrowserWindow, screen: require('electron').screen, globalShortcut: require('electron').globalShortcut, engine, session: sessionRec, notify,
-    gameNow: () => watcher && (watcher.current() || watcher.playing()),
+    gameNow: () => { const c = watcher && (watcher.current() || watcher.playing()); return c && (engine.settings().noOv || []).includes(c.key || c.exe) ? null : c; }, // compteur FPS désactivé pour ce jeu
     fpsStart: fpsStartFor,
     gpuRead: () => backend.ps('gpuLite', undefined, { low: true }), gpuTemp: require('./gputemp').create() });
   overlay.start();

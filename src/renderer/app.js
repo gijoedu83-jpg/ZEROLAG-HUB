@@ -502,7 +502,8 @@
   /* ---------- Réglages du Boost propres à un jeu (fenêtre ouverte depuis Applications › Jeux) ---------- */
   const gkey = exe => String(exe || '').split('\\').pop().toLowerCase();
   const gbase = p => String(p || '').split('\\').pop().toLowerCase();
-  const noAuto = () => (S.settings && S.settings.noAuto) || []; // jeux exclus du Boost automatique (« Jouer » boost toujours)
+  const noAuto = () => (S.settings && S.settings.noAuto) || [];
+  const noOv = () => (S.settings && S.settings.noOv) || []; // jeux sans compteur FPS // jeux exclus du Boost automatique (« Jouer » boost toujours)
   const gcfgOf = exe => (S.gameCfgs || {})[gkey(exe)] || null;
   const gameLabel = k => { const g = (S.games || []).find(x => gkey(x.exe) === k); return g ? g.name : String(k).replace(/\.exe$/i, ''); };
   const GC_OPTS = [['plan', 'Passer en Performances ultimes'], ['priority', 'Donner la priorité au jeu'], ['pauseSearch', 'Mettre l’indexation en pause'], ['pauseUpdate', 'Mettre Windows Update en pause'], ['sync', 'Suspendre la synchronisation cloud'], ['dvr', 'Mettre en pause l’enregistrement en continu']];
@@ -546,13 +547,17 @@
     if (!S.games.length) return h + '<div class="empty">Aucun jeu trouvé. Ajoutez le .exe de votre jeu.</div>';
     const anyTips = S.games.some(g => TIPS.find(g.exe, g.name));
     const anyAdded = S.games.some(g => g.store === 'Ajouté'); // emplacement réservé à la croix : Boost et Conseils restent alignés
-    return h + '<div class="games">' + S.games.map((g, i) => {
+    const hd = '<div class="games-h"><span></span><span></span><span>GPU dédié</span><span>Plein écran classique</span><span>Priorité haute ' + '<i class="badge adm">' + (S.info.admin ? 'Admin' : '🔒 Admin') + '</i></span><span>Boost auto</span><span>Compteur FPS</span><span></span></div>';
+    return h + '<div class="games">' + hd + S.games.map((g, i) => {
       const st = S.gst[g.exe] || {}, ic = S.icons[g.exe];
-      const opt = (k, l, adm, tip) => { const id = 'exe:' + k + ':' + g.exe, lock = adm && !S.info.admin; if (lock) tip = 'Droits administrateur requis : cliquez sur « Relancer en admin » en bas, à côté de la version. ' + (tip || ''); return '<label' + (lock ? ' class="locked"' : '') + (tip ? ' title="' + esc(tip) + '"' : '') + '><button class="sw sm' + (st[id] ? ' on' : '') + '" data-exe="' + i + '" data-k="' + k + '"></button>' + l + '</label>'; };
+      const opt = (k, l, adm, tip) => { const id = 'exe:' + k + ':' + g.exe, lock = adm && !S.info.admin; if (lock) tip = 'Droits administrateur requis : cliquez sur « Relancer en admin » en bas, à côté de la version. ' + (tip || ''); return '<label' + (lock ? ' class="locked"' : '') + ' title="' + esc(l + ' : ' + (tip || '')) + '"><button class="sw sm' + (st[id] ? ' on' : '') + '" data-exe="' + i + '" data-k="' + k + '"></button></label>'; };
+      // interrupteurs « par jeu » enregistrés dans les réglages de l'app (liste des jeux exclus, clé = nom du programme)
+      const ex = (lst, attr, l, tOn, tOff) => (k => { const on = !lst.includes(k); return '<label title="' + esc(l + ' : ' + (on ? tOn : tOff)) + '"><button class="sw sm' + (on ? ' on' : '') + '" ' + attr + '="' + esc(k) + '"></button></label>'; })(gbase(g.exe));
       return '<div class="card game"><span class="game-ic"' + (ic ? ' style="background-image:url(' + ic + ')"' : '') + '>' + (ic ? '' : esc(g.name[0])) + '</span><div style="min-width:0"><h4>' + esc(g.name) + ' <span class="badge">' + esc(g.store) + '</span></h4><div class="path" title="' + esc(g.exe) + '">' + esc(g.exe) + '</div></div>' +
         '<div class="game-opts">' + opt('gpu', 'GPU dédié', false, 'Windows lance ce jeu sur la carte graphique la plus puissante.') + opt('fso', 'Plein écran classique', false, 'Désactive les « optimisations plein écran » de Windows pour ce jeu : utile si l’image saccade ou si le jeu se fige en Alt+Tab.') + opt('prio', 'Priorité haute permanente', true, 'Le jeu démarre toujours en priorité haute, même sans Boost (réglage enregistré dans Windows, annulable).') +
-          // Boost auto : activé par défaut ; désactivé = ce jeu ne déclenche plus le Boost automatique (choix gardé s'il est détecté de nouveau). « Jouer » lance toujours le Boost.
-          (k => { const on = !noAuto().includes(k); return '<label title="' + (on ? 'Le lancement de ce jeu déclenche le Boost automatique. Cliquer pour l’exclure.' : 'Exclu du Boost automatique. Le bouton « Jouer » lance toujours le Boost.') + '"><button class="sw sm' + (on ? ' on' : '') + '" data-noauto="' + esc(k) + '"></button>Boost auto</label>'; })(gbase(g.exe)) + '</div>' +
+          // Boost auto et Compteur FPS : actifs par défaut, désactivables jeu par jeu (choix gardé si le jeu est détecté de nouveau). « Jouer » lance toujours le Boost.
+          ex(noAuto(), 'data-noauto', 'Boost auto', 'le lancement de ce jeu déclenche le Boost automatique. Cliquer pour l’exclure.', 'exclu. Le bouton « Jouer » lance toujours le Boost.') +
+          ex(noOv(), 'data-noov', 'Compteur FPS', 'affiché pendant ce jeu (si le compteur est activé dans Boost › Compteur FPS). Cliquer pour le masquer pour ce jeu.', 'jamais affiché pendant ce jeu.') + '</div>' +
         '<div class="game-btns">' + '<button class="btn ghost gcfg-b' + (gcfgOf(g.exe) ? ' on' : '') + '" data-gcfgopen="' + i + '" title="Réglages du Boost pour ce jeu">' + icon('bolt') + '<span class="tips-lbl">Boost' + (gcfgOf(g.exe) ? ' perso' : '') + '</span></button>' + (TIPS.find(g.exe, g.name) ? '<button class="btn ghost" data-tips="' + i + '" title="Réglages conseillés dans ce jeu">' + icon('search') + '<span class="tips-lbl">Conseils</span></button>' : anyTips ? '<button class="btn ghost ph" tabindex="-1" aria-hidden="true">' + icon('search') + '<span class="tips-lbl">Conseils</span></button>' : '') + (g.store === 'Ajouté' ? '<button class="btn ghost" data-rmgame="' + i + '" title="Retirer">' + icon('x') + '</button>' : anyAdded ? '<button class="btn ghost ph" tabindex="-1" aria-hidden="true">' + icon('x') + '</button>' : '') + '<button class="btn pri" data-play="' + i + '">' + icon('play') + 'Jouer</button></div></div>';
     }).join('') + '</div>';
   }
@@ -1753,6 +1758,10 @@
     if (d.set) { S.settings = await api('settings', { [d.set]: !S.settings[d.set] }); return render(); }
     if (d.close) { await api('closeApp', d.close); toast('Application fermée'); S.apps = await api('detectApps'); return render(); }
     if (d.run) return runAction(d.run, el);
+    if (d.noov !== undefined) {
+      const k = d.noov, l = noOv().filter(x => x !== k); if (l.length === noOv().length) l.push(k);
+      S.settings = await api('settings', { noOv: l }); return render();
+    }
     if (d.noauto !== undefined) {
       const k = d.noauto, l = noAuto().filter(x => x !== k); if (l.length === noAuto().length) l.push(k);
       S.settings = await api('settings', { noAuto: l }); return render();
