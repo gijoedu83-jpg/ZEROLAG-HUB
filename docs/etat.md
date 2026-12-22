@@ -315,3 +315,10 @@
   - Rapports d’erreurs : plus de 30 jours seulement ; dossiers de Windows comptés seulement avec les droits administrateur.
   - Ajouts : installateurs de pilotes NVIDIA / AMD (`C:\NVIDIA\DisplayDriver`, `C:\AMD`, plus d’une semaine, jamais les dossiers du pilote installé) ; Windows.old de plus de 10 jours signalé ; shaders Intel.
   - Sélection d’origine changée : la question du premier nettoyage est reposée une fois à ceux qui n’ont jamais choisi ; les choix existants sont gardés.
+- **Jeux : détection, ajout, fonctions liées (22/12, attend « publie »)** :
+  - Détection (`games`, ps-scripts.js) : motifs d’exclusion resserrés (Observer, Crash Bandicoot… étaient écartés), jeux Unity reconnus par leur dossier `_Data`, variantes DirectX 11 / Vulkan (`also`), vrai programme derrière un lanceur Epic (`real`), logiciels Steam écartés (Wallpaper Engine, SteamVR, OBS…).
+  - Ajout : refus expliqué (lanceur, navigateur, programme d’installation, Windows), doublon signalé, nom lu dans le programme, jeu Unreal ajouté par sa racine suivi par son vrai programme, fichier disparu = « Introuvable ». Jeu ouvert : trié par mémoire, sans navigateurs ni jeux connus, programmes protégés grisés.
+  - Réglages : « Plein écran classique » et « GPU dédié » posés sur le vrai programme (avant : sur le lanceur, sans effet) ; rendus au retrait d’un jeu.
+  - Nouveaux jeux : dates des dossiers Steam / Epic / Xbox lues toutes les 2 min (`src/main/stores.js`), recherche seulement si elles changent, jamais en partie ; page Jeux relue après 5 min.
+  - Tests : `run.js` renvoyait « réussi » même si une partie annexe échouait (code de sortie écrasé), corrigé. `win-smoke.js` cherchait encore `doScan`, corrigé.
+  - À proposer (rien de fait) : Riot, Rockstar, HoYoverse, Roblox, Minecraft détectés ; masquer un jeu détecté ; renommer un jeu.

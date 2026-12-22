@@ -30,7 +30,7 @@ const t = async (name, fn, check) => {
   await t('svcHw', () => B.ps('svcHw'), r => r && r.bluetooth >= 0 && r.printer >= 0);
   await t('sc query', () => B.run('sc.exe', ['query', 'Winmgmt']), r => r.code === 0 && /RUNNING/.test(r.out));
   await t('dnsGet', () => B.ps('dnsGet'), isArr);
-  for (const s of ['tempScan', 'shaderScan', 'recycleScan', 'wuScan', 'doScan', 'werScan']) await t(s, () => B.ps(s), r => r && typeof r.bytes === 'number');
+  for (const s of ['tempScan', 'shaderScan', 'recycleScan', 'wuScan', 'pkgScan', 'werScan']) await t(s, () => B.ps(s), r => r && typeof r.bytes === 'number');
   await t('browsers', () => B.ps('browsers', { go: false }), r => r && typeof r.bytes === 'number' && Array.isArray(r.list));
   await t('paramètres ZL_P', () => B.ps('fpsTaskInstall', { src: 'C:\\Windows\\System32\\é absent.exe' }), r => r && r.ok === false && /Intel/.test(r.msg)); // paramètre reçu, rien n'est installé
   await t('volumes', () => B.ps('volumes'), r => Array.isArray(r) && r.length > 0 && r.some(v => v.sys) && r.every(v => /^[A-Z]$/.test(v.l) && v.size > 0));

@@ -50,7 +50,7 @@ function create({ engine, run, notify, onChange, onBoost, onTick, intervalMs, mi
       const running = parseTasklist(r.out);
       // Programme du jeu en cours : celui déclaré par le magasin ou son vrai programme (alt, ex. lanceur Epic → …-Shipping.exe)
       // Le vrai programme d'abord : le lanceur reste souvent ouvert pendant la partie
-      const live = g => (g.alt || []).map(base).concat([base(g.exe)]).find(n => running.has(n));
+      const live = g => (g.alt || []).map(base).concat([base(g.exe)], (g.also || []).map(base)).find(n => running.has(n)); // also : autres versions du jeu (DirectX 11, Vulkan…)
       { const p = list.find(live); playing = p ? { exe: live(p), name: p.name, key: base(p.exe) } : null; }
       const found = (linked && running.has(linked) ? list.find(g => base(g.exe) === linked) : null) || (engine.settings().autoBoost ? list.find(g => live(g) && !(engine.settings().noAuto || []).includes(base(g.exe))) : null);
       // Jeu lancé par « Jouer » qui ne démarre jamais (lanceur fermé, erreur) : on ne bloque pas le Boost, il reste manuel après 3 min

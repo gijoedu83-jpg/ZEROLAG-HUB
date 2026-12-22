@@ -112,13 +112,27 @@ J @{bluetooth=$bt; biometric=$bio; smartcard=$sc; scanner=$img; sensor=$sen; pri
   gameWin: '$gp=if($P.id){ Get-Process -Id ([int]$P.id) -ErrorAction SilentlyContinue } else { Get-Process -Name $P.n -ErrorAction SilentlyContinue }; J @($gp | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { [string]$_.MainWindowHandle })',
   setPriority: '$r=@(); Get-Process -Name $P.n | ForEach-Object { $r+=[string]$_.PriorityClass; $_.PriorityClass=$P.c }; J @{ok=($r.Count -gt 0); prev=$r}',
   memFree: '$o=Get-CimInstance Win32_OperatingSystem; J @{free=([int64]$o.FreePhysicalMemory*1024); total=([int64]$o.TotalVisibleMemorySize*1024)}',
-  appProcs: 'J @(Get-Process | Where-Object { $_.Path } | ForEach-Object { @{n=$_.ProcessName; path=[string]$_.Path; desc=[string]$_.Description; win=($_.MainWindowHandle -ne 0)} })',
+  // up : programme protégé ou lancé en administrateur, dont Windows ne donne pas l'emplacement par la voie normale (path vide s'il reste inconnu)
+  appProcs: '$l=@(Get-Process | Where-Object { $_.Path -or $_.MainWindowHandle -ne 0 }); $w=@{}; if(@($l | Where-Object { -not $_.Path }).Count){ Get-CimInstance Win32_Process -Property ProcessId,ExecutablePath | ForEach-Object { if($_.ExecutablePath){ $w[[int]$_.ProcessId]=[string]$_.ExecutablePath } } }; J @($l | ForEach-Object { $q=[string]$_.Path; $up=-not $q; if($up){ $q=[string]$w[[int]$_.Id] }; @{n=$_.ProcessName; path=$q; up=$up; desc=[string]$_.Description; win=($_.MainWindowHandle -ne 0); mem=[int64]$_.WorkingSet64} })',
   processes: 'J @(Get-Process | ForEach-Object { @{n=$_.ProcessName; id=$_.Id; path=$_.Path; mem=[int64]$_.WorkingSet64} })',
 
   games: `
 $G=New-Object System.Collections.ArrayList
-$skip='unins|setup|crash|redist|vc_|dxsetup|report|helper|install|launcher|prereq|anticheat|battleye|^be_|dotnet|cef|update|benchmark|server|editor|tool'
-function bestExe($d){ Get-ChildItem -LiteralPath $d -Filter *.exe -Recurse -Depth 3 -File | Where-Object { $_.Name -notmatch $skip } | Sort-Object Length -Descending | Select-Object -First 1 }
+$never='^unins|setup|^install|installer|redist|^vc_|dxsetup|prereq|^crash(pad|report|send|handl|dump)|crash_?(report|handl)|anti_?cheat|battleye|start_protected_game|cleanup|touchup|dotnet'
+$skip=$never+'|bugreport|reporter|helper|launch(er|helper)|^launch[.]exe|^(be|eac)(service|launcher)|_(be|eac)[.]exe$|^be_|^cef|cefprocess|subprocess|webhelper|update|benchmark|(?<!ob)server|editor[.]exe$|tool(s|kit|box)?[.]exe$|^(ffmpeg|ffprobe|pythonw?|7za?|curl|node|javaw?|yt-dlp|aria2c|vconsole2?)[.]exe$'
+$notG='^(Wallpaper Engine|SteamVR|OBS Studio|Blender|Soundpad|Lossless Scaling|Borderless Gaming|DisplayFusion|VTube Studio|Crosshair (X|V2)|Aseprite|Krita|3DMark|PCMark 10|Godot Engine|XSOverlay|fpsVR|Live2DViewerEX|Controller Companion|Source Filmmaker|MyDockFinder|Virtual Desktop( Classic)?|Bongo Cat|Desktop Mate|FaceRig|Animaze.*|RPG Maker.*|OVR .*|GameMaker.*)$|Steamworks|Redistributable|^Proton|Steam Linux Runtime|\\bSDK\\b|Soundtrack|Dedicated Server'
+# Programmes plausibles d un jeu, du plus probable au moins probable : jamais un outil ; dossier Nom_Data = jeu Unity ; sinon les plus gros (DirectX 11 / Vulkan : tailles voisines)
+function exes($d){
+  $all=@(Get-ChildItem -LiteralPath $d -Filter *.exe -Recurse -Depth 3 -File | Where-Object { $_.FullName -notmatch '\\\\(__Installer|_CommonRedist|Redist|EasyAntiCheat|BattlEye)\\\\' })
+  $l=@($all | Where-Object { $_.Name -notmatch $skip }); if(-not $l.Count){ $l=@($all | Where-Object { $_.Name -notmatch $never }) }
+  $ud=@($l | Where-Object { Test-Path -LiteralPath (($_.FullName -replace '[.]exe$','')+'_Data') -PathType Container })
+  if($ud.Count){ $l=$ud } elseif($l.Count -and -not @($l | Where-Object { $_.Length -ge 2MB }).Count){ $x=@(ship $d 5); if($x.Count){ $l=$x } }
+  $l=@($l | Sort-Object Length -Descending); if($l.Count){ $m=$l[0].Length/5; $l | Where-Object { $_.Length -ge $m } | Select-Object -First 5 }
+}
+# Vrai programme des jeux Unreal (...-Shipping.exe), sans les versions de lancement de l anti-triche
+function ship($d,$n){ Get-ChildItem -LiteralPath $d -Filter '*Shipping*.exe' -Recurse -Depth $n -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch '_(BE|EAC)' } }
+function shipOf($root,$dir){ @(@($dir) + @(Get-ChildItem -LiteralPath $root -Directory -ErrorAction SilentlyContinue | ForEach-Object { Join-Path $_.FullName 'Binaries\\Win64' }) | Select-Object -Unique | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { ship $_ 0 } | Select-Object -First 4) }
+function also($q,$e){ @($q | Where-Object { $_.FullName -ne $e } | ForEach-Object { $_.Name } | Select-Object -Unique) }
 function vdf($txt,$key){ $m=[regex]::Match($txt,'\\x22'+$key+'\\x22\\s+\\x22([^\\x22]*)\\x22'); if($m.Success){ $m.Groups[1].Value.Replace('\\\\','\\') } }
 $steam=[string](Get-ItemProperty 'HKCU:\\Software\\Valve\\Steam').SteamPath
 if($steam){
@@ -127,12 +141,12 @@ if($steam){
   if(Test-Path -LiteralPath $lf){ foreach($m in [regex]::Matches((Get-Content -LiteralPath $lf -Raw -Encoding UTF8),'\\x22path\\x22\\s+\\x22([^\\x22]+)\\x22')){ $x=$m.Groups[1].Value.Replace('\\\\','\\'); if(-not ($libs -contains $x)){ [void]$libs.Add($x) } } }
   foreach($lib in $libs){ Get-ChildItem -LiteralPath (Join-Path $lib 'steamapps') -Filter 'appmanifest_*.acf' | ForEach-Object {
     $t=Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8; $n=vdf $t 'name'; $i=vdf $t 'installdir'
-    if($n -and $i -and ($n -notmatch 'Steamworks|Redistributable|Proton|Runtime|SDK|Soundtrack|Dedicated Server')){ $e=bestExe (Join-Path $lib ('steamapps\\common\\'+$i)); if($e){ [void]$G.Add(@{name=$n; exe=$e.FullName; store='Steam'; uri=('steam://rungameid/'+([string]$_.BaseName).Replace('appmanifest_',''))}) } } } }
+    if($n -and $i -and ($n -notmatch $notG)){ $q=@(exes (Join-Path $lib ('steamapps\\common\\'+$i))); if($q.Count){ [void]$G.Add(@{name=$n; exe=$q[0].FullName; also=(also $q $q[0].FullName); store='Steam'; uri=('steam://rungameid/'+([string]$_.BaseName).Replace('appmanifest_',''))}) } } } }
 }
 $em=Join-Path $env:ProgramData 'Epic\\EpicGamesLauncher\\Data\\Manifests'
-Get-ChildItem -LiteralPath $em -Filter *.item | ForEach-Object { $j=Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 | ConvertFrom-Json; if($j.LaunchExecutable -and $j.InstallLocation -and ($j.AppCategories -contains 'games')){ $x=(Join-Path $j.InstallLocation $j.LaunchExecutable); $alt=@(@(Split-Path $x) + @(Get-ChildItem -LiteralPath $j.InstallLocation -Directory -ErrorAction SilentlyContinue | ForEach-Object { Join-Path $_.FullName 'Binaries\\Win64' }) | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { Get-ChildItem -LiteralPath $_ -Filter '*Shipping*.exe' -ErrorAction SilentlyContinue } | Where-Object { $_.Name -notmatch '_(BE|EAC)' } | ForEach-Object { $_.Name } | Select-Object -Unique -First 4); $uri=$null; if($j.CatalogNamespace -and $j.CatalogItemId -and $j.AppName){ $uri='com.epicgames.launcher://apps/'+[uri]::EscapeDataString([string]$j.CatalogNamespace+':'+[string]$j.CatalogItemId+':'+[string]$j.AppName)+'?action=launch&silent=true' }; [void]$G.Add(@{name=[string]$j.DisplayName; exe=$x; store='Epic'; alt=$alt; uri=$uri}) } }
+Get-ChildItem -LiteralPath $em -Filter *.item | ForEach-Object { $j=Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 | ConvertFrom-Json; if($j.LaunchExecutable -and $j.InstallLocation -and ($j.AppCategories -contains 'games')){ $x=(Join-Path $j.InstallLocation $j.LaunchExecutable); $sh=@(shipOf $j.InstallLocation (Split-Path $x)); $real=$null; $al=@(); if($sh.Count){ if($sh[0].FullName -ne $x){ $real=$sh[0].FullName } } else { $q=@(exes $j.InstallLocation); if($q.Count){ $len=[int64]0; $fx=Get-Item -LiteralPath $x -ErrorAction SilentlyContinue; if($fx){ $len=$fx.Length }; if($q[0].FullName -ne $x -and (((Split-Path $x -Leaf) -match $skip) -or $len -lt $q[0].Length/5)){ $sh=$q; $real=$q[0].FullName } else { $al=also $q $x } } }; $alt=@($sh | ForEach-Object { $_.Name } | Select-Object -Unique); $uri=$null; if($j.CatalogNamespace -and $j.CatalogItemId -and $j.AppName){ $uri='com.epicgames.launcher://apps/'+[uri]::EscapeDataString([string]$j.CatalogNamespace+':'+[string]$j.CatalogItemId+':'+[string]$j.AppName)+'?action=launch&silent=true' }; [void]$G.Add(@{name=[string]$j.DisplayName; exe=$x; store='Epic'; alt=$alt; also=$al; real=$real; uri=$uri}) } }
 function known($loc){ $l=($loc.TrimEnd('\\')+'\\').ToLower(); foreach($gm in $G){ if(([string]$gm.exe).ToLower().StartsWith($l)){ return $true } }; return $false }
-function addG($n,$e,$st,$app,$uri){ if($n -and $e -and (Test-Path -LiteralPath $e)){ [void]$G.Add(@{name=[string]$n; exe=[string]$e; store=$st; app=$app; uri=$uri}) } }
+function addG($n,$e,$st,$app,$uri,$al){ if($n -and $e -and (Test-Path -LiteralPath $e)){ [void]$G.Add(@{name=[string]$n; exe=[string]$e; store=$st; app=$app; uri=$uri; also=@($al)}) } }
 try { foreach($k in @(Get-ItemProperty -Path 'HKLM:\\SOFTWARE\\WOW6432Node\\GOG.com\\Games\\*' -ErrorAction SilentlyContinue)){ $loc=[string]$k.path; if($k.exe -and $k.gameName -and $loc -and -not (known $loc)){ addG $k.gameName ([string]$k.exe) 'GOG' $null } } } catch {}
 $U=@('HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*')
 foreach($k in @(Get-ItemProperty -Path $U -ErrorAction SilentlyContinue)){ try {
@@ -146,10 +160,10 @@ foreach($k in @(Get-ItemProperty -Path $U -ErrorAction SilentlyContinue)){ try {
   if(-not $st){ continue }
   if($n -match '^(EA app|EA|Origin|Battle.net|Ubisoft Connect|Uplay|GOG GALAXY)$|Redistributable|Runtime|DirectX|Anti-?Cheat|Helper|Overlay'){ continue }
   if(-not (Test-Path -LiteralPath $loc) -or (known $loc)){ continue }
-  $e=$null; $di=([string]$k.DisplayIcon).Split(',')[0].Trim().Trim([char]34)
-  if($di -match '[.]exe$' -and (Split-Path $di -Leaf) -notmatch $skip -and (Test-Path -LiteralPath $di) -and $di.ToLower().StartsWith($loc.ToLower())){ $e=$di } else { $b=bestExe $loc; if($b){ $e=$b.FullName } }
+  $e=$null; $di=([string]$k.DisplayIcon).Split(',')[0].Trim().Trim([char]34); $q=@(exes $loc)
+  if($q.Count){ $e=$q[0].FullName; if($q.FullName -contains $di){ $e=$di } } elseif($di -match '[.]exe$' -and (Split-Path $di -Leaf) -notmatch $skip -and (Test-Path -LiteralPath $di) -and $di.ToLower().StartsWith($loc.ToLower())){ $e=$di }
   $uri=$null; if($st -eq 'Ubisoft' -and $id -match '^Uplay Install (\d+)$'){ $uri='uplay://launch/'+$matches[1]+'/0' }
-  addG $n $e $st $null $uri
+  addG $n $e $st $null $uri (also $q $e)
 } catch {} }
 foreach($dr in [IO.DriveInfo]::GetDrives()){ try {
   if($dr.DriveType -ne 'Fixed' -or -not $dr.IsReady){ continue }
@@ -163,10 +177,15 @@ foreach($dr in [IO.DriveInfo]::GetDrives()){ try {
       $nm=[string]$x.Game.ShellVisuals.DefaultDisplayName; if(-not $nm -or $nm -match '^ms-resource'){ $nm=$d.Name }
       $app=$null; $idn=$null; if($x.Game.Identity){ $idn=$x.Game.Identity.GetAttribute('Name') }; $aid=$ex.GetAttribute('Id')
       if($idn -and $aid){ $pk=Get-AppxPackage -Name $idn -ErrorAction SilentlyContinue | Select-Object -First 1; if($pk){ $app=$pk.PackageFamilyName+'!'+$aid } }
-      addG $nm $e 'Xbox' $app
+      addG $nm $e 'Xbox' $app $null @($x.Game.ExecutableList.Executable | ForEach-Object { Split-Path $_.GetAttribute('Name') -Leaf } | Where-Object { $_ -ne (Split-Path $e -Leaf) } | Select-Object -Unique -First 4)
     } catch {} } }
 } catch {} }
+# Jeux ajoutés par l utilisateur : fichier toujours là, et vrai programme si c est la racine d un jeu Unreal (dossier Engine à côté)
+if($P){ foreach($c in @($P.custom)){ if(-not $c){ continue }; $o=@{exe=[string]$c; custom=$true; gone=(-not (Test-Path -LiteralPath $c)); alt=@()}
+  if(-not $o.gone){ $r=Split-Path $c; if(Test-Path -LiteralPath (Join-Path $r 'Engine')){ $sh=@(shipOf $r $r); if($sh.Count -and $sh[0].FullName -ne $c){ $o.alt=@($sh | ForEach-Object { $_.Name } | Select-Object -Unique); $o.real=$sh[0].FullName } } }
+  [void]$G.Add($o) } }
 J @($G)`,
+  exeInfo: '$v=(Get-Item -LiteralPath $P.exe).VersionInfo; J @{desc=[string]$v.FileDescription; prod=[string]$v.ProductName}',
 
   /* Rapport de partie : utilisation 3D de la carte graphique la plus chargée et sa mémoire vidéo (lecture seule, toutes les 15 s). */
   gpuLite: `$u=@{}; foreach($x in Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine){ if($x.Name -match 'luid_(0x[0-9A-Fa-f]+_0x[0-9A-Fa-f]+).*engtype_3D$'){ $k=$matches[1]; $u[$k]=[int]$u[$k]+[int]$x.UtilizationPercentage } }

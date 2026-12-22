@@ -465,7 +465,7 @@ function fakeBackend(admin) {
     ok(max > 1 && max <= 6 && Object.keys(st).length === C.TWEAKS.filter(x => x.sub !== 'services').length, 'réglages lus en parallèle (' + max + ' à la fois)');
   }
   console.log('\n' + pass + ' réussis, ' + fail + ' échecs');
-  process.exitCode = fail ? 1 : 0;
+  if (fail) process.exitCode = 1; // jamais remis à 0 : un échec d’une autre partie resterait invisible
 })().catch(e => { console.error(e); process.exit(1); });
 
 /* Détection automatique des jeux (watcher) */
@@ -830,6 +830,48 @@ function fakeBackend(admin) {
   ok(!/Remove-|Set-Item|New-Item|Start-Process/.test(G), 'lecture seule');
   ok(/AppsFolder/.test(require('fs').readFileSync(__dirname + '/../src/main/main.js', 'utf8')), 'jeux Xbox lancés par Windows');
   console.log(bad ? 'jeux : ' + bad + ' échec(s)' : 'jeux (autres lanceurs) : OK'); if (bad) process.exitCode = 1;
+})();
+
+/* Jeux : noms, doublons, refus, vrai programme, nouveaux jeux */
+(async () => {
+  let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('  ÉCHEC jeux (ajout) : ' + m); } };
+  const { createEngine } = require('../src/shared/engine'), D = {}, reg = {}, R = (k, n) => k + '|' + n;
+  let procs = [], found = [], info = {}, sent = null;
+  const store = { get: k => D[k] === undefined ? undefined : JSON.parse(JSON.stringify(D[k])), set: (k, v) => { D[k] = JSON.parse(JSON.stringify(v)); } };
+  const E = createEngine({ store, fast: true, isAdmin: () => true, regGet: async (k, n) => reg[R(k, n)] || null, regSet: async (k, n, type, data) => { reg[R(k, n)] = { type, data }; }, regDel: async (k, n) => { delete reg[R(k, n)]; }, run: async () => ({ code: 0, out: '' }),
+    ps: async (n, p) => n === 'games' ? (sent = p, found && found.concat(p.custom.map(e => ({ exe: e, custom: true, gone: /perdu/.test(e), alt: /racine/.test(e) ? ['Racine-Win64-Shipping.exe'] : [], real: /racine/.test(e) ? 'D:\\J\\Racine\\X\\Binaries\\Win64\\Racine-Win64-Shipping.exe' : null })))) : n === 'appProcs' ? procs : n === 'exeInfo' ? info : null });
+  const EPIC = { name: 'Fortnite', exe: 'D:\\E\\F\\Binaries\\Win64\\FortniteLauncher.exe', store: 'Epic', alt: ['FortniteClient-Win64-Shipping.exe'], real: 'D:\\E\\F\\Binaries\\Win64\\FortniteClient-Win64-Shipping.exe', also: null };
+  const BG = { name: 'Baldur’s Gate 3', exe: 'D:\\S\\steamapps\\common\\BG3\\bin\\bg3_dx11.exe', store: 'Steam', also: ['bg3.exe'] };
+  found = [EPIC, BG, { name: 'Wallpaper Engine', exe: 'C:\\S\\steamapps\\common\\wallpaper_engine\\wallpaper64.exe', store: 'Steam' }];
+  let l = await E.games(); ok(l.map(g => g.name).join() === 'Fortnite,Baldur’s Gate 3', 'fond d’écran animé pris pour un jeu : ' + l.map(g => g.name)); ok(E.cachedGames()[1].also[0] === 'bg3.exe' && E.cachedGames()[0].real === EPIC.real, 'programmes du jeu gardés en mémoire');
+  // Refus et doublons
+  const no = async (x, re) => { const r = await E.addGame(x); ok(!r.ok && re.test(r.msg), 'refusé : ' + x + ' ' + JSON.stringify(r)); };
+  await no('C:\\Program Files (x86)\\Steam\\steam.exe', /pas un jeu/); await no('C:\\Windows\\notepad.exe', /pas un jeu/); await no('C:\\x\\chrome.exe', /pas un jeu/); await no('D:\\J\\unins000.exe', /installation/); await no('D:\\J\\Setup.exe', /installation/); await no('D:\\J\\jeu.lnk', /programme/);
+  await no(EPIC.real, /Déjà.*Fortnite/); await no('d:\\s\\steamapps\\common\\bg3\\BIN\\bg3.exe', /Déjà/);
+  // Noms
+  const nm = async (x, i) => { info = i || {}; const r = await E.addGame(x); await E.removeGame(x); return r.name; };
+  for (const [x, i, w] of [['D:\\J\\ELDEN RING\\Game\\eldenring.exe', { desc: 'ELDEN RING™', prod: 'ELDEN RING™' }, 'ELDEN RING'], ['D:\\J\\Pal\\Pal-Win64-Shipping.exe', { desc: 'BootstrapPackagedGame', prod: 'Unreal Engine' }, 'Pal'], ['D:\\J\\Mon Jeu\\Binaries\\Win64\\Game.exe', {}, 'Mon Jeu'],
+    ['C:\\Users\\J\\AppData\\Local\\Packages\\Microsoft.4297127D64EC6\\LocalCache\\Local\\runtime\\java-runtime-gamma\\bin\\javaw.exe', { desc: 'OpenJDK Platform binary' }, 'Minecraft'], ['D:\\J\\ffxiv_dx11.exe', null, 'ffxiv'], ['C:\\Games\\Sea\\SoTGame.exe', { desc: '', prod: 'Sea of Thieves' }, 'Sea of Thieves']]) { const n = await nm(x, i); ok(n === w, 'nom ' + x.split('\\').pop() + ' : ' + n); }
+  // Jeu ouvert : le plus gros d'abord ; navigateurs, lanceurs et jeux connus absents ; programme protégé signalé, jamais ajouté sans emplacement
+  procs = [{ n: 'claude', path: 'C:\\c\\claude.exe', win: true, mem: 9e9 }, { n: 'chrome', path: 'C:\\c\\chrome.exe', win: true, mem: 8e9 }, { n: 'steam', path: 'C:\\s\\steam.exe', win: true, mem: 1 }, { n: 'petit', path: 'D:\\p\\petit.exe', win: true, mem: 10 }, { n: 'gros', path: 'D:\\g\\gros.exe', win: true, mem: 5e9 }, { n: 'cache', path: 'D:\\g\\cache.exe', win: false, mem: 6e9 },
+    { n: 'VALORANT-Win64-Shipping', path: '', up: true, win: true, mem: 3e9 }, { n: 'FortniteClient-Win64-Shipping', path: EPIC.real, win: true, mem: 7e9 }, { n: 'bg3', path: '', up: true, win: true, mem: 7e9 }];
+  const o = await E.openProcs(); ok(o.map(p => p.name).join() === 'gros,petit,VALORANT' && o[2].lock && !o[0].lock, 'jeux ouverts : ' + JSON.stringify(o)); ok(!(await E.addGameProc('')).ok && (await E.addGameProc('D:\\g\\gros.exe')).ok, 'ajout par jeu ouvert');
+  ok(!(await E.closeCandidates()).some(x => /fortnite|bg3|valorant/i.test(x.id)), 'programme d’un jeu proposé à la fermeture');
+  // Jeu ajouté : racine Unreal, fichier disparu, réglages rendus au retrait
+  await E.addGame('D:\\J\\racine\\Racine.exe', 'Racine'); await E.addGame('D:\\J\\perdu.exe', 'Perdu'); l = await E.games(); const x = l.find(g => g.name === 'Racine'); ok(sent.custom.length === 3 && x.store === 'Ajouté' && x.alt[0] === 'Racine-Win64-Shipping.exe' && /Shipping/.test(x.real), 'vrai programme du jeu ajouté ' + JSON.stringify(x)); ok(l.find(g => g.name === 'Perdu').gone && !x.gone, 'fichier introuvable signalé');
+  await E.apply([{ id: 'exe:fso:' + x.real, value: true }]); ok(Object.keys(reg).length === 1, 'réglage posé sur le vrai programme'); const rm = await E.removeGame(x.exe); ok(rm.back === 1 && !Object.keys(reg).length && !(await E.games()).some(g => g.name === 'Racine'), 'jeu retiré, réglages rendus ' + JSON.stringify([rm, reg]));
+  found = null; l = await E.games(); ok(l.length === 4 && l.find(g => g.name === 'Perdu').gone && l[0].real === EPIC.real, 'lecture ratée : liste entière gardée ' + l.map(g => g.name));
+  // Surveillance : autre version du jeu (Vulkan) reconnue
+  { let bs = null; const w = require('../src/main/watcher').create({ engine: { settings: () => ({ autoBoost: true }), cachedGames: () => [BG], boostState: () => bs, boost: async on => { bs = on ? { at: 1 } : null; return { ok: true }; } }, run: async () => ({ out: '"bg3.exe","4"' }), notify: () => {}, onChange: () => {}, intervalMs: 1e6 }); await w._tick(); ok(bs && w.playing().exe === 'bg3.exe' && w.playing().key === 'bg3_dx11.exe', 'version Vulkan du jeu reconnue'); }
+  // Nouveaux jeux : dossiers des magasins
+  { const T = require('../src/main/stores'), d = T.dirs([BG, { exe: 'E:\\XboxGames\\F\\Content\\f.exe' }], { ProgramData: 'C:\\ProgramData', SystemDrive: 'C:' }); ok(d.includes('D:\\S\\steamapps') && d.includes('E:\\XboxGames') && d.includes('C:\\XboxGames') && d.some(p => /Epic.*Manifests$/.test(p)), 'dossiers suivis ' + d);
+    ok(T.changed(['a', 'b'], 1000, 200000, p => p === 'a' ? 500 : 90000) && !T.changed(['a'], 1000, 200000, () => 500) && !T.changed(['a'], 1000, 200000, () => 190000), 'recherche seulement si un dossier a changé et après une minute de calme'); }
+  // Tri des programmes : ce qui est un jeu, ce qui n'en est pas un
+  { const G = require('../src/main/ps-scripts').S.games, js = n => new RegExp((G.match(new RegExp('\\$' + n + "=(?:\\$never\\+)?'([^']+)'")) || [])[1], 'i'), nv = js('never'), sk = js('skip'), ng = js('notG'), skip = f => nv.test(f) || new RegExp(sk.source.replace(/^\|/, ''), 'i').test(f);
+    for (const f of ['CrashBandicootNSaneTrilogy.exe', 'Observer.exe', 'ObserverSystemRedux.exe', 'cs2.exe', 'r5apex.exe', 'Overwatch.exe', 'RainbowSix_Vulkan.exe', 'FortniteClient-Win64-Shipping.exe', 'PathOfExile_x64Steam.exe', 'Creditors.exe', 'Spacefarer.exe']) ok(!skip(f), 'jeu écarté : ' + f);
+    for (const f of ['unins000.exe', 'UnityCrashHandler64.exe', 'CrashReportClient.exe', 'CrashSender1403.exe', 'FortniteLauncher.exe', 'start_protected_game.exe', 'EasyAntiCheat_Setup.exe', 'launch.exe', 'RainbowSix_BE.exe', 'vc_redist.x64.exe', 'Cleanup.exe', 'steamwebhelper.exe', 'ShooterGameServer.exe', 'ffmpeg.exe']) ok(skip(f), 'outil pris pour un jeu : ' + f);
+    for (const n of ['Wallpaper Engine', 'SteamVR', 'OBS Studio', 'Proton Experimental', 'Steamworks Common Redistributables', 'RPG Maker MV', 'Source SDK Base 2013 Multiplayer']) ok(ng.test(n), 'logiciel pris pour un jeu : ' + n); for (const n of ['Blender Bros', 'Counter-Strike 2', 'Baldur’s Gate 3', 'Observer: System Redux']) ok(!ng.test(n), 'jeu pris pour un logiciel : ' + n); }
+  console.log(bad ? 'jeux (ajout) : ' + bad + ' échec(s)' : 'jeux (ajout, noms, nouveaux jeux) : OK'); if (bad) process.exitCode = 1;
 })();
 
 /* Une seule mesure partagée (compteur + rapport), repli si Windows ne suit pas l'affichage. Faux PresentMon : n'écrit des lignes qu'avec --no_track_display. */

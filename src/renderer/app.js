@@ -611,16 +611,19 @@
     const d = x.getImageData(0, 0, 24, 24).data; for (let i = 0; i < d.length; i += 4) { const R = d[i], G = d[i + 1], B = d[i + 2], M = Math.max(R, G, B), m = Math.min(R, G, B), w = (M - m) * d[i + 3] / 65025; if (w < .15) continue; const h = (M === R ? ((G - B) / (M - m) + 6) % 6 : M === G ? (B - R) / (M - m) + 2 : (R - G) / (M - m) + 4) * Math.PI / 3; a += Math.cos(h) * w; b += Math.sin(h) * w; }
     return Math.hypot(a, b) < 1 ? null : Math.round((Math.atan2(b, a) * 180 / Math.PI + 360) % 360);
   }
+  /* Réglages Windows d'un jeu : sur son vrai programme (le magasin déclare parfois un simple lanceur, sur lequel ils n'auraient aucun effet). */
+  const gReal = g => g.real || g.exe;
+  const gstLoad = async g => { S.gst[g.exe] = await api('exeStates', gReal(g)); };
   function vGames() {
     let h = '<div class="bar-top"><h1 class="h1">Vos <em>jeux</em></h1><span class="grow"></span><button class="btn" data-act="addGameProc" title="Lancez le jeu, puis choisissez-le parmi les applications ouvertes">' + icon('plus') + 'Jeu ouvert</button><button class="btn out" data-act="addGame" title="Choisir le fichier .exe du jeu">' + icon('plus') + 'Fichier du jeu…</button></div>';
     h += '<p class="lead">Jeux Steam, Epic, EA, Ubisoft, GOG, Battle.net et Xbox trouvés automatiquement, sur tous les disques. Réglages appliqués au programme du jeu, annulables à tout moment. <button class="lk" data-act="gHelp" aria-expanded="' + !!S.gHelp + '">' + (S.gHelp ? 'Masquer l’aide' : 'À quoi servent ces réglages ?') + '</button></p>';
     // « GPU dédié » : seulement avec deux cartes graphiques (ou s'il est déjà activé pour un jeu, pour pouvoir l'enlever)
-    const two = gpuCount() > 1 || (S.games || []).some(g => (S.gst[g.exe] || {})['exe:gpu:' + g.exe]);
-    if (S.gHelp) h += '<div class="legend">' +
+    const two = gpuCount() > 1 || (S.games || []).some(g => (S.gst[g.exe] || {})['exe:gpu:' + gReal(g)]);
+    if (S.gHelp) h += '<div class="legend' + (two ? ' l4' : '') + '">' +
       (two ? '<div><b>' + icon('chip') + 'GPU dédié</b><span>Windows lance le jeu sur la carte graphique la plus puissante de ce PC, qui en a deux.</span></div>' : '') +
       '<div><b>' + icon('image') + 'Plein écran classique</b><span>Désactive les « optimisations plein écran » de Windows pour ce jeu : à essayer si l’image saccade ou si le jeu se fige en Alt+Tab.</span></div>' +
       '<div><b>' + icon('bolt') + 'Boost auto</b><span>Le Boost s’active tout seul au lancement de ce jeu. « Jouer » le lance toujours.</span></div>' +
-      (two ? '' : '<div><b>' + icon('screen') + 'Compteur FPS</b><span>Affiche le compteur pendant ce jeu, s’il est activé dans Jeux › Compteur FPS.</span></div>') + '</div>';
+      '<div><b>' + icon('screen') + 'Compteur FPS</b><span>Affiche le compteur pendant ce jeu, s’il est activé dans Jeux › Compteur FPS.</span></div></div>';
     if (!S.games) return h + '<div class="empty">Recherche des jeux installés…</div>';
     if (!S.games.length) return h + '<div class="empty">Aucun jeu trouvé. Ajoutez le .exe de votre jeu.</div>';
     const anyTips = S.games.some(g => TIPS.find(g.exe, g.name));
@@ -628,10 +631,10 @@
     const hd = '<div class="games-h"><span></span><span></span>' + (two ? '<span>GPU dédié</span>' : '') + '<span>Plein écran classique</span><span>Boost auto</span><span>Compteur FPS</span><span></span></div>';
     return h + '<div class="games" style="--gn:' + (two ? 4 : 3) + '">' + hd + S.games.map((g, i) => {
       const st = S.gst[g.exe] || {}, ic = S.icons[g.exe];
-      const opt = (k, l, tip) => { const id = 'exe:' + k + ':' + g.exe; return '<label title="' + esc(l + ' : ' + (tip || '')) + '"><button class="sw sm' + (st[id] ? ' on' : '') + '" data-exe="' + i + '" data-k="' + k + '"></button></label>'; };
+      const opt = (k, l, tip) => { const id = 'exe:' + k + ':' + gReal(g); return '<label title="' + esc(l + ' : ' + (tip || '')) + '"><button class="sw sm' + (st[id] ? ' on' : '') + '" data-exe="' + i + '" data-k="' + k + '"></button></label>'; };
       // interrupteurs « par jeu » enregistrés dans les réglages de l'app (liste des jeux exclus, clé = nom du programme)
       const ex = (lst, attr, l, tOn, tOff) => (k => { const on = !lst.includes(k); return '<label title="' + esc(l + ' : ' + (on ? tOn : tOff)) + '"><button class="sw sm' + (on ? ' on' : '') + '" ' + attr + '="' + esc(k) + '"></button></label>'; })(gbase(g.exe));
-      return '<div class="card game" style="--h:' + hue(g) + '"><span class="game-ic"' + (ic ? ' style="background-image:url(' + ic + ')"' : '') + '>' + (ic ? '' : esc(g.name[0])) + '</span><div style="min-width:0"><h4 title="' + esc(g.name) + '"><span>' + esc(g.name) + '</span></h4><div class="path" title="' + esc(g.exe) + '"><b>' + esc(g.store) + '</b> ' + esc(g.exe) + '</div></div>' +
+      return '<div class="card game" style="--h:' + hue(g) + '"><span class="game-ic"' + (ic ? ' style="background-image:url(' + ic + ')"' : '') + '>' + (ic ? '' : esc(g.name[0])) + '</span><div style="min-width:0"><h4 title="' + esc(g.name) + '"><span>' + esc(g.name) + '</span></h4><div class="path' + (g.gone ? ' gone' : '') + '" title="' + esc(g.gone ? 'Fichier déplacé, supprimé ou disque débranché. Retirez ce jeu puis ajoutez-le de nouveau : ' + g.exe : g.exe) + '"><b>' + (g.gone ? 'Introuvable' : esc(g.store)) + '</b> ' + esc(g.exe) + '</div></div>' +
         '<div class="game-opts">' + (two ? opt('gpu', 'GPU dédié', 'Windows lance ce jeu sur la carte graphique la plus puissante.') : '') + opt('fso', 'Plein écran classique', 'Désactive les « optimisations plein écran » de Windows pour ce jeu : utile si l’image saccade ou si le jeu se fige en Alt+Tab.') +
           // Boost auto et Compteur FPS : actifs par défaut, désactivables jeu par jeu (choix gardé si le jeu est détecté de nouveau). « Jouer » lance toujours le Boost.
           ex(noAuto(), 'data-noauto', 'Boost auto', 'le lancement de ce jeu déclenche le Boost automatique. Cliquer pour l’exclure.', 'exclu. Le bouton « Jouer » lance toujours le Boost.') +
@@ -1651,7 +1654,7 @@
       if (S.tab === 'entretien' && S.sub === 'nettoyage' && Date.now() - (S.scanAt || 0) > 60000) jobs.push(scanAll());
       if (S.tab === 'entretien' && S.sub === 'disques' && (!S.vols || Date.now() - (S.volsAt || 0) > 60000)) { S.volsAt = Date.now(); jobs.push(api('volumes').then(r => { S.vols = r; render(); }), api('idxState').then(r => { S.idx = r; render(); })); } // relu après 1 min : espace libre à jour
       if ((S.tab === 'jeux' || S.sub === 'detectees') && (!S.apps || old('appsAt'))) S.appsAt = Date.now(), jobs.push(getApps().then(() => render()));
-      if (S.tab === 'jeux' || S.tab === 'accueil') jobs.push(getGames().then(() => render()));
+      if (S.tab === 'jeux' || S.tab === 'accueil') jobs.push(getGames().then(() => S.tab === 'jeux' && S.sub === 'jeux' && !S.boost && Date.now() - (S.gamesAt || 0) > 300000 ? (render(), gamesAgain()) : null).then(() => render()));
       if (S.tab === 'jeux') jobs.push(api('gameCfgs').then(r => { S.gameCfgs = r || {}; render(false, true); }).catch(() => {}));
       if (S.sub === 'moniteur') monLoop();
       if (S.sub === 'infos' || S.sub === 'boost') jobs.push(loadRebar());
@@ -1671,9 +1674,11 @@
   const getStartup = () => (S.startup ? Promise.resolve(S.startup) : share('startup', async () => (S.startup = await api('startupList'))));
   const getApps = () => (S.apps ? Promise.resolve(S.apps) : share('apps', async () => { await Promise.all([getStartup(), (async () => { S.apps = await api('detectApps'); })()]); }));
   const getGames = () => (S.games && S.games.every(g => S.gst[g.exe]) ? Promise.resolve(S.games) : share('games', async () => {
-    if (!S.games) S.games = await api('games');
-    await Promise.all(S.games.filter(g => !S.gst[g.exe]).map(async g => { S.gst[g.exe] = await api('exeStates', g.exe); }));
+    if (!S.games) { S.gamesAt = Date.now(); S.games = await api('games'); }
+    await Promise.all(S.games.filter(g => !S.gst[g.exe]).map(gstLoad));
   }));
+  /* Recherche refaite en fond (nouveau jeu installé) : la liste reste affichée pendant ce temps. */
+  const gamesAgain = () => share('gamesAgain', async () => { S.gamesAt = Date.now(); S.games = await api('games'); await Promise.all(S.games.map(gstLoad)); });
   const getCands = () => share('cands', async () => { S.cands = await api('closeCandidates'); });
   /* Préchargement discret : après le démarrage, les onglets les plus lents sont lus un par un en arrière-plan,
      pour s'ouvrir sans attente. Rien n'est modifié ; arrêté si la fenêtre est cachée ou si un Boost est actif. */
@@ -1824,6 +1829,13 @@
     document.body.appendChild(m);
     setTimeout(() => document.addEventListener('click', function off(e) { if (!m.contains(e.target)) { m.remove(); document.removeEventListener('click', off); } }), 0);
   }
+  /* Jeu ajouté (fichier ou jeu ouvert) : toujours une réponse claire, même refusé ou déjà présent. */
+  async function gameAdded(r) {
+    if (!r || (!r.ok && !r.msg)) return; // fenêtre de choix fermée
+    if (!r.ok) return toast(r.dup ? 'Jeu déjà ajouté' : 'Ajout impossible', r.msg, 'warn');
+    await gamesAgain(); render();
+    toast(r.name + ' ajouté', r.launcher ? 'C’est un lanceur : le Boost démarrera dès son ouverture. Si possible, ajoutez plutôt le programme du jeu.' : 'Boost auto et compteur FPS sont actifs pour ce jeu.', r.launcher ? 'warn' : '');
+  }
   async function play(i) {
     const g = S.games[i]; if (!g) return;
     // Surcouche ou rapport activés sans mode administrateur : proposé avant de lancer (pas besoin de quitter le jeu ensuite)
@@ -1934,9 +1946,10 @@
       S.settings = await api('settings', { noAuto: l }); renderBottom(); return render();
     }
     if (d.exe !== undefined) {
-      const g = S.games[+d.exe], id = 'exe:' + d.k + ':' + g.exe, cur = (S.gst[g.exe] || {})[id];
-      const r = await api('apply', [{ id, value: !cur }]);
-      if (r[0].ok) S.gst[g.exe] = await api('exeStates', g.exe); else toast('Impossible', r[0].err, 'bad');
+      const g = S.games[+d.exe], id = 'exe:' + d.k + ':' + gReal(g), cur = (S.gst[g.exe] || {})[id];
+      const L = [{ id, value: !cur }]; if (cur && g.real) L.push({ id: 'exe:' + d.k + ':' + g.exe, value: false }); // ancien réglage posé sur le lanceur : retiré aussi
+      const r = await api('apply', L);
+      if (r[0].ok) await gstLoad(g); else toast('Impossible', r[0].err, 'bad');
       return render();
     }
     if (d.play !== undefined) return play(+d.play);
@@ -1949,7 +1962,7 @@
     if (d.tips !== undefined) { const g = S.games[+d.tips], t = g && TIPS.find(g.exe, g.name); if (t) await modal('Conseils pour ' + g.name, '<p class="row-d" style="margin:0 0 10px">Conseils généraux, à appliquer dans le jeu : ZeroLag ne lit pas vos réglages actuels et ne les modifie pas. Le rapport de partie indique ceux qui servent le plus sur votre PC.</p><ul class="tips-l">' + TIPS.tipsFor(t, hasNv()).map(x => '<li><i>' + ({ cpu: 'Processeur', gpu: 'Carte graphique', lat: 'Réactivité', vram: 'Mémoire vidéo', any: 'Général' })[x.k] + '</i>' + esc(x.t) + '</li>').join('') + '</ul>', [{ label: 'Fermer', cls: 'pri' }]); return; }
     if (d.atips !== undefined) { const x = (S.apps || []).find(k => k.id === d.atips); if (x) await modal('Conseils pour ' + x.name, '<p class="row-d" style="margin:0 0 10px">À régler dans l’application : ZeroLag ne modifie pas les réglages des autres logiciels.</p><ul class="tips-l">' + x.tips.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>', [{ label: 'Fermer', cls: 'pri' }]); return; }
     if (d.hgslot !== undefined) return pickSlot(+d.hgslot);
-    if (d.rmgame !== undefined) { await api('removeGame', S.games[+d.rmgame].exe); S.games = await api('games'); return render(); }
+    if (d.rmgame !== undefined) { const g = S.games[+d.rmgame], r = await api('removeGame', g.exe); await gamesAgain(); render(); return toast('Jeu retiré', g.name + (r && r.back ? ' : ses réglages Windows sont remis comme avant.' : '')); }
     switch (d.act) {
       case 'svcWizard': return svcWizard();
       case 'svcAll': S.svcAll = !S.svcAll; return render(false, true);
@@ -1979,17 +1992,17 @@
       case 'homeClean': return homeClean();
       case 'addGameProc': {
         let L; try { L = await api('openProcs'); } catch (e) { return toast('Lecture impossible', e.message, 'bad'); }
-        if (!L.length) return toast('Aucune application ouverte', 'Lancez le jeu, puis revenez ici.', 'warn');
-        const pick = await modal('Ajouter un jeu ouvert', '<p class="row-d">Lancez le jeu, puis choisissez-le dans la liste des applications ouvertes.</p><div class="procs">' +
-          L.map((p, i) => '<label class="proc"><input type="radio" name="gp" value="' + i + '"' + (i ? '' : ' checked') + '><span><b>' + esc(p.name) + '</b><small>' + esc(p.exe) + '</small></span></label>').join('') + '</div>',
-          [{ label: 'Annuler', value: null, cls: 'ghost' }, { label: 'Ajouter', value: m => { const r = m.querySelector('input[name=gp]:checked'); return r ? +r.value : null; }, cls: 'pri' }]);
+        if (!L.length) return toast('Aucun jeu ouvert trouvé', 'Lancez le jeu, puis revenez ici. Les jeux déjà dans la liste, les navigateurs et les lanceurs ne sont pas proposés.', 'warn');
+        const open = L.some(p => !p.lock);
+        const pick = await modal('Ajouter un jeu ouvert', '<p class="row-d">Lancez le jeu, puis choisissez-le ici. Le plus gourmand en mémoire est en premier.</p><div class="procs">' +
+          L.map((p, i) => p.lock ? '<div class="proc off"><span><b>' + esc(p.file) + '</b><small>Emplacement protégé (anti-triche ou administrateur) : ajoutez-le avec « Fichier du jeu… »</small></span></div>' :
+            '<label class="proc"><input type="radio" name="gp" value="' + i + '"' + (i ? '' : ' checked') + '><span><b>' + esc(p.name) + '</b><small title="' + esc(p.exe) + '">' + esc(p.exe) + '</small></span>' + (p.mem ? '<em>' + fmtB(p.mem) + '</em>' : '') + '</label>').join('') + '</div>',
+          open ? [{ label: 'Annuler', value: null, cls: 'ghost' }, { label: 'Ajouter', value: m => { const r = m.querySelector('input[name=gp]:checked'); return r ? +r.value : null; }, cls: 'pri' }] : [{ label: 'Fermer', value: null, cls: 'ghost' }, { label: 'Fichier du jeu…', value: 'file', cls: 'pri' }]);
+        if (pick === 'file') return gameAdded(await api('addGame'));
         if (pick === null || pick === undefined || !L[pick]) return;
-        const r = await api('addGameProc', L[pick].exe);
-        if (!r.ok) return toast('Ajout impossible', r.msg || '', 'warn');
-        toast('Jeu ajouté', L[pick].name);
-        S.games = await api('games'); await Promise.all(S.games.map(async g => { S.gst[g.exe] = await api('exeStates', g.exe); })); render(); return;
+        return gameAdded(await api('addGameProc', L[pick].exe));
       }
-      case 'addGame': { const r = await api('addGame'); if (r.ok) { S.games = await api('games'); await Promise.all(S.games.map(async g => { S.gst[g.exe] = await api('exeStates', g.exe); })); render(); } return; }
+      case 'addGame': return gameAdded(await api('addGame'));
       case 'boost': return toggleBoost();
       case 'analyze': return analyze();
       case 'optimizeAll': return optimizeAll();
@@ -2047,7 +2060,7 @@
   if (window.zlBridge) window.zlBridge.onWin(st => { if (st !== 'show' || !S.info) return; S.appsAt = S.startupAt = S.volsAt = 0; loadFor(); refreshStates().then(() => render()).catch(() => {}); /* retour dans l'app : tout ce qui a pu changer dehors est relu */ api('boostState').then(b => { S.boost = b; render(); }).catch(() => {}); });
   const onUpd = u => { S.upd = u || {}; render(false, true); }; // mise à jour en place : pas de page redessinée à chaque pourcentage
   if (window.zlBridge && window.zlBridge.onUpd) window.zlBridge.onUpd(onUpd); else if (window.zlMock && window.zlMock.onUpd) window.zlMock.onUpd(onUpd);
-  if (window.zlBridge && window.zlBridge.onRefresh) window.zlBridge.onRefresh(async () => { api('fpsTask').then(f => { S.fpsTask = f || null; if (S.tab === 'jeux') render(); }).catch(() => {}); try { S.sessions = await api('sessions'); } catch (e) {} S.boost = await api('boostState'); S.settings = await api('settings'); await refreshStates(); render(); });
+  if (window.zlBridge && window.zlBridge.onRefresh) window.zlBridge.onRefresh(async what => { if (what === 'games') { S.gamesAt = Date.now(); S.games = await api('gamesKnown'); await Promise.all(S.games.filter(g => !S.gst[g.exe]).map(gstLoad)); return render(); } api('fpsTask').then(f => { S.fpsTask = f || null; if (S.tab === 'jeux') render(); }).catch(() => {}); try { S.sessions = await api('sessions'); } catch (e) {} S.boost = await api('boostState'); S.settings = await api('settings'); await refreshStates(); render(); });
 
   /* ---------- démarrage + intro ---------- */
   // Réouverture : l'intro est masquée tout de suite (avant même la lecture des réglages), sans fondu.

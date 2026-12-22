@@ -18,6 +18,7 @@ Déjà installé : cliquez sur le bouton de version en bas à gauche pour mettre
 - **Informations ajoutées** : Resizable BAR, limite de FPS conseillée selon l'écran, fin du suivi de Windows 10.
 - **Moniteur** : chaque colonne se classe dans les deux sens.
 - **Nettoyage** : anciens installateurs de pilotes NVIDIA et AMD, souvent plusieurs Go. Seul ce qui ne sert plus est coché d'origine ; les navigateurs et la corbeille restent à votre choix.
+- **Jeux** : un jeu installé pendant que ZeroLag tourne est reconnu tout seul. L’ajout d’un jeu ouvert montre le plus gros programme en premier, et chaque jeu reçoit son vrai nom.
 
 ### Retiré
 - Fonctions sans effet en jeu : bridage d'énergie, services Xbox, cache ARP, réparation du registre, « Priorité haute » par jeu. À la mise à jour, les valeurs d'avant sont remises (une ouverture en administrateur peut être demandée).
@@ -29,6 +30,7 @@ Déjà installé : cliquez sur le bouton de version en bas à gauche pour mettre
 - « Copier ma configuration » : texte lisible sur Discord et Reddit.
 - « Rétablir Windows pour cette section » ne faisait rien.
 - Nettoyage : la taille annoncée est celle vraiment libérée, Windows Update n'est jamais touché pendant une installation, et vider le cache de Chrome ne bloque plus certaines extensions.
+- Jeux : certains n’étaient pas trouvés à cause de leur nom, ou pas reconnus en DirectX 11 / Vulkan. Les logiciels vendus sur Steam (Wallpaper Engine, OBS…) ne sont plus pris pour des jeux. « Plein écran classique » et « GPU dédié » s’appliquent au vrai programme du jeu, plus à son lanceur.
 
 ### Engagements
 - Rien n'est envoyé en ligne ; aucune donnée personnelle.

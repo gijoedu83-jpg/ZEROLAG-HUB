@@ -291,7 +291,7 @@ app.whenReady().then(async () => {
     detectApps: () => engine.detectApps(),
     closeApp: id => engine.closeApp(id),
     games: async () => { const g = await engine.games(); watcher.refreshGames(); buildTray(); engine.settings({ gamesScanVer: app.getVersion(), gamesScanAt: Date.now() }); return g; },
-    removeGame: exe => engine.removeGame(exe),
+    removeGame: exe => engine.removeGame(exe), gamesKnown: () => engine.cachedGames(),
     exeStates: exe => engine.exeStates(exe),
     sessions: () => engine.sessions(),
     boost: async on => { const r = await engine.boost(on); applySettings(); return r; },
@@ -406,7 +406,7 @@ app.whenReady().then(async () => {
   sessionRec = require('./session').create({ engine, gpuTemp: require('./gputemp').create(), ps: backend.ps, stream: (n, p, d, e) => backend.psStream(n, p, d, e, { low: true }),
     gameName: () => { const c = watcher && (watcher.current() || watcher.playing()); return c ? c.name : ''; }, // seulement un jeu en cours
     gameExe: () => { const c = watcher && (watcher.current() || watcher.playing()); return c ? c.exe : ''; },
-    gameAlt: () => { const c = watcher && (watcher.current() || watcher.playing()), g = c && (engine.cachedGames() || []).find(x => x.name === c.name); return g ? [g.exe].concat(g.alt || []) : []; },
+    gameAlt: () => { const c = watcher && (watcher.current() || watcher.playing()), g = c && (engine.cachedGames() || []).find(x => x.name === c.name); return g ? [g.exe, g.real].concat(g.alt || [], g.also || []).filter(Boolean) : []; },
     pcInfo: () => { const { screen } = require('electron'); return { ramGb: Math.round(require('os').totalmem() / 1073741824), hz: Math.round(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).displayFrequency || 0) }; }, // écran où se trouve la souris au lancement du jeu
     fpsStart: fpsStartFor, onBattery: () => require('electron').powerMonitor.isOnBatteryPower(),
     onReport: r => { engine.addSession(r); const v = r.verdicts[0]; if (v) notify('Rapport de partie' + (r.game ? ' : ' + r.game : ''), v.t + '. Détail dans Jeux › Rapports de partie.'); refreshUi(); } });
@@ -440,10 +440,21 @@ app.whenReady().then(async () => {
       engine.settings({ gamesScanVer: ver, gamesScanAt: Date.now() });
     } catch (e) {}
   }, 30000);
+  // Jeu installé pendant que ZeroLag tourne : reconnu sans rouvrir l'app (dates des dossiers de Steam, Epic et Xbox toutes les 2 min, jamais pendant une partie)
+  const stores = require('./stores'); let gamesBusy = false;
+  setInterval(async () => {
+    try {
+      const at = engine.settings().gamesScanAt || 0, now = Date.now();
+      if (gamesBusy || now - at < 5 * 60000 || engine.boostState() || (watcher && (watcher.current() || watcher.playing()))) return;
+      if (!stores.changed(stores.dirs(engine.cachedGames(), process.env), at, now)) return;
+      gamesBusy = true; engine.settings({ gamesScanAt: now }); await engine.games(); watcher.refreshGames(); buildTray();
+      if (win && !win.isDestroyed()) win.webContents.send('zl:refresh', 'games');
+    } catch (e) {} finally { gamesBusy = false; }
+  }, 120000);
   const first = process.argv.slice(1);
   if (first.includes('--boost') || first.includes('--clean')) handleArgs(first);
   if (!HIDDEN || !engine.settings().tray) createWindow();
-  engine.games().then(buildTray).catch(() => {});
+  engine.games().then(() => { engine.settings({ gamesScanVer: app.getVersion(), gamesScanAt: Date.now() }); watcher.refreshGames(); buildTray(); }).catch(() => {});
 });
 
 // Fenêtre fermée : l'application reste dans la zone de notification si l'option est active.

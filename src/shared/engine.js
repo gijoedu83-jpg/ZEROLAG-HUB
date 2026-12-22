@@ -415,22 +415,53 @@
       }
       return { left };
     }
+    /* Noms des programmes d'un jeu : celui du magasin, le vrai (alt, real) et ses variantes (also : DirectX 11, Vulkan…). */
+    const low = x => String(x || '').toLowerCase(), bname = x => low(x).split(/[\\/]/).pop(), bdir = x => low(x).replace(/[\\/][^\\/]*$/, '\\');
+    const gameNames = g => [g.exe, g.real].concat(g.alt || [], g.also || []).filter(Boolean).map(bname);
+    /* Même jeu : même fichier, ou un de ses programmes dans le même dossier. */
+    const sameGame = (g, exe) => low(g.exe) === low(exe) || low(g.real) === low(exe) || (gameNames(g).includes(bname(exe)) && (bdir(exe).startsWith(bdir(g.exe)) || bdir(g.exe).startsWith(bdir(exe)) || (!!g.real && bdir(g.real) === bdir(exe))));
+    const APP_EXE = new Set([].concat(...C.APPS.map(a => a.procs.map(x => x.toLowerCase())), ['wallpaper32.exe', 'wallpaper64.exe']));
+    const NOT_GAME = /^(firefox|brave|vivaldi|opera|claude|chatgpt|cursor|code|slack|whatsapp(\.root)?|telegram|notepad(\+\+)?|vlc|mpc-hc64|winrar|7zfm|winword|excel|powerpnt|outlook|olk|onenote|taskmgr|mmc|regedit|cmd|windowsterminal|obs32|msiafterburner|rtss|hwinfo64|cpuz(_x64)?|gpu-z|nvidia.*|radeonsoftware|eabackgroundservice|playnite.*|rockstar-games-launcher|hyp|discordptb|discordcanary)\.exe$/i;
+    const notGame = exe => APP_EXE.has(bname(exe)) || NOT_GAME.test(bname(exe));
+    const INSTALLER = /^unins|setup|^install|installer|redist|^vc_|dxsetup|crash_?(report|handl)|crashpad/i;
+    /* Nom lisible : celui écrit dans le programme, sinon le fichier ou son dossier (« eldenring », « Game-Win64-Shipping » → « Game »). */
+    function gameName(exe, desc, prod) {
+      if (/javaw?\.exe$/i.test(exe) && /minecraft|java-runtime|prism|curseforge|modrinth/i.test(exe)) return 'Minecraft';
+      const bad = /^(bootstrappackagedgame|unreal ?engine|ue[45].*|unity.*|openjdk.*|java\b.*|electron|launcher|application|app|game|client|nw\.?js|godot.*|.*\.exe|.*-shipping)$/i;
+      const good = [prod, desc].map(x => String(x || '').replace(/[™®©]/g, '').replace(/\s+/g, ' ').trim()).find(x => x.length > 1 && x.length <= 40 && !bad.test(x)); if (good) return good;
+      const n = String(exe).split(/[\\/]/).pop().replace(/\.exe$/i, '').replace(/[-_](Win(64|32|GDK)[-_]Shipping|Shipping)$/i, '').replace(/[-_ ]?(x64|x86|win64|dx1[12]|vulkan|64)$/i, '');
+      if (!/^(game|client|start|play|main|launch|launcher|app|project.?\w?|engine)?$/i.test(n)) return n;
+      return String(exe).split(/[\\/]/).slice(0, -1).reverse().find(d => d && !/^(bin(aries)?|win(64|32|gdk)|x64|x86|64bit|32bit|content|game|client|release|[a-z]:)$/i.test(d)) || n || 'Jeu';
+    }
+    const gameOut = g => Object.assign({ name: g.name, exe: g.exe }, g.app ? { app: g.app } : {}, g.store ? { store: g.store } : {}, g.uri ? { uri: g.uri } : {}, g.real ? { real: g.real } : {}, g.gone ? { gone: true } : {},
+      ...['alt', 'also'].map(k => { const l = [].concat(g[k] || []).filter(Boolean).slice(0, 5); return l.length ? { [k]: l } : {}; }));
     async function games() {
-      const old = S.get('gamesCache') || [], ids = new Set((S.get('customGames') || []).map(g => String(g.exe).toLowerCase()));
-      let found = await b.ps('games').catch(() => null); // lecture ratée (Windows occupé) : la liste connue est gardée, un jeu ne disparaît pas
-      found = Array.isArray(found) ? found : old.filter(g => !ids.has(String(g.exe).toLowerCase()));
-      const custom = S.get('customGames') || [];
+      const old = S.get('gamesCache') || [], ids = new Set((S.get('customGames') || []).map(g => low(g.exe)));
+      const raw = await b.ps('games', { custom: (S.get('customGames') || []).map(g => g.exe) }).catch(() => null); // lecture ratée (Windows occupé) : la liste connue est gardée, un jeu ne disparaît pas
+      const info = {}; for (const x of Array.isArray(raw) ? raw : old) if (x && (x.custom || !Array.isArray(raw)) && ids.has(low(x.exe))) info[low(x.exe)] = x;
+      const found = (Array.isArray(raw) ? raw.filter(g => g && !g.custom && g.exe && !APP_EXE.has(bname(g.exe))) : old.filter(g => !ids.has(low(g.exe)))).map(gameOut); // logiciels vendus par Steam (Wallpaper Engine, OBS…) : jamais des jeux
+      const custom = (S.get('customGames') || []).map(g => { const x = info[low(g.exe)] || {}; return gameOut({ name: g.name, exe: g.exe, store: 'Ajouté', alt: x.alt, real: x.real, gone: x.gone }); }).filter(g => !found.some(f => sameGame(f, g.exe)));
       const seen = new Set();
-      const all = found.concat(custom.map(g => Object.assign({ store: 'Ajouté' }, g))).filter(g => g.exe && !seen.has(g.exe.toLowerCase()) && seen.add(g.exe.toLowerCase()));
-      S.set('gamesCache', all.map(g => Object.assign({ name: g.name, exe: g.exe }, g.app ? { app: g.app } : {}, g.store ? { store: g.store } : {}, g.uri ? { uri: g.uri } : {}, Array.isArray(g.alt) && g.alt.length ? { alt: g.alt.slice(0, 4) } : {}))); // alt : vrai programme du jeu quand le magasin déclare un lanceur (ex. jeux Unreal : …-Shipping.exe)
+      const all = found.concat(custom).filter(g => !seen.has(low(g.exe)) && seen.add(low(g.exe)));
+      S.set('gamesCache', all); // alt : vrai programme du jeu quand le magasin déclare un lanceur (ex. jeux Unreal : …-Shipping.exe)
       return all;
     }
-    function addGame(exe, name) {
-      const custom = S.get('customGames') || [];
-      if (!custom.some(g => g.exe.toLowerCase() === exe.toLowerCase())) custom.push({ exe, name: name || exe.split('\\').pop().replace(/\.exe$/i, '') });
-      S.set('customGames', custom); return { ok: true };
+    async function addGame(exe, name) {
+      exe = String(exe || '').trim(); const n = exe.split('\\').pop(), nm = n.replace(/\.exe$/i, '');
+      if (!/\.exe$/i.test(exe)) return { ok: false, msg: 'Choisissez un programme (.exe).' };
+      if (isSysProc(nm, exe) || notGame(exe)) return { ok: false, msg: n + ' n’est pas un jeu : choisissez le programme du jeu lui-même.' };
+      if (INSTALLER.test(n)) return { ok: false, msg: n + ' est un programme d’installation, pas le jeu.' };
+      const dup = (S.get('gamesCache') || []).concat(S.get('customGames') || []).find(g => sameGame(g, exe)); if (dup) return { ok: false, dup: true, msg: 'Déjà dans la liste : ' + dup.name + '.' };
+      if (!name) { const i = (await b.ps('exeInfo', { exe }).catch(() => null)) || {}; name = gameName(exe, i.desc, i.prod); }
+      const custom = S.get('customGames') || []; custom.push({ exe, name }); S.set('customGames', custom);
+      return { ok: true, name, launcher: /launch/i.test(nm) };
     }
-    function removeGame(exe) { S.set('customGames', (S.get('customGames') || []).filter(g => g.exe !== exe)); return { ok: true }; }
+    /* Retiré : ses réglages Windows (plein écran classique, GPU dédié) sont remis comme avant. */
+    async function removeGame(exe) {
+      const g = (S.get('gamesCache') || []).find(x => low(x.exe) === low(exe)) || { exe }; let back = 0;
+      for (const x of [...new Set([g.exe, g.real].filter(Boolean))]) { const st = await exeStates(x), on = Object.keys(st).filter(id => st[id] === true && backups()[id]); if (on.length) { await apply(on.map(id => ({ id, value: false }))); back += on.length; } }
+      S.set('customGames', (S.get('customGames') || []).filter(x => low(x.exe) !== low(exe))); return { ok: true, back };
+    }
     async function exeStates(exe) { const out = {}; await Promise.all(C.exeTweaks(exe).map(async t => { out[t.id] = await opsMatch(t.ops); })); return out; }
 
     /* ---- moniteur : processeur, mémoire, mémoire vidéo par application ---- */
@@ -467,7 +498,7 @@
         const g = by[k] || (by[k] = { name: p.n, n: 0, cpu: 0, ram: 0, vram: 0, gpu: 0, path: '' });
         g.n++; g.cpu += +p.c || 0; g.ram += +p.m || 0; g.vram += +p.v || 0; g.gpu += +p.g || 0; if (!g.path && p.p) g.path = p.p;
       }
-      const gm = new Set((S.get('gamesCache') || []).map(g => String(g.exe).split('\\').pop().replace(/\.exe$/i, '').toLowerCase()));
+      const gm = new Set([].concat(...(S.get('gamesCache') || []).map(gameNames)).map(n => n.replace(/\.exe$/, '')));
       const apps = Object.values(by).map(g => Object.assign(g, { cpu: Math.round(g.cpu * 10) / 10, gpu: Math.min(100, g.gpu), sys: isSysProc(g.name, g.path), self: SELF.test(g.name), game: gm.has(g.name.toLowerCase()) }))
         .sort((a, b2) => (b2.cpu - a.cpu) || (b2.ram - a.ram));
       const gpu = typeof r.gpu === 'number' ? r.gpu : Math.min(100, apps.reduce((t, a) => t + a.gpu, 0)); // carte la plus chargée, comme dans le rapport et l'Accueil
@@ -481,7 +512,7 @@
     function keepLaunchers(running, exe) {
       const keep = new Set(), bn = p => String(p).split('\\').pop().toLowerCase();
       for (const g of S.get('gamesCache') || []) {
-        if (!(exe && bn(g.exe) === bn(exe)) && ![g.exe].concat(g.alt || []).some(p => running.has(bn(p)))) continue;
+        if (!(exe && bn(g.exe) === bn(exe)) && !gameNames(g).some(p => running.has(p))) continue;
         const id = LAUNCHER[g.store] || (/\\steamapps\\/i.test(g.exe) ? 'steam' : /\\epic games\\/i.test(g.exe) ? 'epic' : /\\riot games\\/i.test(g.exe) ? 'riot' : null);
         if (id) keep.add(id);
       }
@@ -569,32 +600,32 @@
       return [...new Set((r.out || '').split(/\r?\n/).map(l => (l.match(/^"([^"]+?)(?:\.exe)?"/i) || [])[1]).filter(n => n && OVS.test(n)))];
     }
     async function openProcs() {
-      const procs = await b.ps('appProcs');
-      const games = new Set((S.get('gamesCache') || []).concat(S.get('customGames') || []).map(g => String(g.exe).toLowerCase()));
+      const procs = await b.ps('appProcs'), known = (S.get('gamesCache') || []).concat(S.get('customGames') || []);
       const out = [], seen = {};
       for (const p of (Array.isArray(procs) ? procs : [])) {
         const n = String(p.n || ''), k = n.toLowerCase(), path = String(p.path || '');
-        if (!n || !p.win || !/\.exe$/i.test(path) || seen[k] || games.has(path.toLowerCase()) || isSysProc(n, path) || HELPER.test(n)) continue;
+        if (!n || !p.win || seen[k] || isSysProc(n, path) || HELPER.test(n) || notGame(n + '.exe')) continue;
+        if (path ? !/\.exe$/i.test(path) || known.some(g => sameGame(g, path)) : known.some(g => gameNames(g).includes(k + '.exe'))) continue;
         seen[k] = 1;
-        out.push({ name: (p.desc && p.desc.length < 40 ? p.desc : n).trim(), exe: path });
+        out.push({ name: gameName(path || n + '.exe', p.desc), exe: path, mem: +p.mem || 0, lock: !path, file: n + '.exe' }); // lock : emplacement caché par l'anti-triche ou les droits administrateur
       }
-      return out.sort((a, b2) => a.name.localeCompare(b2.name, 'fr'));
+      return out.sort((a, c) => a.lock - c.lock || c.mem - a.mem); // le plus gros en mémoire d'abord : c'est presque toujours le jeu
     }
     async function addGameProc(exe) {
-      const p = (await openProcs()).find(x => x.exe.toLowerCase() === String(exe || '').toLowerCase());
+      const p = exe && (await openProcs()).find(x => low(x.exe) === low(exe));
       if (!p) return { ok: false, msg: 'Cette application n’est plus ouverte.' };
       return addGame(p.exe, p.name);
     }
     async function closeCandidates() {
       const [apps, procs] = await Promise.all([detectApps(), b.ps('appProcs')]);
       const custom = S.get('closeCustom') || {};
-      const games = new Set((S.get('gamesCache') || []).map(g => String(g.exe).split('\\').pop().replace(/\.exe$/i, '').toLowerCase()));
+      const games = new Set([].concat(...(S.get('gamesCache') || []).map(gameNames)).map(n => n.replace(/\.exe$/, ''))); // tous les programmes des jeux : jamais proposés à la fermeture
       const known = new Set([].concat(...C.APPS.map(a => a.procs.map(p => p.toLowerCase().replace(/\.exe$/, '')))));
       const out = apps.map(a => ({ id: a.id, name: a.name, running: a.running }));
       const seen = {};
       for (const p of (Array.isArray(procs) ? procs : [])) {
         const n = String(p.n || ''), k = n.toLowerCase();
-        if (!n || !p.path || seen[k] || known.has(k) || games.has(k) || isSysProc(n, p.path) || HELPER.test(n)) continue;
+        if (!n || !p.path || p.up || seen[k] || known.has(k) || games.has(k) || isSysProc(n, p.path) || HELPER.test(n)) continue;
         seen[k] = 1;
         const name = (p.desc && p.desc.length < 40 ? p.desc : n).trim();
         out.push({ id: 'proc:' + k, name, running: true, other: true, exe: n, path: p.path });
@@ -679,8 +710,9 @@
         if (toClose.length) {
           const procs = (await b.ps('processes')) || [];
           const run = new Set(procs.map(x => String(x.n).toLowerCase() + '.exe')), used = keepLaunchers(run, exe), todo = [], kept = [];
+          const own = new Set([].concat(...(S.get('gamesCache') || []).map(gameNames))); // un jeu choisi par erreur dans la liste n'est jamais fermé
           for (const id of toClose) {
-            const a = closeEntry(id); if (!a) continue;
+            const a = closeEntry(id); if (!a || a.procs.some(n => own.has(n.toLowerCase()))) continue;
             let p = null; for (const n of a.procs) { const l = procs.filter(x => String(x.n).toLowerCase() + '.exe' === n.toLowerCase()); p = p || l.find(x => x.path) || l[0]; } // programme principal d'abord : c'est lui qui sera relancé
             if (!p) continue;
             if (used.has(id)) { kept.push(a.name); continue; }
@@ -738,7 +770,7 @@
     function addSession(r) { const l = S.get('sessions') || []; l.unshift(r); S.set('sessions', l.slice(0, 20)); log('session', 'Rapport de partie', (r.verdicts[0] || {}).t || ''); return true; }
     const sessions = () => (S.get('sessions') || []).filter(r => ((r.verdicts || [])[0] || {}).id !== 'short'); // anciens rapports de moins de 2 minutes : plus affichés
 
-    return { retireOld: serial(retireOld), retired, addSession, sessions, health, openProcs, ovApps, addGameProc, svcList, svcHw, volumes, volAction, idxState, uninstallApp, snapshot, restoreOriginal: serial(restoreOriginal), windowsDefaults: serial(windowsDefaults), original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, states, apply: serial(apply), action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame, exeStates,
+    return { retireOld: serial(retireOld), retired, addSession, sessions, health, openProcs, ovApps, addGameProc, svcList, svcHw, volumes, volAction, idxState, uninstallApp, snapshot, restoreOriginal: serial(restoreOriginal), windowsDefaults: serial(windowsDefaults), original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, states, apply: serial(apply), action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame: serial(removeGame), exeStates,
       cachedGames: () => S.get('gamesCache') || [], boost, gameCfg, gameCfgs, effConfig, markGame, clearGame, boostConfig, closeCandidates, setClose, addCloseExe, monitor, monStop, procCpu, killProc, isSysProc, boostState: () => S.get('boostState') || null,
       history: () => S.get('history') || [], note: log, backups,
       settings(p) { if (p) S.set('settings', Object.assign({}, S.get('settings'), p)); return Object.assign({ intro: true, restoreFirst: true, tray: true, autoBoost: false, autostart: false, bgAlert: true, boostNotify: true, updCheck: true, homeBars: false }, S.get('settings')); },
