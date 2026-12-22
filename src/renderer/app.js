@@ -1486,10 +1486,11 @@
     // Lectures lancées en parallèle (chacune démarre un programme Windows) et gardées en mémoire.
     try {
       const jobs = [];
-      if (S.tab === 'optim' && S.sub === 'demarrage' && !S.startup) jobs.push(getStartup().then(() => render()));
+      const old = k => Date.now() - (S[k] || 0) > 60000; // données relues si elles ont plus d'une minute (changements faits hors de l'app)
+      if (S.tab === 'optim' && S.sub === 'demarrage' && (!S.startup || old('startupAt'))) S.startupAt = Date.now(), jobs.push(getStartup().then(() => render()));
       if (S.tab === 'entretien' && S.sub === 'nettoyage' && Date.now() - (S.scanAt || 0) > 60000) jobs.push(scanAll());
-      if (S.tab === 'entretien' && S.sub === 'disques' && !S.vols) jobs.push(api('volumes').then(r => { S.vols = r; render(); }), api('idxState').then(r => { S.idx = r; render(); }));
-      if ((S.tab === 'apps' || S.tab === 'boost') && !S.apps) jobs.push(getApps().then(() => render()));
+      if (S.tab === 'entretien' && S.sub === 'disques' && (!S.vols || Date.now() - (S.volsAt || 0) > 60000)) { S.volsAt = Date.now(); jobs.push(api('volumes').then(r => { S.vols = r; render(); }), api('idxState').then(r => { S.idx = r; render(); })); } // relu après 1 min : espace libre à jour
+      if ((S.tab === 'apps' || S.tab === 'boost') && (!S.apps || old('appsAt'))) S.appsAt = Date.now(), jobs.push(getApps().then(() => render()));
       if ((S.tab === 'apps' && S.sub === 'jeux') || S.tab === 'accueil' || S.tab === 'boost') jobs.push(getGames().then(() => render()));
       if ((S.tab === 'apps' && S.sub === 'jeux') || S.tab === 'boost') jobs.push(api('gameCfgs').then(r => { S.gameCfgs = r || {}; render(false, true); }).catch(() => {}));
       if (S.tab === 'systeme' && S.sub === 'moniteur') monLoop();
@@ -1591,8 +1592,9 @@
       if (!keys.length) { clearInterval(conT); conT = null; return; }
       let open; try { open = await api('consoles'); } catch (e) { return; }
       if (!Array.isArray(open)) return;
-      let ch = false; keys.forEach(k => { if (!open.includes(S.results[k].con)) { delete S.results[k]; ch = true; } });
-      if (ch) render();
+      let ch = false, vol = false; keys.forEach(k => { if (!open.includes(S.results[k].con)) { if (/^vol/.test(k)) vol = true; delete S.results[k]; ch = true; } });
+      if (vol) { S.volsAt = Date.now(); api('volumes').then(r => { S.vols = r; render(); }).catch(() => {}); } // disque : espace libre relu après l'outil
+      if (ch) { refreshStates().catch(() => {}).then(() => render()); }
     }, 2000);
   }
   async function runAction(id, btn) {
@@ -1611,6 +1613,7 @@
       if (r.code === 'ADMIN') msg = 'Droits administrateur requis';
       if (a.scan) { S.scans[id] = await api('action', id, 'scan'); if (r.ok !== false && r.code !== 'ADMIN') flashRes(id, { ok: true, msg }); else S.results[id] = { ok: r.ok !== false, msg }; }
       else if (r.tmp) flashRes(id, { ok: true, msg }, 8000);
+      else if (r.ok !== false && r.code !== 'ADMIN' && !r.con && !a.reboot) flashRes(id, { ok: true, msg }, 20000); // succès : affiché 20 s, l'état de la carte prend le relais
       else { S.results[id] = { ok: r.ok !== false, msg, con: r.con }; conWatch(); }
       if (a.reboot && r.ok !== false) toast(a.title + ' : terminé', 'Redémarrez le PC pour finir.', 'warn');
     } catch (e) { S.results[id] = { ok: false, msg: e.message }; }
@@ -1628,7 +1631,7 @@
     }
     S.busy[a.id] = false; render();
     const det = info ? info.checked + ' entrées vérifiées dans ' + info.places + ' emplacements (' + (info.ms / 1000).toFixed(1).replace('.', ',') + ' s)' : '';
-    if (!items.length) { S.results[a.id] = { ok: true, msg: 'Aucune entrée orpheline. ' + det }; return render(); }
+    if (!items.length) { flashRes(a.id, { ok: true, msg: 'Aucune entrée orpheline. ' + det }, 20000); return render(); }
     const K = { startup: 'Démarrage', apppath: 'Chemin d’application', compat: 'Préférence d’application', muicache: 'Cache de noms' };
     const body = (det ? '<p style="color:var(--mut)">' + det + '</p>' : '') + '<p>' + items.length + ' entrée(s) pointent vers des fichiers qui n’existent plus. Une copie .reg est enregistrée avant suppression.</p>' +
       items.map((it, i) => '<label class="chk"><input type="checkbox" data-k="' + i + '" checked><span><b>' + esc(K[it.kind] || it.kind) + '</b> — ' + esc(it.name || it.key.split('\\').pop()) + '<code>' + esc(it.detail) + '</code></span></label>').join('');
@@ -1636,7 +1639,7 @@
       { label: 'Corriger la sélection', cls: 'pri', value: m => [...m.querySelectorAll('input[data-k]:checked')].map(x => items[+x.dataset.k]) }]);
     if (!sel || !sel.length) return;
     S.busy[a.id] = true; render();
-    try { const r = await api('action', a.id, 'fix', { items: sel }); S.results[a.id] = { ok: true, msg: r.fixed + ' / ' + r.total + ' entrée(s) corrigée(s), sauvegarde .reg créée.' }; }
+    try { const r = await api('action', a.id, 'fix', { items: sel }); flashRes(a.id, { ok: true, msg: r.fixed + ' / ' + r.total + ' entrée(s) corrigée(s), sauvegarde .reg créée.' }, 20000); }
     catch (e) { S.results[a.id] = { ok: false, msg: e.message }; }
     S.busy[a.id] = false; render();
   }
@@ -1883,7 +1886,7 @@
     else if (innerWidth >= NARROW && box.parentNode !== $('.top')) { document.body.classList.remove('srch'); $('.top').insertBefore(box, $('#topRight')); }
     if (f) $('#search').focus(); } });
   // Fenêtre réaffichée (gardée en mémoire après fermeture) : réglages relus en fond, boucles relancées.
-  if (window.zlBridge) window.zlBridge.onWin(st => { if (st !== 'show' || !S.info) return; refreshStates().then(() => render()).catch(() => {}); api('boostState').then(b => { S.boost = b; render(); }).catch(() => {}); });
+  if (window.zlBridge) window.zlBridge.onWin(st => { if (st !== 'show' || !S.info) return; S.appsAt = S.startupAt = S.volsAt = 0; loadFor(); refreshStates().then(() => render()).catch(() => {}); /* retour dans l'app : tout ce qui a pu changer dehors est relu */ api('boostState').then(b => { S.boost = b; render(); }).catch(() => {}); });
   const onUpd = u => { S.upd = u || {}; render(); };
   if (window.zlBridge && window.zlBridge.onUpd) window.zlBridge.onUpd(onUpd); else if (window.zlMock && window.zlMock.onUpd) window.zlMock.onUpd(onUpd);
   if (window.zlBridge && window.zlBridge.onRefresh) window.zlBridge.onRefresh(async () => { api('fpsTask').then(f => { S.fpsTask = f || null; if (S.tab === 'boost') render(); }).catch(() => {}); try { S.sessions = await api('sessions'); } catch (e) {} S.boost = await api('boostState'); S.settings = await api('settings'); await refreshStates(); render(); });
