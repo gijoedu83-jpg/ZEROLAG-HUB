@@ -25,12 +25,16 @@ let keepBoost = false;
 /* Mesure des FPS sans mode administrateur (activée par défaut) : tâche planifiée installée une seule fois en mode admin. */
 const FPS_TASK = (() => {
   const u = String(require('os').userInfo().username || 'user').replace(/[^\w.-]/g, '_'), dir = path.join(process.env.ProgramFiles || 'C:\\Program Files', 'ZeroLag Hub FPS');
-  return { name: 'ZeroLag Hub - mesure des FPS (' + u + ')', dir, out: path.join(dir, 'live-' + u + '.csv') };
+  const name = 'ZeroLag Hub - mesure des FPS (' + u + ')';
+  return { name, stop: name + ' - fin', dir, out: path.join(dir, 'live-' + u + '.csv') };
 })();
 let fpsTaskOk = false;
 async function fpsTaskCheck() {
-  // Tâche en arrière-plan (S4U, sans fenêtre) exigée : l'ancienne version (Interactive) ouvrait la console de PresentMon sur le bureau → à réinstaller
-  try { const r = await backendWin.run('schtasks.exe', ['/query', '/tn', FPS_TASK.name, '/xml']); fpsTaskOk = !!(r && r.code === 0) && /<LogonType>\s*S4U\s*<\/LogonType>/i.test(String(r.out || '').replace(/\u0000/g, '')) && require('fs').existsSync(path.join(FPS_TASK.dir, 'PresentMon.exe')); } catch (e) { fpsTaskOk = false; }
+  // Version actuelle exigée, sinon réinstallée au prochain lancement en admin : arrière-plan (S4U, aucune fenêtre), sortie par redirection
+  // (--output_stdout : fichier lisible pendant l'écriture ; --output_file le verrouillait) et tâche d'arrêt « - fin »
+  try { const r = await backendWin.run('schtasks.exe', ['/query', '/tn', FPS_TASK.name, '/xml']), x = String((r && r.out) || '').replace(/\u0000/g, '');
+    const r2 = await backendWin.run('schtasks.exe', ['/query', '/tn', FPS_TASK.stop]);
+    fpsTaskOk = !!(r && r.code === 0) && !!(r2 && r2.code === 0) && /<LogonType>\s*S4U\s*<\/LogonType>/i.test(x) && /--output_stdout/.test(x) && require('fs').existsSync(path.join(FPS_TASK.dir, 'PresentMon.exe')); } catch (e) { fpsTaskOk = false; }
   return fpsTaskOk;
 }
 async function fpsTaskInstall() {
@@ -50,7 +54,7 @@ async function fpsTaskRemove() {
 function fpsStartFor(exe) {
   const F = require('./fps');
   if (backend.isAdmin()) { const h = F.start(exe, { admin: true }); return h ? { h } : { why: F.exePath() ? 'start' : 'missing' }; }
-  if (fpsTaskOk) { const h = F.startTask(exe, { run: backendWin.run, name: FPS_TASK.name, out: FPS_TASK.out }); return h ? { h } : { why: 'start' }; }
+  if (fpsTaskOk) { const h = F.startTask(exe, { run: backendWin.run, name: FPS_TASK.name, stop: FPS_TASK.stop, out: FPS_TASK.out }); return h ? { h } : { why: 'start' }; }
   return { why: 'admin' };
 }
 let updater = null, drivers = null, sessionRec = null, overlay = null, win = null, engine = null, backend = null, tray = null, watcher = null, quitting = false, opened = 0;

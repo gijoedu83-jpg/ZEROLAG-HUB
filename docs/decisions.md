@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **22/12** : tâche FPS : sortie par redirection cmd (jamais --output_file, verrouillé) + tâche d’arrêt dédiée.
 - **22/12** : FPS : la mesure ne dépend plus du seul exe enregistré (lanceur ≠ jeu) : repli sur le programme qui affiche le plus d’images, hors navigateurs/lanceurs/surcouches.
 - **22/12** : tâche de mesure des FPS en S4U (arrière-plan, aucune fenêtre), jamais Interactive ; pas de « conhost --headless » ni autre astuce de masquage (risque antivirus).
 - **22/12** : Accueil : un seul bouton en couleur par zone importante (Tout entretenir, Appliquer ce profil, ▶, BOOST) ; doublons en contour.

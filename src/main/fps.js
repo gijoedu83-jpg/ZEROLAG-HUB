@@ -140,7 +140,11 @@ function startTask(exe, opt) {
   timer = setInterval(poll, 300);
   return {
     exe, task: true, sample: () => window_(st), live: () => live(L), long: () => st.lastLg, result: () => summary(st), alive: () => alive, error: () => err,
-    stop() { clearInterval(timer); if (alive) opt.run('schtasks.exe', ['/end', '/tn', opt.name]).catch(() => {}); alive = false; return summary(st); }
+    stop() { // /end n'arrête que cmd : la tâche « - fin » ferme la session de mesure, PresentMon s'arrête alors de lui-même
+      clearInterval(timer); opt.run('schtasks.exe', ['/end', '/tn', opt.name]).catch(() => {});
+      if (opt.stop) opt.run('schtasks.exe', ['/run', '/tn', opt.stop]).catch(() => {});
+      alive = false; return summary(st);
+    }
   };
 }
 module.exports = { start, startTask, exePath, NOT_GAME, _live: live, _liveBuf: liveBuf, _liveAdd: liveAdd, _modeOf: modeOf, _stats: stats, _add: add, _summary: summary, _parser: parser, _window: window_ };

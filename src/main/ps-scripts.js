@@ -305,15 +305,19 @@ $dir=Join-Path $env:ProgramFiles 'ZeroLag Hub FPS'; New-Item -ItemType Directory
 $exe=Join-Path $dir 'PresentMon.exe'; Copy-Item -LiteralPath $src -Destination $exe -Force
 $out=[string]$P.out; if(-not $out.StartsWith($dir+'\\')){ J @{ok=$false; msg='chemin refusé'}; return }
 $q=[char]34
-$arg='--output_file '+$q+$out+$q+' --v1_metrics --no_track_gpu --no_track_input --no_track_display --no_console_stats --session_name ZeroLagHubTask --stop_existing_session --exclude dwm.exe --timed 21600 --terminate_after_timed'
-$a=New-ScheduledTaskAction -Execute $exe -Argument $arg
+$pm='--output_stdout --v1_metrics --no_track_gpu --no_track_input --no_track_display --no_console_stats --session_name ZeroLagHubTask --stop_existing_session --exclude dwm.exe --timed 21600 --terminate_after_timed'
+$cmd=Join-Path $env:SystemRoot 'System32\\cmd.exe'
+$a=New-ScheduledTaskAction -Execute $cmd -Argument ('/d /c '+$q+$q+$exe+$q+' '+$pm+' > '+$q+$out+$q+$q)
+$a2=New-ScheduledTaskAction -Execute $exe -Argument '--session_name ZeroLagHubTask --terminate_existing_session'
 $pr=New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType S4U -RunLevel Highest
 $st=New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 7) -MultipleInstances IgnoreNew
 Register-ScheduledTask -TaskName $P.name -Action $a -Principal $pr -Settings $st -Description 'ZeroLag Hub : mesure des images par seconde (PresentMon, Intel) pendant les parties. Lancée seulement par ZeroLag ; retrait depuis ZeroLag (Boost › Surcouche).' -Force | Out-Null
+Register-ScheduledTask -TaskName ($P.name+' - fin') -Action $a2 -Principal $pr -Settings $st -Description 'ZeroLag Hub : arrête la mesure des images par seconde à la fin de la partie.' -Force | Out-Null
 J @{ok=$true}
 } catch { J @{ok=$false; msg=$_.Exception.Message} }`,
   fpsTaskRemove: `try {
 Unregister-ScheduledTask -TaskName $P.name -Confirm:$false -ErrorAction SilentlyContinue
+Unregister-ScheduledTask -TaskName ($P.name+' - fin') -Confirm:$false -ErrorAction SilentlyContinue
 $dir=Join-Path $env:ProgramFiles 'ZeroLag Hub FPS'
 $left=@(Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { $_.TaskName -like 'ZeroLag Hub - mesure des FPS*' })
 if(-not $left.Count -and (Test-Path -LiteralPath $dir)){ Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue }

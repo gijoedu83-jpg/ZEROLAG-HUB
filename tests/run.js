@@ -693,7 +693,7 @@ function fakeBackend(admin) {
   const F = require('../src/main/fps'), fs = require('fs'), os = require('os'), path = require('path');
   const out = path.join(os.tmpdir(), 'zl-fps-' + process.pid + '.csv'), calls = [];
   fs.writeFileSync(out, 'vieux,fichier\n'); fs.utimesSync(out, new Date(Date.now() - 600000), new Date(Date.now() - 600000));
-  const h = F.startTask('Game.exe', { run: async (f, a) => { calls.push(a[0]); return { code: 0 }; }, name: 'ZeroLag Hub - mesure des FPS (u)', out });
+  const h = F.startTask('Game.exe', { run: async (f, a) => { calls.push(a[0]); return { code: 0 }; }, name: 'ZeroLag Hub - mesure des FPS (u)', stop: 'ZeroLag Hub - mesure des FPS (u) - fin', out });
   ok(h && calls[0] === '/run', 'tâche lancée par schtasks /run');
   await new Promise(r => setTimeout(r, 400)); ok(!h.live(), 'ancien fichier ignoré');
   let txt = 'Application,ProcessID,MsBetweenPresents,PresentMode\n';
@@ -716,6 +716,9 @@ function fakeBackend(admin) {
     ok(F.NOT_GAME.test('chrome.exe') && F.NOT_GAME.test('RockstarLauncher.exe') && F.NOT_GAME.test('dwm.exe') && !F.NOT_GAME.test('gta5_enhanced.exe') && !F.NOT_GAME.test('r5apex.exe'), 'programmes jamais pris pour le jeu');
     ok(!/'--process_name'/.test(fs.readFileSync(require('path').join(__dirname, '../src/main/fps.js'), 'utf8')), 'mode admin : tous les programmes lus, jeu choisi par ZeroLag');
   }
+  ok(calls.filter(x => x === '/run').length === 2, 'fin de partie : tâche d’arrêt lancée (PresentMon ne reste pas en arrière-plan)');
+  ok(/--output_stdout/.test(PS.fpsTaskInstall) && !/--output_file/.test(PS.fpsTaskInstall) && /System32\\cmd\.exe/.test(PS.fpsTaskInstall) && /--terminate_existing_session/.test(PS.fpsTaskInstall), 'sortie lisible pendant la mesure (redirection) + tâche d’arrêt');
+  ok(/- fin'\)/.test(PS.fpsTaskRemove), 'retrait : les deux tâches supprimées');
   ok(/-LogonType S4U/.test(PS.fpsTaskInstall) && !/LogonType Interactive/.test(PS.fpsTaskInstall), 'tâche en arrière-plan : aucune fenêtre sur le bureau');
   ok(/LogonType>\\s\*S4U/.test(fs.readFileSync(require('path').join(__dirname, '../src/main/main.js'), 'utf8')), 'ancienne tâche (avec fenêtre) détectée et remplacée');
   try { fs.unlinkSync(out); } catch (e) {}
