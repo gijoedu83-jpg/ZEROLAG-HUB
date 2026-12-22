@@ -1066,6 +1066,6 @@ body[data-tab=accueil] .home-row2 { margin-top: 0; }
 /* Séparation nette entre l'état actuel (neutre) et l'effet en attente (vert / rouge) : fin trait sombre + légère ombre */
 .st-up.cut, .st-dn.cut { border-left: 2px solid #0b1016; box-shadow: -3px 0 4px rgba(0,0,0,.45); }
 .st-up { background: linear-gradient(90deg, #22d877, #2cff8c); } .st-dn { background: linear-gradient(90deg, #e0445f, #ff5876); }
-/* Jauges de l'Accueil : glissement continu d'une mesure à la suivante (valeurs lissées), sans à-coups */
+/* Jauges de l'Accueil : valeur exacte, la barre glisse en continu d'une mesure à la suivante (durée d'une actualisation), sans à-coups */
 .mini-c > i > i { transition: width 1s linear, background .4s; }
 @media (prefers-reduced-motion: reduce) { .mini-c > i > i { transition: none; } }
