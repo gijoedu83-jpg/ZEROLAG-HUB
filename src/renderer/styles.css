@@ -1077,3 +1077,5 @@ body[data-tab=accueil] .home-row2 { margin-top: 0; }
 .mini-c.warm .spark .sp-l, .mini-c.warm .spark .sp-a { stroke: #ffc04d; } .mini-c.warm .spark .sp-a { fill: #ffc04d; }
 .mini-c.hot .spark .sp-l { stroke: #ff6d5d; } .mini-c.hot .spark .sp-a { fill: #ff6d5d; }
 .spark.g-sp { height: 40px; margin-top: 10px; } .spark.g-sp svg { height: 34px; }
+.gauge.warm .spark .sp-l { stroke: #ffc04d; } .gauge.warm .spark .sp-a { fill: #ffc04d; }
+.gauge.hot .spark .sp-l { stroke: #ff6d5d; } .gauge.hot .spark .sp-a { fill: #ff6d5d; }

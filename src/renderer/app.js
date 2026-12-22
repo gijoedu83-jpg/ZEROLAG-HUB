@@ -970,7 +970,7 @@
   function vramTotal() { const v = (S.sys && S.sys.vram) || []; return v.reduce((m, x) => Math.max(m, x.bytes || 0), 0); }
   function gauge(t, pct, big, sub, cls, hk) {
     const p = Math.max(0, Math.min(100, Math.round(pct || 0)));
-    return '<div class="card gauge ' + (cls || '') + (p >= 90 ? ' hot' : p >= 70 ? ' warm' : '') + '"><div class="g-t">' + t + '</div><div class="g-big">' + big + '</div><div class="g-bar"><i style="width:' + p + '%"></i></div>' + (hk ? spark(hk, 'g-sp') : '') + '<div class="g-sub">' + sub + '</div></div>';
+    return '<div class="card gauge ' + (cls || '') + (p >= 90 ? ' hot' : p >= 70 ? ' warm' : '') + '"><div class="g-t">' + t + '</div><div class="g-big">' + big + '</div>' + (hk && !(S.settings && S.settings.homeBars) ? spark(hk, 'g-sp') : '<div class="g-bar"><i style="width:' + p + '%"></i></div>') + '<div class="g-sub">' + sub + '</div></div>';
   }
   function vMonitor() {
     const m = S.mon;
@@ -1411,7 +1411,7 @@
     const opt = (k, t, d) => '<div class="row"><div><div class="row-t">' + t + '</div><div class="row-d">' + d + '</div></div><button class="sw' + (st[k] ? ' on' : '') + '" data-set="' + k + '"></button></div>';
     return '<h1 class="h1">Réglages</h1><div class="cols"><div>' +
       opt('intro', 'Animation d’ouverture', 'Logo animé au lancement de ZeroLag Hub. Désactivée : simple écran de chargement, l’app s’affiche dès qu’elle est prête.') +
-      opt('homeBars', 'Jauges sur l’Accueil', 'Affiche des jauges à la place des courbes des 60 dernières secondes dans le cadre des performances.') +
+      opt('homeBars', 'Jauges à la place des courbes', 'Accueil et Moniteur : affiche des jauges (valeur du moment) au lieu des courbes des 60 dernières secondes.') +
       opt('restoreFirst', 'Point de restauration avant la 1re modification', 'Recommandé : photo de Windows prise automatiquement (en administrateur).') +
       '<div class="group" style="margin-top:24px">Arrière-plan</div>' +
       opt('tray', 'Rester dans la zone de notification', 'Fermer la fenêtre libère sa mémoire ; ZeroLag Hub reste disponible près de l’horloge (clic droit : Boost, jeux, nettoyage rapide).') +
