@@ -1094,3 +1094,6 @@ body[data-tab=accueil] .home-row2 { margin-top: 0; }
   .slot-e { min-height: 54px; gap: 6px; font-size: 12.5px; }
 }
 /* Courbes : couleur selon la hauteur (dégradé vertical fixe) : seuls les pics passent au jaune-orangé (> 75 %) puis au rouge (> 90 %) */
+/* Impact estimé : pourcentage + jauge en crans ; gris = actuel, vert = amélioration, rouge = dégradation */
+.meter.st2 .meter-bar i.n { background: #c9d4df; } .meter.st2 .meter-bar i.up { background: #2cff8c; } .meter.st2 .meter-bar i.dn { background: #ff5876; }
+.meter.st2 .meter-h em { font-style: normal; font-size: 11.5px; font-weight: 800; margin-right: 6px; } .meter.st2 .meter-h em.up { color: #2cff8c; } .meter.st2 .meter-h em.dn { color: #ff5876; }

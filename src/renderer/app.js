@@ -213,12 +213,14 @@
     return { g, max };
   }
 
-  /* Jauge : vide = Windows d'origine, pleine = réglage optimal pour CE PC. Gris = état actuel ;
-   * modifications en attente : vert = amélioration, rouge = partie perdue (dégradation). Pas de pourcentage. */
+  /* Jauge en crans : vide = Windows d'origine, pleine = réglage optimal pour CE PC. Gris = état actuel ;
+   * modifications en attente : crans verts = amélioration, crans rouges = partie perdue (dégradation). Pourcentage = après validation. */
   function meter(label, now, next, max) {
-    const pc = v => max > 0 ? Math.max(0, Math.min(100, v / max * 100)) : 0, a = pc(now), b = pc(next), lo = Math.min(a, b), d = Math.abs(b - a);
-    return '<div class="st"><span>' + label + '</span><div class="st-t"><i class="st-n" style="width:' + lo.toFixed(1) + '%"></i>' +
-      (d >= 0.5 ? '<i class="st-' + (b > a ? 'up' : 'dn') + (lo >= 0.5 ? ' cut' : '') + '" style="left:' + lo.toFixed(1) + '%;width:' + d.toFixed(1) + '%"></i>' : '') + '</div></div>';
+    const N = 20, pc = v => max > 0 ? Math.max(0, Math.min(100, v / max * 100)) : 0, a = pc(now), b = pc(next);
+    const ca = Math.round(a / 100 * N), cb = Math.round(b / 100 * N), lo = Math.min(ca, cb), hi = Math.max(ca, cb), up = cb > ca;
+    let bar = ''; for (let i = 0; i < N; i++) bar += '<i class="' + (i < lo ? 'n' : i < hi ? (up ? 'up' : 'dn') : '') + '"></i>';
+    const dv = Math.round(b) - Math.round(a);
+    return '<div class="meter st2"><div class="meter-h"><span>' + label + '</span><b>' + (dv ? '<em class="' + (dv > 0 ? 'up' : 'dn') + '">' + (dv > 0 ? '+' : '−') + Math.abs(dv) + '</em>' : '') + Math.round(b) + ' %</b></div><div class="meter-bar">' + bar + '</div></div>';
   }
   function hwSum(pr) {
     const s = S.sys, a = [];
@@ -931,11 +933,10 @@
   function histPush(k, v) { if (v == null || !isFinite(v)) return; const h = S.hist || (S.hist = {}), a = h[k] || (h[k] = []); a.push(Math.max(0, Math.min(100, v))); if (a.length > HIST_N) a.splice(0, a.length - HIST_N); }
   /* Courbe façon surcouche (dégradé bleu → vert, remplissage léger), échelle fixe 0–100 %. */
   function spark(k, cls) {
-    const a = (S.hist && S.hist[k]) || [];
-    if (a.length < 2) return '<div class="spark' + (cls ? ' ' + cls : '') + '"></div>';
-    const n = HIST_N, x0 = (n - a.length) * 200 / (n - 1); let d = '';
-    a.forEach((v, i) => { d += (i ? 'L' : 'M') + (x0 + i * 200 / (n - 1)).toFixed(1) + ' ' + (30 - Math.min(29, v / 100 * 29)).toFixed(1); });
-    return '<div class="spark' + (cls ? ' ' + cls : '') + '"><svg viewBox="0 0 200 30" preserveAspectRatio="none"><path class="sp-a" d="' + d + 'L200 30L' + x0.toFixed(1) + ' 30Z"/><path class="sp-l" d="' + d + '"/></svg></div>';
+    // Tracé par défaut à 0 sur toute la largeur : les mesures le remplacent par la droite au fil des secondes (jamais de cadre vide)
+    const h = (S.hist && S.hist[k]) || [], n = HIST_N, a = new Array(Math.max(0, n - h.length)).fill(0).concat(h.slice(-n)); let d = '';
+    a.forEach((v, i) => { d += (i ? 'L' : 'M') + (i * 200 / (n - 1)).toFixed(1) + ' ' + (30 - Math.min(29, v / 100 * 29)).toFixed(1); });
+    return '<div class="spark' + (cls ? ' ' + cls : '') + '"><svg viewBox="0 0 200 30" preserveAspectRatio="none"><path class="sp-a" d="' + d + 'L200 30L0 30Z"/><path class="sp-l" d="' + d + '"/></svg></div>';
   }
   function histQuick(q) { const vt = vramTotal(); histPush('cpu', q.cpu); histPush('ram', q.ramTotal ? q.ramUsed / q.ramTotal * 100 : null); histPush('gpu', q.gpu); histPush('vram', vt && q.vram != null ? q.vram / vt * 100 : null); }
   let miniBusy = false, miniLast = 0;
@@ -978,8 +979,8 @@
     const m = S.mon;
     let h = '<div class="bar-top"><h1 class="h1">Moniteur</h1><span class="grow"></span><span class="row-d">' + (m ? 'Mesure toutes les 2 s, seulement quand cet écran est ouvert' : 'Mesure en cours…') + '</span></div>';
     if (!m) { const q = S.quick || {};
-      return h + '<div class="gauges">' + gauge('Processeur', q.cpu || 0, q.cpu != null ? q.cpu + ' %' : '…', 'mesure rapide') + gauge('Mémoire vive', q.ramTotal ? q.ramUsed / q.ramTotal * 100 : 0, q.ramUsed ? fmtB(q.ramUsed) : '…', q.ramTotal ? 'sur ' + fmtB(q.ramTotal) : '') +
-        gauge('Mémoire vidéo', 0, '—', '') + gauge('Carte graphique', 0, '—', '') + '</div>' + monWait(); }
+      return h + '<div class="gauges">' + gauge('Processeur', q.cpu || 0, q.cpu != null ? q.cpu + ' %' : '…', 'mesure rapide', '', 'cpu') + gauge('Mémoire vive', q.ramTotal ? q.ramUsed / q.ramTotal * 100 : 0, q.ramUsed ? fmtB(q.ramUsed) : '…', q.ramTotal ? 'sur ' + fmtB(q.ramTotal) : '', '', 'ram') +
+        gauge('Mémoire vidéo', 0, '—', '', '', 'vram') + gauge('Carte graphique', 0, '—', '', '', 'gpu') + '</div>' + monWait(); }
     const vt = vramTotal();
     h += '<div class="gauges">' +
       gauge('Processeur', m.cpu, m.cpu + ' %', m.cores + ' threads', '', 'cpu') +
