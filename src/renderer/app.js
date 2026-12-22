@@ -922,7 +922,9 @@
       cell('Mémoire vive', q.ramUsed ? fmtB(q.ramUsed) : '…', q.ramTotal ? q.ramUsed / q.ramTotal * 100 : 0, q.ramTotal ? 'sur ' + fmtB(q.ramTotal) : '') +
       cell('Carte graphique', q.gpu == null ? '…' : q.gpu + ' %', q.gpu, 'utilisation 3D') +
       cell('Mémoire vidéo', q.vram == null ? '…' : fmtB(q.vram), vt && q.vram ? q.vram / vt * 100 : 0, vt ? 'sur ' + fmtB(vt) : '') +
-      '<button class="mini-go" data-go="systeme:moniteur" title="Moniteur détaillé">' + icon('chart') + '</button>';
+      // Bascule courbes ↔ jauges (même réglage que « Jauges à la place des courbes ») ; l'icône montre ce que le clic affichera
+      '<button class="mini-go mini-sw" data-set="homeBars" title="' + (bars ? 'Afficher les courbes des 60 dernières secondes' : 'Afficher des jauges') + '">' +
+      (bars ? '<svg viewBox="0 0 24 24"><path d="M3 17l4-5 4 3 5-8 5 6"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h13"/></svg>') + '</button>';
   }
   /* Historique commun Accueil / Moniteur : une valeur (en % de la capacité) par mesure, 60 dernières. */
   const HIST_N = 60;
