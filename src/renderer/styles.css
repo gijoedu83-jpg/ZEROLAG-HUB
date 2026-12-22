@@ -1054,3 +1054,12 @@ body[data-tab=accueil] .home-row2 { margin-top: 0; }
 .ver-chk.mut { color: #7d8a99; } .ver-chk.okc { color: var(--c2); } .ver-chk.warn { color: var(--warn); }
 .ver-chk.go { color: #06080c; background: var(--c1); }
 .ver:hover .ver-chk:not(.go):not(.mut) { background: rgba(18, 210, 255, .08); }
+/* Impact estimé : jauges « gris = actuel, vert = amélioration, rouge = dégradation » (modifications en attente), sans pourcentage */
+.st { display: grid; grid-template-columns: 150px 1fr; align-items: center; gap: 12px; padding: 6px 0; font-size: 13px; font-weight: 600; color: #c7d3df; }
+.st-t { position: relative; height: 6px; border-radius: 1px; background: #1d2733; overflow: hidden; }
+.st-t i { position: absolute; top: 0; bottom: 0; }
+.st-n { left: 0; background: #c9d4df; } .st-up { background: #2cff8c; } .st-dn { background: #ff5876; }
+.st-t i { transition: width .25s, left .25s; }
+.st-leg { display: flex; gap: 14px; margin-top: 8px; font-size: 11.5px; color: #7d8a99; }
+.st-leg i { display: inline-block; width: 14px; height: 6px; margin-right: 6px; vertical-align: middle; border-radius: 1px; }
+.st-leg i.n { background: #c9d4df; } .st-leg i.up { background: #2cff8c; } .st-leg i.dn { background: #ff5876; }

@@ -192,3 +192,8 @@
 - **22/12** : 1.1.6 PUBLIÉE (run 51076064209, Latest). À tester : surcouche sur l'écran principal, courbe régulière, bouton de version.
 - **22/12** : temp. CPU testée (ThermalZoneInformation) : valeur fixe 27,9 °C en jeu → abandonnée. Surcouche : disposition « 1 % bas / image » centrée sur le nombre, image sur la ligne de base, en attente d'accord (non commitée).
 - **22/12** : faux creux dans la courbe (jeu en pause 40 FPS, 1 % bas = 40) : paquets d'images arrivés avec plus d'1 s de retard → tranches vides tracées à 0. Corrigé : retard admis 2,5 s, tranche vide = valeur précédente, mode et FPS sur les dernières images reçues ; test ajouté. Non publié. Disposition surcouche toujours non commitée.
+
+## 22/12 — Impact estimé selon le matériel (branche, non publié)
+- Jauges sans pourcentage : gris = état actuel, vert = amélioration, rouge = dégradation (modifications en attente) ; jauge pleine = toutes les améliorations possibles pour ce PC. Ligne « Latence » renommée « Temps de réaction ».
+- `hwW()` donne un poids par jauge (fluidité / réaction / réactivité) selon le matériel : carte graphique (HAGS 0 si inutile), graphique intégré, processeur (threads, hybride, X3D → mode d'alimentation 0), RAM (8 Go ou mémoire presque pleine), disque dur, portable/batterie, écran rapide (≥ 120 Hz). Un réglage inutile sur ce PC ne compte ni dans l'optimal ni dans le gain.
+- Toujours en attente : disposition de la surcouche (non commitée), publication 1.1.7.

@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **22/12** : Impact estimé : plus de pourcentages ; gris = actuel, vert/rouge = effet des modifications en attente, plein = toutes les améliorations possibles pour CE PC ; poids par jauge selon le matériel (`hwW`).
 - **22/12** : température processeur NON ajoutée : zone thermique Windows fixe chez l utilisateur (27,9 °C en jeu), pilote noyau exclu (antivirus).
 - **22/12** : surcouche affichée sur l écran principal par défaut (réglage Écran : Principal / Secondaire / Automatique).
 - **22/12** : bouton de version compact (B) : action visible à droite (vérifier, télécharger, installer), largeur fixe 178 px, bleu jamais au-delà du trait.

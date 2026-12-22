@@ -198,21 +198,22 @@
   function gains(useEff) {
     const g = { f: 0, l: 0, r: 0 }, max = { f: 0, l: 0, r: 0 };
     for (const t of C.TWEAKS) {
-      const w = hwW(t); if (!w) continue;
+      const w = hwW(t); if (!w.f && !w.l && !w.r) continue;
       const gm = t.kind === 'choice' ? t.gain[t.gain.length - 1] : t.gain;
-      for (const k in g) max[k] += gm[k] * w;
+      for (const k in g) max[k] += gm[k] * w[k];
       const v = useEff ? eff(t.id) : S.states[t.id];
       if (!valOk(S.states[t.id])) continue;
       const gv = t.kind === 'choice' ? (v >= 0 ? t.gain[v] : null) : (v ? t.gain : null);
-      if (gv) for (const k in g) g[k] += gv[k] * w;
+      if (gv) for (const k in g) g[k] += gv[k] * w[k];
     }
     return { g, max };
   }
-  function meter(label, now, next, max, green) {
-    const N = 20, a = Math.round(now / max * N), b = Math.round(next / max * N);
-    let bar = '';
-    for (let i = 0; i < N; i++) bar += '<i class="' + (i < Math.min(a, b) ? 'on' + (green ? ' g' : '') : i < Math.max(a, b) && b > a ? 'ghost' : '') + '"></i>';
-    return '<div class="meter"><div class="meter-h"><span>' + label + '</span><b>' + Math.round(next / max * 100) + ' %</b></div><div class="meter-bar">' + bar + '</div></div>';
+  /* Jauge : vide = Windows d'origine, pleine = réglage optimal pour CE PC. Gris = état actuel ;
+   * modifications en attente : vert = amélioration, rouge = partie perdue (dégradation). Pas de pourcentage. */
+  function meter(label, now, next, max) {
+    const pc = v => max > 0 ? Math.max(0, Math.min(100, v / max * 100)) : 0, a = pc(now), b = pc(next), lo = Math.min(a, b), d = Math.abs(b - a);
+    return '<div class="st"><span>' + label + '</span><div class="st-t"><i class="st-n" style="width:' + lo.toFixed(1) + '%"></i>' +
+      (d >= 0.5 ? '<i class="st-' + (b > a ? 'up' : 'dn') + '" style="left:' + lo.toFixed(1) + '%;width:' + d.toFixed(1) + '%"></i>' : '') + '</div></div>';
   }
   function hwSum(pr) {
     const s = S.sys, a = [];
@@ -231,8 +232,9 @@
     const inSub = C.TWEAKS.filter(t => t.sub === sub);
     const changed = inSub.filter(t => valOk(S.states[t.id]) && isOn(t, S.states[t.id])).length;
     const pr = pcProf();
-    let h = '<div class="card"><h3>Impact estimé</h3><div class="sub">' + (pr ? 'Calculé pour votre PC (' + esc(hwSum(pr)) + ') : chaque réglage compte selon votre matériel. Estimation, pas une mesure.' : 'Optimisation par rapport au maximum possible. Lancez l’analyse sur l’Accueil pour l’adapter à votre PC.') + '</div>' +
-      meter('Fluidité en jeu', a.g.f, b.g.f, a.max.f) + meter('Latence', a.g.l, b.g.l, a.max.l, true) + meter('Réactivité de Windows', a.g.r, b.g.r, a.max.r) + '</div>';
+    let h = '<div class="card"><h3>Impact estimé</h3><div class="sub">' + (pr ? 'Gris : état actuel. Vert ou rouge : effet des modifications en attente. Jauge pleine : toutes les améliorations possibles pour votre PC (' + esc(hwSum(pr)) + ') sont faites. Estimation, pas une mesure.' : 'Gris : état actuel. Vert ou rouge : effet des modifications en attente. Jauge pleine : toutes les améliorations possibles sont faites. Lancez l’analyse sur l’Accueil pour l’adapter à votre PC.') + '</div>' +
+      meter('Fluidité en jeu', a.g.f, b.g.f, a.max.f) + meter('Temps de réaction', a.g.l, b.g.l, a.max.l) + meter('Réactivité de Windows', a.g.r, b.g.r, a.max.r) +
+      (['f', 'l', 'r'].some(k => Math.abs(b.g[k] - a.g[k]) / (a.max[k] || 1) >= 0.005) ? '<div class="st-leg"><span><i class="n"></i>Actuel</span><span><i class="up"></i>Amélioration</span><span><i class="dn"></i>Dégradation</span></div>' : '') + '</div>';
     h += '<div class="card"><h3>Cette section</h3><div class="kv"><span>Optimisations actives</span><b>' + changed + ' / ' + inSub.length + '</b></div>' +
       '<div class="kv"><span>Sauvegarde avant modification</span><b>Automatique</b></div>' + (S.sys ? '<div class="kv"><span>Processeur</span><b>' + esc(S.sys.cores + ' cœurs / ' + S.sys.threads + ' threads') + '</b></div><div class="kv"><span>Écran</span><b>' + esc(((S.sys.gpus || [])[0] || {}).hz || '?') + ' Hz</b></div>' : '') + '</div>';
     h += '<div class="side-btns">';
@@ -597,18 +599,36 @@
     if (pr.lowRam && p.id === 'equilibre') { values.bgApps = true; notes.push('applis en arrière-plan coupées (8 Go de RAM)'); }
     return { values, notes };
   }
-  /* Poids d'un réglage sur CE PC (impact estimé) : un réglage compte plus là où il agit le plus. */
+  /* Poids d'un réglage sur CE PC, jauge par jauge (f = fluidité, l = temps de réaction, r = réactivité de Windows).
+   * Un réglage compte plus là où il agit vraiment sur ce matériel, 0 s'il n'y sert à rien (il ne compte alors ni dans l'optimal ni dans le gain). */
   function hwW(t) {
-    const pr = pcProf(); if (!pr) return 1;
+    const pr = pcProf(), W = (f, l, r) => ({ f, l: l === undefined ? f : l, r: r === undefined ? (l === undefined ? f : l) : r });
+    if (!pr) return W(1);
+    const s = S.sys || {}, thr = s.threads || 8, ramGo = (s.ram || 0) / GB, hiHz = (pr.main.maxHz || pr.main.hz || 60) >= 120;
+    const roomy = !pr.lowRam && ramGo >= 24 && thr >= 12 && !pr.hdd; // PC large : le fond pèse peu
+    const busy = pr.ramPct != null && pr.ramPct >= 80; // mémoire déjà presque pleine
     switch (t.id) {
-      case 'hags': return pr.hagsOk ? 1 : 0;
-      case 'visualFx': case 'transparency': return pr.igpu || pr.weakCpu ? 1.8 : pr.dgpu ? 0.6 : 1;
-      case 'powerPlan': return pr.laptop ? (pr.onBat ? 0.4 : 1.4) : pr.hybrid ? 1.2 : 1;
-      case 'powerThrottling': return pr.hybrid || pr.laptop ? 1.6 : 0.5;
-      case 'bgApps': case 'widgets': case 'startupDelay': case 'deliveryOpt': case 'telemetry': return pr.lowRam ? 1.8 : pr.hdd ? 1.5 : pr.weakCpu ? 1.4 : 0.8;
-      case 'gameDvr': return pr.igpu ? 1.5 : 1;
-      case 'menuDelay': return pr.hdd ? 1.2 : 1;
-      default: return 1;
+      case 'gameMode': return W(pr.weakCpu ? 1.6 : pr.hybrid ? 1.3 : thr >= 16 ? 0.7 : 1); // ordonnancement : utile surtout avec peu de cœurs
+      case 'gameDvr': return pr.igpu ? W(1.6, 1.4) : W(1); // capture : partage le graphique intégré
+      case 'hags': return pr.hagsOk ? W(pr.weakCpu ? 1.4 : 1, pr.weakCpu ? 1.4 : 1, 0) : W(0);
+      case 'windowedOpt': return W(1, hiHz ? 1.3 : 0.9, 0); // file d'images réduite : se sent plus sur écran rapide
+      case 'mouseAccel': return W(0, 1, 0);
+      case 'powerPlan': {
+        if (C.x3dDual(s.cpu)) return W(0); // X3D : Équilibré est le bon réglage (pilote AMD)
+        if (pr.laptop) return pr.onBat ? W(0.4) : W(1.4);
+        return W(pr.hybrid ? 1.2 : 1, pr.hybrid ? 1.3 : 1, 1);
+      }
+      case 'powerThrottling': return pr.laptop ? W(0) : pr.hybrid ? W(1.6) : W(0.5); // portable : laissé à Windows (autonomie)
+      case 'hibernate': return W(0, 0, pr.hdd ? 1.3 : 0.6);
+      case 'visualFx': case 'transparency': return pr.igpu || pr.weakCpu ? W(1.8, 0, 1.5) : pr.dgpu ? W(0.4, 0, 0.9) : W(1, 0, 1);
+      case 'dns': return W(0, 0, 0.6); // DNS : chargement des pages et connexions, jamais le ping en partie
+      case 'deliveryOpt': return W(0, 1, 0.5); // envoi P2P des mises à jour : occupe la connexion montante
+      case 'bgApps': case 'widgets': case 'startupDelay': case 'telemetry': {
+        const k = (pr.lowRam || busy ? 1.8 : 1) * (pr.hdd ? 1.4 : 1) * (pr.weakCpu ? 1.4 : 1) * (roomy ? 0.5 : 1);
+        return W(Math.min(2.5, k), Math.min(2.5, k), Math.min(2.5, k * (pr.hdd ? 1.2 : 1)));
+      }
+      case 'menuDelay': return W(0, 0, pr.hdd ? 1.2 : 1);
+      default: return W(1);
     }
   }
   const recoList = () => presetDiff(homePreset());
