@@ -83,7 +83,7 @@ function create({ BrowserWindow, screen, globalShortcut, engine, session, notify
     if (!d) { hide(); if (!on) destroy(); ph = null; return; }
     const k = d.exe || d.game;
     if (!ph || ph.k !== k) { // nouvelle partie : écran du jeu = celui où se trouve la souris (le jeu la garde au centre)
-      ph = { k, f0: 0, base: null, bm: '', bad: 0, blocked: false, told: false };
+      ph = { k, f0: 0, base: null, bm: '', blocked: false, told: false, gone: false, flips: 0, backAt: 0 };
       disp = pickDisp(c); ph.scr = c.ovScreen || 'main';
       destroy();
     } else if (ph.scr !== (c.ovScreen || 'main')) { ph.scr = c.ovScreen || 'main'; disp = pickDisp(c); ph.away = 0; if (win) place(POS.includes(c.ovPos) ? c.ovPos : 'tl', scaleOf(c)); }
@@ -99,14 +99,20 @@ function create({ BrowserWindow, screen, globalShortcut, engine, session, notify
       if (Date.now() - ph.f0 < 4000) { if (mode) ph.bm = mode; hide(); return; }
       ph.base = ph.bm || '';
     }
-    if (auto && ph.base === 'direct' && win && win.isVisible()) {
-      ph.bad = mode === 'composed' ? ph.bad + 1 : 0;
-      if (ph.bad >= 3 && !ph.blocked) {
+    /* Jeu quitté (Alt+Tab, autre fenêtre devant) : le jeu affiché en direct (plein écran ou fenêtré plein écran optimisé par Windows)
+     * repasse en image recomposée, ou n'envoie plus d'images. Le compteur se masque alors et revient quand le jeu repasse devant.
+     * Aucune lecture de la fenêtre active : seulement la mesure des FPS déjà en cours. */
+    if (ph.base === 'direct' && f) {
+      const now = Date.now(), gone = mode === 'composed' || f.age > 2000;
+      if (gone && !ph.gone) { ph.gone = true; ph.flips = now - (ph.backAt || 0) < 4000 ? (ph.flips || 0) + 1 : 0; }
+      else if (!gone && ph.gone) { ph.gone = false; ph.backAt = now; }
+      // Recomposé à chaque réaffichage (3 fois de suite en moins de 4 s) : c'est le compteur qui dégrade l'affichage → masqué pour la partie
+      if (auto && ph.flips >= 3 && !ph.blocked) {
         ph.blocked = true;
         if (!ph.told) { ph.told = true; notify('Compteur FPS masqué', 'Il obligeait Windows à recomposer l’image du jeu (une image de latence en plus). Masqué pour cette partie ; le rapport continue.'); }
       }
     }
-    if (ph.blocked || userHidden) { hide(); return; }
+    if (ph.blocked || userHidden || ph.gone) { hide(); return; }
     const pos = POS.includes(c.ovPos) ? c.ovPos : 'tl';
     const sc = scaleOf(c);
     if (!win) make(pos, sc); else place(pos, sc);

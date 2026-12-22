@@ -55,7 +55,7 @@ function live(L, now, pts) {
   for (let j = i; j < L.t.length; j++) {
     const t = L.t[j], ms = L.m[j]; low.push(ms);
     if (t >= tl - 1000) { s1 += ms; n1++; }
-    if (t >= tl - 2000 && L.md[j]) md[L.md[j]] = (md[L.md[j]] || 0) + 1;
+    if (t >= tl - 1000 && L.md[j]) md[L.md[j]] = (md[L.md[j]] || 0) + 1; // mode d'affichage de la dernière seconde (jeu quitté par Alt+Tab : vite repéré)
     if (t >= now - GRAPH) gr.push(j);
   }
   // 1 % bas (dernière minute) : moyenne des images les plus lentes
@@ -69,7 +69,7 @@ function live(L, now, pts) {
   const g = B.map((m, b) => Bn[b] ? +(m > thr ? m : Bs[b] / Bn[b]).toFixed(1) : 0);
   for (let b = 1; b < pts; b++) if (!g[b] && g[b - 1]) g[b] = g[b - 1]; // tranche sans image reçue (paquet en retard) : valeur précédente
   const mode = Object.keys(md).sort((a, b) => md[b] - md[a])[0] || '';
-  return { fps: n1 ? Math.round(1000 * n1 / s1) : null, ft: n1 ? +(s1 / n1).toFixed(1) : null, low1, lg, g, thr: +thr.toFixed(1), mode };
+  return { fps: n1 ? Math.round(1000 * n1 / s1) : null, ft: n1 ? +(s1 / n1).toFixed(1) : null, low1, lg, g, thr: +thr.toFixed(1), mode, age: Math.max(0, Math.round(now - tl)) };
 }
 
 /* Lecture d'une sortie CSV de PresentMon (--v1_metrics) : colonnes MsBetweenPresents et PresentMode. */

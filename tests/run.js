@@ -693,7 +693,14 @@ function fakeBackend(admin) {
     engine: { boostConfig: () => cfg, boostState: () => null }, session: { live: () => null }, notify: () => notes++, gameNow: () => game, fpsStart: () => ({ h: { alive: () => true, live: () => live.f, stop() {} } }) });
   o2._tick(); ok(!o2.state().visible, '4 premières secondes : masquée (mode d’affichage noté)');
   t += 5000; o2._tick(); ok(o2.state().visible && o2.state().base === 'direct', 'puis affichée');
+  // Alt+Tab : le jeu passe en image recomposée → compteur masqué, sans alerte ; retour dans le jeu → réaffiché
   live.f.mode = 'composed'; for (let i = 0; i < 3; i++) { t += 1000; o2._tick(); }
+  ok(!o2.state().visible && !o2.state().blocked && notes === 0, 'jeu quitté (Alt+Tab) : masquée sans alerte');
+  live.f.mode = 'direct'; t += 1000; o2._tick(); ok(o2.state().visible, 'retour dans le jeu : réaffichée');
+  live.f.age = 5000; t += 1000; o2._tick(); ok(!o2.state().visible, 'plus aucune image du jeu : masquée'); live.f.age = 0; t += 30000; o2._tick();
+  // Recomposé à chaque réaffichage : c'est le compteur qui dégrade l'affichage → masqué pour la partie et signalé
+  for (let k = 0; k < 4; k++) { live.f.mode = 'composed'; t += 1000; o2._tick(); live.f.mode = 'direct'; t += 1000; o2._tick(); }
+  live.f.mode = 'composed'; t += 1000; o2._tick();
   ok(!o2.state().visible && o2.state().blocked && notes === 1, 'affichage dégradé : masquée et signalée');
   Date.now = realNow;
   console.log(bad ? 'surcouche : ' + bad + ' échec(s)' : 'surcouche : OK'); if (bad) process.exitCode = 1;
