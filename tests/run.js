@@ -674,6 +674,12 @@ function fakeBackend(admin) {
     const r2 = F._live(L2, t2); ok(r2 && r2.fps === 40 && Math.min(...r2.g) === 25, 'courbe sans faux creux : ' + JSON.stringify(r2 && { fps: r2.fps, min: Math.min(...r2.g) }));
   }
   ok(v && v.fps > 130 && v.fps < 150 && v.lg === 1 && v.g.length === 60 && v.thr === 30 && Math.max(...v.g) === 80 && v.g.filter(x => x > 30).length === 1 && Math.min(...v.g) === 7 && v.low1 === 98 && v.mode === 'direct', 'mesure en direct ' + JSON.stringify(v && { fps: v.fps, lg: v.lg, thr: v.thr, low1: v.low1, mode: v.mode }));
+  { // jeu à 144 i/s, fichier lu toutes les 0,3 s, 1 s de retard de PresentMon : « âge » faible en jeu, grand dès que le jeu n'affiche plus
+    const L = F._liveBuf(); let gen = 0, mx = 0, v = null;
+    for (let now = 1e6; now < 1e6 + 20000; now += 300) { while (gen < now - 1e6 - 1000) { F._liveAdd(L, 6.94, 'direct', now); gen += 6.94; } v = F._live(L, now); if (v && now > 1e6 + 5000) mx = Math.max(mx, v.age); }
+    ok(mx < 500, 'en jeu : images reçues en continu (âge ' + mx + ' ms)');
+    v = F._live(L, 1e6 + 22500); ok(v && v.age > 2000, 'jeu réduit / plus d’images : âge > 2 s');
+  }
   ok(F._modeOf('Composed: Flip') === 'composed' && F._modeOf('Hardware: Legacy Flip') === 'exclusive', 'modes d’affichage');
   ok(F._parser((ms, md) => { ok(ms === 7.2 && md === 'composed', 'colonne PresentMode lue'); })('Application,MsBetweenPresents,PresentMode\nx,7.2,Composed: Flip\n') === undefined, 'parser');
   // Fenêtre simulée

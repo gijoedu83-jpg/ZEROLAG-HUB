@@ -37,7 +37,7 @@ const LIVE = 60000; // une minute d'images (1 % bas)
 function liveBuf() { return { t: [], m: [], md: [], i0: 0 }; }
 /* Horodatage : les images arrivent par paquets (lecture du fichier toutes les 0,3 s, sortie écrite par blocs) ; chaque image est datée
  * par son propre temps d'image à la suite de la précédente (pas l'heure de lecture), jamais plus de 2,5 s de retard : courbe régulière. */
-function liveAdd(L, ms, mode, now) { if (!(ms > 0) || ms >= MAXMS) return; const t = Math.min(now, Math.max((L.vt || 0) + ms, now - 2500)); L.vt = t; L.t.push(t); L.m.push(ms); L.md.push(mode); if (L.t.length > 40000) { const k = L.t.length - 30000; L.t.splice(0, k); L.m.splice(0, k); L.md.splice(0, k); L.i0 = 0; } }
+function liveAdd(L, ms, mode, now) { if (!(ms > 0) || ms >= MAXMS) return; const t = Math.min(now, Math.max((L.vt || 0) + ms, now - 2500)); L.vt = t; L.rx = now; L.t.push(t); L.m.push(ms); L.md.push(mode); if (L.t.length > 40000) { const k = L.t.length - 30000; L.t.splice(0, k); L.m.splice(0, k); L.md.splice(0, k); L.i0 = 0; } }
 function modeOf(s) { s = String(s || ''); return /independent flip/i.test(s) ? 'direct' : /composed/i.test(s) ? 'composed' : /legacy flip|fullscreen/i.test(s) ? 'exclusive' : ''; }
 /* Surcouche, même méthode qu'un overlay en jeu de référence :
  * - FPS et durée d'image : images de la dernière seconde ;
@@ -70,7 +70,7 @@ function live(L, now, pts) {
   for (let b = 1; b < pts; b++) if (!g[b] && g[b - 1]) g[b] = g[b - 1]; // tranche sans image reçue (paquet en retard) : valeur précédente
   const mode = Object.keys(md).sort((a, b) => md[b] - md[a])[0] || '';
   let mnow = ''; for (let j = L.t.length - 1, c = 0; j >= i && c < 12; j--, c++) if (L.md[j]) { mnow = L.md[j]; break; } // mode des toutes dernières images (sortie / retour dans le jeu)
-  return { fps: n1 ? Math.round(1000 * n1 / s1) : null, ft: n1 ? +(s1 / n1).toFixed(1) : null, low1, lg, g, thr: +thr.toFixed(1), mode, mnow, age: Math.max(0, Math.round(now - tl)) };
+  return { fps: n1 ? Math.round(1000 * n1 / s1) : null, ft: n1 ? +(s1 / n1).toFixed(1) : null, low1, lg, g, thr: +thr.toFixed(1), mode, mnow, age: Math.max(0, Math.round(now - (L.rx || tl))) }; // age = temps depuis la dernière image REÇUE (les dates d'images ont jusqu'à 2,5 s de retard)
 }
 
 /* Lecture d'une sortie CSV de PresentMon (--v1_metrics) : colonnes MsBetweenPresents et PresentMode. */
