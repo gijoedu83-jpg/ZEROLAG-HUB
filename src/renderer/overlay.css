@@ -35,3 +35,4 @@ body { font-family: 'Exo2', 'Segoe UI', sans-serif; color: #e9f2f9; }
 .big.na em:empty { display: none; }
 /* « image » posée sur la ligne de base du nombre et de « FPS » (« 1 % bas » ne bouge pas) */
 .big:not(.na) em div + div { position: relative; top: 4px; }
+.row { justify-content: center; } /* CPU, GPU, température centrés */
