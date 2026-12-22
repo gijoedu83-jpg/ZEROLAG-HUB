@@ -1014,3 +1014,9 @@ body[data-tab=accueil] .home-row2 > .card { margin: 0; } /* la marge du haut de 
 /* Carte Boost de l'Accueil : état (« Boost inactif / actif ») en haut à droite, aligné sur la marge droite et sur le titre */
 .home-boost { position: relative; }
 .home-boost .boost-top { position: absolute; top: 25px; right: 20px; margin: 0; }
+/* Titres « Nettoyage rapide » et « Performances en direct » sur une même ligne, alignés sur les deux cadres */
+.hrow2 { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 2.6fr); gap: 14px; margin: 13px 0 8px; }
+.hrow2 .group { margin: 0; padding: 0; }
+body[data-tab=accueil] .home-row2 { margin-top: 0; }
+.home-perf { padding-top: 9px; padding-bottom: 9px; }
+.home-row2 .home-clean { padding-left: 20px; }

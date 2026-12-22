@@ -160,3 +160,4 @@
   + Profils de l’Accueil : après application (complète ou partielle), le cadre des modifications se replie (`S.pdHide`) et la rangée de jeux remonte ; il réapparaît au prochain clic sur un profil.
   + Carte Boost de l’Accueil : interrupteurs « Boost auto », « Rapports », « FPS en jeu » (même réglage que Boost › Surcouche, relance admin proposée si besoin), explications au survol.
   + État « Boost inactif / actif » en haut à droite de la carte, aligné sur la marge droite et sur le titre.
+  + Titres « Nettoyage rapide » et « Performances en direct » sur une même ligne au-dessus des deux cadres (sans voyant) ; carte de nettoyage : « X Go à libérer » + nombre de catégories, une seule poubelle (bouton).
