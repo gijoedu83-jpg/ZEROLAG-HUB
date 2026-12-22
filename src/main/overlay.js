@@ -113,7 +113,7 @@ function create({ BrowserWindow, screen, globalShortcut, engine, session, notify
     win.webContents.send('ov:data', Object.assign({}, d, { sys: c.ovSys !== false, pos, boost: !!engine.boostState() }));
     if (!win.isVisible()) { win.setAlwaysOnTop(true, 'screen-saver'); win.showInactive(); }
   }
-  /* FPS et courbe de stabilité rafraîchis 4 fois par seconde (calcul en mémoire seulement) ; processeur, GPU, position : 1 s */
+  /* FPS et courbe de stabilité rafraîchis 2 fois par seconde (calcul en mémoire seulement) ; processeur, GPU, position : 1 s */
   let fast = null;
   function fastTick() {
     if (!win || win.isDestroyed() || !win.isVisible()) return;
@@ -122,7 +122,7 @@ function create({ BrowserWindow, screen, globalShortcut, engine, session, notify
     if (f && f.fps) win.webContents.send('ov:data', { fast: true, f });
   }
   return {
-    start() { if (!timer) timer = setInterval(() => { try { tick(); } catch (e) {} }, every); if (!fast && every >= 500) fast = setInterval(() => { try { fastTick(); } catch (e) {} }, 250); },
+    start() { if (!timer) timer = setInterval(() => { try { tick(); } catch (e) {} }, every); if (!fast && every >= 500) fast = setInterval(() => { try { fastTick(); } catch (e) {} }, 500); },
     stop() { clearInterval(timer); timer = null; clearInterval(fast); fast = null; hotkey(null); ownStop(); destroy(); },
     state: () => ({ visible: !!(win && win.isVisible()), blocked: !!(ph && ph.blocked), base: ph ? ph.base : null, userHidden }),
     _tick: tick
