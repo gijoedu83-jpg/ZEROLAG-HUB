@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **22/12** : PresentMon en priorité supérieure à la normale (perte d’images sinon) ; changement de mode d’affichage = nouvelle référence du compteur (5 s, ≥ 70 % de la cadence).
 - **22/12** : Statuts jamais figés dans tous les onglets : réussites effacées après 20 s, listes (démarrage, applications, disques) relues après 1 min et au retour dans l’app.
 - **22/12** : Statuts d’actions jamais figés : « en cours dans une fenêtre séparée » disparaît à la fermeture de la fenêtre, « outil ouvert » après quelques secondes.
 - **22/12** : Compteur FPS affiché seulement quand le jeu envoie des images (sinon masqué, plus d’« FPS en attente » à l’écran).

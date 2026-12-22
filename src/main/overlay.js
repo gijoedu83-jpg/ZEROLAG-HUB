@@ -102,10 +102,16 @@ function create({ BrowserWindow, screen, globalShortcut, engine, session, notify
     /* Jeu quitté (Alt+Tab, autre fenêtre devant) : le jeu affiché en direct (plein écran ou fenêtré plein écran optimisé par Windows)
      * repasse en image recomposée, ou n'envoie plus d'images. Le compteur se masque alors et revient quand le jeu repasse devant.
      * Aucune lecture de la fenêtre active : seulement la mesure des FPS déjà en cours. */
+    // Jeu passé en affichage direct (plein écran, fenêtré plein écran optimisé) : nouvelle référence
+    if (auto && f && ph.base !== null && ph.base !== 'direct' && f.mnow === 'direct' && f.age <= 2000) { ph.base = 'direct'; ph.gone = false; ph.flips = 0; }
     if (ph.base === 'direct' && f) {
-      const now = Date.now(), gone = (f.mnow || mode) === 'composed' || f.age > 2000;
-      if (gone && !ph.gone) { ph.gone = true; ph.flips = now - (ph.backAt || 0) < 4000 ? (ph.flips || 0) + 1 : 0; }
+      const now = Date.now(), comp = (f.mnow || mode) === 'composed', gone = comp || f.age > 2000;
+      if (gone && !ph.gone) { ph.gone = true; ph.goneAt = now; ph.flips = now - (ph.backAt || 0) < 4000 ? (ph.flips || 0) + 1 : 0; }
       else if (!gone && ph.gone) { ph.gone = false; ph.backAt = now; }
+      if (!gone && f.fps > 0) ph.fv = f.fps;
+      /* Recomposé depuis 5 s mais le jeu garde sa cadence : il a changé de mode d'affichage (plein écran → fenêtré), pas quitté.
+       * Le compteur revient, avec ce mode comme référence ; un jeu en arrière-plan ralentit, lui, nettement. */
+      if (ph.gone && comp && f.age <= 2000 && now - ph.goneAt > 5000 && f.fps >= 0.7 * (ph.fv || 0) && ph.fv) { ph.base = 'composed'; ph.gone = false; ph.flips = 0; }
       // Recomposé à chaque réaffichage (3 fois de suite en moins de 4 s) : c'est le compteur qui dégrade l'affichage → masqué pour la partie
       if (auto && ph.flips >= 3 && !ph.blocked) {
         ph.blocked = true;

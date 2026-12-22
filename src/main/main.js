@@ -28,13 +28,14 @@ const FPS_TASK = (() => {
   const name = 'ZeroLag Hub - mesure des FPS (' + u + ')';
   return { name, stop: name + ' - fin', dir, out: path.join(dir, 'live-' + u + '.csv') };
 })();
-let fpsTaskOk = false;
+let fpsTaskOk = false, fpsTaskOld = false;
 async function fpsTaskCheck() {
   // Version actuelle exigée, sinon réinstallée au prochain lancement en admin : arrière-plan (S4U, aucune fenêtre), sortie par redirection
   // (--output_stdout : fichier lisible pendant l'écriture ; --output_file le verrouillait) et tâche d'arrêt « - fin »
   try { const r = await backendWin.run('schtasks.exe', ['/query', '/tn', FPS_TASK.name, '/xml']), x = String((r && r.out) || '').replace(/\u0000/g, '');
     const r2 = await backendWin.run('schtasks.exe', ['/query', '/tn', FPS_TASK.stop]);
-    fpsTaskOk = !!(r && r.code === 0) && !!(r2 && r2.code === 0) && /<LogonType>\s*S4U\s*<\/LogonType>/i.test(x) && /--output_stdout/.test(x) && require('fs').existsSync(path.join(FPS_TASK.dir, 'PresentMon.exe')); } catch (e) { fpsTaskOk = false; }
+    fpsTaskOk = !!(r && r.code === 0) && !!(r2 && r2.code === 0) && /<LogonType>\s*S4U\s*<\/LogonType>/i.test(x) && /--output_stdout/.test(x) && require('fs').existsSync(path.join(FPS_TASK.dir, 'PresentMon.exe'));
+    fpsTaskOld = fpsTaskOk && !/<Priority>2<\/Priority>/.test(x); } catch (e) { fpsTaskOk = false; } // ancienne tâche en priorité basse : images perdues quand le jeu charge le processeur
   return fpsTaskOk;
 }
 async function fpsTaskInstall() {
@@ -364,6 +365,7 @@ app.whenReady().then(async () => {
   fpsTaskCheck().then(async ok => {
     if (!backend.isAdmin()) return;
     if (process.argv.includes('--fpstask-off')) { engine.settings({ fpsTask: false }); if (ok) await fpsTaskRemove(); refreshUi(); return; }
+    if (ok && fpsTaskOld && engine.settings().fpsTask !== false) { await fpsTaskInstall(); refreshUi(); return; } // mise à niveau discrète (priorité au-dessus de la normale)
     if (!ok && engine.settings().fpsTask !== false) { const r = await fpsTaskInstall(); if (r.ok) notify('FPS sans mode administrateur', 'Autorisé une fois pour toutes : le compteur FPS et le rapport afficheront les FPS sans relancer ZeroLag en admin.'); refreshUi(); }
   }).catch(() => {});
   // Relance en administrateur depuis « Jouer » : le jeu demandé est lancé avec le Boost dès que tout est prêt

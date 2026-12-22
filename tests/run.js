@@ -707,6 +707,11 @@ function fakeBackend(admin) {
   ok(!o2.state().visible && !o2.state().blocked && notes === 0, 'jeu quitté (Alt+Tab) : masquée sans alerte');
   live.f.mode = 'direct'; t += 1000; o2._tick(); ok(o2.state().visible, 'retour dans le jeu : réaffichée');
   live.f.age = 5000; t += 1000; o2._tick(); ok(!o2.state().visible, 'plus aucune image du jeu : masquée'); live.f.age = 0; t += 30000; o2._tick();
+  // Passage plein écran → fenêtré (recomposé) avec la même cadence : masqué un instant, puis revient avec ce mode comme référence
+  live.f.mode = live.f.mnow = 'composed'; t += 1000; o2._tick(); ok(!o2.state().visible, 'changement de mode : masquée d’abord');
+  for (let i = 0; i < 6; i++) { t += 1000; o2._tick(); } ok(o2.state().visible && o2.state().base === 'composed', 'même cadence après 5 s : nouveau mode retenu, réaffichée');
+  live.f.mode = live.f.mnow = 'direct'; t += 1000; o2._tick(); ok(o2.state().visible && o2.state().base === 'direct', 'retour en affichage direct : référence remise');
+  live.f.mnow = undefined; t += 30000; o2._tick();
   // Recomposé à chaque réaffichage : c'est le compteur qui dégrade l'affichage → masqué pour la partie et signalé
   for (let k = 0; k < 4; k++) { live.f.mode = 'composed'; t += 1000; o2._tick(); live.f.mode = 'direct'; t += 1000; o2._tick(); }
   live.f.mode = 'composed'; t += 1000; o2._tick();

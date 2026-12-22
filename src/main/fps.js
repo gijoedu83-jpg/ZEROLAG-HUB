@@ -138,7 +138,7 @@ function start(exe, opt) {
     child = spawn(bin, ['--exclude', 'dwm.exe', '--output_stdout', '--no_console_stats', '--v1_metrics', '--no_track_gpu', '--no_track_input', '--no_track_display',
       '--session_name', 'ZeroLagHub', '--stop_existing_session'], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
   } catch (e) { return null; }
-  try { os.setPriority(child.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch (e) {}
+  try { os.setPriority(child.pid, os.constants.priority.PRIORITY_ABOVE_NORMAL); } catch (e) {}
   const pf = parser((ms, md) => { add(st, ms); liveAdd(L, ms, md, Date.now()); }, exe);
   child.stdout.on('data', pf);
   child.stderr.setEncoding('utf8'); child.stderr.on('data', d => { err = (err + d).slice(-500); });
