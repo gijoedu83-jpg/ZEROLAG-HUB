@@ -62,7 +62,7 @@ function fakeBackend(admin) {
     ok(!ids.has(t.id), 'id unique ' + t.id); ids.add(t.id);
     ok(C.SECS.some(s => s.id === t.sub) || C.TABS.find(x => x.id === 'optim').subs.some(s => s.id === t.sub), 'section ou page connue pour ' + t.id);
     ok(t.title && t.desc && t.gain, 'titre/desc/gain ' + t.id);
-    if (!t.handler && t.kind === 'toggle') for (const o of t.ops) ok(/^HK(CU|LM)\\/.test(o.k) && o.n && /^REG_/.test(o.t) && o.v !== undefined, 'op valide ' + t.id + ' ' + o.n);
+    if (!t.handler && t.kind === 'toggle') for (const o of t.ops) ok(/^HK(CU|LM)\\/.test(o.k) && o.n && /^REG_/.test(o.t) && (o.v !== undefined || (o.off > 0 && /^\d+$/.test(o.a))), 'op valide ' + t.id + ' ' + o.n);
     if (t.kind === 'choice') ok(t.options.length === t.gain.length, 'gains par option ' + t.id);
     if (t.ops && t.ops.some(o => /^HKLM/.test(o.k))) ok(t.admin, 'HKLM => admin ' + t.id);
   }
@@ -124,10 +124,10 @@ function fakeBackend(admin) {
     // une ancienne version avait appliqué « Priorité processeur des jeux » (sauvegarde présente)
     for (const o of C.RETIRED.find(t => t.id === 'gamesPriority').ops) b.R[o.k + '|' + o.n] = { type: o.t, data: o.v };
     b.store.set('backups', { gamesPriority: { at: 1, ops: C.RETIRED.find(t => t.id === 'gamesPriority').ops.map(o => ({ k: o.k, n: o.n, prev: o.n === 'Priority' ? { type: 'REG_DWORD', data: 2 } : null })) } });
-    eq(await e.retireOld(), 1, 'réglage retiré : valeur d’origine rétablie');
+    eq((await e.retireOld()).done.length, 1, 'réglage retiré : valeur d’origine rétablie');
     eq(b.R[MMk + '|Priority'], { type: 'REG_DWORD', data: 2 }, 'priorité des jeux revenue à 2');
     ok(!b.store.get('backups').gamesPriority, 'sauvegarde du réglage retiré consommée');
-    eq(await createEngine(fakeBackend(false)).retireOld(), 0, 'sans droits admin : rien n’est touché');
+    eq(await createEngine(fakeBackend(false)).retireOld(), { done: [], wait: [] }, 'PC sans ancien réglage : rien n’est touché');
     // fichier d'échange : géré par Windows puis retour exact à l'ancien réglage
     pfSt = { auto: false, set: [{ n: 'C:\\pagefile.sys', i: 1024, m: 2048 }], use: [] };
     await e.apply([{ id: 'pagefile', value: true }]);
@@ -327,17 +327,22 @@ function fakeBackend(admin) {
     ok(!/EncodedCommand|ExecutionPolicy|Invoke-Expression|\biex\b|DownloadString|Net\.WebClient|Invoke-WebRequest/i.test(s), n + ' : aucune construction suspecte');
     ok(s.length < 30000, n + ' : longueur de ligne de commande');
   }
-  ok(/\$env:ZL_P/.test(PS.build('regFix', { items: [] })) && !/base64/i.test(PS.build('regFix', { items: [] })), 'paramètres en JSON clair (variable ZL_P), sans base64');
+  ok(/\$env:ZL_P/.test(PS.build('volTrim', { l: 'C' })) && !/base64/i.test(PS.build('volTrim', { l: 'C' })), 'paramètres en JSON clair (variable ZL_P), sans base64');
   ok(JSON.parse(PS.envFor({ a: 'é"' }).ZL_P).a === 'é"', 'variable ZL_P = JSON');
 
   console.log('Services (onglet)');
   const SV = C.TWEAKS.filter(t => t.sub === 'services');
   ok(SV.length >= 20, 'services listés (' + SV.length + ')');
   // Réglages retirés (sans effet en jeu) : jamais affichés ni dans les profils ; DNS et registre jamais conseillés
-  for (const id of ['gamesPriority', 'sysResp', 'netThrottle', 'svcExtra']) { ok(!C.byId(id) && C.RETIRED.some(t => t.id === id), 'réglage retiré : ' + id); ok(C.PRESETS.every(p => !(id in p.values)), 'absent des profils : ' + id); }
+  for (const id of ['gamesPriority', 'sysResp', 'netThrottle', 'svcExtra', 'powerThrottling', 'svc_XblAuthManager', 'svc_XblGameSave', 'svc_XboxNetApiSvc']) { ok(!C.byId(id) && C.RETIRED.some(t => t.id === id), 'réglage retiré : ' + id); ok(C.PRESETS.every(p => !(id in p.values)), 'absent des profils : ' + id); }
   ok(C.PRESETS.every(p => !('dns' in p.values) && !('pagefile' in p.values)), 'DNS et fichier d’échange jamais dans les profils');
-  ok(!/regScan/.test(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'app.js'), 'utf8').split('function checks()')[1].split('function healthChecks')[0]) && !/api\('action', 'regScan', 'scan'\)/.test(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'app.js'), 'utf8')), 'registre absent du bilan de santé');
-  ok(['svc_XblAuthManager', 'svc_XblGameSave', 'svc_XboxNetApiSvc'].every(id => C.byId(id).warn && !C.byId(id).q), 'services Xbox jamais proposés par l’assistant');
+  { // fonctions retirées en 1.1.15 : plus aucune trace dans l'app, hors du tableau qui sert à remettre les valeurs d'origine
+    const rs = f => fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8'), app = rs('renderer/app.js'), all = app + rs('main/ps-scripts.js') + rs('main/main.js') + rs('renderer/mock-api.js');
+    ok(!/regScan|regFix|arpClear|arpcache|thumbClean|thumbScan/.test(all), 'réparation du registre, cache ARP et nettoyage des miniatures retirés');
+    ok(!/powerThrottling|'prio'/.test(app), 'bridage d’énergie et priorité haute absents de l’interface');
+    ok(!['regScan', 'arpClear', 'thumbClean', 'winsock', 'ipReset'].some(id => C.ACTIONS.some(a => a.id === id)) && ['iconCache', 'netReset'].every(id => C.ACTIONS.some(a => a.id === id && a.confirm)), 'une réparation pour les icônes, une pour la connexion, avec confirmation');
+    ok(C.exeTweaks('C:\\J\\a.exe').length === 2 && C.exeRetired('exe:prio:C:\\J\\a.exe').ops[0].k.endsWith('\\a.exe\\PerfOptions') && C.exeRetired('exe:gpu:C:\\J\\a.exe') === null, 'réglages par jeu : carte graphique et plein écran');
+  }
   for (const t of SV) { ok(t.handler === 'svc' && t.admin && t.services.length === 1 && t.svcDefault[t.services[0]], 'service bien défini ' + t.id); ok(t.warn ? !t.q : C.SVC_Q[t.q], (t.warn ? 'jamais proposé par l’assistant (peut casser des jeux) ' : 'question pour ') + t.id); ok(!/WSearch|SysMain|Winmgmt|RpcSs|Dhcp|Dnscache|EventLog|BFE|mpssvc|WinDefend|wuauserv|AudioSrv|Schedule|CryptSvc|LanmanWorkstation|nsi|Netman|WlanSvc|Power|PlugPlay/.test(t.services[0]), 'service sensible exclu ' + t.id); }
   for (const k in C.SVC_Q) { ok(SV.some(t => t.q === k), 'question utilisée ' + k); if (C.SVC_Q[k].hw) ok(['printer', 'scanner', 'bluetooth', 'biometric', 'smartcard', 'sensor'].includes(C.SVC_Q[k].hw), 'indice matériel ' + k); }
   ok(PS.names.includes('svcHw') && !/"/.test(PS.S.svcHw), 'script svcHw');
@@ -355,16 +360,64 @@ function fakeBackend(admin) {
   await E5.apply([{ id: 'svc_wisvc', value: true }]);
   ok(!('wisvc' in b5.svc), 'service absent ignoré');
 
+  console.log('Mise à jour depuis une version qui avait les fonctions retirées');
+  {
+    const PT = 'HKLM\\SYSTEM\\CurrentControlSet\\Control\\Power\\PowerThrottling|PowerThrottlingOff', J1 = 'exe:prio:C:\\Jeux\\jeu.exe', J2 = 'exe:prio:D:\\Copie\\jeu.exe', J3 = 'exe:prio:C:\\Jeux\\autre.exe';
+    const kv = id => { const o = C.exeRetired(id).ops[0]; return [o.k, o.n]; }, key = id => kv(id).join('|');
+    const old = adm => { const b = fakeBackend(adm), hi = { type: 'REG_DWORD', data: 3 };
+      b.R[PT] = { type: 'REG_DWORD', data: 1 }; b.R[key(J1)] = { ...hi }; b.R[key(J3)] = { ...hi };
+      Object.assign(b.svc, { XblAuthManager: 4, XblGameSave: 4, XboxNetApiSvc: 4 }); Object.assign(b.runSt, { XblAuthManager: 0, XblGameSave: 0, XboxNetApiSvc: 0 });
+      const o = id => { const [k, n] = kv(id); return { k, n }; };
+      b.store.set('backups', { powerThrottling: { at: 1, ops: [{ k: PT.split('|')[0], n: 'PowerThrottlingOff', prev: null }] }, gameMode: { at: 1, ops: [] },
+        svc_XblAuthManager: { at: 1, svc: { XblAuthManager: 'demand' }, run: { XblAuthManager: true } }, svc_XblGameSave: { at: 1, svc: { XblGameSave: 'demand' }, run: { XblGameSave: false } },
+        [J1]: { at: 2, ops: [{ ...o(J1), prev: null }] }, [J2]: { at: 3, ops: [{ ...o(J2), prev: hi }] }, [J3]: { at: 4, ops: [{ ...o(J3), prev: { type: 'REG_DWORD', data: 6 } }] } });
+      return b; };
+    const b = old(false), e = createEngine(b), w = await e.retireOld();
+    ok(w.done.length === 0 && w.wait.length === 6 && b.R[PT].data === 1 && b.svc.XblGameSave === 4, 'sans droits admin : rien touché, tout reste en attente ' + JSON.stringify(w));
+    eq(e.retired(true).wait.length, 6, 'l’interface sait ce qui attend');
+    const b2 = old(true), e2 = createEngine(b2), d = await e2.retireOld();
+    ok(d.done.length === 6 && !d.wait.length, 'en admin : tout est rétabli ' + JSON.stringify(d));
+    ok(!b2.R[PT], 'bridage d’énergie : valeur d’origine (absente)');
+    ok(b2.svc.XblAuthManager === 3 && b2.svc.XblGameSave === 3 && b2.runSt.XblAuthManager === 1 && b2.runSt.XblGameSave === 0, 'services Xbox revenus en manuel, relancés seulement s’ils tournaient');
+    ok(b2.svc.XboxNetApiSvc === 4, 'service coupé par quelqu’un d’autre que ZeroLag : laissé tel quel');
+    ok(!b2.R[key(J1)] && b2.R[key(J3)].data === 6, 'priorité haute : retirée, valeur antérieure retrouvée, même avec deux jeux du même nom');
+    eq(Object.keys(b2.store.get('backups')), ['gameMode'], 'les autres sauvegardes restent');
+    ok(e2.retired(true).done.length === 6 && e2.retired(true).done.length === 0, 'annoncé une seule fois');
+    ok((b2.store.get('history') || []).filter(h => /fonction retirée/.test(h.what)).length === 6, 'inscrit dans l’historique');
+    eq(await e2.retireOld(), { done: [], wait: [] }, 'deuxième ouverture : plus rien à faire');
+    // « Restaurer mon PC d'origine » et « Valeurs par défaut » avant le retour automatique : la priorité haute est défaite aussi
+    const b3 = old(true); b3.R[key(J3)] = undefined; const e3 = createEngine(b3); await e3.windowsDefaults(); ok(!b3.R[key(J1)] && !b3.R[PT] && b3.svc.XblAuthManager === 3, 'valeurs par défaut de Windows : fonctions retirées comprises');
+  }
+  console.log('Ajouts 1.1.15');
+  {
+    const b = fakeBackend(false), e = createEngine(b), A = 'HKCU\\Control Panel\\Accessibility\\';
+    b.R[A + 'StickyKeys|Flags'] = { type: 'REG_SZ', data: '511' }; b.R[A + 'ToggleKeys|Flags'] = { type: 'REG_SZ', data: '62' }; // touches rémanentes en service : elles le restent
+    ok((await e.states(['stickyKeys'])).stickyKeys === false, 'raccourci des touches rémanentes actif au départ');
+    await e.apply([{ id: 'stickyKeys', value: true }]);
+    ok(b.R[A + 'StickyKeys|Flags'].data === '507' && b.R[A + 'ToggleKeys|Flags'].data === '58' && b.R[A + 'Keyboard Response|Flags'].data === '122', 'seul le raccourci est coupé ' + JSON.stringify(b.R));
+    ok((await e.states(['stickyKeys'])).stickyKeys === true, 'reconnu actif');
+    await e.apply([{ id: 'stickyKeys', value: false }]);
+    ok(b.R[A + 'StickyKeys|Flags'].data === '511' && !b.R[A + 'Keyboard Response|Flags'], 'retour à l’identique');
+    const D = 'HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences|DirectXUserGlobalSettings'; b.R[D] = { type: 'REG_SZ', data: 'VRROptimizeEnable=0;AutoHDREnable=1;' };
+    await e.apply([{ id: 'windowedOpt', value: true }, { id: 'vrrWindow', value: true }]); const s = await e.states(['windowedOpt', 'vrrWindow']);
+    ok(s.windowedOpt === true && s.vrrWindow === true && /AutoHDREnable=1;/.test(b.R[D].data) && /VRROptimizeEnable=1;/.test(b.R[D].data), 'fréquence variable : même entrée que les jeux fenêtrés, sans rien perdre ' + b.R[D].data);
+    await e.apply([{ id: 'vrrWindow', value: false }]); ok(/VRROptimizeEnable=0;/.test(b.R[D].data) && /SwapEffectUpgradeEnable=1;/.test(b.R[D].data), 'annulée seule');
+    ok(['stickyKeys', 'vrrWindow'].every(id => !C.byId(id).admin && C.PRESETS.every(p => !(id in p.values)) && !C.byId(id).gain.f && !C.byId(id).gain.l), 'au choix : hors des profils, aucun gain annoncé');
+    const G = require('../src/main/gputemp'), q = (f, x) => '==NVSMI LOG==\r\n\r\nAttached GPUs : 1\r\nGPU 00000000:01:00.0\r\n    FB Memory Usage\r\n        Total                             : ' + f + ' MiB\r\n        Reserved                          : 300 MiB\r\n    BAR1 Memory Usage\r\n        Total                             : ' + x + ' MiB\r\n        Used                              : 1 MiB\r\n';
+    ok(G.parseBar(q(12282, 16384)).on === true && G.parseBar(q(12282, 256)).on === false && G.parseBar('N/A') === null, 'Resizable BAR lu dans nvidia-smi');
+    const b4 = fakeBackend(true); const seen = []; const run0 = b4.run; b4.run = async (f, a) => { if (f === 'netsh.exe') { seen.push(a.join(' ')); return { code: a[0] === 'int' ? 1 : 0, out: '' }; } return run0(f, a); };
+    const r = await createEngine(b4).action('netReset'); ok(r.ok && /Redémarrez/.test(r.msg) && seen.join('|') === 'winsock reset|int ip reset', 'réinitialisation de la connexion : les deux étapes, erreur sans gravité de la seconde ignorée ' + JSON.stringify(seen));
+  }
   console.log('Audit : inutiles en jeu retirés');
   {
-    ok(!C.CLEAN_DEF.includes('thumbClean') && !C.CLEAN_DEF.includes('shaderClean'), 'nettoyage par défaut : ni miniatures ni shaders');
+    ok(!C.CLEAN_DEF.includes('shaderClean') && C.CLEAN_DEF.every(id => C.ACTIONS.some(a => a.id === id && a.scan)), 'nettoyage par défaut : sans les shaders');
     ok(C.ACTIONS.find(a => a.id === 'shaderClean').repairOnly, 'shaders : dépannage seulement');
     ok(['menuDelay', 'tipsAds'].every(id => C.byId(id).comfort && !C.byId(id).gain.f && !C.byId(id).gain.l && !C.byId(id).gain.r), 'confort : aucun gain annoncé en jeu');
     const app = fs.readFileSync(path.join(__dirname, '../src/renderer/app.js'), 'utf8'), mn = fs.readFileSync(path.join(__dirname, '../src/main/main.js'), 'utf8');
     ok(/!a\.repairOnly && \(S\.info\.admin/.test(app) && /!a\.repairOnly && \(backend\.isAdmin/.test(mn), 'shaders jamais dans « Tout nettoyer » ni le nettoyage rapide');
     const b = fakeBackend(true), e = createEngine(b); const t = C.RETIRED.find(x => x.id === 'svcExtra');
     b.svc.MapsBroker = 4; b.store.set('backups', { svcExtra: { at: 1, svc: { MapsBroker: 'auto', RetailDemo: null, Fax: null } } });
-    eq(await e.retireOld(), 1, 'services inutiles : retirés sur un PC qui les avait coupés');
+    eq((await e.retireOld()).done.length, 1, 'services inutiles : retirés sur un PC qui les avait coupés');
     ok(b.svc.MapsBroker === 2 && !(e.backups ? e.backups() : b.store.get('backups'))['svcExtra'], 'service d’origine rétabli' + JSON.stringify(b.svc.MapsBroker)); void t;
   }
   console.log('Moniteur continu, alertes légères, lectures en parallèle');

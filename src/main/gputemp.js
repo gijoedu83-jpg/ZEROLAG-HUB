@@ -33,4 +33,16 @@ function create() {
     }
   };
 }
-module.exports = { create, parse, exePath };
+/* Resizable BAR (NVIDIA) : fenêtre mémoire « BAR1 » vue par le processeur. 256 Mo = inactif, à peu près la mémoire de la carte = actif. */
+function parseBar(out) {
+  const L = String(out || '').split(/^GPU [0-9A-F:.]+/mi).slice(1).map(t => { const v = n => { const m = t.match(new RegExp(n + ' Memory Usage\\s+Total\\s*:\\s*(\\d+)\\s*MiB', 'i')); return m ? Number(m[1]) : 0; }; return { fb: v('FB'), bar: v('BAR1') }; }).filter(x => x.fb && x.bar);
+  if (!L.length) return null;
+  const a = L.sort((x, y) => y.fb - x.fb)[0];
+  return { fb: a.fb, bar: a.bar, on: a.bar >= a.fb / 2 };
+}
+function bar1() {
+  const bin = process.platform === 'win32' ? exePath() : '';
+  if (!bin) return Promise.resolve(null);
+  return new Promise(res => execFile(bin, ['-q', '-d', 'MEMORY'], { windowsHide: true, timeout: 6000 }, (err, out) => res(err ? null : parseBar(out))));
+}
+module.exports = { create, parse, exePath, parseBar, bar1 };

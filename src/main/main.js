@@ -179,7 +179,7 @@ async function toggleBoost() {
 async function quickClean() {
   let freed = 0;
   const CAT = require('../shared/catalog');
-  const sel = (engine.settings().cleanSel || CAT.CLEAN_DEF).filter(id => { const a = CAT.ACTIONS.find(x => x.id === id) || {}; return !a.repairOnly && (backend.isAdmin() || !a.admin); }); // shaders : dépannage seulement
+  const sel = (engine.settings().cleanSel || CAT.CLEAN_DEF).filter(id => { const a = CAT.ACTIONS.find(x => x.id === id) || {}; return a.scan && !a.repairOnly && (backend.isAdmin() || !a.admin); }); // shaders : dépannage seulement
   // Nettoyage rapide (sans confirmation) : les nettoyages cochés ; navigateurs = cache seulement
   for (const id of sel) { try { const r = await engine.action(id, 'run'); freed += (r && r.freed) || 0; } catch (e) {} }
   notify('Nettoyage rapide', (freed / 1048576 >= 1024 ? (freed / 1073741824).toFixed(1).replace('.', ',') + ' Go' : Math.round(freed / 1048576) + ' Mo') + ' libérés.');
@@ -235,7 +235,7 @@ function jumpList() {
   const t = (args, title, description) => ({ program: process.execPath, arguments: args, iconPath: process.execPath, iconIndex: 0, title, description });
   app.setUserTasks([
     t('--boost', 'Activer / arrêter le Boost', 'Configuration jeu en un clic'),
-    t('--clean', 'Nettoyage rapide', 'Fichiers temporaires, shaders, miniatures'),
+    t('--clean', 'Nettoyage rapide', 'Fichiers temporaires et caches'),
     t('--show', 'Ouvrir ZeroLag Hub', '')
   ]);
 }
@@ -263,10 +263,11 @@ app.whenReady().then(async () => {
   engine = createEngine(backend);
   drivers = require('./drivers').create({ backend, engine, log: engine.note });
   backend.wuBusy = () => drivers.busy(); backend.onBattery = () => require('electron').powerMonitor.isOnBatteryPower(); // le Boost ne met pas Windows Update en pause pendant une installation de pilotes
-  engine.retireOld().catch(() => {}); // réglages retirés : valeur d’origine rétablie si une ancienne version les avait appliqués
+  const retireP = engine.retireOld().catch(() => {}); // fonctions retirées : valeur d’origine rétablie si une ancienne version les avait appliquées
 
   /* Méthodes autorisées depuis l'interface (liste fermée). */
   /* Mémoire de la fenêtre : réouverture instantanée depuis l'icône (quelques Ko, aucun travail en arrière-plan). */
+  let rebarP = null; // Resizable BAR : lu une fois par ouverture de l'app
   const API = {
     bootCache: () => (uiCache.states ? uiCache : null),
     info: () => ({ version: app.getVersion(), admin: backend.isAdmin(), platform: process.platform, mock: false }),
@@ -275,6 +276,7 @@ app.whenReady().then(async () => {
     windowsDefaults: () => engine.windowsDefaults(),
     original: () => (uiCache.original = engine.original()),
     states: async ids => { const r = await engine.states(ids); if (!ids) uiCache.states = r; return r; },
+    retired: async seen => { await retireP; return engine.retired(seen); }, rebar: () => (rebarP = rebarP || require('./gputemp').bar1()),
     svcList: () => engine.svcList(),
     svcHw: () => engine.svcHw(),
     health: () => engine.health(),
@@ -292,7 +294,7 @@ app.whenReady().then(async () => {
     sessions: () => engine.sessions(),
     boost: async on => { const r = await engine.boost(on); applySettings(); return r; },
     monitor: () => (win && !win.isDestroyed() && win.isVisible() && !win.isMinimized() ? engine.monitor() : null), // fenêtre cachée ou réduite : aucune mesure (arrêt seul après 1 min)
-    copyText: t => { require('electron').clipboard.writeText(String(t || '').slice(0, 8000)); return true; }, // « Copier ma configuration »
+    copyText: (t, h) => { const c = require('electron').clipboard, s = x => String(x || '').slice(0, 12000); if (h) c.write({ text: s(t), html: s(h) }); else c.writeText(s(t)); return true; }, // « Copier ma configuration »
     /* Mini-moniteur de l'Accueil : processeur et mémoire lus par Node (aucun PowerShell), carte graphique seulement si demandé. */
     async quickStats(withGpu) {
       const os = require('os');
@@ -314,7 +316,7 @@ app.whenReady().then(async () => {
     settings: p => { const r = engine.settings(p); if (p) applySettings(); return r; },
     sysinfo: async () => (uiCache.sys = await engine.sysinfo()),
     closeCandidates: () => engine.closeCandidates(),
-    openProcs: () => engine.openProcs(), addGameProc: exe => engine.addGameProc(exe),
+    openProcs: () => engine.openProcs(), ovApps: () => engine.ovApps(), addGameProc: exe => engine.addGameProc(exe),
     setClose: (id, on, meta) => engine.setClose(id, on, meta),
     async addCloseApp() {
       const r = await dialog.showOpenDialog(win, { title: 'Application à fermer pendant le Boost', filters: [{ name: 'Programmes', extensions: ['exe'] }], properties: ['openFile'] });

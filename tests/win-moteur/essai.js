@@ -28,13 +28,32 @@ const plan = async () => ((await run('powercfg.exe', ['/getactivescheme'])).out.
     ok(!fs.existsSync(vieux) && !fs.existsSync(path.join(TMP, 'seul.log')), 'anciens fichiers supprimés'); ok(fs.existsSync(path.join(neuf, 'sous', 'f.tmp')), 'fichiers de moins d’une heure gardés (installation en cours)');
     ok(fs.existsSync(path.join(cible, 'precieux.txt')), 'dossier visé par une jonction intact'); // « lien2 » : changer la date d'une jonction change celle de sa cible ; elle reste donc « récente » et gardée, c'est voulu
   });
-  await part('Registre : accents, partage, réparation', async () => {
+  await part('Registre : accents, partage', async () => {
     const exe = 'D:\\Jeux\\Épée été\\héros.exe', K = 'HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences';
     await be.regSet(K, exe, 'REG_SZ', 'AutoHDREnable=1;'); ok(((await be.regGet(K, exe)) || {}).data === 'AutoHDREnable=1;', 'nom avec accents relu', await be.regGet(K, exe));
     let r = await E.apply([{ id: 'exe:gpu:' + exe, value: true }]); ok(r[0].ok && (await be.regGet(K, exe)).data === 'AutoHDREnable=1;GpuPreference=2;', 'carte dédiée ajoutée sans perdre le HDR auto', await be.regGet(K, exe)); ok((await E.exeStates(exe))['exe:gpu:' + exe] === true, 'interrupteur reconnu allumé');
     r = await E.apply([{ id: 'exe:gpu:' + exe, value: false }]); ok((await be.regGet(K, exe)).data === 'AutoHDREnable=1;', 'retour à l’identique'); await be.regDel(K, exe);
-    await be.regSet('HKCU\\Software\\ZLEssai', 'mort', 'REG_SZ', 'C:\\absent.exe'); const f = await B.ps('regFix', { items: [{ key: 'HKCU\\Software\\ZLEssai', name: 'mort' }] }); ok(f.fixed === 1 && fs.readdirSync(f.backup).some(x => /\.reg$/.test(x)), 'entrée réparée, copie .reg présente', f); ok(!(await be.regGet('HKCU\\Software\\ZLEssai', 'mort')), 'entrée supprimée');
-    const g = await B.ps('regFix', { items: [{ key: 'HKCU\\Software\\ZLAbsent', name: 'x' }] }); ok(g.fixed === 0 && g.total === 1, 'copie impossible : rien n’est supprimé', g);
+  });
+  await part('Touches rémanentes et fréquence variable', async () => {
+    const A = 'HKCU\\Control Panel\\Accessibility\\', K = ['StickyKeys', 'ToggleKeys', 'Keyboard Response'], D = ['HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences', 'DirectXUserGlobalSettings'];
+    const rd = async () => (await Promise.all(K.map(k => be.regGet(A + k, 'Flags')))).map(v => v && v.data), was = await rd(), dw = await be.regGet(...D); console.log('      valeurs de Windows : ' + JSON.stringify(was) + ' ' + JSON.stringify(dw));
+    let r = await E.apply([{ id: 'stickyKeys', value: true }, { id: 'vrrWindow', value: true }]); const on = await rd(); ok(r.every(y => y.ok) && on.every((v, i) => !(Number(v) & 4) && (Number(v) | 4) === (Number(was[i] === null ? on[i] : was[i]) | 4)), 'seul le raccourci est coupé', on); ok(/VRROptimizeEnable=1;/.test((await be.regGet(...D)).data), 'fréquence variable écrite');
+    r = await E.apply([{ id: 'stickyKeys', value: false }, { id: 'vrrWindow', value: false }]); ok(JSON.stringify(await rd()) === JSON.stringify(was) && JSON.stringify(await be.regGet(...D)) === JSON.stringify(dw), 'retour à l’identique');
+    // Le nom du réglage existe bien dans Windows (deux orthographes circulent)
+    const S32 = path.join(process.env.SystemRoot, 'System32'), found = {}; for (const f of fs.readdirSync(S32).filter(n => /^(dxgi|d3d1[012]|d3d11on12|d3d12core|dxcore|dwmcore|directxdatabasehelper|settingshandlers_display|systemsettings.*|dxgwdi|dxdiagn?)\.dll$/i.test(n))) { let b; try { b = fs.readFileSync(path.join(S32, f)); } catch (e) { continue; }
+      for (const n of ['VRROptimizeEnable', 'VRROptimzeEnable', 'SwapEffectUpgradeEnable']) if (b.includes(Buffer.from(n, 'utf16le')) || b.includes(Buffer.from(n))) (found[n] = found[n] || []).push(f); }
+    ok(!!found.VRROptimizeEnable, 'nom du réglage présent dans Windows', found);
+  });
+  await part('Mise à jour depuis la 1.1.14 : fonctions retirées', async () => {
+    const OLD = path.join(T, 'ancien', 'src', 'shared', 'engine.js'); if (!fs.existsSync(OLD)) return ok(false, 'ancienne version absente');
+    const O = require(OLD).createEngine(be), PT = ['HKLM\\SYSTEM\\CurrentControlSet\\Control\\Power\\PowerThrottling', 'PowerThrottlingOff'], IF = ['HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options\\zlessai.exe\\PerfOptions', 'CpuPriorityClass'], X = ['XblAuthManager', 'XblGameSave', 'XboxNetApiSvc'];
+    const st = async () => JSON.stringify([await be.regGet(...PT), await be.regGet(...IF), await Promise.all(X.map(s => E._H.svc.startType(s)))]), was = await st(); console.log('      avant : ' + was);
+    const r = await O.apply([{ id: 'powerThrottling', value: true }].concat(X.map(s => ({ id: 'svc_' + s, value: true })), [{ id: 'exe:prio:C:\\Jeux\\zlessai.exe', value: true }, { id: 'exe:prio:D:\\Copie\\zlessai.exe', value: true }])); ok(r.every(y => y.ok), 'activées par la 1.1.14', r); const mid = await st(); ok(mid !== was, 'valeurs changées', mid);
+    const d = await E.retireOld(); ok(d.done.length === 6 && !d.wait.length, 'rétablies à l’ouverture de la nouvelle version', d); ok(await st() === was, 'Windows exactement comme avant', await st());
+  });
+  await part('Icônes et miniatures', async () => {
+    const D = path.join(process.env.LOCALAPPDATA, 'Microsoft', 'Windows', 'Explorer'); fs.mkdirSync(D, { recursive: true }); for (const n of ['iconcache_zl.db', 'thumbcache_zl.db', 'garder.txt']) fs.writeFileSync(path.join(D, n), 'x');
+    const av = await running('explorer.exe'), r = await B.ps('iconsReset'); ok(r.ok && r.was >= 2 && /Icônes/.test(r.msg), 'réparation faite', r); ok(!fs.existsSync(path.join(D, 'iconcache_zl.db')) && !fs.existsSync(path.join(D, 'thumbcache_zl.db')) && fs.existsSync(path.join(D, 'garder.txt')), 'caches supprimés, rien d’autre'); ok(await until(() => running('explorer.exe'), 8000), 'Explorateur relancé', { avant: av }); fs.unlinkSync(path.join(D, 'garder.txt'));
   });
   await part('Alimentation', async () => {
     const m = ((await run('powercfg.exe', ['-duplicatescheme', C.POWER.balanced])).out.match(/[0-9a-f-]{36}/i) || [''])[0].toLowerCase(); await run('powercfg.exe', ['/changename', m, 'Mode fabricant']); await run('powercfg.exe', ['/setactive', m]);

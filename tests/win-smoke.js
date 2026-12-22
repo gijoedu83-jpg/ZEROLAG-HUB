@@ -30,9 +30,9 @@ const t = async (name, fn, check) => {
   await t('svcHw', () => B.ps('svcHw'), r => r && r.bluetooth >= 0 && r.printer >= 0);
   await t('sc query', () => B.run('sc.exe', ['query', 'Winmgmt']), r => r.code === 0 && /RUNNING/.test(r.out));
   await t('dnsGet', () => B.ps('dnsGet'), isArr);
-  for (const s of ['tempScan', 'shaderScan', 'recycleScan', 'wuScan', 'thumbScan', 'doScan', 'werScan']) await t(s, () => B.ps(s), r => r && typeof r.bytes === 'number');
+  for (const s of ['tempScan', 'shaderScan', 'recycleScan', 'wuScan', 'doScan', 'werScan']) await t(s, () => B.ps(s), r => r && typeof r.bytes === 'number');
   await t('browsers', () => B.ps('browsers', { go: false }), r => r && typeof r.bytes === 'number' && Array.isArray(r.list));
-  await t('paramètres ZL_P', () => B.ps('regFix', { items: [{ key: 'HKCU\\Software\\ZeroLagSmokeAbsent', name: 'x' }] }), r => r && r.ok && r.total === 1 && r.fixed === 0);
+  await t('paramètres ZL_P', () => B.ps('fpsTaskInstall', { src: 'C:\\Windows\\System32\\é absent.exe' }), r => r && r.ok === false && /Intel/.test(r.msg)); // paramètre reçu, rien n'est installé
   await t('volumes', () => B.ps('volumes'), r => Array.isArray(r) && r.length > 0 && r.some(v => v.sys) && r.every(v => /^[A-Z]$/.test(v.l) && v.size > 0));
   await t('procCpu (alertes en jeu, priorité basse)', () => B.ps('procCpu', undefined, { low: true }), r => Array.isArray(r) || (r && typeof r.n === 'string') || r === null);
   await t('moniteur continu : 1re mesure puis 2e sans nouveau PowerShell', () => new Promise(res => {
@@ -64,7 +64,6 @@ const t = async (name, fn, check) => {
   await t('hlSys', () => B.ps('hlSys'), r => r && r.ok && typeof r.reboot === 'boolean');
   await t('hlNet', () => B.ps('hlNet'), r => r && r.ok);
   await t('idxState', () => B.ps('idxState'), r => r && r.ok && Array.isArray(r.inc) && Array.isArray(r.exc));
-  await t('regScan', () => B.ps('regScan'), r => r && isArr(r.items) && r.checked >= 0 && r.places === 9);
   await t('regGet', () => B.create({ store, shell: {} }).regGet('HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion', 'CurrentBuild'), r => r && r.type === 'REG_SZ' && /^\d+$/.test(r.data));
   await t('regGet absent', () => B.create({ store, shell: {} }).regGet('HKCU\\Software\\ZeroLagTest', 'Rien'), r => r === null);
   await t('powercfg', () => B.run('powercfg.exe', ['/getactivescheme']), r => r.code === 0 && /[0-9a-f]{8}-/i.test(r.out));

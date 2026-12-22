@@ -17,7 +17,6 @@ const PRE = [
   'function wipe($p,$h){ if($p -and (Test-Path -LiteralPath $p)){ $lim=(Get-Date).AddHours(-[double]$h); foreach($e in @(Get-ChildItem -LiteralPath $p -Force)){ if($h -and ($e.LastWriteTime -gt $lim -or $e.CreationTime -gt $lim)){ continue }; foreach($l in @(unlinks $e)){ if($l){ try { if($l.PSIsContainer){ [IO.Directory]::Delete($l.FullName,$false) } else { [IO.File]::Delete($l.FullName) } } catch {} } }; if((Test-Path -LiteralPath $e.FullName) -and -not ($e.Attributes -band [IO.FileAttributes]::ReparsePoint)){ Remove-Item -LiteralPath $e.FullName -Recurse -Force } } } }',
   "function shaderDirs(){ $l=$env:LOCALAPPDATA; @((Join-Path $l 'D3DSCache'),(Join-Path $l 'NVIDIA\\DXCache'),(Join-Path $l 'NVIDIA\\GLCache'),(Join-Path $l 'AMD\\DxCache'),(Join-Path $l 'AMD\\DxcCache'),(Join-Path $l 'AMD\\GLCache'),(Join-Path $l 'AMD\\VkCache'),(Join-Path (Split-Path $l) 'LocalLow\\NVIDIA\\PerDriverVersion\\DXCache')) }",
   "function tempDirs(){ @($env:TEMP,(Join-Path $env:windir 'Temp')) }",
-  "function thumbs(){ Get-ChildItem -LiteralPath (Join-Path $env:LOCALAPPDATA 'Microsoft\\Windows\\Explorer') -Filter 'thumbcache_*.db' -Force }",
   "function werDirs(){ $w=Join-Path $env:ProgramData 'Microsoft\\Windows\\WER'; @((Join-Path $w 'ReportArchive'),(Join-Path $w 'ReportQueue'),(Join-Path $w 'Temp'),(Join-Path $env:LOCALAPPDATA 'Microsoft\\Windows\\WER'),(Join-Path $env:LOCALAPPDATA 'CrashDumps'),(Join-Path $env:windir 'Minidump'),(Join-Path $env:windir 'LiveKernelReports'),(Join-Path $env:windir 'MEMORY.DMP')) }",
   "function sumDirs($a){ $t=[int64]0; foreach($d in $a){ $t+=(sz $d) }; $t }"
 ].join('\n');
@@ -193,10 +192,10 @@ try {
   doClean: "$p=Join-Path $env:windir 'ServiceProfiles\\NetworkService\\AppData\\Local\\Microsoft\\Windows\\DeliveryOptimization\\Cache'; $b=sz $p; if(Get-Command Delete-DeliveryOptimizationCache){ Delete-DeliveryOptimizationCache -Force } else { Stop-Service -Name DoSvc -Force; wipe $p; Start-Service -Name DoSvc }; $a=sz $p; J @{ok=$true; freed=[int64]($b-$a); left=$a}",
   werScan: 'J @{bytes=(sumDirs (werDirs))}',
   werClean: '$b=sumDirs (werDirs); foreach($d in werDirs){ wipe $d; if(Test-Path -LiteralPath $d -PathType Leaf){ Remove-Item -LiteralPath $d -Force } }; $a=sumDirs (werDirs); J @{ok=$true; freed=[int64]($b-$a); left=$a}',
-  thumbScan: 'J @{bytes=[int64](thumbs | Measure-Object -Property Length -Sum).Sum}',
-  thumbClean: '$b=[int64](thumbs | Measure-Object -Property Length -Sum).Sum; thumbs | Remove-Item -Force; $a=[int64](thumbs | Measure-Object -Property Length -Sum).Sum; J @{ok=$true; freed=[int64]($b-$a); left=$a}',
 
   restartExplorer: "Stop-Process -Name explorer -Force; Start-Sleep -Milliseconds 1500; if(-not (Get-Process -Name explorer)){ Start-Process explorer.exe }; J @{ok=$true}",
+  /* Icônes et miniatures : l'Explorateur tient ces fichiers ouverts, ils ne se suppriment qu'une fois fermé. Windows les recrée. */
+  iconsReset: "function ic(){ @(Get-ChildItem -LiteralPath (Join-Path $env:LOCALAPPDATA 'Microsoft\\Windows\\Explorer') -Force | Where-Object { $_.Name -match '^(icon|thumb)cache_.*\\.db$' }) }; $was=(ic).Count; Stop-Process -Name explorer -Force; for($i=0; $i -lt 10; $i++){ ic | Remove-Item -Force; if(-not (ic).Count){ break }; Start-Sleep -Milliseconds 120 }; $left=(ic).Count; Start-Sleep -Milliseconds 1200; if(-not (Get-Process -Name explorer)){ Start-Process explorer.exe }; ie4uinit.exe -show; J @{ok=$true; was=$was; left=$left; msg='Icônes et miniatures recréées par Windows.'}",
   ipRenew: 'ipconfig /release | Out-Null; ipconfig /renew | Out-Null; J @{ok=$true}',
   volumes: String.raw`$Vols=New-Object System.Collections.ArrayList; $sd=$env:SystemDrive.Substring(0,1)
 foreach($v in (Get-Volume | Where-Object { $_.DriveLetter -and $_.DriveType -eq 'Fixed' } | Sort-Object DriveLetter)){
@@ -288,27 +287,6 @@ foreach($u in $todo){ $i++; $id=[string]$u.Identity.UpdateID; $t=[string]$u.Titl
   J @{i=$i; n=$n; id=$id; t=$t; phase='done'; ok=$ok; rb=[bool]$ir.RebootRequired; code=('0x{0:X8}' -f $ir.HResult)}
 }
 J @{end=$true; ok=$true; n=$n; okn=$okn; reboot=$anyRb}`,
-
-  regScan: `
-$I=New-Object System.Collections.ArrayList; $cnt=0; $W=[Diagnostics.Stopwatch]::StartNew()
-function exeOf($c){ $c=[Environment]::ExpandEnvironmentVariables([string]$c).Trim(); if($c.StartsWith([string][char]34)){ $e=$c.IndexOf([char]34,1); if($e -gt 1){ return $c.Substring(1,$e-1) } }; $m=[regex]::Match($c,'^(.+?\\.(exe|com|bat|cmd|lnk))',1); if($m.Success){ return $m.Groups[1].Value }; return $null }
-function gone($p){ $p -and [IO.Path]::IsPathRooted($p) -and -not ($p -like '\\\\*') -and -not (Test-Path -LiteralPath $p) }
-foreach($rk in @('HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run','HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run','HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Run')){ $k=Get-Item -LiteralPath $rk; if($k){ foreach($n in $k.GetValueNames()){ if(-not $n){ continue }; $cnt++; if(gone (exeOf $k.GetValue($n))){ [void]$I.Add(@{kind='startup'; key=$k.Name; name=$n; detail=[string]$k.GetValue($n)}) } } } }
-foreach($ap in @('HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\App Paths','HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths')){ foreach($sk in @(Get-ChildItem -LiteralPath $ap)){ $cnt++; $v=exeOf $sk.GetValue(''); if(gone $v){ [void]$I.Add(@{kind='apppath'; key=$sk.Name; name=$null; detail=$v}) } } }
-foreach($vk in @('HKCU:\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers','HKCU:\\Software\\Microsoft\\DirectX\\UserGpuPreferences','HKCU:\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Compatibility Assistant\\Store')){ $k=Get-Item -LiteralPath $vk; if($k){ foreach($n in $k.GetValueNames()){ $cnt++; if(gone $n){ [void]$I.Add(@{kind='compat'; key=$k.Name; name=$n; detail=$n}) } } } }
-$mk=Get-Item -LiteralPath 'HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache'
-if($mk){ foreach($n in $mk.GetValueNames()){ $cnt++; $p=$n -replace '\\.(FriendlyAppName|ApplicationCompany)$',''; if(gone $p){ [void]$I.Add(@{kind='muicache'; key=$mk.Name; name=$n; detail=$p}) } } }
-J @{items=@($I); checked=$cnt; places=9; ms=[int]$W.ElapsedMilliseconds}`,
-
-  regFix: `
-$dir=Join-Path $env:APPDATA 'ZeroLag Hub\\backups'; New-Item -ItemType Directory -Force -Path $dir | Out-Null
-$ts=Get-Date -Format 'yyyyMMdd-HHmmss'; $n=0; $done=0; $seen=@{}
-foreach($it in @($P.items)){
-  if(-not $seen.ContainsKey($it.key)){ $n++; $seen[$it.key]=1; $bf=Join-Path $dir ('reg-'+$ts+'-'+$n+'.reg'); reg.exe export $it.key $bf /y | Out-Null; if($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $bf)){ $seen[$it.key]=2 } }
-  if($seen[$it.key] -ne 2){ continue }
-  try { if($it.name){ Remove-ItemProperty -LiteralPath ('Registry::'+$it.key) -Name $it.name -ErrorAction Stop } else { Remove-Item -LiteralPath ('Registry::'+$it.key) -Recurse -ErrorAction Stop }; $done++ } catch {}
-}
-J @{ok=$true; fixed=$done; total=@($P.items).Count; backup=$dir}`,
 
   /* Mesure des FPS sans mode administrateur : copie de PresentMon (signature Intel vérifiée) dans un dossier protégé
    * (Program Files, non modifiable sans droits admin) et tâche planifiée « droits les plus élevés » qui ne démarre jamais seule :

@@ -66,7 +66,7 @@
       return { code: 0, out: '' };
     },
     async ps(name, p) {
-      await wait(name === 'games' || name === 'regScan' ? 900 : 350);
+      await wait(name === 'games' ? 900 : 350);
       return PSM[name] ? PSM[name](p) : { ok: true };
     },
     console() {}, consoles: () => [], async open() {}, runLine() {}
@@ -74,7 +74,7 @@
 
   const GB = 1024 ** 3, MB = 1024 ** 2;
   const DEMO_T = Math.floor(Date.now() / 3600e3) * 3600e3; // rapports d'exemple : dates fixes
-  const sizes = store.get('_sizes') || { tempScan: 3.4 * GB, shaderScan: 1.9 * GB, recycleScan: 640 * MB, wuScan: 2.7 * GB, thumbScan: 210 * MB };
+  const sizes = store.get('_sizes') || { tempScan: 3.4 * GB, shaderScan: 1.9 * GB, recycleScan: 640 * MB, wuScan: 2.7 * GB };
   for (const [k, v] of Object.entries({ b0: 820 * MB, b1: 460 * MB, b2: 310 * MB, doScan: 1.3 * GB, werScan: 540 * MB })) if (!(k in sizes)) sizes[k] = v;
   const clean = k => () => { const f = sizes[k]; sizes[k] = Math.round(f * 0.04); store.set('_sizes', sizes); return { ok: true, freed: f - sizes[k], left: sizes[k] }; };
   const startup = store.get('_startup') || [
@@ -89,15 +89,9 @@
     { name: 'lghub', cmd: '"C:\\Program Files\\LGHUB\\lghub.exe" --background', hive: 'HKLM', src: 'run32', enabled: true },
     { name: 'Wallpaper Engine.lnk', cmd: 'C:\\Users\\Joueur\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\Wallpaper Engine.lnk', hive: 'HKCU', src: 'folder', enabled: true }
   ];
-  let regItems = store.get('_regItems') || [
-    { kind: 'startup', key: 'HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', name: 'AncienLanceur', detail: 'C:\\Program Files\\AncienLanceur\\launcher.exe --tray' },
-    { kind: 'compat', key: 'HKEY_CURRENT_USER\\Software\\Microsoft\\DirectX\\UserGpuPreferences', name: 'D:\\Jeux\\VieuxJeu\\game.exe', detail: 'D:\\Jeux\\VieuxJeu\\game.exe' },
-    { kind: 'apppath', key: 'HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\oldtool.exe', name: null, detail: 'C:\\Outils\\oldtool.exe' },
-    { kind: 'muicache', key: 'HKEY_CURRENT_USER\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache', name: 'C:\\Temp\\setup_x64.exe.FriendlyAppName', detail: 'C:\\Temp\\setup_x64.exe' }
-  ];
   const PSM = {
     sysinfo: () => ({ modules: /[?&]chan/.test(location.search) ? 1 : 2, ramMhz: 4800, ramFree: 17.2 * GB, cpu: 'AMD Ryzen 7 7800X3D 8-Core Processor', cores: 8, threads: 16, mhz: 4201, ram: 34359738368, maker: 'Micro-Star International', model: 'MS-7D76',
-      gpus: [{ name: 'NVIDIA GeForce RTX 4070 SUPER', driver: '32.0.15.6614', hz: 60, maxHz: 165, drvAge: 410, w: q.has('igpu') ? null : 2560, h: q.has('igpu') ? null : 1440 }, { name: 'AMD Radeon(TM) Graphics', driver: '31.0.21912.14', hz: q.has('igpu') ? 60 : null, maxHz: q.has('igpu') ? 165 : null, drvAge: 300, w: q.has('igpu') ? 2560 : null, h: q.has('igpu') ? 1440 : null }],
+      gpus: [{ name: 'NVIDIA GeForce RTX 4070 SUPER', driver: '32.0.15.6614', hz: 60, maxHz: 165, drvAge: 410, w: q.has('igpu') ? null : 2560, h: q.has('igpu') ? null : 1440 }, { name: 'AMD Radeon(TM) Graphics', driver: '31.0.21912.14', hz: q.has('igpu') ? 60 : null, maxHz: q.has('igpu') ? 165 : null, drvAge: 300, w: q.has('igpu') ? 2560 : null, h: q.has('igpu') ? 1440 : null }].slice(0, q.has('1gpu') ? 1 : 2),
       ramParts: ['F5-6000J3038F16G', 'F5-6000J3038F16G'], ramRated: 4800, pf: (({ auto, set, use }) => ({ auto, set, use }))(PSM.pfGet()), vram: [{ name: 'NVIDIA GeForce RTX 4070 SUPER', bytes: 12884901888 }],
       os: 'Microsoft Windows 11 Famille', build: '26100', ver: '24H2', uptime: 7400, fastBoot: 1, laptop: false, onBattery: false, sysMedia: 'SSD', vbs: 2, ramType: 34,
       disks: [{ name: 'Samsung SSD 990 PRO 2TB', media: 'SSD', bus: 'NVMe', size: 2000398934016 }, { name: 'ST2000DM008', media: 'HDD', bus: 'SATA', size: 2000398934016 }, { name: 'Samsung SSD 870 EVO 1TB', media: 'SSD', bus: 'SATA', size: 1000204886016 }],
@@ -141,8 +135,8 @@
     dnsGet: () => [{ idx: 12, name: 'Ethernet', static: dns }],
     dnsSet: p => { dns = (p.servers || []).join(','); store.set('_dns', dns); return { ok: true }; },
     tempScan: () => ({ bytes: sizes.tempScan }), shaderScan: () => ({ bytes: sizes.shaderScan }), recycleScan: () => ({ bytes: sizes.recycleScan }),
-    wuScan: () => ({ bytes: sizes.wuScan }), thumbScan: () => ({ bytes: sizes.thumbScan }),
-    tempClean: clean('tempScan'), shaderClean: clean('shaderScan'), recycleClean: clean('recycleScan'), wuClean: clean('wuScan'), thumbClean: clean('thumbScan'),
+    wuScan: () => ({ bytes: sizes.wuScan }),
+    tempClean: clean('tempScan'), shaderClean: clean('shaderScan'), recycleClean: clean('recycleScan'), wuClean: clean('wuScan'),
     browsers: p => { const k = { cache: 1, history: 1.08, deep: 1.25 }[p.mode] || 1; const L = [['Chrome', 'chrome'], ['Edge', 'msedge'], ['Firefox', 'firefox']].map(([n], i) => ({ n, open: (store.get('_bopen') || ['Chrome', 'Edge']).includes(n), bytes: Math.round(sizes['b' + i] * k), hist: n !== 'Firefox', freed: 0 }));
       if (p.go) L.forEach((b, i) => { if (!b.open) { b.freed = b.bytes; b.bytes = 0; sizes['b' + i] = 0; } }); store.set('_sizes', sizes);
       return { ok: true, list: L, bytes: L.reduce((t, b) => t + b.bytes, 0), freed: L.reduce((t, b) => t + b.freed, 0) }; },
@@ -158,12 +152,18 @@
     hlNet: () => ({ ok: true, list: [{ n: 'Realtek PCIe GbE Family Controller', sp: 100000000, wifi: false }], signal: null, pg: { n: 20, ok: 20, t: [1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 2, 1, 1] } }),
     idxState: () => ({ ok: true, svc: 'Running', start: 'Automatic', inc: ['C:\\Users\\', 'C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\', 'D:\\'], exc: ['D:\\SteamLibrary\\steamapps\\temp\\'] }),
     svcHw: () => ({ bluetooth: 2, biometric: 0, smartcard: 0, scanner: 0, sensor: 0, printer: 1 }),
-    regScan: () => ({ items: regItems, checked: 412, places: 9, ms: 640 }),
-    regFix: p => { const n = (p.items || []).length; regItems = regItems.filter(i => !(p.items || []).some(x => x.key === i.key && x.name === i.name)); store.set('_regItems', regItems); return { ok: true, fixed: n, total: n, backup: '%APPDATA%\\ZeroLag Hub\\backups' }; },
-    restorePoint: () => ({ ok: true, code: 'CREATED' }), restartExplorer: () => ({ ok: true }), ipRenew: () => ({ ok: true }), optimizeC: () => ({ ok: true })
+    restorePoint: () => ({ ok: true, code: 'CREATED' }), restartExplorer: () => ({ ok: true }), iconsReset: () => ({ ok: true, was: 14, left: 0, msg: 'Icônes et miniatures recréées par Windows.' }), ipRenew: () => ({ ok: true }), optimizeC: () => ({ ok: true })
   };
 
   const eng = E.createEngine(backend);
+  if (/[?&]old/.test(location.search) && !store.get('_old')) {
+    const B = {}, PT = 'HKLM\\SYSTEM\\CurrentControlSet\\Control\\Power\\PowerThrottling', EX = 'D:\\SteamLibrary\\steamapps\\common\\Counter-Strike Global Offensive\\game\\bin\\win64\\cs2.exe';
+    REG[PT + '|PowerThrottlingOff'] = { type: 'REG_DWORD', data: 1 }; B.powerThrottling = { at: 1, ops: [{ k: PT, n: 'PowerThrottlingOff', prev: null }] };
+    SVC.XblGameSave = 4; store.set('_svc', SVC); B.svc_XblGameSave = { at: 2, svc: { XblGameSave: 'demand' }, run: { XblGameSave: false } };
+    const o = C.exeRetired('exe:prio:' + EX).ops[0]; REG[o.k + '|' + o.n] = { type: o.t, data: 3 }; B['exe:prio:' + EX] = { at: 3, ops: [{ k: o.k, n: o.n, prev: null }] };
+    saveReg(); store.set('backups', B); store.set('_old', true);
+  }
+  const retireP = eng.retireOld().catch(() => {});
   const drvList = [{ id: '1d3c5e70-0000-4000-8000-000000000001', t: 'Advanced Micro Devices, Inc. - System - 2.2.0.135', c: 'System', m: 'Advanced Micro Devices, Inc.', mo: 'AMD GPIO Controller', d: '2024-06-10', sz: 1900000, eula: false, rb: 0 },
     { id: '1d3c5e70-0000-4000-8000-000000000002', t: 'Realtek Semiconductor Corp. - Net - 10.61.1025.2022', c: 'Net', m: 'Realtek', mo: 'Realtek Gaming 2.5GbE Family Controller', d: '2022-10-25', sz: 1200000, eula: false, rb: 0 },
     { id: '1d3c5e70-0000-4000-8000-000000000003', t: 'Intel - Bluetooth - 23.40.0.2', c: 'Bluetooth', m: 'Intel', mo: 'Intel(R) Wireless Bluetooth(R)', d: '2024-07-03', sz: 8400000, eula: false, rb: 1 },
@@ -174,9 +174,11 @@
     info: async () => ({ version: '0.3.0', admin: ADMIN, platform: 'win32', mock: true }),
     snapshot: f => eng.snapshot(f), restoreOriginal: () => eng.restoreOriginal(), windowsDefaults: () => eng.windowsDefaults(), original: async () => eng.original(),
     states: async ids => { const r = await eng.states(ids); if (!ids) { const c = JSON.parse(sessionStorage.getItem('zl.cache') || '{}'); c.states = r; sessionStorage.setItem('zl.cache', JSON.stringify(c)); } return r; }, apply: c => eng.apply(c), action: (i, p, x) => eng.action(i, p, x),
+    // ?old : PC mis à jour depuis une version qui avait encore les fonctions retirées
+    retired: async seen => { await retireP; return eng.retired(seen); }, rebar: async () => (/[?&]rebar/.test(location.search) ? { fb: 12282, bar: 256, on: false } : { fb: 12282, bar: 16384, on: true }), ovApps: async () => ['Discord', 'gameoverlayui64'],
     openProcs: () => eng.openProcs(), addGameProc: exe => eng.addGameProc(exe),
     health: () => eng.health(),
-    uninstallApp: id => eng.uninstallApp(id), idxState: () => eng.idxState(), consoles: () => [], fpsDiag: async () => ({ at: Date.now() - 60000, app: 'jeu-win64-shipping.exe', disp: true, shown: 141, gen: 0, top: [{ app: 'jeu-win64-shipping.exe', ips: 141 }, { app: 'discord.exe', ips: 12 }] }), copyText: t => { window.__copied = t; try { navigator.clipboard.writeText(t).catch(() => {}); } catch (e) {} return true; }, volumes: () => eng.volumes(), volAction: (l, k, m) => eng.volAction(l, k, m),
+    uninstallApp: id => eng.uninstallApp(id), idxState: () => eng.idxState(), consoles: () => [], fpsDiag: async () => ({ at: Date.now() - 60000, app: 'jeu-win64-shipping.exe', disp: true, shown: 141, gen: 0, top: [{ app: 'jeu-win64-shipping.exe', ips: 141 }, { app: 'discord.exe', ips: 12 }] }), copyText: (t, h) => { window.__copied = t; window.__copiedHtml = h; try { navigator.clipboard.writeText(t).catch(() => {}); } catch (e) {} return true; }, volumes: () => eng.volumes(), volAction: (l, k, m) => eng.volAction(l, k, m),
     svcList: () => eng.svcList(), svcHw: () => eng.svcHw(), startupList: () => eng.startupList(), startupSet: (i, o) => eng.startupSet(i, o),
     detectApps: () => eng.detectApps(), closeApp: id => eng.closeApp(id), games: () => eng.games(),
     removeGame: e => eng.removeGame(e), exeStates: e => eng.exeStates(e),

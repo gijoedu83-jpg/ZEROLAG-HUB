@@ -49,10 +49,12 @@
       const l = cut(o, cur && cur.data).filter(x => partKey(o, x) !== partKey(o, o.v)); if (was) l.push(was);
       if (l.length) await b.regSet(o.k, o.n, o.t, join(o, l)); else await b.regDel(o.k, o.n);
     }
+    const bits = (o, cur) => { const v = parseInt(cur ? cur.data : o.a, 10); return isNaN(v) ? parseInt(o.a, 10) : v; }; // nombre écrit en texte (options d'accessibilité) : un seul bit est changé
     async function opsMatch(ops) {
       for (const o of ops) {
         const cur = await b.regGet(o.k, o.n);
         if (o.part) { if (!partHas(o, cur && cur.data)) return false; continue; }
+        if (o.off) { if (bits(o, cur) & o.off) return false; continue; }
         const val = cur ? cur.data : (o.a === undefined ? null : o.a);
         if (!same(o.t, val, o.v)) return false;
       }
@@ -65,8 +67,8 @@
       const all = backups(); all[id] = { at: Date.now(), ops: list };
       S.set('backups', all);
     }
-    async function writeOps(ops) { for (const o of ops) await b.regSet(o.k, o.n, o.t, o.part ? partWith(o, ((await b.regGet(o.k, o.n)) || {}).data) : o.v); }
-    const undoDef = async o => { if (o.part) await partUndo(o, null); else if (o.d !== undefined) await b.regSet(o.k, o.n, o.t, o.d); else await b.regDel(o.k, o.n); };
+    async function writeOps(ops) { for (const o of ops) await b.regSet(o.k, o.n, o.t, o.off ? String(bits(o, await b.regGet(o.k, o.n)) & ~o.off) : o.part ? partWith(o, ((await b.regGet(o.k, o.n)) || {}).data) : o.v); }
+    const undoDef = async o => { if (o.part) await partUndo(o, null); else if (o.off) await b.regSet(o.k, o.n, o.t, String(bits(o, await b.regGet(o.k, o.n)) | o.off)); else if (o.d !== undefined) await b.regSet(o.k, o.n, o.t, o.d); else await b.regDel(o.k, o.n); };
     async function restoreOps(id, ops) {
       const bk = backups()[id];
       if (bk) {
@@ -213,6 +215,7 @@
       else await restoreOps(t.id, t.ops);
       log(t.id, t.title, t.kind === 'choice' ? t.options[value] : (value ? 'activé' : 'désactivé'));
     }
+    const retiredOf = id => (C.RETIRED || []).find(t => t.id === id) || C.exeRetired(id);
     const find = id => C.byId(id) || (String(id).startsWith('exe:') ? C.exeTweaks(id.split(':').slice(2).join(':')).find(x => x.id === id) : null);
 
     async function states(ids) {
@@ -245,12 +248,12 @@
       let r;
       if (a.modes) params = Object.assign({ mode: (S.get('settings') || {}).browserMode || 'cache', go: phase !== 'scan' }, params);
       if (phase === 'scan') r = a.scan ? await b.ps(a.scan, params) : null;
-      else if (phase === 'fix') r = await b.ps(a.fix, params);
       else if (a.run) { const o = await b.run(a.run[0], a.run[1]); r = { ok: o.code === 0, msg: (o.out || '').trim().split(/\r?\n/).filter(Boolean).slice(-2).join(' ') }; }
+      else if (a.runs) { const L = []; for (const x of a.runs) L.push((await b.run(x[0], x[1])).code); r = L[0] === 0 ? { ok: true, msg: a.done } : { ok: false, msg: 'Refusé par Windows (code ' + L[0] + ')' }; } // le 1er compte ; « netsh int ip reset » renvoie une erreur sans gravité (une clé protégée)
       else if (a.ps) r = await b.ps(a.ps, params);
       else if (a.console) { await b.console(a.console, id); r = { ok: true, msg: 'En cours dans une fenêtre séparée.', con: id }; }
       else if (a.open) { await b.open(a.open); r = { ok: true, msg: 'Outil Windows ouvert.', tmp: true }; }
-      if (phase !== 'scan' && r && r.ok !== false) log(id, a.title, phase === 'fix' ? 'corrigé' : 'exécuté');
+      if (phase !== 'scan' && r && r.ok !== false) log(id, a.title, 'exécuté');
       return r;
     }
 
@@ -275,7 +278,7 @@
       log('snapshot', 'Profil d’origine du PC', 'enregistré');
       return { at: snap.at, existing: false };
     }
-    function clearTweakBackups() { const bk = backups(); for (const id in bk) if (C.byId(id)) delete bk[id]; S.set('backups', bk); }
+    function clearTweakBackups() { const bk = backups(); for (const id in bk) if (C.byId(id) || retiredOf(id)) delete bk[id]; S.set('backups', bk); }
     async function restoreOriginal() {
       const snap = S.get('original');
       if (!snap) return { ok: false, msg: 'Aucun profil d’origine enregistré' };
@@ -285,7 +288,7 @@
       for (const r of snap.reg) await tryDo(() => r.prev ? b.regSet(r.k, r.n, r.prev.type, r.prev.data) : b.regDel(r.k, r.n), /^HKLM/.test(r.k));
       if (snap.plan) await tryDo(async () => { if (!(await H.powerPlan.use(snap.plan))) throw new Error('mode d’alimentation'); await H.powerPlan.forget(); });
       // Réglages propres à chaque jeu (carte graphique, plein écran, priorité) : annulés aussi
-      for (const id of Object.keys(backups()).filter(x => x.startsWith('exe:'))) { const t = find(id); if (t) await tryDo(() => restoreOps(id, t.ops), t.admin); }
+      for (const id of Object.keys(backups()).filter(x => x.startsWith('exe:')).reverse()) { const t = find(id) || retiredOf(id); if (t) await tryDo(() => restoreOps(id, t.ops), t.admin); }
       for (const s in snap.svc) if (snap.svc[s]) await tryDo(async () => { // seulement ce qui a changé
         const cur = await H.svc.startType(s); if (cur === null || cur === snap.svc[s]) return;
         await sc('config', s, 'start=', snap.svc[s]); if (cur === 'disabled' && /auto/.test(snap.svc[s])) await b.run('sc.exe', ['start', s]);
@@ -312,7 +315,7 @@
         else if (t.handler === 'dns') await tryDo(() => okPs('dnsSet', { servers: [] }, 'DNS'), true);
         else if (t.handler === 'svc') await tryDo(async () => { for (const s of t.services) { const c = await H.svc.startType(s); if (c !== null && c !== t.svcDefault[s]) await sc('config', s, 'start=', t.svcDefault[s]); } }, true);
       }
-      for (const id of Object.keys(backups()).filter(x => x.startsWith('exe:'))) { const t = find(id); if (t) await tryDo(() => restoreOps(id, t.ops), t.admin); }
+      for (const id of Object.keys(backups()).filter(x => x.startsWith('exe:')).reverse()) { const t = find(id) || retiredOf(id); if (t) await tryDo(() => restoreOps(id, t.ops), t.admin); }
       for (const t of C.RETIRED || []) {
         if (t.handler === 'svc') await tryDo(async () => { for (const s of t.services) { const c = await H.svc.startType(s); if (c !== null && c !== t.svcDefault[s]) await sc('config', s, 'start=', t.svcDefault[s]); } }, true);
         else await tryDo(async () => { for (const o of t.ops) await undoDef(o); }, true);
@@ -322,12 +325,22 @@
       return { ok: !errs.length, done, skipped, errs: errs.slice(0, 5), partial: skipped > 0 };
     }
 
-    /* Réglages retirés : sur un PC où une ancienne version les avait appliqués (sauvegarde présente), on remet la valeur d'origine. */
+    /* Réglages retirés de ZeroLag : sur un PC où une ancienne version les avait appliqués (sauvegarde présente), la valeur d'origine est remise.
+       Sans droits admin, la sauvegarde est gardée et le retour se fait à la prochaine ouverture en administrateur. */
     async function retireOld() {
-      if (!b.isAdmin()) return 0;
-      const bk = backups(); let n = 0;
-      for (const t of C.RETIRED || []) if (bk[t.id]) { try { if (t.handler === 'svc') await H.svc.set(t, false); else await restoreOps(t.id, t.ops); log(t.id, t.title, 'réglage retiré : valeur d’origine rétablie'); n++; } catch (e) {} }
-      return n;
+      const adm = b.isAdmin(), done = [], wait = [];
+      for (const id of Object.keys(backups()).reverse()) { // du plus récent au plus ancien : deux jeux du même nom partagent la même valeur
+        const t = retiredOf(id); if (!t) continue;
+        if (t.admin && !adm) { wait.push(t.title); continue; }
+        try { if (t.handler === 'svc') await H.svc.set(t, false); else await restoreOps(id, t.ops); log(id, t.title, 'fonction retirée : valeur d’origine rétablie'); done.push(t.title); } catch (e) { wait.push(t.title); }
+      }
+      if (done.length) S.set('retiredDone', (S.get('retiredDone') || []).concat(done));
+      return { done, wait };
+    }
+    /* Pour l'interface : ce qui vient d'être remis (dit une seule fois) et ce qui attend les droits administrateur. */
+    function retired(seen) {
+      const done = S.get('retiredDone') || []; if (seen && done.length) S.set('retiredDone', []);
+      return { done, wait: Object.keys(backups()).map(retiredOf).filter(Boolean).map(t => t.title) };
     }
 
     /* ---- démarrage ---- */
@@ -547,6 +560,12 @@
       const c = (S.get('closeCustom') || {})[id]; return c ? { name: c.name, procs: [c.exe + '.exe'], soft: true } : null;
     }
     /* Ajouter un jeu par son processus : applications ouvertes avec une fenêtre, hors Windows et jeux déjà connus. */
+    /* Surcouches ouvertes (page Compteur FPS) : seuls ces noms sont cherchés dans la liste des programmes. */
+    const OVS = /^(gamebar\w*|gameoverlayui\w*|discord\w*|nvidia overlay|nvcontainer|radeonsoftware|amdrsserv)$/i;
+    async function ovApps() {
+      const r = await b.run('tasklist.exe', ['/FO', 'CSV', '/NH']);
+      return [...new Set((r.out || '').split(/\r?\n/).map(l => (l.match(/^"([^"]+?)(?:\.exe)?"/i) || [])[1]).filter(n => n && OVS.test(n)))];
+    }
     async function openProcs() {
       const procs = await b.ps('appProcs');
       const games = new Set((S.get('gamesCache') || []).concat(S.get('customGames') || []).map(g => String(g.exe).toLowerCase()));
@@ -733,7 +752,7 @@
     function addSession(r) { const l = S.get('sessions') || []; l.unshift(r); S.set('sessions', l.slice(0, 20)); log('session', 'Rapport de partie', (r.verdicts[0] || {}).t || ''); return true; }
     const sessions = () => S.get('sessions') || [];
 
-    return { retireOld: serial(retireOld), addSession, sessions, health, openProcs, addGameProc, svcList, svcHw, volumes, volAction, idxState, uninstallApp, snapshot, restoreOriginal: serial(restoreOriginal), windowsDefaults: serial(windowsDefaults), original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, states, apply: serial(apply), action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame, exeStates,
+    return { retireOld: serial(retireOld), retired, addSession, sessions, health, openProcs, ovApps, addGameProc, svcList, svcHw, volumes, volAction, idxState, uninstallApp, snapshot, restoreOriginal: serial(restoreOriginal), windowsDefaults: serial(windowsDefaults), original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, states, apply: serial(apply), action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame, exeStates,
       cachedGames: () => S.get('gamesCache') || [], boost, gameCfg, gameCfgs, effConfig, boostGame, markGame, clearGame, boostConfig, closeCandidates, setClose, addCloseExe, monitor, monStop, procCpu, killProc, isSysProc, boostState: () => S.get('boostState') || null,
       history: () => S.get('history') || [], note: log, backups,
       settings(p) { if (p) S.set('settings', Object.assign({}, S.get('settings'), p)); return Object.assign({ intro: true, restoreFirst: true, tray: true, autoBoost: false, autostart: false, bgAlert: true, boostNotify: true, updCheck: true, homeBars: false }, S.get('settings')); },

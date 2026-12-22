@@ -187,8 +187,6 @@ svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1
 .live { color: var(--c2); background: rgba(44, 255, 140, .1); }
 .opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13.5px; color: #cdd8e3; font-weight: 600; }
 .opt small { display: block; color: var(--mut); font-weight: 500; font-size: 12px; }
-.tips { margin: 0; padding: 10px 12px 10px 28px; background: var(--bg2); border-radius: 8px; color: #a9b7c6; font-size: 12.5px; }
-.tips li + li { margin-top: 4px; }
 .app-f { display: flex; gap: 8px; margin-top: auto; }
 
 .games { display: flex; flex-direction: column; gap: 10px; }
@@ -200,7 +198,7 @@ svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1
 .game-btns { display: flex; gap: 8px; }
 
 /* démarrage */
-.st-row .cmd { font: 500 11.5px/1.3 Consolas, monospace; color: var(--mut2); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 640px; }
+.st-row .cmd { font-size: 12px; line-height: 1.3; color: var(--mut2); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 640px; }
 
 /* mode jeu */
 .boost-hero { position: relative; overflow: hidden; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 24px; padding: 30px 34px; border-radius: 16px; background: linear-gradient(120deg, #0e1a22, #0c1418 60%, #0d1c16); box-shadow: inset 0 0 0 1px #1d3340; margin-bottom: 22px; }
@@ -1119,7 +1117,7 @@ body[data-tab=accueil] .home-row2 { margin-top: 0; }
 .home-perf[data-go]:hover, .home-perf[data-go]:hover .mini-go { box-shadow: none; }
 .home-perf .mini-go.mini-sw:hover { box-shadow: inset 0 0 0 1px rgba(47, 230, 200, .6); border-radius: 8px; }
 /* Vos jeux : une ligne d'en-tête nomme les fonctions, chaque jeu n'a que ses interrupteurs, en colonnes */
-.games { grid-template-columns: 64px minmax(0, 1fr) repeat(5, 92px) auto; column-gap: 12px; }
+.games { grid-template-columns: 64px minmax(0, 1fr) repeat(var(--gn, 4), 92px) auto; column-gap: 12px; }
 .games .game-opts { display: contents; }
 .games .game-opts label { justify-content: center; }
 .games-h { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; padding: 0 16px; margin-bottom: -2px; }
@@ -1420,7 +1418,7 @@ body[data-tab=accueil] #view { padding-top: 20px; }
 .boost-hero .bg { opacity: .30; right: 330px; top: -70px; -webkit-mask: radial-gradient(closest-side, #000 20%, transparent 84%); mask: radial-gradient(closest-side, #000 20%, transparent 84%); }
 .bh-k > div { background: rgba(8, 13, 19, .62); border-radius: 14px; }
 @media (max-width: 1499px) { .games { column-gap: 8px; } .games-h span { max-width: 66px; justify-self: center; } .games .game-btns { gap: 0; margin-left: 4px; } .games .game-btns .btn.ghost { padding: 0 8px; } }
-@media (max-width: 1180px) { .games { grid-template-columns: 60px minmax(0, 1fr) repeat(5, 66px) auto; column-gap: 4px; } .games-h span { max-width: 64px; font-size: 11px; } .games .game-btns .btn.pri { font-size: 0; gap: 0; width: 40px; min-width: 0; padding: 0; } .games .game-btns .btn.ghost { padding: 0 6px; }
+@media (max-width: 1180px) { .games { grid-template-columns: 60px minmax(0, 1fr) repeat(var(--gn, 4), 66px) auto; column-gap: 4px; } .games-h span { max-width: 64px; font-size: 11px; } .games .game-btns .btn.pri { font-size: 0; gap: 0; width: 40px; min-width: 0; padding: 0; } .games .game-btns .btn.ghost { padding: 0 6px; }
   .home-presets .preset b { font-size: 17.5px; } .home-presets .preset > span { padding: 0 13px; } .home-row2 { grid-template-columns: minmax(0, 1.35fr) minmax(0, 2.6fr); } .home-clean .btn:not(.ico) { padding: 0 11px; } }
 /* grandes fenêtres : barre latérale large, libellé à côté de l'icône */
 @media (min-width: 1500px) { :root { --rail: 220px; --tb: 72px; }
@@ -1443,3 +1441,9 @@ body[data-tab=accueil] #view { padding-top: 20px; }
 .th-i { width: 8px; height: 12px; flex: none; fill: currentColor; } .th-i path { opacity: .3; } .mon-h .th:hover .th-i path { opacity: .55; } .mon-h .th .th-i path.k { opacity: 1; } .mon-h .th.on .th-i path:not(.k) { opacity: .22; }
 /* « Adapté à ce PC » : l'icône ne colle plus au texte */
 .pd-adapt .ic, .pd-adapt svg { margin-right: 6px; vertical-align: -2px; }
+
+/* Services déjà à l'arrêt, conseils des applications, fonctions retirées */
+.svc-idle { display: flex; align-items: center; gap: 16px; margin-top: 14px; padding: 13px 18px; border-radius: 14px; background: rgba(148, 178, 208, .05); color: var(--mut); font-size: 13px; line-height: 1.5; } .svc-idle span { flex: 1; } .svc-idle b { color: var(--text); } .svc-idle .lk { white-space: nowrap; }
+.ap-t { align-self: flex-start; font-size: 12.5px; }
+.ret-l { margin: 0; padding: 0; list-style: none; } .ret-l li { padding: 8px 12px; border-radius: 8px; background: rgba(148, 178, 208, .06); font-size: 13.5px; } .ret-l li + li { margin-top: 6px; }
+.ov-oth { margin-top: 14px; }

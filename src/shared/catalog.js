@@ -23,7 +23,7 @@
     { id: 'reglages', label: 'Réglages', gear: true, subs: [{ id: 'reglages', label: 'Réglages de l’app' }, { id: 'historique', label: 'Historique et restauration' }] }
   ];
   /* Sections de la page « Réglages Windows » (sub des optimisations). */
-  const SECS = [{ id: 'jeu', label: 'Jeu et souris', icon: 'play' }, { id: 'alim', label: 'Alimentation', icon: 'bolt' }, { id: 'visuel', label: 'Affichage de Windows', icon: 'screen' }, { id: 'reseau', label: 'Réseau', icon: 'globe' }, { id: 'fond', label: 'Arrière-plan', icon: 'win' }];
+  const SECS = [{ id: 'jeu', label: 'Jeu, souris, clavier', icon: 'play' }, { id: 'alim', label: 'Alimentation', icon: 'bolt' }, { id: 'visuel', label: 'Affichage de Windows', icon: 'screen' }, { id: 'reseau', label: 'Réseau', icon: 'globe' }, { id: 'fond', label: 'Arrière-plan', icon: 'win' }];
 
   const TWEAKS = [
     /* ---------- Jeu ---------- */
@@ -45,6 +45,10 @@
       desc: 'Les jeux en fenêtre sans bordure obtiennent la latence du plein écran (réglage Windows 11).',
       gain: { f: 1, l: 2, r: 0 }, ops: [
         { k: HKCU + '\\Software\\Microsoft\\DirectX\\UserGpuPreferences', n: 'DirectXUserGlobalSettings', t: 'REG_SZ', part: 'kv', v: 'SwapEffectUpgradeEnable=1' }] },
+    { id: 'vrrWindow', sub: 'jeu', group: 'Carte graphique', kind: 'toggle', title: 'Fréquence variable pour tous les jeux',
+      desc: 'Écran G-Sync / FreeSync : étend la synchronisation aux jeux DirectX 11 en plein écran qui ne la gèrent pas.',
+      gain: { f: 0, l: 0, r: 0 }, ops: [
+        { k: HKCU + '\\Software\\Microsoft\\DirectX\\UserGpuPreferences', n: 'DirectXUserGlobalSettings', t: 'REG_SZ', part: 'kv', v: 'VRROptimizeEnable=1' }] },
     { id: 'mouseAccel', sub: 'jeu', group: 'Souris', kind: 'toggle', title: 'Désactiver l’accélération de la souris',
       desc: 'Visée constante : le curseur parcourt la même distance quelle que soit la vitesse du geste.',
       session: true, gain: { f: 0, l: 1, r: 0 }, ops: [
@@ -52,15 +56,19 @@
         { k: HKCU + '\\Control Panel\\Mouse', n: 'MouseThreshold1', t: 'REG_SZ', v: '0', d: '6' },
         { k: HKCU + '\\Control Panel\\Mouse', n: 'MouseThreshold2', t: 'REG_SZ', v: '0', d: '10' }] },
 
+    // off = bit retiré : seul le raccourci est coupé, un réglage d'accessibilité déjà activé reste en place
+    { id: 'stickyKeys', sub: 'jeu', group: 'Clavier', kind: 'toggle', title: 'Couper le raccourci des touches rémanentes',
+      desc: 'Appuyer 5 fois sur Maj n’ouvre plus de fenêtre en pleine partie (touches filtres et bascules aussi).',
+      comfort: true, session: true, gain: { f: 0, l: 0, r: 0 }, ops: [
+        { k: HKCU + '\\Control Panel\\Accessibility\\StickyKeys', n: 'Flags', t: 'REG_SZ', off: 4, a: '510' },
+        { k: HKCU + '\\Control Panel\\Accessibility\\ToggleKeys', n: 'Flags', t: 'REG_SZ', off: 4, a: '62' },
+        { k: HKCU + '\\Control Panel\\Accessibility\\Keyboard Response', n: 'Flags', t: 'REG_SZ', off: 4, a: '126' }] },
+
     /* ---------- Alimentation ---------- */
     { id: 'powerPlan', sub: 'alim', group: 'Mode d’alimentation', kind: 'choice', handler: 'powerPlan', title: 'Mode d’alimentation',
       desc: 'Performances ultimes : le processeur ne descend plus en fréquence entre deux images.',
       options: ['Équilibré', 'Performances élevées', 'Performances ultimes'], def: 0,
       gain: [{ f: 0, l: 0, r: 0 }, { f: 1, l: 1, r: 1 }, { f: 2, l: 2, r: 1 }] },
-    { id: 'powerThrottling', sub: 'alim', group: 'Processeur', kind: 'toggle', title: 'Désactiver le bridage d’énergie',
-      desc: 'Windows ne ralentit plus les programmes en arrière-plan (Discord, OBS, lanceurs) pour économiser.',
-      admin: true, reboot: true, gain: { f: 1, l: 1, r: 1 }, ops: [
-        { k: HKLM + '\\SYSTEM\\CurrentControlSet\\Control\\Power\\PowerThrottling', n: 'PowerThrottlingOff', t: 'REG_DWORD', v: 1, a: 0 }] },
     { id: 'hibernate', sub: 'alim', group: 'Disque', kind: 'toggle', handler: 'hibernate', title: 'Désactiver la mise en veille prolongée',
       desc: 'Libère plusieurs Go sur le disque système (hiberfil.sys). Désactive aussi le démarrage rapide.',
       admin: true, gain: { f: 0, l: 0, r: 1 } },
@@ -134,9 +142,6 @@
     { id: 'svc_TermService', sub: 'services', group: 'Accès à distance', kind: 'toggle', handler: 'svc', title: 'Bureau à distance', desc: 'Permet de prendre le contrôle de ce PC depuis un autre (Bureau à distance Microsoft).', admin: true, services: ['TermService'], svcDefault: { TermService: 'demand' }, q: 'rdp', gain: { f: 0, l: 0, r: 0 } },
     { id: 'svc_UmRdpService', sub: 'services', group: 'Accès à distance', kind: 'toggle', handler: 'svc', title: 'Redirection Bureau à distance', desc: 'Imprimantes, lecteurs et presse-papiers pendant une session Bureau à distance.', admin: true, services: ['UmRdpService'], svcDefault: { UmRdpService: 'demand' }, q: 'rdp', gain: { f: 0, l: 0, r: 0 } },
     { id: 'svc_SessionEnv', sub: 'services', group: 'Accès à distance', kind: 'toggle', handler: 'svc', title: 'Configuration Bureau à distance', desc: 'Prépare les sessions Bureau à distance.', admin: true, services: ['SessionEnv'], svcDefault: { SessionEnv: 'demand' }, q: 'rdp', gain: { f: 0, l: 0, r: 0 } },
-    { id: 'svc_XblAuthManager', sub: 'services', group: 'Xbox', kind: 'toggle', handler: 'svc', title: 'Authentification Xbox Live', desc: 'Connexion au compte Xbox.', warn: 'Peut empêcher certains jeux de se lancer (Game Pass, Microsoft Store, jeux Steam liés à un compte Xbox : Forza, Halo, Minecraft…). À laisser actif.', admin: true, services: ['XblAuthManager'], svcDefault: { XblAuthManager: 'demand' }, gain: { f: 0, l: 0, r: 0 } },
-    { id: 'svc_XblGameSave', sub: 'services', group: 'Xbox', kind: 'toggle', handler: 'svc', title: 'Sauvegardes Xbox Live', desc: 'Synchronise les sauvegardes des jeux Xbox / Game Pass dans le cloud.', warn: 'Sans lui, les sauvegardes de ces jeux ne sont plus synchronisées, ou le jeu refuse de démarrer. À laisser actif.', admin: true, services: ['XblGameSave'], svcDefault: { XblGameSave: 'demand' }, gain: { f: 0, l: 0, r: 0 } },
-    { id: 'svc_XboxNetApiSvc', sub: 'services', group: 'Xbox', kind: 'toggle', handler: 'svc', title: 'Réseau Xbox Live', desc: 'Fonctions en ligne des jeux Xbox / Game Pass.', warn: 'Sans lui, le multijoueur de ces jeux peut ne plus fonctionner. À laisser actif.', admin: true, services: ['XboxNetApiSvc'], svcDefault: { XboxNetApiSvc: 'demand' }, gain: { f: 0, l: 0, r: 0 } },
     { id: 'svc_lfsvc', sub: 'services', group: 'Confidentialité', kind: 'toggle', handler: 'svc', title: 'Géolocalisation', desc: 'Donne votre position aux applications (Météo, Cartes, Localiser mon appareil).', admin: true, services: ['lfsvc'], svcDefault: { lfsvc: 'demand' }, q: 'geo', gain: { f: 0, l: 0, r: 0 } },
     { id: 'svc_PhoneSvc', sub: 'services', group: 'Confidentialité', kind: 'toggle', handler: 'svc', title: 'Téléphonie', desc: 'Appels et état du téléphone pour les applications qui le demandent.', admin: true, services: ['PhoneSvc'], svcDefault: { PhoneSvc: 'demand' }, q: 'phone', gain: { f: 0, l: 0, r: 0 } },
     { id: 'svc_WpcMonSvc', sub: 'services', group: 'Confidentialité', kind: 'toggle', handler: 'svc', title: 'Contrôle parental', desc: 'Limites de temps et filtres de Microsoft Family.', admin: true, services: ['WpcMonSvc'], svcDefault: { WpcMonSvc: 'demand' }, q: 'family', gain: { f: 0, l: 0, r: 0 } },
@@ -174,7 +179,16 @@
         { k: MM, n: 'NetworkThrottlingIndex', t: 'REG_DWORD', v: 4294967295, a: 10 }] },
     { id: 'svcExtra', sub: 'fond', group: 'Services', kind: 'toggle', handler: 'svc', title: 'Services inutiles en jeu',
       desc: 'Cartes hors connexion, mode démo magasin, fax : désactivés.',
-      admin: true, services: ['MapsBroker', 'RetailDemo', 'Fax'], svcDefault: { MapsBroker: 'delayed-auto', RetailDemo: 'demand', Fax: 'demand' }, gain: { f: 0, l: 0, r: 1 } }
+      admin: true, services: ['MapsBroker', 'RetailDemo', 'Fax'], svcDefault: { MapsBroker: 'delayed-auto', RetailDemo: 'demand', Fax: 'demand' }, gain: { f: 0, l: 0, r: 1 } },
+    // 1.1.15 : n’aide que les programmes de fond, jamais le jeu
+    { id: 'powerThrottling', sub: 'alim', group: 'Processeur', kind: 'toggle', title: 'Désactiver le bridage d’énergie',
+      desc: 'Windows ne ralentit plus les programmes en arrière-plan (Discord, OBS, lanceurs) pour économiser.',
+      admin: true, reboot: true, gain: { f: 1, l: 1, r: 1 }, ops: [
+        { k: HKLM + '\\SYSTEM\\CurrentControlSet\\Control\\Power\\PowerThrottling', n: 'PowerThrottlingOff', t: 'REG_DWORD', v: 1, a: 0 }] },
+    // 1.1.15 : les couper peut empêcher des jeux de se lancer
+    { id: 'svc_XblAuthManager', sub: 'services', group: 'Xbox', kind: 'toggle', handler: 'svc', title: 'Authentification Xbox Live', desc: 'Connexion au compte Xbox.', admin: true, services: ['XblAuthManager'], svcDefault: { XblAuthManager: 'demand' }, gain: { f: 0, l: 0, r: 0 } },
+    { id: 'svc_XblGameSave', sub: 'services', group: 'Xbox', kind: 'toggle', handler: 'svc', title: 'Sauvegardes Xbox Live', desc: 'Synchronise les sauvegardes des jeux Xbox / Game Pass dans le cloud.', admin: true, services: ['XblGameSave'], svcDefault: { XblGameSave: 'demand' }, gain: { f: 0, l: 0, r: 0 } },
+    { id: 'svc_XboxNetApiSvc', sub: 'services', group: 'Xbox', kind: 'toggle', handler: 'svc', title: 'Réseau Xbox Live', desc: 'Fonctions en ligne des jeux Xbox / Game Pass.', admin: true, services: ['XboxNetApiSvc'], svcDefault: { XboxNetApiSvc: 'demand' }, gain: { f: 0, l: 0, r: 0 } }
   ];
 
   /* Profils : valeur voulue pour chaque optimisation (absente = non touchée). */
@@ -182,11 +196,11 @@
   const BASE = { gameMode: true, gameDvr: true, windowedOpt: true, menuDelay: true, tipsAds: true, deliveryOpt: true, startupDelay: true };
   const EQUI = Object.assign({}, BASE, { hags: true, widgets: true, powerPlan: 0 });
   const PERF = Object.assign({}, EQUI, { powerPlan: 1, transparency: true, bgApps: true, telemetry: true });
-  const COMP = Object.assign({}, PERF, { powerPlan: 2, powerThrottling: true, visualFx: true, mouseAccel: true });
+  const COMP = Object.assign({}, PERF, { powerPlan: 2, visualFx: true, mouseAccel: true });
   const PRESETS = [
     { id: 'eco', label: 'Windows', hint: 'Réglages d’origine', cost: '', values: {
       gameMode: true, gameDvr: false, hags: false, windowedOpt: false, mouseAccel: false,
-      powerPlan: 0, powerThrottling: false, visualFx: false, transparency: false, menuDelay: false,
+      powerPlan: 0, visualFx: false, transparency: false, menuDelay: false,
       deliveryOpt: false, bgApps: false, tipsAds: false, widgets: false, startupDelay: false, telemetry: false } },
     { id: 'equilibre', label: 'Équilibré', hint: 'Sans inconvénient', cost: 'À savoir : les widgets (actualités, météo) disparaissent.', values: EQUI },
     { id: 'perf', label: 'Performances', hint: 'PC de jeu', cost: 'À savoir : consommation en hausse, barre des tâches opaque.', values: PERF },
@@ -221,22 +235,18 @@
     { id: 'wuClean', sub: 'nettoyage', title: 'Cache de Windows Update', desc: 'Supprime les mises à jour déjà installées et téléchargées.', ps: 'wuClean', scan: 'wuScan', admin: true, icon: 'update' },
     { id: 'doClean', sub: 'nettoyage', title: 'Cache de distribution Windows', desc: 'Mises à jour gardées pour les partager avec d’autres PC (Optimisation de la distribution).', ps: 'doClean', scan: 'doScan', admin: true, icon: 'refresh' },
     { id: 'werClean', sub: 'nettoyage', title: 'Rapports d’erreurs et vidages', desc: 'Rapports de plantage et fichiers de vidage mémoire de Windows.', note: 'À garder seulement si vous enquêtez sur un plantage.', ps: 'werClean', scan: 'werScan', icon: 'wrench' },
-    { id: 'thumbClean', sub: 'nettoyage', title: 'Cache des miniatures', desc: 'Les miniatures de l’Explorateur seront recréées.', ps: 'thumbClean', scan: 'thumbScan', icon: 'image' },
     { id: 'browserClean', sub: 'nettoyage', title: 'Navigateurs internet', desc: '', ps: 'browsers', scan: 'browsers', icon: 'globe', modes: true },
     { id: 'cleanmgr', sub: 'nettoyage', title: 'Nettoyage de disque Windows', desc: 'Ouvre l’outil Windows pour les nettoyages avancés.', open: 'cleanmgr', icon: 'disk', ext: true },
 
-    { id: 'regScan', sub: 'reparation', title: 'Réparation du registre', desc: 'Repère les entrées orphelines (démarrage, chemins, préférences d’applications supprimées) et les retire après sauvegarde .reg.', ps: 'regScan', fix: 'regFix', icon: 'reg' },
     { id: 'dism', sub: 'reparation', title: 'Réparer l’image Windows', desc: 'DISM : restaure les composants de Windows depuis Windows Update.', note: 'À lancer en premier, puis « Vérifier les fichiers système » : SFC répare à partir de cette image.', console: 'DISM /Online /Cleanup-Image /RestoreHealth', admin: true, icon: 'wrench' },
     { id: 'sfc', sub: 'reparation', title: 'Vérifier les fichiers système', desc: 'SFC : répare les fichiers de Windows endommagés (10 à 20 min).', note: 'Après « Réparer l’image Windows » : sinon SFC peut échouer à réparer.', console: 'sfc /scannow', admin: true, icon: 'shield' },
-    { id: 'iconCache', sub: 'reparation', title: 'Reconstruire le cache des icônes', desc: 'Corrige les icônes blanches ou incorrectes.', run: ['ie4uinit.exe', ['-show']], icon: 'image' },
+    { id: 'iconCache', sub: 'reparation', title: 'Réparer icônes et miniatures', desc: 'Corrige les icônes blanches ou fausses et les miniatures manquantes : Windows les recrée.', ps: 'iconsReset', icon: 'image', confirm: 'L’Explorateur redémarre : la barre des tâches disparaît quelques secondes et les dossiers ouverts se ferment. Continuer ?' },
     { id: 'explorer', sub: 'reparation', title: 'Redémarrer l’Explorateur', desc: 'Relance la barre des tâches et le bureau sans redémarrer le PC.', ps: 'restartExplorer', icon: 'refresh' },
     { id: 'restorePoint', sub: 'reparation', title: 'Créer un point de restauration', desc: 'Photo de Windows avant de modifier quoi que ce soit (1 par 24 h imposé par Windows).', ps: 'restorePoint', admin: true, icon: 'save' },
 
     { id: 'flushDns', sub: 'reparation', title: 'Vider le cache DNS', desc: 'Résout les sites ou serveurs injoignables après un changement réseau.', run: ['ipconfig.exe', ['/flushdns']], icon: 'globe' },
-    { id: 'winsock', sub: 'reparation', title: 'Réinitialiser Winsock', desc: 'Répare la pile réseau (connexion qui ne marche plus). Redémarrage requis.', run: ['netsh.exe', ['winsock', 'reset']], admin: true, reboot: true, icon: 'plug' },
-    { id: 'ipReset', sub: 'reparation', title: 'Réinitialiser TCP/IP', desc: 'Remet les réglages IP par défaut. Redémarrage requis.', run: ['netsh.exe', ['int', 'ip', 'reset']], admin: true, reboot: true, icon: 'plug' },
+    { id: 'netReset', sub: 'reparation', title: 'Réinitialiser la connexion', desc: 'Winsock et TCP/IP remis à zéro, quand Internet ne marche plus. Redémarrage requis.', runs: [['netsh.exe', ['winsock', 'reset']], ['netsh.exe', ['int', 'ip', 'reset']]], done: 'Connexion réinitialisée. Redémarrez le PC pour finir.', confirm: 'La connexion revient à ses réglages d’origine (une adresse IP fixe est effacée). Le PC devra redémarrer. Continuer ?', admin: true, reboot: true, icon: 'plug' },
     { id: 'ipRenew', sub: 'reparation', title: 'Renouveler l’adresse IP', desc: 'Coupe la connexion quelques secondes et redemande une adresse au routeur.', ps: 'ipRenew', icon: 'refresh', confirm: 'La connexion sera coupée quelques secondes. Continuer ?' },
-    { id: 'arpClear', sub: 'reparation', title: 'Vider le cache ARP', desc: 'Efface la table des appareils du réseau local.', run: ['netsh.exe', ['interface', 'ip', 'delete', 'arpcache']], admin: true, icon: 'globe' },
 
     { id: 'optimizeC', sub: 'disques', hidden: true, title: 'Optimiser le disque système', desc: 'TRIM pour un SSD, défragmentation pour un disque dur (choisi automatiquement).', ps: 'optimizeC', admin: true, icon: 'disk' },
     { id: 'chkdsk', sub: 'disques', hidden: true, title: 'Analyser le disque système', desc: 'CHKDSK en ligne : recherche les erreurs sans redémarrer.', console: 'chkdsk C: /scan', admin: true, icon: 'search' },
@@ -288,14 +298,18 @@
       { id: 'exe:gpu:' + exe, kind: 'toggle', title: 'Carte graphique haute performance', desc: 'Force la carte graphique dédiée (portables à deux GPU).',
         ops: [{ k: HKCU + '\\Software\\Microsoft\\DirectX\\UserGpuPreferences', n: exe, t: 'REG_SZ', part: 'kv', v: 'GpuPreference=2' }] },
       { id: 'exe:fso:' + exe, kind: 'toggle', title: 'Désactiver les optimisations plein écran', desc: 'Utile pour les anciens jeux DirectX 9/11 qui saccadent en plein écran.',
-        ops: [{ k: HKCU + '\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers', n: exe, t: 'REG_SZ', part: 'flag', v: 'DISABLEDXMAXIMIZEDWINDOWEDMODE' }] },
-      { id: 'exe:prio:' + exe, kind: 'toggle', admin: true, title: 'Priorité processeur haute', desc: 'Le jeu démarre toujours en priorité haute.',
-        ops: [{ k: HKLM + '\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options\\' + base + '\\PerfOptions', n: 'CpuPriorityClass', t: 'REG_DWORD', v: 3 }] }
+        ops: [{ k: HKCU + '\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers', n: exe, t: 'REG_SZ', part: 'flag', v: 'DISABLEDXMAXIMIZEDWINDOWEDMODE' }] }
     ];
+  }
+  /* « Priorité haute » permanente par jeu : retirée en 1.1.15 (le Boost la donne pendant la partie). Gardée pour remettre la valeur d'origine. */
+  function exeRetired(id) {
+    const m = String(id).match(/^exe:prio:(.+)$/); if (!m) return null;
+    const base = m[1].split('\\').pop();
+    return { id, admin: true, title: 'Priorité haute : ' + base.replace(/\.exe$/i, ''), ops: [{ k: HKLM + '\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options\\' + base + '\\PerfOptions', n: 'CpuPriorityClass', t: 'REG_DWORD', v: 3 }] };
   }
 
   const x3dDual = n => /ryzen\s*9\s*[79]9[05]0x3d/i.test(String(n || ''));
-  const C = { x3dDual, TABS, SECS, TWEAKS, RETIRED, PRESETS, ACTIONS, APPS, exeTweaks, CLEAN_DEF, BROWSER_MODES, SVC_Q,
+  const C = { x3dDual, TABS, SECS, TWEAKS, RETIRED, PRESETS, ACTIONS, APPS, exeTweaks, exeRetired, CLEAN_DEF, BROWSER_MODES, SVC_Q,
     POWER: { balanced: '381b4222-f694-41f0-9685-ff5bb260df2e', high: '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c', ultimate: 'e9a42b02-d5df-448d-aa00-03f14749eb61' },
     byId: id => TWEAKS.find(t => t.id === id) };
   if (typeof module !== 'undefined' && module.exports) module.exports = C; else root.ZL_CATALOG = C;
