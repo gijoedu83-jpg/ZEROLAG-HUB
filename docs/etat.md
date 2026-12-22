@@ -204,4 +204,4 @@
 
 ## 22/12 — Bouton de version (branche, non publié)
 - « Vérifié » expire après 10 min (retour à « Vérifier »). Vérification auto (`updAuto`, réglage `updCheck`) : au lancement, toutes les heures, à la réouverture (si > 10 min) ; en pause si fenêtre réduite, dans la zone de notification ou en jeu.
-- Jauges de l'Accueil adoucies : valeur exacte affichée, la barre glisse en continu (linéaire 1 s) d'une actualisation à la suivante. Pas de moyenne glissante (refusée : la jauge doit montrer la vraie valeur).
+- Jauges de l'Accueil adoucies : valeur exacte affichée, la barre glisse en continu d'une actualisation à la suivante (durée = intervalle mesuré +15 %, variable `--mt`, jamais d'arrêt). Pas de moyenne glissante (refusée : la jauge doit montrer la vraie valeur).

@@ -923,14 +923,18 @@
       cell('Mémoire vidéo', q.vram == null ? '…' : fmtB(q.vram), vt && q.vram ? q.vram / vt * 100 : 0, vt ? 'sur ' + fmtB(vt) : '') +
       '<button class="mini-go" data-go="systeme:moniteur" title="Moniteur détaillé">' + icon('chart') + '</button>';
   }
-  let miniBusy = false;
+  let miniBusy = false, miniLast = 0;
   async function miniLoop() {
     if (miniBusy) return; miniBusy = true; let n = 0;
     try {
       while (S.tab === 'accueil' && !S.search) {
         if (!document.hidden) {
           try { const r = await api('quickStats', true); S.quick = Object.assign({}, S.quick, r); } catch (e) {} // instantané : carte graphique = dernière mesure du PowerShell continu
-          const el = document.getElementById('mini'); if (el) morph(el, miniHtml());
+          const el = document.getElementById('mini');
+          if (el) { // durée du glissement = temps réel entre deux actualisations (+15 %) : la barre est toujours en mouvement, sans arrêt entre deux valeurs
+            const tn = performance.now(), dt = miniLast ? tn - miniLast : 1000; miniLast = tn;
+            el.style.setProperty('--mt', Math.max(800, Math.min(3000, dt * 1.15)).toFixed(0) + 'ms'); morph(el, miniHtml());
+          }
           n++;
         }
         await new Promise(r => setTimeout(r, 1000)); // processeur et mémoire : lecture Node sans coût ; carte graphique mesurée en continu (1,5 s)
