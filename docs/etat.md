@@ -166,3 +166,4 @@
 - **22/12** : **1.1.1 publiée (Latest)**, https://github.com/gijoedu83-jpg/ZEROLAG-HUB/releases/tag/v1.1.1 .
 - **22/12** (pour la 1.1.2, sur la branche) : fenêtre « Navigateurs ouverts » avant le vidage du cache (Fermer et nettoyer / Ignorer / clic à côté = annuler). Fermeture normale (taskkill sans /F, comme la croix), attente 12 s ; restants (Edge Démarrage rapide) signalés puis ignorés. Code : app.js browserOpenAsk, browsers.js close, backend-win browserClose, API browserClose. Non testé sur vrai Windows.
 - **22/12** : 1.1.2 publiée sur demande (« passe en 1.1.2 »).
+- **22/12** : publication 1.1.2 annulée à la demande (run 51052778373 annulé, 1.1.1 reste Latest) ; « Copier ma configuration » refait au format Discord/Reddit (proposition 2 choisie), pilote NVIDIA 566.14. 1.1.2 à republier sur « publie ».

@@ -1173,18 +1173,26 @@
     });
     return { s, gpu, vram, out, rt, mods, msz, disks, board: s.board && s.board.model ? brandName(s.board.maker) + ' ' + s.board.model : '', mons: s.monitors || [] };
   }
+  /* « Copier ma configuration » : texte mis en forme pour Discord / Reddit (gras, citation). Aucune donnée personnelle (ni utilisateur, ni nom du PC). */
+  function nvDrv(gpu, v) { // pilote NVIDIA : numéro Windows 32.0.15.6614 → 566.14, comme sur le site du fabricant
+    const m = /nvidia/i.test(gpu || '') && String(v || '').match(/^\d+\.\d+\.(\d+)\.(\d+)$/);
+    if (!m) return v; const x = (m[1] + m[2].padStart(4, '0')).slice(-5); return x.slice(0, 3) + '.' + x.slice(3);
+  }
   function sysText() {
-    const p = sysParts(), s = p.s, L = [];
-    L.push('Processeur : ' + cpuName(s) + ' (' + s.cores + ' cœurs / ' + s.threads + ' threads)');
-    L.push('Carte graphique : ' + (p.gpu.name || '?') + (p.vram ? ' · ' + fmtB(p.vram.bytes) : '') + (p.gpu.driver ? ' · pilote ' + p.gpu.driver : ''));
-    L.push('Mémoire : ' + fmtB(s.ram) + (p.rt ? ' ' + p.rt : '') + (s.modules ? ' · ' + s.modules + ' barrette' + (s.modules > 1 ? 's' : '') + (p.msz ? ' de ' + p.msz + ' Go' : '') : '') + (s.ramMhz ? ' · ' + s.ramMhz + ' MHz' : ''));
-    if (p.board) L.push('Carte mère : ' + p.board + (s.bios && s.bios.ver ? ' · BIOS ' + s.bios.ver + (s.bios.date ? ' (' + frDate(s.bios.date) + ')' : '') : ''));
-    { const md = [].concat(s.modes || []).filter(m => m && m.w), ms = p.mons, f = m => m && m.w ? m.w + '×' + m.h + (m.hz ? ' ' + m.hz + ' Hz' : '') : '';
-      if (ms.length) L.push('Écran' + (ms.length > 1 ? 's' : '') + ' : ' + ms.map((m, i) => (m.name || 'Écran') + (m.inch ? ' ' + m.inch + '"' : '') + (ms.length === md.length && md[i] ? ' (' + f(md[i]) + ')' : '')).join(' + ') + (ms.length !== md.length && p.out.w ? ' · ' + f({ w: p.out.w, h: p.out.h, hz: p.out.hz }) : ''));
-      else if (md.length) L.push('Écran' + (md.length > 1 ? 's' : '') + ' : ' + md.map(f).join(' + ')); }
-    p.disks.forEach(d => L.push('Disque : ' + d.name + ' · ' + d.info));
-    L.push('Windows : ' + String(s.os || '').replace(/^Microsoft\s+/, '') + ' ' + (s.ver || '') + ' (build ' + s.build + ')' + (s.laptop ? ' · portable' : ''));
-    return 'Ma configuration\n' + L.join('\n');
+    const p = sysParts(), s = p.s, L = [], g = b => fmtB(b).replace(/,0 /, ' ');
+    const add = (k, v) => { if (v) L.push('> **' + k + '** : ' + v); };
+    add('Processeur', cpuName(s) + ' · ' + s.cores + ' cœurs / ' + s.threads + ' threads');
+    add('Carte graphique', [p.gpu.name || '?', p.vram ? g(p.vram.bytes) : '', p.gpu.driver ? 'pilote ' + nvDrv(p.gpu.name, p.gpu.driver) : ''].filter(Boolean).join(' · '));
+    add('Mémoire', [g(s.ram) + (p.rt ? ' ' + p.rt : ''), s.ramMhz ? s.ramMhz + ' MHz' : '', s.modules ? (p.msz ? s.modules + ' × ' + p.msz + ' Go' : s.modules + ' barrette' + (s.modules > 1 ? 's' : '')) : ''].filter(Boolean).join(' · '));
+    if (p.board) add('Carte mère', p.board.replace(/\s*\([^)]*\)\s*$/, '') + (s.bios && s.bios.ver ? ' · BIOS ' + s.bios.ver + (s.bios.date ? ' (' + frDate(s.bios.date) + ')' : '') : ''));
+    { const md = [].concat(s.modes || []).filter(m => m && m.w), ms = p.mons, f = m => m && m.w ? m.w + '×' + m.h + (m.hz ? ' · ' + m.hz + ' Hz' : '') : '';
+      let sc = [];
+      if (ms.length) sc = ms.map((m, i) => (m.name || 'Écran') + (m.inch ? ' ' + m.inch + '"' : '') + (ms.length === md.length && md[i] ? ' · ' + f(md[i]) : (i === 0 && p.out.w ? ' · ' + f({ w: p.out.w, h: p.out.h, hz: p.out.hz }) : '')));
+      else if (md.length) sc = md.map(f);
+      if (sc.length) add(sc.length > 1 ? 'Écrans' : 'Écran', sc.join(' + ')); }
+    if (p.disks.length) add('Stockage', p.disks.map(d => d.name + ' · ' + d.info).join(' + '));
+    add('Windows', String(s.os || '').replace(/^Microsoft\s+/, '') + ' ' + (s.ver || '') + ' (build ' + s.build + ')' + (s.laptop ? ' · PC portable' : ''));
+    return '**Ma configuration PC**\n' + L.join('\n') + '\n-# Relevé avec ZeroLag Hub';
   }
   function vSys() {
     if (!S.sys) return '<h1 class="h1">Système</h1><div class="empty">Lecture de la configuration…</div>';
@@ -1207,7 +1215,7 @@
       return '<div class="sys-dk"><div class="sys-dk-h"><b>' + esc(d.name) + '</b><span>' + esc(fmtB(d.size) + ' · ' + ({ SSD: 'SSD', HDD: 'Disque dur' }[d.media] || d.media || 'Disque') + (d.bus ? ' ' + d.bus : '')) + '</span></div>' +
         (vs.length ? '<div class="vol-bar' + (sz && fr / sz < 0.1 ? ' low' : '') + '"><i style="width:' + pc + '%"></i></div><div class="sys-dk-f">' + vs.map(v => '<span><b>' + esc(v.l) + ':</b> ' + fmtB(v.free) + ' libres</span>').join('') + '</div>' : '<div class="sys-dk-f"><span>' + (S.vols ? 'Aucun lecteur' : 'Lecture…') + '</span></div>') + '</div>';
     }).join('');
-    return '<div class="bar-top"><h1 class="h1">Votre <em>configuration</em></h1><span class="grow"></span><button class="btn" data-act="copySys" title="Copie le texte de votre configuration : collez-le où vous voulez (forum, message, support)">' + icon('copy') + 'Copier ma configuration</button></div><div class="sys-grid">' +
+    return '<div class="bar-top"><h1 class="h1">Votre <em>configuration</em></h1><span class="grow"></span><button class="btn" data-act="copySys" title="Copie votre configuration, mise en forme pour Discord et Reddit (gras, citation). Aucune donnée personnelle.">' + icon('copy') + 'Copier ma configuration</button></div><div class="sys-grid">' +
       card('chip', 'Processeur', cpuName(s), [['Cœurs / threads', s.cores + ' / ' + s.threads], ['Fréquence max.', (s.mhz / 1000).toFixed(2).replace('.', ',') + ' GHz']]) +
       card('gpu', 'Carte graphique', p.gpu.name || '?', [['Mémoire vidéo', p.vram ? fmtB(p.vram.bytes) : '?'], ['Pilote', p.gpu.driver || '?']]) +
       card('ram', 'Mémoire', fmtB(s.ram) + (p.rt ? ' ' + p.rt : ''), [].concat(s.modules ? [['Barrettes', s.modules + (p.msz ? ' × ' + p.msz + ' Go' : '')]] : [], s.ramMhz ? [['Vitesse', s.ramMhz + ' MHz' + (s.ramRated > s.ramMhz ? ' (vendue ' + s.ramRated + ')' : '')]] : [], s.ramFree ? [['Libre maintenant', fmtB(s.ramFree)]] : [])) +
@@ -1692,7 +1700,7 @@
         render(); return toast('Réglages Windows prêts', 'Cliquez sur APPLIQUER pour valider.');
       }
       case 'reloadStartup': S.startup = null; render(); return loadFor();
-      case 'copySys': { try { await api('copyText', sysText()); toast('Configuration copiée', 'Collez-la où vous voulez (Ctrl+V).'); } catch (e) { toast('Copie impossible', e.message, 'bad'); } return; }
+      case 'copySys': { try { await api('copyText', sysText()); toast('Configuration copiée', 'Collez-la dans Discord ou Reddit (Ctrl+V) : elle s’affiche mise en forme.'); } catch (e) { toast('Copie impossible', e.message, 'bad'); } return; }
       case 'addClose': { const r = await api('addCloseApp'); if (r && r.close) { S.boostCfg = r; S.cands = await api('closeCandidates'); render(); } return; }
       case 'reloadCands': S.cands = null; render(); S.cands = await api('closeCandidates'); return render();
       case 'reloadApps': S.apps = null; S.startup = null; render(); return loadFor();
