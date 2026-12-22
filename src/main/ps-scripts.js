@@ -11,14 +11,33 @@ const PRE = [
   "$ErrorActionPreference='SilentlyContinue'; $ProgressPreference='SilentlyContinue'",
   '[Console]::OutputEncoding=[Text.Encoding]::UTF8',
   'function J($o){ ConvertTo-Json -InputObject $o -Compress -Depth 6 }',
-  'function sz($p){ if($p -and (Test-Path -LiteralPath $p)){ [int64](Get-ChildItem -LiteralPath $p -Recurse -Force -File | Measure-Object -Property Length -Sum).Sum } else { [int64]0 } }',
+  'function sz($p){ if($p -and (Test-Path -LiteralPath $p)){ [int64](Get-ChildItem -LiteralPath $p -Recurse -Force -File | Measure-Object -Property Length -Sum).Sum } else { [int64]0 } }'
+].join('\n');
+// Fonctions du nettoyage, ajoutées seulement aux scripts de nettoyage
+const CLEAN = [
   // Liens et jonctions : seul le lien est retiré, jamais le contenu du dossier visé ; $h (heures) : ce qui est plus récent est gardé
   'function unlinks($e){ if($e.Attributes -band [IO.FileAttributes]::ReparsePoint){ @($e) } elseif($e.PSIsContainer){ @(Get-ChildItem -LiteralPath $e.FullName -Recurse -Force -Attributes Directory+ReparsePoint) } }',
-  'function wipe($p,$h){ if($p -and (Test-Path -LiteralPath $p)){ $lim=(Get-Date).AddHours(-[double]$h); foreach($e in @(Get-ChildItem -LiteralPath $p -Force)){ if($h -and ($e.LastWriteTime -gt $lim -or $e.CreationTime -gt $lim)){ continue }; foreach($l in @(unlinks $e)){ if($l){ try { if($l.PSIsContainer){ [IO.Directory]::Delete($l.FullName,$false) } else { [IO.File]::Delete($l.FullName) } } catch {} } }; if((Test-Path -LiteralPath $e.FullName) -and -not ($e.Attributes -band [IO.FileAttributes]::ReparsePoint)){ Remove-Item -LiteralPath $e.FullName -Recurse -Force } } } }',
-  "function shaderDirs(){ $l=$env:LOCALAPPDATA; @((Join-Path $l 'D3DSCache'),(Join-Path $l 'NVIDIA\\DXCache'),(Join-Path $l 'NVIDIA\\GLCache'),(Join-Path $l 'AMD\\DxCache'),(Join-Path $l 'AMD\\DxcCache'),(Join-Path $l 'AMD\\GLCache'),(Join-Path $l 'AMD\\VkCache'),(Join-Path (Split-Path $l) 'LocalLow\\NVIDIA\\PerDriverVersion\\DXCache')) }",
-  "function tempDirs(){ @($env:TEMP,(Join-Path $env:windir 'Temp')) }",
-  "function werDirs(){ $w=Join-Path $env:ProgramData 'Microsoft\\Windows\\WER'; @((Join-Path $w 'ReportArchive'),(Join-Path $w 'ReportQueue'),(Join-Path $w 'Temp'),(Join-Path $env:LOCALAPPDATA 'Microsoft\\Windows\\WER'),(Join-Path $env:LOCALAPPDATA 'CrashDumps'),(Join-Path $env:windir 'Minidump'),(Join-Path $env:windir 'LiveKernelReports'),(Join-Path $env:windir 'MEMORY.DMP')) }",
-  "function sumDirs($a){ $t=[int64]0; foreach($d in $a){ $t+=(sz $d) }; $t }"
+  'function drop($e){ foreach($l in @(unlinks $e)){ if($l){ try { if($l.PSIsContainer){ [IO.Directory]::Delete($l.FullName,$false) } else { [IO.File]::Delete($l.FullName) } } catch {} } }; if((Test-Path -LiteralPath $e.FullName) -and -not ($e.Attributes -band [IO.FileAttributes]::ReparsePoint)){ Remove-Item -LiteralPath $e.FullName -Recurse -Force } }',
+  // Ce qui peut être supprimé dans $p (dossier ou fichier) et sa taille : rien de plus récent que $h heures, même au fond d'un dossier ; rien d'un programme en cours ($b)
+  "function olds($p,$h,$b){ if($p -and (Test-Path -LiteralPath $p)){ $lim=(Get-Date).AddHours(-[double]$h); $nm='\\'+(Split-Path $p -Leaf)+'\\'; $all=if(Test-Path -LiteralPath $p -PathType Container){ Get-ChildItem -LiteralPath $p -Force } else { Get-Item -LiteralPath $p -Force }; foreach($e in @($all)){ if($h -and ($e.LastWriteTime -gt $lim -or $e.CreationTime -gt $lim)){ continue }; $n=[int64]0; $k=$false; $x=$nm+$e.Name+'\\'; foreach($q in $b){ if($q.IndexOf($x,[StringComparison]::OrdinalIgnoreCase) -ge 0){ $k=$true; break } }; if($k){ continue }; if(-not ($e.Attributes -band [IO.FileAttributes]::ReparsePoint)){ if($e.PSIsContainer){ foreach($f in @(Get-ChildItem -LiteralPath $e.FullName -Recurse -Force -File)){ $n+=$f.Length; if($h -and ($f.LastWriteTime -gt $lim -or $f.CreationTime -gt $lim)){ $k=$true; break } } } else { $n=$e.Length } }; if(-not $k){ [pscustomobject]@{e=$e; n=$n} } } } }",
+  'function tot($l){ $t=[int64]0; foreach($x in $l){ $t+=$x.n }; $t }',
+  // Reste mesuré sur les mêmes éléments : un dossier vidé à moitié devient « récent » et ne serait plus compté
+  'function rest($l){ $t=[int64]0; foreach($x in $l){ if(-not ($x.e.Attributes -band [IO.FileAttributes]::ReparsePoint)){ $t+=(sz $x.e.FullName) } }; $t }',
+  'function clean($l){ $b=tot $l; foreach($x in $l){ drop $x.e }; $a=rest $l; J @{ok=$true; freed=[int64][math]::Max(0,$b-$a); left=[int64]$a} }',
+  // Programmes en cours et fichiers que Windows doit déplacer au prochain redémarrage (fin d'une installation)
+  "function used(){ $l=@(Get-CimInstance Win32_Process -Property ExecutablePath | ForEach-Object { $_.ExecutablePath }); $l+=@((Get-ItemProperty -LiteralPath 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager').PendingFileRenameOperations); @($l | Where-Object { $_ } | ForEach-Object { $_+'\\' }) }",
+  "function shaderL(){ $l=$env:LOCALAPPDATA; $w=Join-Path (Split-Path $l) 'LocalLow'; foreach($d in (Join-Path $l 'D3DSCache'),(Join-Path $l 'NVIDIA\\DXCache'),(Join-Path $l 'NVIDIA\\GLCache'),(Join-Path $l 'AMD\\DxCache'),(Join-Path $l 'AMD\\DxcCache'),(Join-Path $l 'AMD\\GLCache'),(Join-Path $l 'AMD\\VkCache'),(Join-Path $l 'Intel\\ShaderCache'),(Join-Path $w 'NVIDIA\\PerDriverVersion\\DXCache'),(Join-Path $w 'Intel\\ShaderCache')){ olds $d 0 } }",
+  "function tempL(){ $b=used; foreach($d in $env:TEMP,(Join-Path $env:windir 'Temp')){ olds $d 24 $b } }",
+  // Rapports de plus de 30 jours. Ceux de Windows : seulement avec les droits (sinon la taille annoncée serait fausse)
+  "function werL(){ $u=Join-Path $env:LOCALAPPDATA 'Microsoft\\Windows\\WER'; $d=@((Join-Path $u 'ReportArchive'),(Join-Path $u 'ReportQueue'),(Join-Path $env:LOCALAPPDATA 'CrashDumps')); if(([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)){ $w=Join-Path $env:ProgramData 'Microsoft\\Windows\\WER'; $d+=@((Join-Path $w 'ReportArchive'),(Join-Path $w 'ReportQueue'),(Join-Path $w 'Temp'),(Join-Path $env:windir 'Minidump'),(Join-Path $env:windir 'MEMORY.DMP')); $d+=@(Get-ChildItem -LiteralPath (Join-Path $env:windir 'LiveKernelReports') -Recurse -Force -File | ForEach-Object { $_.FullName }) }; foreach($x in $d){ olds $x 720 } }",
+  // Pilotes graphiques : dossiers où les installateurs NVIDIA et AMD se décompressent (le pilote installé est ailleurs). Une semaine de marge pour revenir en arrière
+  "function pkgL(){ $r=$env:SystemDrive+'\\'; $b=used; olds ($r+'NVIDIA\\DisplayDriver') 168 $b | Where-Object { $_.e.PSIsContainer -and $_.e.Name -match '^\\d{3}\\.\\d{2}' }; olds ($r+'AMD') 168 $b | Where-Object { $_.e.PSIsContainer -and $_.e.Name -match 'adrenalin|radeon|amd-software' -and (Test-Path -LiteralPath (Join-Path $_.e.FullName 'Setup.exe')) } }",
+  // Corbeille : celle de cette session seulement (Windows ne vide que celle-là), disques internes et externes, pas le réseau
+  "function bin(){ $u=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value; $t=[int64]0; foreach($d in [IO.DriveInfo]::GetDrives()){ if($d.IsReady -and ([string]$d.DriveType -match '^(Fixed|Removable)$')){ $p=Join-Path $d.RootDirectory.FullName ('$Recycle.Bin\\'+$u); if(Test-Path -LiteralPath $p){ $t+=[int64](Get-ChildItem -LiteralPath $p -Recurse -Force -File | Where-Object { $_.Name -ne 'desktop.ini' } | Measure-Object -Property Length -Sum).Sum } } }; $t }",
+  // Windows Update : jamais pendant une installation ni avec un redémarrage en attente ; téléchargements de moins d'une semaine gardés
+  "function wuHold(){ $k='HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\'; if([string](Get-Service -Name TrustedInstaller).Status -notmatch '^(Stopped)?$'){ 'busy' } elseif((Test-Path -LiteralPath ($k+'WindowsUpdate\\Auto Update\\RebootRequired')) -or (Test-Path -LiteralPath ($k+'Component Based Servicing\\RebootPending'))){ 'reboot' } else { '' } }",
+  "function wuL(){ olds (Join-Path $env:windir 'SoftwareDistribution\\Download') 168 }",
+  "function share(){ sz (Join-Path $env:windir 'ServiceProfiles\\NetworkService\\AppData\\Local\\Microsoft\\Windows\\DeliveryOptimization\\Cache') }"
 ].join('\n');
 
 // Cartes réseau reliées à Internet : cartes physiques (sauf celles prêtées à un commutateur Hyper-V : elles n'ont plus d'adresse IP) et carte Hyper-V qui les remplace
@@ -182,18 +201,20 @@ try {
   Clear-DnsClientCache; J @{ok=$true}
 } catch { J @{ok=$false; msg=$_.Exception.Message} }`,
 
-  tempScan: 'J @{bytes=(sumDirs (tempDirs))}',
-  tempClean: '$b=sumDirs (tempDirs); foreach($d in tempDirs){ wipe $d 1 }; $a=sumDirs (tempDirs); J @{ok=$true; freed=[int64]($b-$a); left=$a}',
-  shaderScan: 'J @{bytes=(sumDirs (shaderDirs))}',
-  shaderClean: '$b=sumDirs (shaderDirs); foreach($d in shaderDirs){ wipe $d }; $a=sumDirs (shaderDirs); J @{ok=$true; freed=[int64]($b-$a); left=$a}',
-  recycleScan: "$t=[int64]0; foreach($d in Get-PSDrive -PSProvider FileSystem){ $t+=(sz (Join-Path $d.Root '$Recycle.Bin')) }; J @{bytes=$t}",
-  recycleClean: "$b=[int64]0; foreach($d in Get-PSDrive -PSProvider FileSystem){ $b+=(sz (Join-Path $d.Root '$Recycle.Bin')) }; Clear-RecycleBin -Force; $a=[int64]0; foreach($d in Get-PSDrive -PSProvider FileSystem){ $a+=(sz (Join-Path $d.Root '$Recycle.Bin')) }; J @{ok=$true; freed=[int64][math]::Max(0,$b-$a); left=$a}",
-  wuScan: "J @{bytes=(sz (Join-Path $env:windir 'SoftwareDistribution\\Download'))}",
-  wuClean: "$p=Join-Path $env:windir 'SoftwareDistribution\\Download'; $b=sz $p; Stop-Service -Name wuauserv,bits -Force; wipe $p; Start-Service -Name wuauserv,bits; $a=sz $p; J @{ok=$true; freed=[int64]($b-$a); left=$a}",
-  doScan: "J @{bytes=(sz (Join-Path $env:windir 'ServiceProfiles\\NetworkService\\AppData\\Local\\Microsoft\\Windows\\DeliveryOptimization\\Cache'))}",
-  doClean: "$p=Join-Path $env:windir 'ServiceProfiles\\NetworkService\\AppData\\Local\\Microsoft\\Windows\\DeliveryOptimization\\Cache'; $b=sz $p; if(Get-Command Delete-DeliveryOptimizationCache){ Delete-DeliveryOptimizationCache -Force } else { Stop-Service -Name DoSvc -Force; wipe $p; Start-Service -Name DoSvc }; $a=sz $p; J @{ok=$true; freed=[int64]($b-$a); left=$a}",
-  werScan: 'J @{bytes=(sumDirs (werDirs))}',
-  werClean: '$b=sumDirs (werDirs); foreach($d in werDirs){ wipe $d; if(Test-Path -LiteralPath $d -PathType Leaf){ Remove-Item -LiteralPath $d -Force } }; $a=sumDirs (werDirs); J @{ok=$true; freed=[int64]($b-$a); left=$a}',
+  tempScan: 'J @{bytes=(tot @(tempL))}',
+  tempClean: 'clean @(tempL)',
+  shaderScan: 'J @{bytes=(tot @(shaderL))}',
+  shaderClean: 'clean @(shaderL)',
+  werScan: 'J @{bytes=(tot @(werL))}',
+  werClean: 'clean @(werL)',
+  pkgScan: 'J @{bytes=(tot @(pkgL))}',
+  pkgClean: 'clean @(pkgL)',
+  recycleScan: 'J @{bytes=(bin)}',
+  recycleClean: '$b=bin; Clear-RecycleBin -Force; $a=bin; J @{ok=$true; freed=[int64][math]::Max(0,$b-$a); left=$a}',
+  // old : Windows.old laissé là après les 10 jours où Windows permet de revenir en arrière
+  wuScan: "$k=[string](wuHold); $t=[int64]0; if(-not $k){ $t=(tot @(wuL))+(share) }; $o=Get-Item -LiteralPath (Join-Path $env:SystemDrive 'Windows.old') -Force; J @{bytes=$t; hold=$k; old=[bool]($o -and $o.CreationTime -lt (Get-Date).AddDays(-10))}",
+  // Le service n'est arrêté que s'il tourne et qu'il y a des restes ; il est relancé seulement s'il tournait (une pause du Boost est respectée)
+  wuClean: "$k=[string](wuHold); if($k){ J @{ok=$false; hold=$k} } else { $l=@(wuL); $b=(tot $l)+(share); if($l.Count){ $on=[string](Get-Service -Name wuauserv).Status -eq 'Running'; if($on){ Stop-Service -Name wuauserv -Force }; foreach($x in $l){ drop $x.e }; if($on){ Start-Service -Name wuauserv } }; if((Get-Command Delete-DeliveryOptimizationCache) -and -not @(Get-DeliveryOptimizationStatus | Where-Object { [string]$_.Status -match 'Downloading|Paused' }).Count){ $null=Delete-DeliveryOptimizationCache -Force }; $a=(rest $l)+(share); J @{ok=$true; freed=[int64][math]::Max(0,$b-$a); left=[int64]$a} }",
 
   restartExplorer: "Stop-Process -Name explorer -Force; Start-Sleep -Milliseconds 1500; if(-not (Get-Process -Name explorer)){ Start-Process explorer.exe }; J @{ok=$true}",
   /* Icônes et miniatures : l'Explorateur tient ces fichiers ouverts, ils ne se suppriment qu'une fois fermé. Windows les recrée. */
@@ -360,7 +381,7 @@ $pg=$null; if($png){ $ok=0; $t=@(); for($i=0;$i -lt 10;$i++){ try { $r=$png.Send
 function build(name, params) {
   if (!S[name]) throw new Error('Script inconnu : ' + name);
   const p = params !== undefined ? '$P=ConvertFrom-Json $env:ZL_P\n' : '';
-  return PRE + '\n' + p + S[name].trim();
+  return PRE + '\n' + (/^(temp|shader|recycle|wu|wer|pkg)(Scan|Clean)$/.test(name) ? CLEAN + '\n' : '') + p + S[name].trim();
 }
 const envFor = params => (params !== undefined ? { ZL_P: JSON.stringify(params) } : {});
 

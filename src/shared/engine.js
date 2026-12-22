@@ -246,6 +246,7 @@
       if (!a) throw new Error('Action inconnue');
       if (a.admin && phase !== 'scan' && !b.isAdmin()) return { ok: false, code: 'ADMIN', msg: 'Droits administrateur requis' };
       let r;
+      if (id === 'wuClean' && phase !== 'scan' && b.wuBusy && b.wuBusy()) return { ok: false, hold: 'busy', msg: C.CLEAN_HOLD.busy }; // pilotes en cours d'installation par Windows Update
       if (a.modes) params = Object.assign({ mode: (S.get('settings') || {}).browserMode || 'cache', go: phase !== 'scan' }, params);
       if (phase === 'scan') r = a.scan ? await b.ps(a.scan, params) : null;
       else if (a.run) { const o = await b.run(a.run[0], a.run[1]); r = { ok: o.code === 0, msg: (o.out || '').trim().split(/\r?\n/).filter(Boolean).slice(-2).join(' ') }; }
@@ -253,6 +254,7 @@
       else if (a.ps) r = await b.ps(a.ps, params);
       else if (a.console) { await b.console(a.console, id); r = { ok: true, msg: 'En cours dans une fenêtre séparée.', con: id }; }
       else if (a.open) { await b.open(a.open); r = { ok: true, msg: 'Outil Windows ouvert.', tmp: true }; }
+      if (phase !== 'scan' && r && r.hold) r.msg = C.CLEAN_HOLD[r.hold] || 'Réessayez plus tard.';
       if (phase !== 'scan' && r && r.ok !== false) log(id, a.title, 'exécuté');
       return r;
     }

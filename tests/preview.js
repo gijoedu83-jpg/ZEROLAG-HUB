@@ -10,6 +10,23 @@ const URL = 'file://' + path.resolve(__dirname, '..', 'src', 'renderer', 'index.
   const page = await (await br.newContext({ viewport: { width: 1240, height: 860 }, deviceScaleFactor: +(process.env.DPR || 1) })).newPage();
   const errs = [];
   page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  // Nettoyage : sélection d'origine, refus de Windows Update affiché partout, corbeille signalée mais jamais vidée d'office
+  const part3 = (async () => {
+    const page = await (await br.newContext({ viewport: { width: 1240, height: 860 }, deviceScaleFactor: +(process.env.DPR || 1) })).newPage();
+    page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+    const go = async g => { await page.evaluate(g => { const b = document.createElement('button'); b.dataset.go = g; document.body.append(b); b.click(); b.remove(); }, g); await page.waitForTimeout(900); };
+    await page.goto(URL + '?fast&nointro&admin=1&hold=reboot&winold'); await page.waitForTimeout(1200); await go('entretien:nettoyage'); await page.waitForTimeout(900);
+    const on = await page.evaluate(() => [...document.querySelectorAll('.incl.on')].map(b => b.dataset.ckclean).join()); if (on !== 'tempClean,pkgClean,wuClean,werClean') errs.push('nettoyage d’origine : ' + on);
+    const card = id => page.evaluate(i => document.querySelector('[data-run=' + i + ']').closest('.card').innerText, id);
+    if (!/redémarrez d’abord/.test(await card('wuClean'))) errs.push('Windows Update : attente du redémarrage non affichée'); if (!/Installations précédentes/.test(await card('cleanmgr'))) errs.push('ancien Windows non signalé');
+    await page.screenshot({ path: path.join(OUT, '05b-nettoyage-attente.png') });
+    await page.click('[data-act=cleanAll]'); await page.waitForFunction(() => /libérés/.test(document.querySelector('#toasts').textContent), null, { timeout: 9000 }); const t = await page.textContent('#toasts');
+    if (!/Windows Update ignoré/.test(t)) errs.push('nettoyage groupé : refus non signalé (' + t + ')'); if (!/640/.test(await card('recycleClean'))) errs.push('corbeille vidée sans être cochée');
+    // Accueil : la question est reposée si la sélection d'origine a changé, puis plus jamais
+    await go('accueil:accueil'); await page.click('[data-act=homeClean]'); await page.waitForSelector('#modal .cl-list', { timeout: 4000 }); const l = await page.innerText('#modal .cl-list'); if (!/Installateurs de pilotes/.test(l) || /Corbeille|Navigateurs/.test(l)) errs.push('question du nettoyage : ' + l);
+    await page.click('#modal [data-i="1"]'); await page.waitForTimeout(1500); await page.click('[data-act=homeClean]'); await page.waitForTimeout(500); if (await page.$('#modal .cl-list')) errs.push('question du nettoyage répétée');
+    await page.context().close();
+  })().catch(e => errs.push('nettoyage : ' + e.message));
   /* Deuxième moitié, en même temps que la première dans une fenêtre à part (données séparées). */
   const part2 = (async () => {
     const page = await (await br.newContext({ viewport: { width: 1240, height: 860 }, deviceScaleFactor: +(process.env.DPR || 1) })).newPage();
@@ -106,7 +123,7 @@ const URL = 'file://' + path.resolve(__dirname, '..', 'src', 'renderer', 'index.
   { const n = await page.evaluate(() => document.getAnimations().filter(a => a.animationName === 'swWave').map(a => a.effect.getTiming().iterations)); if (n.length !== 1 || n[0] !== 3) errs.push('halo Boost auto : ' + JSON.stringify(n)); }
   await page.waitForTimeout(8000); if (await page.evaluate(() => document.getAnimations().some(a => a.animationName === 'swWave' && a.playState === 'running'))) errs.push('halo Boost auto toujours actif après 8 s');
   await page.click('#searchBox'); await page.waitForTimeout(300); await page.fill('#search', 'souris'); await shot('11-recherche');
-  await part2;
+  await part2; await part3;
   console.log(errs.length ? 'ERREURS : ' + errs.join(' | ') : 'aucune erreur de page');
   await br.close();
 })();

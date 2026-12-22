@@ -432,8 +432,9 @@
     return h + '<div class="cols"><div>' + pans(b) + '</div><aside class="side"><div class="card"><h3>Conseil</h3><div class="sub" style="margin:0">Gardez actifs l’antivirus, les pilotes audio et graphiques (« Système / pilote »). Les lanceurs de jeux, Discord ou Spotify peuvent être ouverts à la demande.</div></div></aside></div>';
   }
 
-  /* Nettoyages cochés pour « Tout nettoyer » / « Tout optimiser » (choix conservés). */
+  /* Nettoyages cochés pour « Tout nettoyer » / « Nettoyage rapide » (choix conservés). */
   const actTags = a => (a.admin ? '<span class="badge adm">' + (S.info.admin ? 'Admin' : '🔒 Admin') + '</span>' : '') + (a.reboot ? '<span class="badge rb">Redémarrage</span>' : '') + (a.console ? '<span class="badge">Fenêtre séparée</span>' : '') + (a.ext ? '<span class="badge">Outil Windows</span>' : '');
+  const cleanAct = id => C.ACTIONS.find(a => a.id === id) || {}, scanB = id => (S.scans[id] && S.scans[id].bytes) || 0;
   const cleanSel = () => (S.settings.cleanSel || C.CLEAN_DEF).filter(id => { const a = C.ACTIONS.find(x => x.id === id) || {}; return a.scan && !a.repairOnly && (S.info.admin || !a.admin); }); // dépannage (shaders) : jamais dans « Tout nettoyer »
   const bMode = () => C.BROWSER_MODES.find(m => m.id === (S.settings.browserMode || 'cache')) || C.BROWSER_MODES[0];
   function vMaint() {
@@ -453,11 +454,12 @@
       const sc = S.scans[a.id], r = S.results[a.id], busy = S.busy[a.id], lock = a.admin && !S.info.admin;
       let left = '';
       const big = Math.max(1, ...list.map(x => (S.scans[x.id] && S.scans[x.id].bytes) || 0)), share = a.scan && sc ? '<i class="sz-b' + (cleanSel().includes(a.id) ? ' on' : '') + '"><i style="width:' + Math.round(100 * (sc.bytes || 0) / big) + '%"></i></i>' : '';
+      const hold = sc && sc.hold ? C.CLEAN_HOLD[sc.hold] : a.id === 'cleanmgr' && (S.scans.wuClean || {}).old ? 'Ancien Windows présent (souvent plus de 10 Go) : dans l’outil, « Nettoyer les fichiers système », puis « Installations précédentes de Windows ».' : '';
       if (a.scan) left = sc ? '<div class="size' + (sc.bytes ? '' : ' zero') + '">' + fmtB(sc.bytes) + '</div>' : '<div class="size zero">…</div>';
       if (r) left = '<div class="res' + (r.ok === false ? ' bad' : '') + '">' + esc(r.msg) + '</div>';
       const lbl = a.console ? 'Lancer' : a.open ? 'Ouvrir' : a.scan ? 'Nettoyer' : 'Exécuter';
-      const inc = a.scan && !a.repairOnly && S.sub === 'nettoyage' ? '<button class="incl' + (cleanSel().includes(a.id) ? ' on' : '') + (lock ? ' locked' : '') + '" data-ckclean="' + a.id + '" title="Inclure dans « Tout nettoyer » et « Tout optimiser » (choix conservé)" aria-label="Inclure dans Tout nettoyer"><i>' + icon('ok') + '</i></button>' : '';
-      return '<div class="card act">' + inc + '<div class="act-h"><span class="ico">' + icon(a.icon) + '</span><div><h4>' + esc(a.title) + '</h4>' + (a.desc ? '<p>' + esc(a.desc) + '</p>' : '') + (a.hint ? '<p class="hint">' + esc(a.hint) + '</p>' : '') + (a.note ? '<p class="note">' + esc(a.note) + '</p>' : '') + '</div></div>' + (a.modes ? browserBox(sc) : '') +
+      const inc = a.scan && !a.repairOnly && S.sub === 'nettoyage' ? '<button class="incl' + (cleanSel().includes(a.id) ? ' on' : '') + (lock ? ' locked' : '') + '" data-ckclean="' + a.id + '" title="Inclure dans « Tout nettoyer » et « Nettoyage rapide » (choix conservé)" aria-label="Inclure dans Tout nettoyer"><i>' + icon('ok') + '</i></button>' : '';
+      return '<div class="card act">' + inc + '<div class="act-h"><span class="ico">' + icon(a.icon) + '</span><div><h4>' + esc(a.title) + '</h4>' + (a.desc ? '<p>' + esc(a.desc) + '</p>' : '') + (a.hint || hold ? '<p class="hint">' + esc(a.hint || hold) + '</p>' : '') + (a.note ? '<p class="note">' + esc(a.note) + '</p>' : '') + '</div></div>' + (a.modes ? browserBox(sc) : '') +
         // Vignettes (Admin, Redémarrage, Fenêtre séparée…) toujours au même endroit : en bas à gauche, à côté du bouton (ou juste au-dessus quand une taille y est affichée)
         ((tg => left && tg ? '<div class="act-tags">' + tg + '</div>' : '')(actTags(a))) +
         '<div class="act-f">' + (left || (actTags(a) ? '<div class="act-tags in">' + actTags(a) + '</div>' : '<span></span>')) + '<button class="btn' + (busy ? ' busy' : '') + (lock ? ' locked' : '') + '" data-run="' + a.id + '">' + (busy ? 'En cours' : lbl) + '</button></div>' + share + '</div>';
@@ -746,7 +748,7 @@
     S.analyzing = false; if (S.tab === 'accueil') { scPlay(); render(); }
   }
   /* Analyse = bilan de santé du PC (entretien, composants). Elle ne parle jamais des réglages : c'est le rôle des profils. */
-  const CLEAN_LBL = { tempClean: 'Fichiers temporaires', recycleClean: 'Corbeille', browserClean: 'Navigateurs', wuClean: 'Windows Update', doClean: 'Distribution Windows', werClean: 'Rapports d’erreurs', shaderClean: 'Shaders' };
+  const CLEAN_LBL = { tempClean: 'Fichiers temporaires', recycleClean: 'Corbeille', browserClean: 'Navigateurs', pkgClean: 'Installateurs de pilotes', wuClean: 'Windows Update', werClean: 'Rapports d’erreurs', shaderClean: 'Shaders' };
   /* Reste après nettoyage (fichiers utilisés par Windows ou une application ouverte) : mis de côté 7 jours pour ne pas
    * laisser « Nettoyage recommandé » affiché alors qu'il n'y a rien de plus à supprimer. */
   const LEFT_K = 'zl.cleanLeft', LEFT_MS = 7 * 864e5;
@@ -754,8 +756,7 @@
   function leftSet(id, b) { const o = leftGet(); if (b > 0) o[id] = { b, at: Date.now() }; else delete o[id]; try { localStorage.setItem(LEFT_K, JSON.stringify(o)); } catch (e) {} }
   function cleanPlan() {
     const left = leftGet(), ids = cleanSel(), bytes = id => Math.max(0, ((S.scans[id] && S.scans[id].bytes) || 0) - ((left[id] || {}).b || 0));
-    const recycle = bytes('recycleClean') >= GB ? ['recycleClean'] : [];
-    const all = ids.concat(recycle.filter(id => !ids.includes(id))).filter(id => bytes(id) > 0);
+    const all = ids.filter(id => bytes(id) > 0); // seulement ce qui est coché : la corbeille n'est jamais vidée sans que l'utilisateur l'ait choisi
     return { ids: all, total: all.reduce((t, id) => t + bytes(id), 0), parts: all.filter(id => bytes(id) >= 100 * MB).sort((x, y) => bytes(y) - bytes(x)).map(id => (CLEAN_LBL[id] || id) + ' ' + fmtB(bytes(id))) };
   }
   /* Lecteur presque plein : même règle partout (analyse, Disques, Infos). */
@@ -765,6 +766,8 @@
     const L = [];
     const cp = cleanPlan(), need = cp.total >= 500 * MB;
     L.push({ id: 'clean', ok: !need, icon: 'trash', t: need ? 'Nettoyage recommandé' : 'Fichiers inutiles', d: need ? fmtB(cp.total) + ' récupérables' + (cp.parts.length ? ' : ' + cp.parts.slice(0, 3).join(' · ') : '') : 'Rien d’important à nettoyer', go: 'entretien:nettoyage', w: cp.total > 5 * GB ? 10 : need ? 5 : 0 });
+    if (scanB('recycleClean') >= GB && !cleanSel().includes('recycleClean')) L.push({ id: 'bin', info: true, ok: true, icon: 'trash', t: 'Corbeille : ' + fmtB(scanB('recycleClean')), d: 'Regardez ce qu’elle contient, puis videz-la : c’est définitif, ZeroLag Hub ne le fait pas à votre place', go: 'entretien:nettoyage' });
+    if ((S.scans.wuClean || {}).old) L.push({ id: 'winold', info: true, ok: true, icon: 'disk', t: 'Ancien Windows encore présent', d: 'Le dossier Windows.old occupe souvent plus de 10 Go et ne sert plus. L’outil « Nettoyage de disque Windows » le supprime', go: 'entretien:nettoyage' });
     const heavy = (S.startup || []).filter(x => x.enabled).map(x => C.APPS.find(a => a.heavy && (a.run.test(x.name) || a.procs.some(p => String(x.cmd || '').toLowerCase().indexOf(p.toLowerCase()) >= 0)))).filter(Boolean);
     const hn = [...new Set(heavy.map(a => a.name))];
     L.push({ id: 'startup', ok: !hn.length, icon: 'power', t: 'Démarrage de Windows', d: hn.length ? hn.length + ' programme' + (hn.length > 1 ? 's' : '') + ' gourmand' + (hn.length > 1 ? 's' : '') + ' : ' + hn.slice(0, 3).join(', ') + (hn.length > 3 ? '…' : '') : 'Aucun programme gourmand au démarrage', go: 'optim:demarrage', w: Math.min(12, hn.length * 3) });
@@ -1760,6 +1763,8 @@
     }, 2000);
   }
   async function relaunch() { toast('Relance en administrateur…', 'Acceptez la demande de Windows.'); const r = await api('relaunchAdmin'); if (!r.ok) toast('Relance refusée', r.msg || '', 'warn'); }
+  /* Après un nettoyage : ce qui reste a déjà été mesuré (navigateurs, nettoyage refusé : nouvelle mesure). */
+  const scanAfter = async (a, r) => r && r.ok !== false && r.left !== undefined ? Object.assign({}, S.scans[a.id], { bytes: r.left }) : api('action', a.id, 'scan');
   async function runAction(id, btn) {
     const a = C.ACTIONS.find(x => x.id === id);
     if (a.admin && !S.info.admin) return needAdmin();
@@ -1769,11 +1774,11 @@
     try {
       const r = await api('action', id) || {};
       let msg = r.msg || 'Terminé.';
-      if (r.freed !== undefined) msg = fmtB(r.freed) + ' libérés' + (r.left > 1024 * 1024 ? ' · ' + fmtB(r.left) + ' en cours d’utilisation' : '');
+      if (r.freed !== undefined) msg = fmtB(r.freed) + ' libérés' + (r.left > 1024 * 1024 ? ' · ' + fmtB(r.left) + (S.info.admin ? ' en cours d’utilisation' : ' gardés (utilisés, ou réservés à l’administrateur)') : '');
       if (id === 'restorePoint') msg = r.ok ? 'Point de restauration créé.' : r.code === 'LIMIT' ? 'Windows limite à un point par 24 h.' : (r.msg || 'Échec');
       if (r.list) { const o = r.list.filter(b => b.open).map(b => b.n); if (o.length) msg = fmtB(r.freed) + ' libérés · ignoré' + (o.length > 1 ? 's' : '') + ' (ouvert' + (o.length > 1 ? 's' : '') + ') : ' + o.join(', '); }
       if (r.code === 'ADMIN') msg = 'Droits administrateur requis';
-      if (a.scan) { S.scans[id] = await api('action', id, 'scan'); if (r.ok !== false && r.code !== 'ADMIN') flashRes(id, { ok: true, msg }); else S.results[id] = { ok: r.ok !== false, msg }; }
+      if (a.scan) { S.scans[id] = await scanAfter(a, r); if (r.ok !== false && r.code !== 'ADMIN') flashRes(id, { ok: true, msg }); else S.results[id] = { ok: r.ok !== false, msg }; }
       else if (r.tmp) flashRes(id, { ok: true, msg }, 8000);
       else if (r.ok !== false && r.code !== 'ADMIN' && !r.con && !a.reboot) flashRes(id, { ok: true, msg }, 20000); // succès : affiché 20 s, l'état de la carte prend le relais
       else { S.results[id] = { ok: r.ok !== false, msg, con: r.con }; conWatch(); }
@@ -1783,12 +1788,13 @@
   }
   /* Bouton « Nettoyer » de l'Accueil : mêmes cases que Entretien › Nettoyage. Si la sélection n'a jamais été modifiée, une seule vérification. */
   async function homeClean() {
-    if (!S.settings.cleanSel && !S.settings.cleanAsked) {
+    const def = C.CLEAN_DEF.join(); // la sélection d'origine a changé avec une mise à jour : on redemande une fois
+    if (!S.settings.cleanSel && S.settings.cleanAsked !== def) {
       const ids = cleanSel(), names = ids.map(id => (C.ACTIONS.find(a => a.id === id) || {}).title).filter(Boolean);
       const r = await modal('Avez-vous vérifié la sélection ?', '<p>Ce bouton fait les nettoyages cochés dans Entretien › Nettoyage. Vous n’avez jamais modifié cette sélection : voici ce qui sera nettoyé.</p><ul class="cl-list">' + names.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul><p class="sub">Ce message ne s’affichera plus.</p>',
         [{ label: 'Non, voir la sélection', value: 2, cls: 'out' }, { label: 'Oui, nettoyer', value: 1, cls: 'pri' }]);
       if (!r) return;
-      S.settings = await api('settings', { cleanAsked: Date.now() });
+      S.settings = await api('settings', { cleanAsked: def });
       if (r === 2) return go('entretien', 'nettoyage');
     }
     return cleanAll();
@@ -1799,10 +1805,10 @@
     if (ids.includes('browserClean') && (!(await browserConfirm()) || !(await browserOpenAsk()))) return;
     S.busy.cleanAll = true;
     let freed = 0;
-    let left = 0; S.cleanRes = null;
-    for (const id of ids) { S.busy[id] = true; S.cleanCur = id; render(); try { const r = await api('action', id); freed += r.freed || 0; S.scans[id] = await api('action', id, 'scan'); const l = (S.scans[id] && S.scans[id].bytes) || 0; leftSet(id, l); left += l; flashRes(id, { ok: true, msg: fmtB(r.freed) + ' libérés' }); } catch (e) {} S.busy[id] = false; }
+    let left = 0, held = ''; S.cleanRes = null;
+    for (const id of ids) { S.busy[id] = true; S.cleanCur = id; render(); try { const r = await api('action', id) || {}, a = cleanAct(id); freed += r.freed || 0; S.scans[id] = await scanAfter(a, r); if (r.ok === false) { held = a.title + ' ignoré. ' + (r.msg || ''); flashRes(id, { ok: false, msg: r.msg || 'Non fait' }); } else { const l = scanB(id); leftSet(id, l); left += l; flashRes(id, { ok: true, msg: fmtB(r.freed) + ' libérés' }); } } catch (e) {} S.busy[id] = false; }
     S.busy.cleanAll = false; S.cleanCur = null; S.cleanRes = { freed, left, at: Date.now() }; render();
-    toast(fmtB(freed) + ' libérés', Array.isArray(only) || ids.includes('recycleClean') ? '' : 'Seuls les nettoyages cochés ont été faits.');
+    toast(fmtB(freed) + ' libérés', held ? held : Array.isArray(only) || ids.includes('recycleClean') ? '' : 'Seuls les nettoyages cochés ont été faits.');
   }
   async function showDiff() {
     const rows = Object.keys(S.pending).map(id => { const t = C.byId(id), fmt = v => t.kind === 'choice' ? (v < 0 ? 'Personnalisé' : t.options[v]) : v ? 'Activé' : 'Désactivé'; return '<div class="diff"><span>' + esc(t.title) + '</span><s>' + fmt(S.states[id]) + '</s>' + icon('right') + '<b>' + fmt(S.pending[id]) + '</b></div>'; }).join('');

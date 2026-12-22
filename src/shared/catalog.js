@@ -226,16 +226,18 @@
   };
   /* Modes du nettoyage des navigateurs (défaut : cache seul). Mots de passe, favoris, extensions : jamais. */
   const BROWSER_MODES = [
-    { id: 'cache', label: 'Cache', d: 'Cache seulement : rien n’est perdu, vous restez connecté aux sites.' }]; // cache seul : l'app ne vise aucune donnée personnelle (antivirus)
-  const CLEAN_DEF = ['tempClean', 'browserClean', 'wuClean', 'doClean']; // sans risque (navigateurs : mode Cache ; admin : sautés sans droits). Shaders, rapports, corbeille : au choix
+    { id: 'cache', label: 'Cache', d: 'Cache seulement, vous restez connecté aux sites. Il se recrée à l’usage : utile surtout si la place manque.' }]; // cache seul : l'app ne vise aucune donnée personnelle (antivirus)
+  // Cochés d'origine : ce qui ne sert plus à rien et ne revient pas. Navigateurs (leur cache se recrée) et corbeille (définitif) : au choix ; shaders : dépannage
+  const CLEAN_DEF = ['tempClean', 'pkgClean', 'wuClean', 'werClean'];
+  const CLEAN_HOLD = { reboot: 'Une mise à jour attend un redémarrage : redémarrez d’abord le PC.', busy: 'Windows installe une mise à jour : réessayez un peu plus tard.' };
   const ACTIONS = [
-    { id: 'tempClean', sub: 'nettoyage', title: 'Fichiers temporaires', desc: 'Vide les dossiers Temp de l’utilisateur et de Windows (fichiers en cours d’utilisation ignorés).', ps: 'tempClean', scan: 'tempScan', icon: 'doc' },
-    { id: 'shaderClean', sub: 'nettoyage', title: 'Cache des shaders', desc: 'Effets graphiques précompilés par DirectX et le pilote.', hint: 'Dépannage seulement : à vider en cas de problème graphique, jamais pour gagner en performance.', repairOnly: true, ps: 'shaderClean', scan: 'shaderScan', icon: 'cube' },
-    { id: 'recycleClean', sub: 'nettoyage', title: 'Corbeille', desc: 'Vide la corbeille de tous les disques.', ps: 'recycleClean', scan: 'recycleScan', icon: 'trash', confirm: 'Vider définitivement la corbeille ?' },
-    { id: 'wuClean', sub: 'nettoyage', title: 'Cache de Windows Update', desc: 'Supprime les mises à jour déjà installées et téléchargées.', ps: 'wuClean', scan: 'wuScan', admin: true, icon: 'dl' },
-    { id: 'doClean', sub: 'nettoyage', title: 'Cache de distribution Windows', desc: 'Mises à jour gardées pour les partager avec d’autres PC (Optimisation de la distribution).', ps: 'doClean', scan: 'doScan', admin: true, icon: 'share' },
-    { id: 'werClean', sub: 'nettoyage', title: 'Rapports d’erreurs et vidages', desc: 'Rapports de plantage et fichiers de vidage mémoire de Windows.', note: 'À garder seulement si vous enquêtez sur un plantage.', ps: 'werClean', scan: 'werScan', icon: 'docbug' },
+    { id: 'tempClean', sub: 'nettoyage', title: 'Fichiers temporaires', desc: 'Restes d’installations et de programmes. Ceux des dernières 24 h ou encore utilisés sont gardés.', ps: 'tempClean', scan: 'tempScan', icon: 'doc' },
+    { id: 'pkgClean', sub: 'nettoyage', title: 'Installateurs de pilotes', desc: 'Dossiers laissés sur le disque par les pilotes graphiques NVIDIA et AMD. Ceux de la semaine sont gardés.', ps: 'pkgClean', scan: 'pkgScan', icon: 'gpu' },
+    { id: 'wuClean', sub: 'nettoyage', title: 'Windows Update', desc: 'Téléchargements de plus d’une semaine et copies gardées pour les partager avec d’autres PC.', ps: 'wuClean', scan: 'wuScan', admin: true, icon: 'dl' },
+    { id: 'werClean', sub: 'nettoyage', title: 'Rapports d’erreurs', desc: 'Rapports de plantage de plus de 30 jours. Les récents sont gardés : ils servent à trouver une panne.', ps: 'werClean', scan: 'werScan', icon: 'docbug' },
+    { id: 'recycleClean', sub: 'nettoyage', title: 'Corbeille', desc: 'Vide votre corbeille sur tous les disques. Définitif.', ps: 'recycleClean', scan: 'recycleScan', icon: 'trash', confirm: 'Vider définitivement la corbeille ?' },
     { id: 'browserClean', sub: 'nettoyage', title: 'Navigateurs internet', desc: '', ps: 'browsers', scan: 'browsers', icon: 'globe', modes: true },
+    { id: 'shaderClean', sub: 'nettoyage', title: 'Cache des shaders', desc: 'Effets graphiques précompilés par DirectX et le pilote.', hint: 'Dépannage seulement : à vider en cas de problème graphique, jamais pour gagner en performance.', repairOnly: true, ps: 'shaderClean', scan: 'shaderScan', icon: 'cube' },
     { id: 'cleanmgr', sub: 'nettoyage', title: 'Nettoyage de disque Windows', desc: 'Ouvre l’outil Windows pour les nettoyages avancés.', open: 'cleanmgr', icon: 'disk', ext: true },
 
     { id: 'dism', sub: 'reparation', title: 'Réparer l’image Windows', desc: 'DISM : restaure les composants de Windows depuis Windows Update.', note: 'À lancer en premier, puis « Vérifier les fichiers système » : SFC répare à partir de cette image.', console: 'DISM /Online /Cleanup-Image /RestoreHealth', admin: true, icon: 'wrench' },
@@ -309,7 +311,7 @@
   }
 
   const x3dDual = n => /ryzen\s*9\s*(79[05]0x3d|99[05]0x3d|7945hx3d|9955hx3d)/i.test(String(n || ''));
-  const C = { x3dDual, TABS, SECS, TWEAKS, RETIRED, PRESETS, ACTIONS, APPS, exeTweaks, exeRetired, CLEAN_DEF, BROWSER_MODES, SVC_Q,
+  const C = { x3dDual, TABS, SECS, TWEAKS, RETIRED, PRESETS, ACTIONS, APPS, exeTweaks, exeRetired, CLEAN_DEF, CLEAN_HOLD, BROWSER_MODES, SVC_Q,
     POWER: { balanced: '381b4222-f694-41f0-9685-ff5bb260df2e', high: '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c', ultimate: 'e9a42b02-d5df-448d-aa00-03f14749eb61' },
     byId: id => TWEAKS.find(t => t.id === id) };
   if (typeof module !== 'undefined' && module.exports) module.exports = C; else root.ZL_CATALOG = C;

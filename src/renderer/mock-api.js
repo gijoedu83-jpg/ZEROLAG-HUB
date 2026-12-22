@@ -77,7 +77,7 @@
   const demoCurve = (seed, base, amp, n, d, st) => { let z = seed; const R = () => (z = (z * 16807) % 2147483647) / 2147483647, f = [], s = []; let v = base; for (let i = 0; i < n; i++) { v += (base - v) * 0.25 + (R() - 0.5) * amp; f.push(Math.round(i < 2 ? v * 0.6 : v)); s.push(st.includes(i) ? 1 + Math.floor(R() * 4) : 0); } return { f, s, d }; };
   const DEMO_T = Math.floor(Date.now() / 3600e3) * 3600e3; // rapports d'exemple : dates fixes
   const sizes = store.get('_sizes') || { tempScan: 3.4 * GB, shaderScan: 1.9 * GB, recycleScan: 640 * MB, wuScan: 2.7 * GB };
-  for (const [k, v] of Object.entries({ b0: 820 * MB, b1: 460 * MB, b2: 310 * MB, doScan: 1.3 * GB, werScan: 540 * MB })) if (!(k in sizes)) sizes[k] = v;
+  for (const [k, v] of Object.entries({ b0: 820 * MB, b1: 460 * MB, b2: 310 * MB, pkgScan: 1.3 * GB, werScan: 540 * MB })) if (!(k in sizes)) sizes[k] = v;
   const clean = k => () => { const f = sizes[k]; sizes[k] = Math.round(f * 0.04); store.set('_sizes', sizes); return { ok: true, freed: f - sizes[k], left: sizes[k] }; };
   const startup = store.get('_startup') || [
     { name: 'Discord', cmd: 'C:\\Users\\Joueur\\AppData\\Local\\Discord\\Update.exe --processStart Discord.exe', hive: 'HKCU', src: 'run', enabled: true },
@@ -136,12 +136,12 @@
     dnsGet: () => [{ idx: 12, name: 'Ethernet', static: dns }],
     dnsSet: p => { dns = (p.servers || []).join(','); store.set('_dns', dns); return { ok: true }; },
     tempScan: () => ({ bytes: sizes.tempScan }), shaderScan: () => ({ bytes: sizes.shaderScan }), recycleScan: () => ({ bytes: sizes.recycleScan }),
-    wuScan: () => ({ bytes: sizes.wuScan }),
-    tempClean: clean('tempScan'), shaderClean: clean('shaderScan'), recycleClean: clean('recycleScan'), wuClean: clean('wuScan'),
+    wuScan: () => { const h = q.get('hold') || ''; return { bytes: h ? 0 : sizes.wuScan, hold: h, old: q.has('winold') }; },
+    tempClean: clean('tempScan'), shaderClean: clean('shaderScan'), recycleClean: clean('recycleScan'), wuClean: () => q.get('hold') ? { ok: false, hold: q.get('hold') } : clean('wuScan')(),
     browsers: p => { const k = { cache: 1, history: 1.08, deep: 1.25 }[p.mode] || 1; const L = [['Chrome', 'chrome'], ['Edge', 'msedge'], ['Firefox', 'firefox']].map(([n], i) => ({ n, open: (store.get('_bopen') || ['Chrome', 'Edge']).includes(n), bytes: Math.round(sizes['b' + i] * k), hist: n !== 'Firefox', freed: 0 }));
       if (p.go) L.forEach((b, i) => { if (!b.open) { b.freed = b.bytes; b.bytes = 0; sizes['b' + i] = 0; } }); store.set('_sizes', sizes);
       return { ok: true, list: L, bytes: L.reduce((t, b) => t + b.bytes, 0), freed: L.reduce((t, b) => t + b.freed, 0) }; },
-    doScan: () => ({ bytes: sizes.doScan }), werScan: () => ({ bytes: sizes.werScan }), doClean: clean('doScan'), werClean: clean('werScan'),
+    pkgScan: () => ({ bytes: sizes.pkgScan }), werScan: () => ({ bytes: sizes.werScan }), pkgClean: clean('pkgScan'), werClean: clean('werScan'),
     volumes: () => [{ l: 'C', label: 'Windows', fs: 'NTFS', size: 999 * GB, free: 412 * GB, health: 'Healthy', media: 'SSD', bus: 'NVMe', disk: 'Samsung SSD 990 PRO 2TB', sys: true },
       { l: 'D', label: 'Jeux', fs: 'NTFS', size: 1863 * GB, free: 214 * GB, health: 'Healthy', media: 'HDD', bus: 'SATA', disk: 'ST2000DM008', sys: false },
       { l: 'E', label: 'Données', fs: 'NTFS', size: 931 * GB, free: 37 * GB, health: 'Warning', media: 'SSD', bus: 'SATA', disk: 'Samsung SSD 870 EVO 1TB', sys: false }],

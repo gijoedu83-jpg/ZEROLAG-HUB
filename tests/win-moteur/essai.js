@@ -18,15 +18,38 @@ const plan = async () => ((await run('powercfg.exe', ['/getactivescheme'])).out.
   const be = B.create({ store, shell: { openPath: async () => 'non utilisé', openExternal: async () => { throw new Error('non utilisé'); } } }); ok(await be.init() === true, 'administrateur');
   const E = createEngine(be); await E.snapshot();
 
-  await part('Nettoyage : jonctions et fichiers récents', async () => {
-    const cible = path.join(T, 'documents'); fs.mkdirSync(cible); fs.writeFileSync(path.join(cible, 'precieux.txt'), 'x');
-    const mk = n => { const d = path.join(TMP, n); fs.mkdirSync(path.join(d, 'sous'), { recursive: true }); fs.writeFileSync(path.join(d, 'sous', 'f.tmp'), Buffer.alloc(200000)); return d; };
-    const vieux = mk('vieux'), neuf = mk('neuf'); fs.symlinkSync(cible, path.join(vieux, 'sous', 'lien'), 'junction'); fs.symlinkSync(cible, path.join(TMP, 'lien2'), 'junction'); fs.writeFileSync(path.join(TMP, 'seul.log'), 'y');
-    const old = "$d=(Get-Date).AddDays(-2); foreach($n in 'vieux','seul.log','lien2'){ $i=Get-Item -LiteralPath (Join-Path $env:TEMP $n) -Force; $i.CreationTime=$d; $i.LastWriteTime=$d }";
-    execFileSync('powershell.exe', ['-NoProfile', '-Command', old]);
-    const r = await B.ps('tempClean'); ok(r.ok && r.freed >= 200000, 'fichiers temporaires vidés', r);
-    ok(!fs.existsSync(vieux) && !fs.existsSync(path.join(TMP, 'seul.log')), 'anciens fichiers supprimés'); ok(fs.existsSync(path.join(neuf, 'sous', 'f.tmp')), 'fichiers de moins d’une heure gardés (installation en cours)');
-    ok(fs.existsSync(path.join(cible, 'precieux.txt')), 'dossier visé par une jonction intact'); // « lien2 » : changer la date d'une jonction change celle de sa cible ; elle reste donc « récente » et gardée, c'est voulu
+  // Vieillit un élément et tout ce qu'il contient (création et modification)
+  const age = (p, j) => execFileSync('powershell.exe', ['-NoProfile', '-Command', "$d=(Get-Date).AddDays(-" + j + "); foreach($i in @(Get-ChildItem -LiteralPath $env:ZLA -Recurse -Force)+@(Get-Item -LiteralPath $env:ZLA -Force)){ if($i){ $i.CreationTime=$d; $i.LastWriteTime=$d } }"], { env: Object.assign({}, process.env, { ZLA: p }) });
+  const put = (p, n) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, Buffer.alloc(n)); return p; }, has = p => fs.existsSync(p);
+  await part('Nettoyage : fichiers temporaires', async () => {
+    const cible = path.join(T, 'documents'), t = n => path.join(TMP, n); put(path.join(cible, 'precieux.bin'), 900000);
+    put(t('vieux\\sous\\f.tmp'), 200000); put(t('neuf\\f.tmp'), 1000); put(t('melange\\vieux.bin'), 1000); put(t('seul.log'), 10); fs.mkdirSync(t('encours')); fs.copyFileSync(path.join(T, 'fenetre.exe'), t('encours\\zlencours.exe')); put(t('encours\\aide.dll'), 1000);
+    for (const n of ['vieux', 'melange', 'seul.log', 'encours']) age(t(n), 2);
+    put(t('melange\\sous\\neuf.bin'), 1000); age(t('melange\\vieux.bin'), 2); fs.symlinkSync(cible, t('vieux\\sous\\lien'), 'junction'); fs.symlinkSync(cible, t('lien2'), 'junction');
+    const c = spawn(t('encours\\zlencours.exe'), ['fond'], { detached: true, stdio: 'ignore' }); c.unref(); await until(() => running('zlencours.exe'), 5000);
+    const m = await B.ps('tempScan'), r = await B.ps('tempClean'); ok(m.bytes >= 200010 && m.bytes < 900000, 'taille annoncée sans le contenu des jonctions', m); ok(r.ok && r.freed + r.left === m.bytes && r.freed >= 200010, 'libéré = annoncé', r);
+    ok(!has(t('vieux')) && !has(t('seul.log')), 'anciens fichiers supprimés'); ok(has(t('neuf\\f.tmp')) && has(t('melange\\vieux.bin')) && has(t('melange\\sous\\neuf.bin')), 'dossier contenant un fichier récent gardé en entier');
+    ok(has(t('encours\\aide.dll')), 'dossier d’un programme en cours gardé en entier'); ok(has(path.join(cible, 'precieux.bin')), 'dossier visé par une jonction intact'); // « lien2 » : changer la date d'une jonction change celle de sa cible ; elle reste donc « récente » et gardée, c'est voulu
+    process.kill(c.pid);
+  });
+  await part('Nettoyage : installateurs, rapports, corbeille', async () => {
+    const D = process.env.SystemDrive + '\\', W = process.env.SystemRoot + '\\', nv = D + 'NVIDIA\\DisplayDriver\\', amd = D + 'AMD\\';
+    put(nv + '560.94\\Win11\\setup.exe', 90000); put(nv + 'perso\\a', 10); put(amd + 'AMD-Software-Installer\\Setup.exe', 1000); put(amd + 'MesJeux\\Setup.exe', 10); age(D + 'NVIDIA', 9); age(D + 'AMD', 9); put(nv + '572.16\\setup.exe', 100);
+    let m = await B.ps('pkgScan'), r = await B.ps('pkgClean'); ok(m.bytes === 91000 && r.freed === 91000 && !r.left, 'anciens installateurs supprimés', [m, r]); ok(!has(nv + '560.94') && !has(amd + 'AMD-Software-Installer') && has(nv + '572.16\\setup.exe') && has(nv + 'perso\\a') && has(amd + 'MesJeux\\Setup.exe'), 'le récent et vos dossiers gardés');
+    const k = W + 'LiveKernelReports\\WATCHDOG\\', md = W + 'Minidump\\'; put(k + 'vieux.dmp', 5000); put(md + 'vieux.dmp', 7000); age(k + 'vieux.dmp', 40); age(md + 'vieux.dmp', 40); put(k + 'neuf.dmp', 10); put(md + 'neuf.dmp', 10);
+    m = await B.ps('werScan'); r = await B.ps('werClean'); ok(m.bytes >= 12000 && r.freed + r.left === m.bytes, 'rapports : libéré = annoncé', [m, r]); ok(!has(k + 'vieux.dmp') && !has(md + 'vieux.dmp') && has(k + 'neuf.dmp') && has(md + 'neuf.dmp'), 'rapports de moins de 30 jours gardés');
+    const f = put(path.join(T, 'a-jeter.bin'), 50000), z = await B.ps('recycleScan'); execFileSync('powershell.exe', ['-NoProfile', '-Command', "Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($env:ZLA,'OnlyErrorDialogs','SendToRecycleBin')"], { env: Object.assign({}, process.env, { ZLA: f }) });
+    m = await B.ps('recycleScan'); r = await B.ps('recycleClean'); ok(m.bytes >= z.bytes + 50000, 'corbeille mesurée', [z, m]); ok(r.freed >= 50000 && r.left === 0, 'corbeille vidée', r); ok((await B.ps('recycleScan')).bytes === 0, 'corbeille vide : 0 affiché');
+  });
+  await part('Nettoyage : Windows Update', async () => {
+    const W = process.env.SystemRoot + '\\SoftwareDistribution\\Download\\', K = 'HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\WindowsUpdate\\Auto Update\\RebootRequired', O = process.env.SystemDrive + '\\Windows.old';
+    const wu = async () => /RUNNING/.test((await run('sc.exe', ['query', 'wuauserv'])).out); let m = await B.ps('wuScan'); console.log('      au départ : ' + JSON.stringify(m)); ok(m.old === false, 'pas d’ancien Windows signalé');
+    put(W + 'zlvieux\\a.cab', 30000); age(W + 'zlvieux', 9); put(W + 'zlneuf\\a.cab', 1000); const mine = m.hold !== 'reboot'; if (mine) await run('reg.exe', ['add', K, '/f']);
+    m = await B.ps('wuScan'); let r = await E.action('wuClean', 'run'); ok(m.hold && m.bytes === 0 && r.ok === false && r.hold && /redémarr|installe/.test(r.msg) && has(W + 'zlvieux\\a.cab'), 'redémarrage en attente : rien n’est touché', [m, r]);
+    if (mine) { await run('reg.exe', ['delete', K, '/f']); await run('sc.exe', ['stop', 'TrustedInstaller']); await until(async () => !(await B.ps('wuScan')).hold, 40000); m = await B.ps('wuScan');
+      if (m.hold) console.log('      Windows occupé (' + m.hold + ') : suppression non essayée');
+      else { const on = await wu(); r = await E.action('wuClean', 'run'); await later(1500); ok(m.bytes >= 30000 && r.ok && r.freed >= 30000 && !has(W + 'zlvieux'), 'restes supprimés', [m, r]); ok(has(W + 'zlneuf\\a.cab'), 'téléchargement de la semaine gardé'); ok(await wu() === on, 'service laissé dans le même état', on); } } else console.log('      redémarrage déjà en attente sur cette machine : suppression non essayée');
+    if (!has(O)) { fs.mkdirSync(O); age(O, 12); ok((await B.ps('wuScan')).old === true, 'ancien Windows de plus de 10 jours signalé'); fs.rmdirSync(O); }
   });
   await part('Registre : accents, partage', async () => {
     const exe = 'D:\\Jeux\\Épée été\\héros.exe', K = 'HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences';

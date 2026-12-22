@@ -17,6 +17,7 @@ Déjà installé : cliquez sur le bouton de version en bas à gauche pour mettre
 - **Réglages ajoutés** : raccourci des touches rémanentes, fréquence variable pour tous les jeux (G-Sync / FreeSync).
 - **Informations ajoutées** : Resizable BAR, limite de FPS conseillée selon l'écran, fin du suivi de Windows 10.
 - **Moniteur** : chaque colonne se classe dans les deux sens.
+- **Nettoyage** : anciens installateurs de pilotes NVIDIA et AMD, souvent plusieurs Go. Seul ce qui ne sert plus est coché d'origine ; les navigateurs et la corbeille restent à votre choix.
 
 ### Retiré
 - Fonctions sans effet en jeu : bridage d'énergie, services Xbox, cache ARP, réparation du registre, « Priorité haute » par jeu. À la mise à jour, les valeurs d'avant sont remises (une ouverture en administrateur peut être demandée).
@@ -27,6 +28,7 @@ Déjà installé : cliquez sur le bouton de version en bas à gauche pour mettre
 - Boost : ne ferme plus le lanceur du jeu en cours ; le mode d'alimentation d'origine est toujours rendu.
 - « Copier ma configuration » : texte lisible sur Discord et Reddit.
 - « Rétablir Windows pour cette section » ne faisait rien.
+- Nettoyage : la taille annoncée est celle vraiment libérée, Windows Update n'est jamais touché pendant une installation, et vider le cache de Chrome ne bloque plus certaines extensions.
 
 ### Engagements
 - Rien n'est envoyé en ligne ; aucune donnée personnelle.

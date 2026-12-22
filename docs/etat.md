@@ -307,3 +307,11 @@
   - Profils : Compétitif conseillé seulement avec un jeu compétitif installé (`competitive()` dans `game-tips.js`), sinon Performances ; portables toujours en Équilibré, le Boost monte la puissance ; touches rémanentes coupées dans Performances et Compétitif.
   - Analyse : information « Windows 10 » (correctifs gratuits sur inscription jusqu’au 12 octobre 2027 ; LTSC exclu).
   - Pictogrammes des sous-menus : un dessin par sens, 23 ajoutés ; un essai refuse tout nom inconnu.
+- **Nettoyage vérifié (22/12), défauts corrigés** (`ps-scripts.js` bloc `CLEAN`, ajouté seulement aux scripts de nettoyage) :
+  - Même liste pour mesurer et pour supprimer (`olds` : âge vérifié jusqu’au fond des dossiers, programme en cours et fichiers attendus au prochain redémarrage gardés). Avant, la taille annoncée comptait des fichiers jamais supprimés, et un vieux dossier contenant un fichier récent était effacé.
+  - Windows Update : rien pendant une installation ni si un redémarrage est attendu (`hold`, message sur la carte et dans les notifications) ; téléchargements de moins d’une semaine gardés ; service relancé seulement s’il tournait ; BITS n’est plus touché. Le cache de distribution est réuni à cette carte.
+  - Navigateurs : `Service Worker/ScriptCache` n’est plus vidé (il contient le programme des extensions Chrome, qui pouvaient ne plus démarrer).
+  - Corbeille : seulement celle de l’utilisateur, sans les lecteurs réseau ; signalée dans l’analyse à partir de 1 Go, jamais ajoutée d’office à « Tout entretenir ».
+  - Rapports d’erreurs : plus de 30 jours seulement ; dossiers de Windows comptés seulement avec les droits administrateur.
+  - Ajouts : installateurs de pilotes NVIDIA / AMD (`C:\NVIDIA\DisplayDriver`, `C:\AMD`, plus d’une semaine, jamais les dossiers du pilote installé) ; Windows.old de plus de 10 jours signalé ; shaders Intel.
+  - Sélection d’origine changée : la question du premier nettoyage est reposée une fois à ceux qui n’ont jamais choisi ; les choix existants sont gardés.

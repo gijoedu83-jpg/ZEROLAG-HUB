@@ -177,12 +177,12 @@ async function toggleBoost() {
   applySettings(); refreshUi();
 }
 async function quickClean() {
-  let freed = 0;
+  let freed = 0, hold = '';
   const CAT = require('../shared/catalog');
   const sel = (engine.settings().cleanSel || CAT.CLEAN_DEF).filter(id => { const a = CAT.ACTIONS.find(x => x.id === id) || {}; return a.scan && !a.repairOnly && (backend.isAdmin() || !a.admin); }); // shaders : dépannage seulement
   // Nettoyage rapide (sans confirmation) : les nettoyages cochés ; navigateurs = cache seulement
-  for (const id of sel) { try { const r = await engine.action(id, 'run'); freed += (r && r.freed) || 0; } catch (e) {} }
-  notify('Nettoyage rapide', (freed / 1048576 >= 1024 ? (freed / 1073741824).toFixed(1).replace('.', ',') + ' Go' : Math.round(freed / 1048576) + ' Mo') + ' libérés.');
+  for (const id of sel) { try { const r = await engine.action(id, 'run'); freed += (r && r.freed) || 0; if (r && r.hold) hold = r.msg; } catch (e) {} }
+  notify('Nettoyage rapide', (freed / 1048576 >= 1024 ? (freed / 1073741824).toFixed(1).replace('.', ',') + ' Go' : Math.round(freed / 1048576) + ' Mo') + ' libérés.' + (hold ? ' Windows Update ignoré. ' + hold : ''));
   refreshUi();
 }
 /* Jeux Xbox (Microsoft Store) : lancés par Windows avec leur identifiant d'application (sinon le jeu refuse de démarrer). */

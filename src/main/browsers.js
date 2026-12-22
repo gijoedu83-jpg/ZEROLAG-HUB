@@ -4,7 +4,7 @@
 const fsp = require('fs').promises;
 const path = require('path');
 
-const CACHE = ['Cache', 'Code Cache', 'GPUCache', 'DawnCache', 'DawnGraphiteCache', 'DawnWebGPUCache', 'Service Worker/CacheStorage', 'Service Worker/ScriptCache'];
+const CACHE = ['Cache', 'Code Cache', 'GPUCache', 'DawnCache', 'DawnGraphiteCache', 'DawnWebGPUCache', 'Service Worker/CacheStorage']; // jamais ScriptCache : il contient aussi le programme des extensions, qui ne démarrent plus sans lui
 const ROOT = ['ShaderCache', 'GrShaderCache', 'GraphiteDawnCache'];
 const FF_CACHE = ['cache2', 'startupCache', 'thumbnails', 'jumpListCache', 'shader-cache'];
 

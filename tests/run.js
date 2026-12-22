@@ -422,10 +422,20 @@ function fakeBackend(admin) {
   }
   console.log('Audit : inutiles en jeu retirés');
   {
-    ok(!C.CLEAN_DEF.includes('shaderClean') && C.CLEAN_DEF.every(id => C.ACTIONS.some(a => a.id === id && a.scan)), 'nettoyage par défaut : sans les shaders');
+    ok(C.CLEAN_DEF.join() === 'tempClean,pkgClean,wuClean,werClean' && C.CLEAN_DEF.every(id => C.ACTIONS.some(a => a.id === id && a.scan && !a.confirm)), 'nettoyage d’origine : sans corbeille, navigateurs ni shaders');
+    // Nettoyage : tailles annoncées = ce qui sera supprimé, et garde-fous de Windows Update
+    { const PS = require('../src/main/ps-scripts'), z = n => PS.build(n), L = ['temp', 'shader', 'wer', 'pkg'];
+      ok(L.every(k => new RegExp('tot @\\(' + k + 'L\\)').test(z(k + 'Scan')) && new RegExp('clean @\\(' + k + 'L\\)').test(z(k + 'Clean'))), 'même liste pour mesurer et pour supprimer');
+      ok(!/function (del|rm|rd|ri|cp|mv|sc|sl|cat|kill|sort|where|select)\(/.test(z('tempClean')), 'aucune fonction au nom d’un raccourci de PowerShell');
+      ok(/olds \$d 24 \$b/.test(z('tempScan')) && /olds \$x 720/.test(z('werScan')) && /DisplayDriver'\) 168/.test(z('pkgScan')), '24 h pour les temporaires, 30 jours pour les rapports, une semaine pour les pilotes');
+      ok(!/Installer2|ProgramData|DriverStore|chipset/i.test(PS.build('pkgClean').split('function pkgL')[1].split('\n')[0]), 'installateurs : jamais les dossiers du pilote installé');
+      const wu = PS.S.wuClean; ok(/^\$k=\[string\]\(wuHold\); if\(\$k\)\{ J @\{ok=\$false/.test(wu) && !/bits/i.test(wu) && /if\(\$on\)\{ Start-Service/.test(wu), 'Windows Update : rien pendant une installation, service relancé seulement s’il tournait');
+      ok(/\$Recycle\.Bin\\'\+\$u/.test(z('recycleScan')) && /Fixed\|Removable/.test(z('recycleScan')), 'corbeille : la vôtre seulement, pas les lecteurs réseau');
+      ok(!/function olds/.test(z('sysinfo')) && z('wuClean').length < 9000, 'fonctions du nettoyage absentes des autres scripts'); }
     ok(C.ACTIONS.find(a => a.id === 'shaderClean').repairOnly, 'shaders : dépannage seulement');
     ok(['menuDelay', 'tipsAds'].every(id => C.byId(id).comfort && !C.byId(id).gain.f && !C.byId(id).gain.l && !C.byId(id).gain.r), 'confort : aucun gain annoncé en jeu');
     const app = fs.readFileSync(path.join(__dirname, '../src/renderer/app.js'), 'utf8'), mn = fs.readFileSync(path.join(__dirname, '../src/main/main.js'), 'utf8');
+    ok(!/recycle\.filter|const recycle =/.test(app) && /id: 'bin', info: true/.test(app), 'corbeille jamais ajoutée d’office au nettoyage');
     ok(/!a\.repairOnly && \(S\.info\.admin/.test(app) && /!a\.repairOnly && \(backend\.isAdmin/.test(mn), 'shaders jamais dans « Tout nettoyer » ni le nettoyage rapide');
     const b = fakeBackend(true), e = createEngine(b); const t = C.RETIRED.find(x => x.id === 'svcExtra');
     b.svc.MapsBroker = 4; b.store.set('backups', { svcExtra: { at: 1, svc: { MapsBroker: 'auto', RetailDemo: null, Fax: null } } });
@@ -559,7 +569,7 @@ function fakeBackend(admin) {
   const ch = path.join(L, 'Google', 'Chrome', 'User Data');
   put(path.join(ch, 'Default', 'Cache', 'a'), 100); put(path.join(ch, 'Default', 'History'), 30); put(path.join(ch, 'Default', 'Network', 'Cookies'), 7);
   put(path.join(ch, 'Default', 'Bookmarks'), 5); put(path.join(ch, 'Default', 'Login Data'), 9); put(path.join(ch, 'Profile 2', 'Code Cache', 'js', 'b'), 50);
-  put(path.join(ch, 'ShaderCache', 'c'), 20); put(path.join(L, 'Microsoft', 'Edge', 'User Data', 'Default', 'Cache', 'x'), 40);
+  put(path.join(ch, 'ShaderCache', 'c'), 20); put(path.join(ch, 'Default', 'Service Worker', 'ScriptCache', 'x'), 11); put(path.join(L, 'Microsoft', 'Edge', 'User Data', 'Default', 'Cache', 'x'), 40);
   put(path.join(L, 'Mozilla', 'Firefox', 'Profiles', 'p1', 'cache2', 'e'), 60); put(path.join(R, 'Mozilla', 'Firefox', 'Profiles', 'p1', 'cookies.sqlite'), 8);
   const env = { LOCALAPPDATA: L, APPDATA: R };
   const procs = BRW.parseTasklist('"msedge.exe","12","Console","1","10 Ko"\r\n"explorer.exe","3"');
@@ -570,6 +580,7 @@ function fakeBackend(admin) {
   r = await BRW.scan({ mode: 'cache', go: true }, { env, procs });
   ok(r.freed === 230 && fs.existsSync(path.join(ch, 'Default', 'Cache')) && !fs.existsSync(path.join(ch, 'Default', 'Cache', 'a')), 'nettoyage du cache ' + r.freed);
   ok(fs.existsSync(path.join(ch, 'Default', 'History')) && fs.existsSync(path.join(ch, 'Default', 'Network', 'Cookies')), 'cache seul : historique et cookies gardés');
+  ok(fs.existsSync(path.join(ch, 'Default', 'Service Worker', 'ScriptCache', 'x')), 'programme des extensions gardé');
   ok(fs.existsSync(path.join(L, 'Microsoft', 'Edge', 'User Data', 'Default', 'Cache', 'x')), 'navigateur ouvert ignoré');
   await BRW.scan({ mode: 'deep', go: true }, { env, procs: new Set() });
   ok(fs.existsSync(path.join(ch, 'Default', 'History')) && fs.existsSync(path.join(ch, 'Default', 'Network', 'Cookies')) && fs.existsSync(path.join(R, 'Mozilla', 'Firefox', 'Profiles', 'p1', 'cookies.sqlite')), 'tout mode demandé = cache seul');
