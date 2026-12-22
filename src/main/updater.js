@@ -29,8 +29,9 @@ function createUpdater({ app, onChange }) {
   }
   return {
     state: () => Object.assign({ portable: app.isPackaged && !installed(), dev: !app.isPackaged, page: REPO }, state),
-    async check(auto) {
-      if (auto && Date.now() - last < 6 * 3600e3) return this.state(); // au démarrage : au plus une fois toutes les 6 h
+    async check(auto, gap) {
+      // Vérification automatique : au plus une fois par « gap » (1 h par défaut) ; manuelle : toujours
+      if (auto && Date.now() - last < (gap || 3600e3)) return this.state();
       last = Date.now();
       const u = load(); if (!u) return this.state();
       if (state.status === 'downloading' || state.status === 'ready') return this.state();

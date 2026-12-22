@@ -203,4 +203,4 @@
 - Écart 80 / 40 FPS signalé : génération d'images (le compteur du jeu ne la compte pas) ; ZeroLag compte les images affichées, rien à corriger.
 
 ## 22/12 — Bouton de version (branche, non publié)
-- « Vérifié » expire après 10 min (retour à « Vérifier ») ; vérification discrète toutes les 6 h tant que l'app reste ouverte (réglage `updCheck`), pour afficher une version sortie entre-temps.
+- « Vérifié » expire après 10 min (retour à « Vérifier »). Vérification auto (`updAuto`, réglage `updCheck`) : au lancement, toutes les heures, à la réouverture (si > 10 min) ; en pause si fenêtre réduite, dans la zone de notification ou en jeu.

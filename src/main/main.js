@@ -57,6 +57,9 @@ function fpsStartFor(exe) {
   if (fpsTaskOk) { const h = F.startTask(exe, { run: backendWin.run, name: FPS_TASK.name, stop: FPS_TASK.stop, out: FPS_TASK.out }); return h ? { h } : { why: 'start' }; }
   return { why: 'admin' };
 }
+/* Vérification automatique des mises à jour : jamais quand la fenêtre est réduite, cachée dans la zone de notification
+ * ou pendant un jeu (l'utilisateur fait autre chose) ; au plus une fois par « gap » (1 h par défaut). */
+function updAuto(gap) { if (!updater || !engine || engine.settings().updCheck === false || !win || win.isDestroyed() || !win.isVisible() || win.isMinimized() || (watcher && (watcher.current() || watcher.playing()))) return; updater.check(true, gap).catch(() => {}); }
 let updater = null, drivers = null, sessionRec = null, overlay = null, win = null, engine = null, backend = null, tray = null, watcher = null, quitting = false, opened = 0;
 
 function createWindow() {
@@ -93,6 +96,7 @@ function createWindow() {
     hideTimer = setTimeout(() => { if (w && !w.isDestroyed() && !w.isVisible()) w.destroy(); }, HIDE_MS);
   });
   win.on('show', () => { clearTimeout(hideTimer); win.webContents.send('zl:win', 'show'); });
+  win.on('show', () => setTimeout(() => updAuto(10 * 60e3), 3000)); win.on('restore', () => setTimeout(() => updAuto(10 * 60e3), 3000)); // réouverture : vérification si la dernière date de plus de 10 min
   win.on('closed', () => { win = null; });
 }
 function showWindow() {
@@ -379,9 +383,9 @@ app.whenReady().then(async () => {
     gpuRead: () => backend.ps('gpuLite', undefined, { low: true }), gpuTemp: require('./gputemp').create() });
   overlay.start();
   updater = createUpdater({ app, onChange: st => { if (win && !win.isDestroyed()) win.webContents.send('zl:upd', st); } });
-  if (engine.settings().updCheck !== false) setTimeout(() => updater.check(true).catch(() => {}), 20000); // une vérification discrète après le démarrage
-  // App laissée ouverte (zone de notification) : nouvelle vérification discrète toutes les 6 h, pour signaler une version sortie entre-temps
-  setInterval(() => { if (engine.settings().updCheck !== false) updater.check(true).catch(() => {}); }, 3600e3);
+  // Vérifications discrètes (updAuto) : au lancement, toutes les heures, à la réouverture de la fenêtre
+  setTimeout(() => updAuto(), 20000);
+  setInterval(() => updAuto(3600e3 - 60e3), 3600e3);
   jumpList();
   applySettings();
   const first = process.argv.slice(1);
