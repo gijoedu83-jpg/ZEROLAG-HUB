@@ -27,6 +27,13 @@ const URL = 'file://' + path.resolve(__dirname, '..', 'src', 'renderer', 'index.
   { const n = await page.evaluate(() => [...document.querySelectorAll('.toast, #toasts > *')].filter(x => /appliquée/.test(x.textContent)).length);
     if (n !== 1) errs.push('double clic Appliquer : ' + n + ' notifications « appliquées » au lieu de 1'); }
   await page.click('[data-tab=optim]'); await shot('01-optimisation');
+  // « Rétablir Windows pour cette section » agit (clic autrefois pris pour un changement d'onglet) ; ouvrir un réglage depuis la recherche ne décale pas la fenêtre
+  { await page.evaluate(() => { document.querySelector('#toasts').innerHTML = ''; }); await page.click('[data-act=resetSub]'); await page.waitForTimeout(300);
+    if (!/Réglages Windows prêts/.test(await page.textContent('#toasts'))) errs.push('« Rétablir Windows pour cette section » sans effet');
+    await page.evaluate(() => { const b = document.querySelector('[data-act=cancelPending]'); if (b) b.click(); });
+    await page.click('#searchBox'); await page.fill('#search', 'télémétrie'); await page.waitForTimeout(200); await page.click('#view .row[data-go$=":telemetry"] .row-t'); await page.waitForTimeout(500);
+    const y = await page.evaluate(() => Math.round(document.querySelector('.top').getBoundingClientRect().top)); if (y) errs.push('fenêtre décalée de ' + y + ' px par la recherche');
+    await page.click('[data-tab=optim]'); }
   await page.click('[data-sub=alim]'); await shot('03-alimentation');
   await page.click('[data-sub=services]'); await page.waitForSelector('[data-act=svcWizard]:not([disabled])', { timeout: 15000 }); await shot('03b-services');
   await page.click('[data-act=svcWizard]'); await page.waitForSelector('#modal .wz-q', { timeout: 8000 }); await shot('03c-services-question');

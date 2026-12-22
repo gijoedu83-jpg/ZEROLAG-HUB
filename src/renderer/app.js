@@ -115,6 +115,8 @@
   }
   const shortGpu = () => { const g = S.sys && S.sys.gpus && S.sys.gpus.find(x => /nvidia|amd|radeon|arc/i.test(x.name)) || (S.sys && S.sys.gpus && S.sys.gpus[0]); return g ? g.name.replace(/NVIDIA |GeForce |AMD |\(R\)|\(TM\)/g, '').trim() : ''; };
 
+  /* Fait défiler la page seulement : scrollIntoView décale aussi toute la fenêtre (en-tête coupé). */
+  function intoView(e, top) { const v = $('#view'), r = e.getBoundingClientRect(), b = v.getBoundingClientRect(); v.scrollTo({ top: v.scrollTop + r.top - b.top - (top ? 14 : Math.max(14, (b.height - r.height) / 2)), behavior: top || 'auto' }); }
   function go(tab, sub) {
     S.tab = tab; S.sub = sub || C.TABS.find(t => t.id === tab).subs[0].id; S.search = ''; $('#search').value = ''; closeSearch();
     render(true); loadFor();
@@ -1721,8 +1723,8 @@
     const d = el.dataset;
     if (d.win) return window.zlBridge && window.zlBridge.win(d.win);
     if (d.tab) return go(d.tab);
-    if (d.sub) { if (S.search) return; S.sub = d.sub; render(true); return loadFor(); }
-    if (d.go) { const [tab, sub, id] = d.go.split(':'); go(tab, sub); if (id) setTimeout(() => { const r = document.getElementById('row-' + id); if (r) { r.scrollIntoView({ block: 'center' }); r.classList.add('flash'); } }, 50); return; }
+    if (d.sub && !d.act) { if (S.search) return; S.sub = d.sub; render(true); return loadFor(); }
+    if (d.go) { const [tab, sub, id] = d.go.split(':'); go(tab, sub); if (id) setTimeout(() => { const r = document.getElementById('row-' + id); if (r) { intoView(r); r.classList.add('flash'); } }, 50); return; }
     if (d.preset) {
       if (d.preset === 'custom') return;
       const p = C.PRESETS.find(x => x.id === d.preset); const skipped = presetPending(p);
