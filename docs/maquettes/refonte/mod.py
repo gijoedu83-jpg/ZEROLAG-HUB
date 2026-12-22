@@ -34,6 +34,16 @@ r("return '<button class=\"card hg\" data-play=\"' + i + '\"", "return '<button 
 r("return '<div class=\"card game\">", "return '<div class=\"card game\" style=\"--h:' + hue(g) + '\">")
 r("' + (cur[k] && cur[k].g.exe === g.exe ? ' on' : '') + '\" data-mv", "' + (cur[k] && cur[k].g.exe === g.exe ? ' on' : '') + '\" style=\"--h:' + hue(g) + '\" data-mv")
 r("    const v = $('#view'), y0 = v.scrollTop, t0 = performance.now(), ms = slide", "    const v = $('#view'); v.classList.remove('fade'); const y0 = v.scrollTop, t0 = performance.now(), ms = slide")
+# score de santé : le cercle se remplit et le nombre monte, une seule fois, à la fin de l'analyse
+r("  function vHome() {", """  const scK = () => { const k = Math.min(1, (performance.now() - (S.scAt || -9e9)) / 900); return 1 - Math.pow(1 - k, 3); };
+  function scPlay() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; S.scAt = performance.now();
+    const f = () => { const b = $('.sc-n b'), c = $('.home-score .ring-fg'); if (b && c && b.dataset.v) { const v = +b.dataset.v * scK(); b.textContent = Math.round(v); c.setAttribute('stroke-dasharray', (2 * Math.PI * 52 * v / 100).toFixed(1) + ' 326.7'); } if (scK() < 1) requestAnimationFrame(f); };
+    requestAnimationFrame(f);
+  }
+  function vHome() {""")
+r("scoreRing(sc) + '<div class=\"sc-n\"><b>' + sc + '</b>", "scoreRing(sc * scK()) + '<div class=\"sc-n\"><b data-v=\"' + sc + '\">' + Math.round(sc * scK()) + '</b>")
+r("S.analyzing = false; if (S.tab === 'accueil') render();\n  }\n  /* Analyse", "S.analyzing = false; if (S.tab === 'accueil') { scPlay(); render(); }\n  }\n  /* Analyse")
 # lumière douce sous le curseur : une seule écoute, au plus une fois par image
 r("  addEventListener('resize', () => { if ($('#searchBox')", """  { let e = null, q = 0; document.addEventListener('pointermove', x => { e = x; if (!q) q = requestAnimationFrame(() => { q = 0; const c = e.target.closest && e.target.closest('.card, .pan, .games'); if (!c) return; const b = c.getBoundingClientRect(); c.style.setProperty('--mx', Math.round(e.clientX - b.left) + 'px'); c.style.setProperty('--my', Math.round(e.clientY - b.top) + 'px'); }); }, { passive: true }); }
   addEventListener('resize', () => { if ($('#searchBox')""")
@@ -41,5 +51,7 @@ r("  addEventListener('resize', () => { if ($('#searchBox')", """  { let e = nul
 r("if (anim) { v.classList.remove('fade'); void v.offsetWidth; v.classList.add('fade'); v.scrollTop = 0; }", "if (anim) { S.inAt = performance.now(); v.classList.remove('fade'); void v.offsetWidth; v.classList.add('fade'); v.scrollTop = 0; clearTimeout(S.inT); S.inT = setTimeout(() => v.classList.remove('fade'), 520); }")
 r("    if (anim) { S.inAt", "    v.style.setProperty('--t', anim ? '0ms' : '-' + Math.round(performance.now() - (S.inAt || 0)) + 'ms');\n    if (anim) { S.inAt")
 r("' + icon('gear') + '</button>';\n    document.body.classList.toggle('nosub'", "' + icon('gear') + '<span>Réglages</span></button>';\n    document.body.classList.toggle('nosub'")
+# sens du mouvement : sous-pages à gauche / à droite, menus vers le haut / le bas, selon leur place
+r("    if (anim) { S.inAt", "    if (anim) { const o = C.TABS.flatMap(t => t.subs.map(x => x.id)), a = o.indexOf(S.inSub), b = o.indexOf(S.sub), g = a < 0 || a === b ? 0 : b > a ? 1 : -1, sm = S.inTab === S.tab; v.style.setProperty('--dx', (sm ? g * 28 : 0) + 'px'); v.style.setProperty('--dy', (sm && g ? 0 : g ? g * 18 : 12) + 'px'); S.inSub = S.sub; S.inTab = S.tab; }\n    if (anim) { S.inAt")
 save('/renderer/app.js', s)
 save('/renderer/styles.css', load('/renderer/styles.css') + '\n' + open(sys.path[0] + '/mod.css', encoding='utf8').read())
