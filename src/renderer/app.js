@@ -204,8 +204,8 @@
     if (S.sub === 'jeux' || S.tab === 'accueil') loadIcons();
   }
 
-  function presetActive() {
-    for (const p of C.PRESETS) { const pv = adapt(p).values; if (Object.keys(pv).every(id => { const t = C.byId(id), v = eff(id); return !valOk(S.states[id]) || (t.kind === 'choice' ? v === pv[id] : !!v === pv[id]); })) return p.id; }
+  function presetActive() { // du plus strict au plus léger : sur un portable, Compétitif contient aussi tout Équilibré
+    for (const p of C.PRESETS.slice().reverse()) { const pv = adapt(p).values; if (Object.keys(pv).every(id => { const t = C.byId(id), v = eff(id); return !valOk(S.states[id]) || (t.kind === 'choice' ? v === pv[id] : !!v === pv[id]); })) return p.id; }
     return 'custom';
   }
   function recoTitle() {
@@ -680,17 +680,23 @@
       vbs: s.vbs || 0
     };
   }
-  /* Valeurs d'un profil ajustées au matériel (+ raisons affichées). */
+  /* Valeurs d'un profil ajustées au matériel (+ raisons affichées). back : réglages d'un profil plus strict, activés par ZeroLag, à remettre comme avant
+   * (sans cela, passer de Compétitif à Équilibré laissait les effets coupés et la souris sans accélération). */
   function adapt(p) {
-    const pr = pcProf(), values = Object.assign({}, p.values), notes = [];
-    if (!pr || p.id === 'eco') return { values, notes };
-    if (C.x3dDual(S.sys && S.sys.cpu) && values.powerPlan) { values.powerPlan = 0; notes.push('mode Équilibré gardé pour ce Ryzen X3D (le pilote AMD y place le jeu sur les cœurs à cache 3D)'); }
-    if (pr.laptop && values.powerPlan) { values.powerPlan = 0; notes.push('mode Équilibré gardé sur portable, le Boost monte la puissance pendant le jeu'); }
-    if (!pr.win11) { delete values.windowedOpt; delete values.widgets; notes.push('sans les réglages propres à Windows 11'); }
-    if (!pr.hagsOk && 'hags' in values) { delete values.hags; notes.push('planification GPU non proposée par cette carte graphique'); }
-    if ((pr.igpu || pr.weakCpu) && p.id === 'perf') { values.visualFx = true; notes.push('effets visuels allégés (' + (pr.igpu ? 'graphique intégré' : 'processeur ' + S.sys.threads + ' threads') + ')'); }
-    if (pr.lowRam && p.id === 'equilibre') { values.bgApps = true; notes.push('applis en arrière-plan coupées (8 Go de RAM)'); }
-    return { values, notes };
+    const pr = pcProf(), values = Object.assign({}, p.values), notes = [], back = new Set(), mine = new Set(S.mine || []);
+    // Windows ou le pilote ont pu les activer d'eux-mêmes : « Réglages d’origine » ne les coupe que si c'est ZeroLag qui les a activés
+    if (p.id === 'eco') { for (const id of ['hags', 'windowedOpt']) if (S.states[id] === true && !mine.has(id)) delete values[id]; return { values, notes, back }; }
+    if (pr) {
+      if (C.x3dDual(S.sys && S.sys.cpu) && values.powerPlan) { values.powerPlan = 0; notes.push('mode Équilibré gardé pour ce Ryzen X3D (le pilote AMD y place le jeu sur les cœurs à cache 3D)'); }
+      if (pr.laptop && values.powerPlan) { values.powerPlan = 0; notes.push('mode Équilibré gardé sur portable, le Boost monte la puissance pendant le jeu'); }
+      if (!pr.win11) { delete values.windowedOpt; delete values.widgets; notes.push('sans les réglages propres à Windows 11'); }
+      if (!pr.hagsOk && 'hags' in values) { delete values.hags; notes.push('planification GPU non proposée par cette carte graphique'); }
+      if (pr.hdd && values.startupDelay) { delete values.startupDelay; notes.push('programmes toujours lancés l’un après l’autre au démarrage (disque dur)'); }
+      if ((pr.igpu || pr.weakCpu) && p.id === 'perf') { values.visualFx = values.transparency = true; notes.push('effets visuels allégés (' + (pr.igpu ? 'graphique intégré' : 'processeur ' + S.sys.threads + ' threads') + ')'); }
+      if ((pr.lowRam || pr.weakCpu) && p.id === 'perf') { values.bgApps = true; notes.push('applications du Store en arrière-plan coupées (' + (pr.lowRam ? Math.round(S.sys.ram / GB) + ' Go de mémoire' : 'processeur ' + S.sys.threads + ' threads') + ')'); }
+    }
+    for (const id in C.PRESETS[C.PRESETS.length - 1].values) if (!(id in values) && S.states[id] === true && mine.has(id)) { values[id] = false; back.add(id); }
+    return { values, notes, back };
   }
   /* Poids d'un réglage sur CE PC, jauge par jauge (f = fluidité, l = temps de réaction, r = réactivité de Windows).
    * Un réglage compte plus là où il agit vraiment sur ce matériel, 0 s'il n'y sert à rien (il ne compte alors ni dans l'optimal ni dans le gain). */
@@ -723,7 +729,7 @@
       default: return W(1);
     }
   }
-  const recoList = () => presetDiff(homePreset());
+  const recoList = () => presetDiff(homePreset()).filter(x => !x.back); // revenir en arrière n'est jamais un conseil
   const recoIds = () => new Set(recoList().map(x => x.t.id));
   function adaptNote(p) {
     const pr = pcProf(); if (!pr || p.id === 'eco') return '';
@@ -982,12 +988,12 @@
   }
   /* Profils dans l'Accueil : choix, liste exacte des changements (tous onglets), puis application. */
   function presetDiff(p) {
-    const out = [], pv = adapt(p).values;
+    const out = [], ad = adapt(p), pv = ad.values;
     for (const id in pv) {
       const t = C.byId(id), st = S.states[id]; if (!t || !valOk(st)) continue;
       const want = pv[id], same = t.kind === 'choice' ? st === want : !!st === want; if (same) continue;
       const lab = v => t.kind === 'choice' ? (t.options[v] || '?') : v ? 'Optimisé' : 'Réglage Windows';
-      out.push({ t, from: lab(st), to: lab(want), lock: t.admin && !S.info.admin, sub: (C.SECS.find(x => x.id === t.sub) || {}).label });
+      out.push({ t, from: lab(st), to: lab(want), back: ad.back.has(id), lock: t.admin && !S.info.admin, sub: (C.SECS.find(x => x.id === t.sub) || {}).label });
     }
     return out;
   }
@@ -998,9 +1004,10 @@
     h += '<div class="presets home-presets">' + C.PRESETS.map(p => '<button class="preset' + (act === p.id ? ' cur' : '') + (sel.id === p.id && act !== p.id ? ' sel' : '') + '" data-hpreset="' + p.id + '" title="' + (act === p.id ? 'Profil appliqué sur ce PC' : 'Voir ce que ce profil changerait') + '"><i class="wmc"><i class="wm"></i></i><span><b>' + esc(p.label) + '</b><small>' + esc(p.hint) + '</small></span><span class="pbadges">' + tag(p.id) + '</span></button>').join('') +
       '<button class="preset custom' + (act === 'custom' ? ' cur' : '') + '" data-go="optim:jeu" title="Régler chaque option dans Optimisation"><i class="wmc"><i class="wm"></i></i><span><b>Personnalisé</b><small>Réglage par réglage</small></span><span class="pbadges">' + tag('custom') + '</span></button></div>';
     const skip = S.pdSkip || new Set(), d = presetDiff(sel), lk = d.filter(x => x.lock), ok = d.filter(x => !x.lock && !skip.has(x.t.id)), nSkip = d.filter(x => !x.lock && skip.has(x.t.id)).length;
+    const cost = sel.id === 'eco' ? [] : ok.filter(x => !x.back && C.COSTS[x.t.id] && (x.t.kind !== 'choice' || adapt(sel).values[x.t.id])).map(x => C.COSTS[x.t.id]); // contreparties des seuls réglages qui vont changer
     if (S.pdHide) return h; // profil appliqué : cadre replié (la rangée de jeux remonte) jusqu'au prochain choix de profil
-    h += '<div class="card pdiff"><div class="pdiff-h"><div><b>' + esc(sel.label) + ' : ' + (d.length ? d.length + ' réglage' + (d.length > 1 ? 's' : '') + ' à modifier' : 'déjà appliqué') + '</b>' + (lk.length ? '<small>' + lk.length + ' demande' + (lk.length > 1 ? 'nt' : '') + ' les droits administrateur.</small>' : '') + '<small>Tout est sauvegardé et réversible.</small>' + (nSkip ? '<small class="pd-skip">' + nSkip + ' décoché' + (nSkip > 1 ? 's' : '') + ' : votre PC passera en profil <b>Personnalisé</b>.</small>' : '') + (adapt(sel).notes.length ? '<small class="pd-adapt">' + icon('chip') + esc(adaptNote(sel)) + '</small>' : '') + '</div>' +
-      '<div class="home-btns">' + (d.length ? '<button class="btn out" data-act="pdToggle">' + (S.pdOpen ? 'Masquer le détail' : 'Voir le détail') + '</button>' : '') + (lk.length ? '<button class="btn out" data-act="relaunch">' + icon('lock') + 'Relancer en admin</button>' : '') + (ok.length ? '<button class="btn pri" data-act="applyHomePreset"' + (S.applying ? ' disabled' : '') + ' title="' + esc([adapt(sel).values.powerPlan ? sel.cost : sel.cost.replace(/consommation( et chaleur)? en hausse, /, ''), adaptNote(sel) && !adapt(sel).notes.length ? adaptNote(sel) : ''].filter(Boolean).join(' ')) + '">' + icon('ok') + (nSkip ? 'Appliquer ' + ok.length + ' réglage' + (ok.length > 1 ? 's' : '') : lk.length ? 'Appliquer ' + ok.length + ' sur ' + d.length : 'Appliquer ce profil (' + ok.length + ')') + '</button>' : '') + '</div></div>' +
+    h += '<div class="card pdiff"><div class="pdiff-h"><div><b>' + esc(sel.label) + ' : ' + (d.length ? d.length + ' réglage' + (d.length > 1 ? 's' : '') + ' à modifier' : 'déjà appliqué') + '</b>' + (lk.length ? '<small>' + lk.length + ' demande' + (lk.length > 1 ? 'nt' : '') + ' les droits administrateur.</small>' : '') + '<small>Tout est sauvegardé et réversible.</small>' + (nSkip ? '<small class="pd-skip">' + nSkip + ' décoché' + (nSkip > 1 ? 's' : '') + ' : votre PC passera en profil <b>Personnalisé</b>.</small>' : '') + (cost.length ? '<small class="pd-cost">À savoir : ' + esc(cost.join(', ')) + '.</small>' : '') + (adapt(sel).notes.length ? '<small class="pd-adapt">' + icon('chip') + esc(adaptNote(sel)) + '</small>' : '') + '</div>' +
+      '<div class="home-btns">' + (d.length ? '<button class="btn out" data-act="pdToggle">' + (S.pdOpen ? 'Masquer le détail' : 'Voir le détail') + '</button>' : '') + (lk.length ? '<button class="btn out" data-act="relaunch">' + icon('lock') + 'Relancer en admin</button>' : '') + (ok.length ? '<button class="btn pri" data-act="applyHomePreset"' + (S.applying ? ' disabled' : '') + ' title="' + esc(adaptNote(sel)) + '">' + icon('ok') + (nSkip ? 'Appliquer ' + ok.length + ' réglage' + (ok.length > 1 ? 's' : '') : lk.length ? 'Appliquer ' + ok.length + ' sur ' + d.length : 'Appliquer ce profil (' + ok.length + ')') + '</button>' : '') + '</div></div>' +
       (d.length && S.pdOpen ? '<div class="pdiff-l">' + d.map(x => '<div class="' + (x.lock ? 'lk' : skip.has(x.t.id) ? 'off' : '') + '">' + (x.lock ? '<span class="pd-ck lk" title="Droits administrateur requis">🔒</span>' : '<button class="incl pd-ck' + (skip.has(x.t.id) ? '' : ' on') + '" data-pdskip="' + x.t.id + '" title="Inclure ce réglage quand vous appliquez le profil"><i>' + icon('ok') + '</i></button>') + '<span class="pd-sub">' + esc(x.sub || '') + '</span><b>' + esc(x.t.title) + '</b><span class="pd-v">' + esc(x.from) + ' → <i>' + esc(x.to) + '</i>' + (x.lock ? ' · admin' : '') + '</span></div>').join('') + '</div>' : '') + '</div>';
     return h;
   }
@@ -1651,7 +1658,7 @@
 
   /* ---------- chargements ---------- */
   async function refreshStates(svcToo) {
-    const st = await api('states');
+    const [st, mine] = await Promise.all([api('states'), api('mine').catch(() => S.mine)]); S.mine = mine || [];
     if (S.svc) for (const id in S.svc) st[id] = S.svc[id].start === null ? { err: 'Absent de ce PC' } : S.svc[id].start === 'disabled';
     S.states = st; for (const id in S.pending) if (S.pending[id] === S.states[id]) delete S.pending[id];
     if (svcToo && S.svc) await loadSvc();

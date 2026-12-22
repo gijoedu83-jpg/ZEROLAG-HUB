@@ -308,6 +308,7 @@ app.whenReady().then(async () => {
     original: () => (uiCache.original = engine.original()),
     states: async ids => { const r = await engine.states(ids); if (!ids) uiCache.states = r; return r; },
     retired: async seen => { await retireP; return engine.retired(seen); }, rebar: () => (rebarP = rebarP || require('./gputemp').bar1()),
+    mine: () => engine.mine(), // réglages changés par ZeroLag (sauvegarde présente)
     svcList: () => engine.svcList(),
     svcHw: () => engine.svcHw(),
     health: () => engine.health(),

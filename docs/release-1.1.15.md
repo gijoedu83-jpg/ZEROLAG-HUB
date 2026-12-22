@@ -13,7 +13,7 @@ Déjà installé : cliquez sur le bouton de version en bas à gauche pour mettre
 - **Compteur FPS** : visible seulement devant le jeu, images générées comprises, nouveau style.
 - **Boost** : garde l'écran allumé pendant le jeu et propose de fermer les applications gourmandes ouvertes. Boost automatique activé d'origine sur les nouvelles installations.
 - **Rapports de partie** : courbe des FPS avec les saccades, une partie par jeu, et deux nouvelles explications (PC sur batterie, jeu lancé sur la puce intégrée). Les parties de moins de 2 minutes ne sont plus gardées.
-- **Profils** : « Compétitif » conseillé seulement avec un jeu compétitif installé. Sur portable, le mode Équilibré est gardé et le Boost monte la puissance pendant le jeu.
+- **Profils** : contenu revu et adapté au PC. « Équilibré » n’a plus aucune contrepartie, « Compétitif » n’est conseillé qu’avec un jeu compétitif installé, et changer de profil remet ce que le précédent avait modifié. Un profil déjà appliqué peut proposer quelques changements après la mise à jour.
 - **Réglages ajoutés** : raccourci des touches rémanentes, fréquence variable pour tous les jeux (G-Sync / FreeSync).
 - **Informations ajoutées** : Resizable BAR, limite de FPS conseillée selon l'écran, fin du suivi de Windows 10.
 - **Moniteur** : chaque colonne se classe dans les deux sens.
@@ -31,6 +31,7 @@ Déjà installé : cliquez sur le bouton de version en bas à gauche pour mettre
 - « Rétablir Windows pour cette section » ne faisait rien.
 - Nettoyage : la taille annoncée est celle vraiment libérée, Windows Update n'est jamais touché pendant une installation, et vider le cache de Chrome ne bloque plus certaines extensions.
 - Jeux : certains n’étaient pas trouvés à cause de leur nom, ou pas reconnus en DirectX 11 / Vulkan. Les logiciels vendus sur Steam (Wallpaper Engine, OBS…) ne sont plus pris pour des jeux. « Plein écran classique » et « GPU dédié » s’appliquent au vrai programme du jeu, plus à son lanceur.
+- L’app s’ouvre plus vite, se ferme vraiment, et ne mesure plus rien quand elle est réduite. Les listes et les courbes sont à jour au retour.
 
 ### Engagements
 - Rien n'est envoyé en ligne ; aucune donnée personnelle.

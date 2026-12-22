@@ -32,14 +32,14 @@
       gain: { f: 1, l: 0, r: 0 }, ops: [
         { k: HKCU + '\\Software\\Microsoft\\GameBar', n: 'AutoGameModeEnabled', t: 'REG_DWORD', v: 1, a: 1 },
         { k: HKCU + '\\Software\\Microsoft\\GameBar', n: 'AllowAutoGameMode', t: 'REG_DWORD', v: 1, a: 1 }] },
-    { id: 'gameDvr', sub: 'jeu', group: 'Windows', kind: 'toggle', title: 'Couper la capture en arrière-plan',
-      desc: 'Désactive l’enregistrement permanent de la Xbox Game Bar (Game DVR), qui coûte des images par seconde.',
-      gain: { f: 2, l: 1, r: 0 }, ops: [
+    { id: 'gameDvr', sub: 'jeu', group: 'Windows', kind: 'toggle', title: 'Couper l’enregistrement Xbox Game Bar',
+      desc: 'Windows ne se tient plus prêt à filmer vos parties. À laisser actif si vous enregistrez avec la Game Bar (Win+Alt+R).',
+      gain: { f: 1, l: 0, r: 0 }, ops: [
         { k: HKCU + '\\System\\GameConfigStore', n: 'GameDVR_Enabled', t: 'REG_DWORD', v: 0, a: 1 },
         { k: HKCU + '\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR', n: 'AppCaptureEnabled', t: 'REG_DWORD', v: 0, a: 1 }] },
     { id: 'hags', sub: 'jeu', group: 'Carte graphique', kind: 'toggle', title: 'Planification GPU à accélération matérielle',
       desc: 'La carte graphique gère sa propre mémoire : moins de latence, requis pour la génération d’images.',
-      admin: true, reboot: true, gain: { f: 1, l: 2, r: 0 }, ops: [
+      admin: true, reboot: true, gain: { f: 1, l: 1, r: 0 }, ops: [
         { k: HKLM + '\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers', n: 'HwSchMode', t: 'REG_DWORD', v: 2, a: 1 }] },
     { id: 'windowedOpt', sub: 'jeu', group: 'Carte graphique', kind: 'toggle', title: 'Optimisations des jeux fenêtrés',
       desc: 'Les jeux en fenêtre sans bordure obtiennent la latence du plein écran (réglage Windows 11).',
@@ -101,12 +101,12 @@
       gain: [{ f: 0, l: 0, r: 0 }, { f: 0, l: 1, r: 1 }, { f: 0, l: 1, r: 1 }, { f: 0, l: 1, r: 1 }] },
     { id: 'deliveryOpt', sub: 'reseau', group: 'Bande passante', kind: 'toggle', title: 'Couper le partage des mises à jour (P2P)',
       desc: 'Votre connexion ne sert plus à envoyer des mises à jour Windows à d’autres PC.',
-      admin: true, gain: { f: 0, l: 2, r: 0 }, ops: [
+      admin: true, gain: { f: 0, l: 1, r: 0 }, ops: [
         { k: HKLM + '\\SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization', n: 'DODownloadMode', t: 'REG_DWORD', v: 0 }] },
 
     /* ---------- Arrière-plan ---------- */
     { id: 'bgApps', sub: 'fond', group: 'Applications', kind: 'toggle', title: 'Bloquer les applications en arrière-plan',
-      desc: 'Les applications du Store ne tournent plus quand elles sont fermées.',
+      desc: 'Les applications du Store (WhatsApp, Courrier…) ne tournent plus une fois fermées, et n’affichent donc plus de notification. Utile surtout avec peu de mémoire.',
       admin: true, gain: { f: 1, l: 0, r: 1 }, ops: [
         { k: HKCU + '\\Software\\Microsoft\\Windows\\CurrentVersion\\BackgroundAccessApplications', n: 'GlobalUserDisabled', t: 'REG_DWORD', v: 1, a: 0 },
         // Windows 11 n'a plus d'interrupteur général : la stratégie officielle (2 = refuser) est respectée par les applis du Store
@@ -126,8 +126,8 @@
       desc: 'Réglage d’origine de Windows : il agrandit le fichier d’échange quand la mémoire est pleine. Désactivé ou trop petit, les jeux gourmands plantent ou saccadent.',
       admin: true, reboot: true, gain: { f: 0, l: 0, r: 0 } },
     { id: 'telemetry', sub: 'fond', group: 'Services', kind: 'toggle', handler: 'svc', title: 'Couper la télémétrie',
-      desc: 'Arrête le service d’envoi de données de diagnostic (DiagTrack).',
-      admin: true, services: ['DiagTrack'], svcDefault: { DiagTrack: 'auto' }, gain: { f: 0, l: 0, r: 1 } },
+      desc: 'Arrête l’envoi de données de diagnostic à Microsoft (DiagTrack). Confidentialité seulement ; les succès des jeux Xbox peuvent ne plus se débloquer.',
+      comfort: true, admin: true, services: ['DiagTrack'], svcDefault: { DiagTrack: 'auto' }, gain: { f: 0, l: 0, r: 0 } },
 
 
     /* ---------- Services : désactivés seulement si inutiles à l’utilisateur (assistant), rétablis à l’identique. Services critiques jamais listés. */
@@ -191,20 +191,23 @@
     { id: 'svc_XboxNetApiSvc', sub: 'services', group: 'Xbox', kind: 'toggle', handler: 'svc', title: 'Réseau Xbox Live', desc: 'Fonctions en ligne des jeux Xbox / Game Pass.', admin: true, services: ['XboxNetApiSvc'], svcDefault: { XboxNetApiSvc: 'demand' }, gain: { f: 0, l: 0, r: 0 } }
   ];
 
-  /* Profils : valeur voulue pour chaque optimisation (absente = non touchée). */
-  /* Profils cumulatifs : chaque niveau reprend le précédent et ajoute des réglages plus stricts (cost = ce que ça coûte). */
-  const BASE = { gameMode: true, gameDvr: true, windowedOpt: true, menuDelay: true, tipsAds: true, deliveryOpt: true, startupDelay: true };
-  const EQUI = Object.assign({}, BASE, { hags: true, widgets: true, powerPlan: 0 });
-  const PERF = Object.assign({}, EQUI, { powerPlan: 1, transparency: true, bgApps: true, telemetry: true, stickyKeys: true });
-  const COMP = Object.assign({}, PERF, { powerPlan: 2, visualFx: true, mouseAccel: true });
+  /* Profils : valeur voulue pour chaque optimisation (absente = non touchée). Chaque niveau reprend le précédent et ajoute des réglages plus stricts.
+   * Équilibré : rien à perdre. Performances : ce qui sert sur un PC de jeu, contreparties légères. Compétitif : tout pour la latence, confort sacrifié.
+   * adapt() (interface) ajuste ensuite au matériel. Hors profils : DNS, veille prolongée, fréquence variable, fichier d'échange, télémétrie (succès Xbox), services. */
+  const EQUI = { gameMode: true, windowedOpt: true, hags: true, stickyKeys: true, menuDelay: true, tipsAds: true, deliveryOpt: true, startupDelay: true, powerPlan: 0 };
+  const PERF = Object.assign({}, EQUI, { powerPlan: 1, gameDvr: true, widgets: true });
+  const COMP = Object.assign({}, PERF, { powerPlan: 2, mouseAccel: true, visualFx: true, transparency: true, bgApps: true });
+  /* Contreparties, affichées avant d'appliquer (seulement celles des réglages qui changent). */
+  const COSTS = { powerPlan: 'consommation et chaleur en hausse', gameDvr: 'enregistrement Xbox Game Bar coupé', widgets: 'widgets retirés', mouseAccel: 'souris sans accélération', visualFx: 'animations de Windows coupées',
+    transparency: 'barre des tâches opaque', bgApps: 'applications du Store sans notification une fois fermées' };
   const PRESETS = [
-    { id: 'eco', label: 'Windows', hint: 'Réglages d’origine', cost: '', values: {
+    { id: 'eco', label: 'Windows', hint: 'Réglages d’origine', values: {
       gameMode: true, gameDvr: false, hags: false, windowedOpt: false, mouseAccel: false,
       powerPlan: 0, visualFx: false, transparency: false, menuDelay: false,
       deliveryOpt: false, bgApps: false, tipsAds: false, widgets: false, startupDelay: false, telemetry: false, stickyKeys: false } },
-    { id: 'equilibre', label: 'Équilibré', hint: 'Sans inconvénient', cost: 'À savoir : les widgets (actualités, météo) disparaissent.', values: EQUI },
-    { id: 'perf', label: 'Performances', hint: 'PC de jeu', cost: 'À savoir : consommation en hausse, barre des tâches opaque, applications du Store (WhatsApp, Courrier…) sans notification une fois fermées.', values: PERF },
-    { id: 'compet', label: 'Compétitif', hint: 'Latence minimale', cost: 'À savoir : consommation et chaleur en hausse, effets visuels coupés, souris sans accélération, applications du Store sans notification une fois fermées.', values: COMP }
+    { id: 'equilibre', label: 'Équilibré', hint: 'Sans inconvénient', values: EQUI },
+    { id: 'perf', label: 'Performances', hint: 'PC de jeu', values: PERF },
+    { id: 'compet', label: 'Compétitif', hint: 'Latence minimale', values: COMP }
   ];
 
   /* Actions d'entretien. run = commande directe ; ps = script PowerShell (processus principal) ; console = fenêtre visible ; open = lien/outil Windows. */
@@ -311,7 +314,7 @@
   }
 
   const x3dDual = n => /ryzen\s*9\s*(79[05]0x3d|99[05]0x3d|7945hx3d|9955hx3d)/i.test(String(n || ''));
-  const C = { x3dDual, TABS, SECS, TWEAKS, RETIRED, PRESETS, ACTIONS, APPS, exeTweaks, exeRetired, CLEAN_DEF, CLEAN_HOLD, BROWSER_MODES, SVC_Q,
+  const C = { x3dDual, TABS, SECS, TWEAKS, RETIRED, PRESETS, COSTS, ACTIONS, APPS, exeTweaks, exeRetired, CLEAN_DEF, CLEAN_HOLD, BROWSER_MODES, SVC_Q,
     POWER: { balanced: '381b4222-f694-41f0-9685-ff5bb260df2e', high: '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c', ultimate: 'e9a42b02-d5df-448d-aa00-03f14749eb61' },
     byId: id => TWEAKS.find(t => t.id === id) };
   if (typeof module !== 'undefined' && module.exports) module.exports = C; else root.ZL_CATALOG = C;

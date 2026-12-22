@@ -175,7 +175,7 @@
   const api = {
     bootCache: async () => { try { return JSON.parse(sessionStorage.getItem('zl.cache')); } catch (e) { return null; } }, // imite la mémoire du processus principal
     info: async () => ({ version: '0.3.0', admin: ADMIN, platform: 'win32', mock: true }),
-    snapshot: f => eng.snapshot(f), restoreOriginal: () => eng.restoreOriginal(), windowsDefaults: () => eng.windowsDefaults(), original: async () => eng.original(),
+    snapshot: f => eng.snapshot(f), restoreOriginal: () => eng.restoreOriginal(), windowsDefaults: () => eng.windowsDefaults(), original: async () => eng.original(), mine: async () => eng.mine(),
     states: async ids => { const r = await eng.states(ids); if (!ids) { const c = JSON.parse(sessionStorage.getItem('zl.cache') || '{}'); c.states = r; sessionStorage.setItem('zl.cache', JSON.stringify(c)); } return r; }, apply: c => eng.apply(c), action: (i, p, x) => eng.action(i, p, x),
     // ?old : PC mis à jour depuis une version qui avait encore les fonctions retirées
     retired: async seen => { await retireP; return eng.retired(seen); }, rebar: async () => (/[?&]rebar/.test(location.search) ? { fb: 12282, bar: 256, on: false } : { fb: 12282, bar: 16384, on: true }), ovApps: async () => ['Discord', 'gameoverlayui64'],
