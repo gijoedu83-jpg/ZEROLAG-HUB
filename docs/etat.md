@@ -165,3 +165,4 @@
 - **22/12** : 1.1.1 publiée sur demande (« deploie la mise a jour »).
 - **22/12** : **1.1.1 publiée (Latest)**, https://github.com/gijoedu83-jpg/ZEROLAG-HUB/releases/tag/v1.1.1 .
 - **22/12** (pour la 1.1.2, sur la branche) : fenêtre « Navigateurs ouverts » avant le vidage du cache (Fermer et nettoyer / Ignorer / clic à côté = annuler). Fermeture normale (taskkill sans /F, comme la croix), attente 12 s ; restants (Edge Démarrage rapide) signalés puis ignorés. Code : app.js browserOpenAsk, browsers.js close, backend-win browserClose, API browserClose. Non testé sur vrai Windows.
+- **22/12** : 1.1.2 publiée sur demande (« passe en 1.1.2 »).
