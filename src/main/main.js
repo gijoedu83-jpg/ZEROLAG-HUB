@@ -58,9 +58,20 @@ function fpsStartFor(exe) {
   if (fpsTaskOk) { const h = F.startTask(exe, { run: backendWin.run, name: FPS_TASK.name, stop: FPS_TASK.stop, simple: fpsTaskOld ? '' : FPS_TASK.simple, out: FPS_TASK.out }); return h ? { h } : { why: 'start' }; }
   return { why: 'admin' };
 }
-/* Vérification automatique des mises à jour : jamais quand la fenêtre est réduite, cachée dans la zone de notification
- * ou pendant un jeu (l'utilisateur fait autre chose) ; au plus une fois par « gap » (1 h par défaut). */
-function updAuto(gap) { if (!updater || !engine || engine.settings().updCheck === false || !win || win.isDestroyed() || !win.isVisible() || win.isMinimized() || (watcher && (watcher.current() || watcher.playing()))) return; updater.check(true, gap).catch(() => {}); }
+/* Vérification automatique des mises à jour, jamais pendant un jeu. Appelée toutes les 10 min : simple comparaison de dates,
+ * la requête ne part que si le délai est passé (updater.js : 1 h fenêtre visible, 6 h en arrière-plan). */
+const winSeen = () => !!win && !win.isDestroyed() && win.isVisible() && !win.isMinimized();
+function updAuto(open) {
+  if (!updater || !engine || engine.settings().updCheck === false || (watcher && (watcher.current() || watcher.playing()))) return;
+  updater.check(true, winSeen() ? (open ? 'open' : 'front') : 'back').catch(() => {});
+}
+/* Nouvelle version trouvée en arrière-plan : une seule petite notification par version, et l'icône près de l'horloge le rappelle. */
+function updFound(st) {
+  if (win && !win.isDestroyed()) win.webContents.send('zl:upd', Object.assign(updater ? updater.state() : {}, st));
+  if (st.status !== 'available' && st.status !== 'ready') return;
+  if (st.status === 'available' && backend && backend.store.get('updSeen') !== st.version) { backend.store.set('updSeen', st.version); if (!winSeen()) notify('Version ' + st.version + ' disponible', 'Ouvrez ZeroLag Hub pour la télécharger, quand vous voulez.'); }
+  buildTray();
+}
 let updater = null, drivers = null, sessionRec = null, overlay = null, awake = null, win = null, engine = null, backend = null, tray = null, watcher = null, quitting = false, opened = 0;
 
 /* Fenêtre : 1240 × 860 au premier lancement (réduite si l'écran est plus petit), puis taille et place laissées par l'utilisateur.
@@ -119,7 +130,7 @@ function createWindow() {
     const seen = win.isVisible(), again = Date.now() - crashAt > 60000; crashAt = Date.now(); crashing = true; win.destroy(); crashing = false; win = null;
     if (seen && again) createWindow(); else if (seen) notify('Affichage arrêté', 'Rouvrez ZeroLag Hub depuis son icône près de l’horloge.', 'warn');
   });
-  win.on('show', () => setTimeout(() => updAuto(10 * 60e3), 3000)); win.on('restore', () => setTimeout(() => updAuto(10 * 60e3), 3000)); // réouverture : vérification si la dernière date de plus de 10 min
+  win.on('show', () => setTimeout(() => updAuto(true), 3000)); win.on('restore', () => setTimeout(() => updAuto(true), 3000)); // réouverture : vérification si la dernière date de plus de 10 min
   // Zone de notification désactivée : fermer la fenêtre quitte vraiment, même si le compteur FPS ou une notification est encore affiché
   win.on('closed', () => { win = null; if (!crashing && !quitting && engine && !engine.settings().tray) quit(); });
 }
@@ -233,13 +244,15 @@ async function buildTray() {
   if (!set.tray || quitting) { if (tray) { tray.destroy(); tray = null; } return; }
   if (!tray) {
     tray = new Tray(nativeImage.createFromPath(ICON));
-    tray.setToolTip('ZeroLag Hub');
     tray.on('click', showWindow);
   }
+  const up = updater ? updater.state() : {}, upv = up.status === 'available' || up.status === 'ready' ? up.version : '';
+  tray.setToolTip('ZeroLag Hub' + (upv ? ' · version ' + upv + (up.status === 'ready' ? ' prête' : ' disponible') : ''));
   const boosting = !!engine.boostState();
   const games = (engine.cachedGames && engine.cachedGames()) || [];
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Ouvrir ZeroLag Hub', click: showWindow },
+    ...(upv ? [{ label: 'Mettre à jour (version ' + upv + ')', click: showWindow }] : []),
     { type: 'separator' },
     { label: boosting ? 'Arrêter le Boost' : 'Activer le Boost', click: toggleBoost },
     { label: 'Jouer avec Boost', enabled: games.length > 0, submenu: games.slice(0, 15).map(g => ({ label: g.name, click: () => playGame(g) })) },
@@ -405,7 +418,7 @@ app.whenReady().then(async () => {
     updPage: () => shell.openExternal(updater.state().page),
     browserClose: names => backend.browserClose ? backend.browserClose(Array.isArray(names) ? names.map(String) : []) : { ok: false, left: [] }, // fermeture normale, choisie par l'utilisateur
     openRepo: () => shell.openExternal('https://github.com/gijoedu83-jpg/ZEROLAG-HUB'), // adresse fixe : rien n'est transmis
-    updInstall: async () => { if (updater.state().status !== 'ready' || (drivers && drivers.busy())) return false; quitting = true; if (watcher) watcher.stop(); if (overlay) overlay.stop(); if (sessionRec) sessionRec.stop(); require('./fps').stopAll();
+    updInstall: async () => { if (drivers && drivers.busy()) return 'drivers'; if (updater.state().status !== 'ready') return false; quitting = true; if (watcher) watcher.stop(); if (overlay) overlay.stop(); if (sessionRec) sessionRec.stop(); require('./fps').stopAll();
       try { if (engine.boostState()) await Promise.race([engine.boost(false), sleep(8000)]); } catch (e) {} // Boost rétabli avant l'installation
       gpuLiveStop(); engine.monStop();
       if (updater.install()) return true;
@@ -463,10 +476,9 @@ app.whenReady().then(async () => {
       mine: () => BrowserWindow.getAllWindows().filter(w => w !== win && !w.isDestroyed()).map(w => w.getMediaSourceId()),
       alone: () => require('electron').screen.getAllDisplays().length === 1 }) });
   overlay.start();
-  updater = createUpdater({ app, onChange: st => { if (win && !win.isDestroyed()) win.webContents.send('zl:upd', st); } });
-  // Vérifications discrètes (updAuto) : au lancement, toutes les heures, à la réouverture de la fenêtre
-  setTimeout(() => updAuto(), 20000);
-  setInterval(() => updAuto(3600e3 - 60e3), 3600e3);
+  updater = createUpdater({ app, onChange: updFound, store: backend.store });
+  setTimeout(() => updAuto(true), 20000);
+  setInterval(() => updAuto(), 10 * 60e3); // aussi après un jeu, une sortie de veille ou un retour d'Internet
   jumpList();
   applySettings();
   // Liste des jeux relue en fond après une mise à jour de ZeroLag (nouvelles règles de détection) ou si elle date de plus de 7 jours,

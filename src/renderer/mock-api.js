@@ -226,7 +226,8 @@
       setTimeout(step, 700); return { ok: true, started: true }; },
     drvReboot: async () => true, drvTool: async () => true
   };
-  let upd = /[?&]upd/.test(location.search) ? { status: 'available', version: '0.4.0' } : { status: 'idle' }, updFn = null;
+  const updQ = (location.search.match(/[?&]upd=(\w+)/) || [])[1]; // &upd=latest|downloading|ready|error|checking|portable
+  let upd = updQ ? { status: updQ === 'portable' ? 'available' : updQ, portable: updQ === 'portable', version: '1.2.0', percent: 42 } : /[?&]upd/.test(location.search) ? { status: 'available', version: '0.4.0' } : { status: 'idle' }, updFn = null;
   function updSet(s) { upd = s; if (updFn) api.updState().then(updFn); }
   window.zlMock = { api, onUpd: fn => { updFn = fn; }, reset: () => { Object.keys(localStorage).filter(k => k.startsWith(LS)).forEach(k => localStorage.removeItem(k)); } };
 })();

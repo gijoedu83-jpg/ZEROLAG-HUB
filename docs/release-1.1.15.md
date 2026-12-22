@@ -32,6 +32,9 @@ Déjà installé : cliquez sur le bouton de version en bas à gauche pour mettre
 - Nettoyage : la taille annoncée est celle vraiment libérée, Windows Update n'est jamais touché pendant une installation, et vider le cache de Chrome ne bloque plus certaines extensions.
 - Jeux : certains n’étaient pas trouvés à cause de leur nom, ou pas reconnus en DirectX 11 / Vulkan. Les logiciels vendus sur Steam (Wallpaper Engine, OBS…) ne sont plus pris pour des jeux. « Plein écran classique » et « GPU dédié » s’appliquent au vrai programme du jeu, plus à son lanceur.
 - L’app s’ouvre plus vite, se ferme vraiment, et ne mesure plus rien quand elle est réduite. Les listes et les courbes sont à jour au retour.
+- **Mises à jour** : l’app vérifie aussi en arrière-plan (une petite requête toutes les 6 h, jamais en jeu) et prévient une seule fois par version. Bouton de version plus clair.
+- **Disques** : chaque lecteur propose seulement ce qui sert à son type (SSD, disque dur, USB). Température, usure, erreurs à réparer et entretien automatique de Windows affichés.
+- **Pilotes** : page plus courte ; les mises à jour de BIOS et de batterie ne sont plus cochées d’office.
 
 ### Engagements
 - Rien n'est envoyé en ligne ; aucune donnée personnelle.

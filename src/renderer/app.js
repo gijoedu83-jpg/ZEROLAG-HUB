@@ -130,15 +130,18 @@
     const n = Object.keys(S.pending).length;
     const vv = S.info.version || '0.3.0', beta = /^0\./.test(vv);
     const u = S.upd, us = u.status, ve = $('#ver');
-    const [lab, tip, cl] = u.dev || S.info.mock && !us ? ['Version', 'Mises à jour : version installée seulement', ''] : us === 'checking' ? ['Recherche…', 'Recherche d’une mise à jour en cours', 'busy'] : us === 'available' ? ['v' + u.version + ' dispo', u.portable ? 'Version portable : cliquer pour ouvrir la page de la version ' + u.version + ' et télécharger le nouveau zip' : 'Cliquer pour télécharger la version ' + u.version, 'new'] :
-      us === 'downloading' ? ['Mise à jour', 'Téléchargement de la version ' + u.version + ' en cours', 'busy'] : us === 'ready' ? ['v' + u.version + ' prête', 'Cliquer pour redémarrer et installer la version ' + u.version, 'new'] :
-      us === 'latest' ? ['À jour', 'Vous avez la dernière version. Cliquer pour vérifier à nouveau', 'ok'] : us === 'error' ? ['Échec', (u.msg || '') + ' Cliquer pour réessayer', 'err'] : ['Version', 'Cliquer pour rechercher une mise à jour', ''];
-    ve.className = 'ver' + (cl ? ' upd-' + cl : ''); ve.title = tip; ve.disabled = us === 'checking' || us === 'downloading';
-    ve.innerHTML = '<span class="ver-t"><small>' + esc(lab) + '</small><b>v' + esc(vv) + (S.info.mock ? '<em class="ver-tag">Aperçu</em>' : beta ? '<em class="ver-tag">Bêta</em>' : '') + '</b></span>' +
-      '<span class="ver-sep"></span>' + (() => { // partie droite : l'action du clic, picto au-dessus du texte (largeur fixe à toutes les étapes)
-        const [ic, t, c] = us === 'checking' ? ['refresh', 'Recherche', 'mut'] : us === 'available' ? ['dl', 'Télécharger', 'go'] : us === 'downloading' ? ['dl', (u.percent || 0) + ' %', 'mut']
-          : us === 'ready' ? ['restart', 'Installer', 'go'] : us === 'latest' ? ['ok', 'Vérifié', 'okc'] : us === 'error' ? ['refresh', 'Réessayer', 'warn'] : ['refresh', 'Vérifier', ''];
-        return '<span class="ver-chk ' + c + '">' + icon(ic) + '<span>' + esc(t) + '</span></span>'; })() + (us === 'downloading' ? '<i class="ver-prog" style="width:' + (u.percent || 0) + '%"></i>' : '');
+    // Rond = étape (pastille colorée quand il y a quelque chose à faire, anneau qui se remplit au téléchargement) ; texte = ce que fait le clic
+    const cur = 'v' + vv, nv = 'v' + (u.version || ''), dev = u.dev || (S.info.mock && !us);
+    const [ic, l1, l2, cl, tip] = dev ? ['refresh', 'Version', cur, '', 'Mises à jour : version installée seulement']
+      : us === 'checking' ? ['refresh', 'Recherche…', cur, 'busy', 'Recherche d’une mise à jour en cours']
+      : us === 'available' ? [u.portable ? 'ext' : 'dl', nv + ' disponible', u.portable ? 'Ouvrir la page' : 'Télécharger', 'new', u.portable ? 'Version portable : ouvre la page de la version ' + u.version + ' pour télécharger le nouveau zip' : 'Télécharger la version ' + u.version + ' (vous avez la ' + vv + '). Rien ne s’installe sans votre accord']
+      : us === 'downloading' ? ['', 'Téléchargement', nv, 'prog', 'Téléchargement de la version ' + u.version + ' : ' + (u.percent || 0) + ' %']
+      : us === 'ready' ? ['restart', nv + ' prête', 'Installer', 'new rdy', 'Redémarrer ZeroLag Hub et installer la version ' + u.version]
+      : us === 'latest' ? ['ok', 'À jour', cur, 'ok', 'Vous avez la dernière version. Cliquer pour vérifier à nouveau']
+      : us === 'error' ? ['refresh', 'Réessayer', cur, 'err', (u.msg || 'Recherche impossible.') + ' Cliquer pour réessayer'] : ['refresh', 'Vérifier', cur, '', 'Version ' + vv + ' installée. Cliquer pour rechercher une mise à jour'];
+    ve.className = 'ver' + (cl ? ' ' + cl.split(' ').map(x => 'v-' + x).join(' ') : ''); ve.title = tip; ve.setAttribute('aria-label', tip); ve.disabled = us === 'checking' || us === 'downloading';
+    const vh = '<span class="ver-r"' + (us === 'downloading' ? ' style="--p:' + (u.percent || 0) + '"' : '') + '>' + (us === 'downloading' ? '<b>' + (u.percent || 0) + '</b>' : icon(ic)) + '</span><span class="ver-t"><small>' + esc(l1) + '</small><b>' + esc(l2) + '</b></span>';
+    if (ve._h !== vh) { ve._h = vh; ve.innerHTML = vh; } // redessiné seulement s'il change : l'animation ne repart pas à chaque rafraîchissement
     const profName = () => { const a = presetActive(); return a === 'custom' ? 'Personnalisé' : (C.PRESETS.find(p => p.id === a) || {}).label || 'Personnalisé'; };
     const cta = $('#cta');
     cta.className = 'cta' + (n ? ' apply' : S.burning ? ' burn' : S.boost ? ' live' : ' idle');
@@ -1607,7 +1610,8 @@
   }
   async function updInstallAsk() {
     const ok = await modal('Installer la mise à jour', '<p>ZeroLag Hub va se fermer, installer la version ' + esc(S.upd.version) + ' puis redémarrer. Un Boost en cours est d’abord rétabli. Vos réglages et sauvegardes sont conservés.</p>', [{ label: 'Annuler', value: false, cls: 'ghost' }, { label: 'Redémarrer et installer', value: true, cls: 'pri' }]);
-    if (ok) api('updInstall');
+    if (!ok) return; const r = await api('updInstall').catch(() => false);
+    if (r === 'drivers') toast('Mise à jour', 'Des pilotes s’installent : réessayez quand c’est fini.', 'warn'); else if (r === false) toast('Mise à jour', 'Installation impossible pour l’instant. Réessayez.', 'bad');
   }
   function vSettings() {
     const st = S.settings;
@@ -1623,7 +1627,7 @@
       opt('bgAlert', 'Alerte des applications gourmandes pendant le jeu', 'Pendant un Boost, une mesure toutes les 30 s environ : prévient si une application dépasse 10 % du processeur.') +
       opt('autostart', 'Lancer avec Windows', 'Démarre discrètement dans la zone de notification, sans fenêtre.') +
       '<div class="group" style="margin-top:24px">Mises à jour</div>' + updRow() +
-      opt('updCheck', 'Rechercher au démarrage', 'Une vérification discrète au lancement, toutes les heures et à la réouverture (jamais fenêtre réduite, cachée ou en jeu) sur la page publique des versions. Rien n’est téléchargé sans votre accord.') +
+      opt('updCheck', 'Rechercher automatiquement', 'Au lancement, à la réouverture et toutes les heures ; toutes les 6 h en arrière-plan (une petite requête, une seule notification par version). Jamais en jeu. Rien n’est téléchargé sans votre accord.') +
       '') + '<section class="pan about"><header class="pan-h">' + icon('bolt') + '<h2>ZeroLag Hub</h2></header><div class="pan-b"><div class="kv"><span>Version</span><b>' + esc(S.info.version) + '</b></div><div class="kv"><span>Mode</span><b>' + (S.info.admin ? 'Administrateur' : 'Standard') + '</b></div><div class="sub" style="margin:10px 0 0">Aucune donnée n’est envoyée sur internet (seule la recherche de mise à jour lit la page publique des versions). Polices Exo 2 (licence OFL).</div></div></section></div>';
   }
   const SEARCH_PAGES = [
@@ -2095,7 +2099,7 @@
     loadFor(); refreshStates().then(() => render()).catch(() => {}); // retour dans l'app : tout ce qui a pu changer dehors est relu
   };
   if (window.zlBridge) window.zlBridge.onWin(back);
-  const onUpd = u => { S.upd = u || {}; render(false, true); }; // mise à jour en place : pas de page redessinée à chaque pourcentage
+  const onUpd = u => { const st = S.upd && S.upd.status; S.upd = u || {}; if (S.upd.status === 'downloading' && st === 'downloading' && S.tab !== 'reglages') return renderBottom(); render(false, true); }; // mise à jour en place : pas de page redessinée à chaque pourcentage
   if (window.zlBridge && window.zlBridge.onUpd) window.zlBridge.onUpd(onUpd); else if (window.zlMock && window.zlMock.onUpd) window.zlMock.onUpd(onUpd);
   if (window.zlBridge && window.zlBridge.onRefresh) window.zlBridge.onRefresh(async what => { if (what === 'games') { S.gamesAt = Date.now(); S.games = await api('gamesKnown'); await Promise.all(S.games.filter(g => !S.gst[g.exe]).map(gstLoad)); return render(); } api('fpsTask').then(f => { S.fpsTask = f || null; if (S.tab === 'jeux') render(); }).catch(() => {}); try { S.sessions = await api('sessions'); } catch (e) {} S.boost = await api('boostState'); S.settings = await api('settings'); await refreshStates(); render(); });
 
