@@ -39,8 +39,11 @@ async function charge() {
   const a = F.start(EXE, { admin: true }), b = F.start(EXE, { admin: true }); await until(() => a.live() && a.live().age < 900, 20000); await wait(2500);
   { const f = a.live(), r = real(); ok(f && near(f.fps, r), 'au repos : ' + (f && f.fps) + ' / réels ' + r); } b.stop(); await wait(1500); ok(a.alive() && a.live() && a.live().age < 1500, 'rapport arrêté : le compteur continue');
   const N = os.cpus().length, burn = Array.from({ length: N }, () => { const x = spawn('node', ['-e', 'for(;;){}'], { stdio: 'ignore' }); try { os.setPriority(x.pid, P.PRIORITY_NORMAL); } catch (e) {} return x; });
-  await wait(3000); let mx = 0, lo = 1e9, hi = 0; for (let i = 0; i < 40; i++) { await wait(500); const f = a.live(); if (!f) continue; mx = Math.max(mx, f.age); lo = Math.min(lo, f.fps); hi = Math.max(hi, f.fps); }
+  await wait(3000); let mx = 0, lo = 1e9, hi = 0; // qui se fige : cette boucle (machine), le jeu (fichier réécrit chaque seconde) ou la mesure ?
+  let last = Date.now(), lag = 0, jeu = 0; const T0 = last, trous = [], tick = setInterval(() => { const n = Date.now(); lag = Math.max(lag, n - last - 100); last = n; try { jeu = Math.max(jeu, n - fs.statSync(OUT).mtimeMs); } catch (e) {} }, 100);
+  for (let i = 0; i < 40; i++) { await wait(500); const f = a.live(); if (!f) continue; if (f.age > 1200) trous.push(((Date.now() - T0) / 1000).toFixed(1) + ' s:' + f.age); mx = Math.max(mx, f.age); lo = Math.min(lo, f.fps); hi = Math.max(hi, f.fps); }
   const r = real(); ok(hi && near(lo, r, 0.1) && near(hi, r, 0.1) && mx < 2000, 'processeur à 100 % (' + N + ' cœurs) pendant 20 s : de ' + lo + ' à ' + hi + ' / réels ' + r + ', plus long silence ' + mx + ' ms');
+  clearInterval(tick); console.log('retards : boucle ' + lag + ' ms, jeu ' + Math.round(jeu) + ' ms, silences ' + (trous.join(' ') || 'aucun'));
   burn.forEach(x => x.kill()); a.stop(); F.stopAll(); g.kill();
 }
 async function tache() {

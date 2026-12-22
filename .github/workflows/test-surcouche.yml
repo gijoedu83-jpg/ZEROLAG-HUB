@@ -11,7 +11,7 @@ jobs:
     timeout-minutes: 15
     strategy:
       fail-fast: false
-      matrix: { part: [fenetres, charge, tache] }
+      matrix: { part: [fenetres, charge, tache], essai: [1], include: [{ part: charge, essai: 2 }, { part: charge, essai: 3 }] } # charge : trois fois, un silence isolé vient souvent de la machine
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
