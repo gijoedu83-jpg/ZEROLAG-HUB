@@ -1,5 +1,5 @@
 --- src/renderer/styles.css	2026-12-22 22:09:24.290622669 +0000
-+++ /tmp/claude-0/s/805336389601/scratchpad/v6/rp/src/renderer/styles.css	2026-12-22 22:23:05.381549541 +0000
++++ b/src/renderer/styles.css	2026-12-22 22:23:05.381549541 +0000
 @@ -1463,3 +1463,20 @@
  .ovp .row { gap: 5px; margin-top: 7px; } .ovp .row span { flex: 1; text-align: center; padding: 3.5px 0; border-radius: 6px; background: rgba(148, 178, 208, .11); white-space: nowrap; font-size: 10px; }
  .ovp .gr { margin-top: 6px; border-top: 0; height: 32px; } .ovp .gr svg { top: 2px; } .ovp .lg { color: #93a2b4; }

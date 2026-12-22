@@ -1,5 +1,5 @@
 --- src/renderer/app.js	2026-12-22 22:19:28.742430595 +0000
-+++ /tmp/claude-0/s/805336389601/scratchpad/v6/rp/src/renderer/app.js	2026-12-22 22:23:22.606814127 +0000
++++ b/src/renderer/app.js	2026-12-22 22:23:22.606814127 +0000
 @@ -12,6 +12,7 @@
    const fmtB = n => !n ? '0' : n >= GB * 1000 ? (n / GB / 1024).toFixed(1).replace('.', ',') + ' To' : n >= GB ? (n / GB).toFixed(1).replace('.', ',') + ' Go' : n >= MB ? Math.round(n / MB) + ' Mo' : Math.max(1, Math.round(n / 1024)) + ' Ko';
  
