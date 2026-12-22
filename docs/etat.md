@@ -184,3 +184,4 @@
 - **22/12** : 1.1.4 en cours de publication (FPS msBetweenPresents, intro, perfs plus rapides, cadre perfs cliquable, flèche de mise à jour, garde-fous en jeu).
 - **22/12** : 1.1.4 PUBLIÉE (run 51065953113, Latest). À tester par l'utilisateur : FPS dans la surcouche, écran de chargement intro coupée, vitesse des perfs.
 - **22/12** : retour 1.1.4 : surcouche toujours « FPS en attente » (CPU/GPU/temp OK). Hypothèse : sortie redirigée en UTF-16 → lecture auto UTF-8/UTF-16 (decoder() dans fps.js, octets bruts lus, admin et tâche) + diagnostic sous « FPS en attente » (fichier non créé / aucune donnée / format illisible / jeu non vu) ; test encodages. Non publié (1.1.5).
+- **22/12** : 1.1.5 en cours de publication (FPS UTF-16 + diagnostic surcouche).
