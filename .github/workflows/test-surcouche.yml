@@ -2,7 +2,7 @@ name: Test surcouche (Windows réel)
 on:
   push:
     branches: ['claude/**']
-    paths: ['tests/win-ov/**', '.github/workflows/test-surcouche.yml']
+    paths: ['tests/win-ov/**', '.github/workflows/test-surcouche.yml', 'src/main/fps.js', 'src/main/front.js', 'src/main/overlay.js', 'src/main/ps-scripts.js']
 permissions:
   contents: read
 jobs:
@@ -11,7 +11,7 @@ jobs:
     timeout-minutes: 15
     strategy:
       fail-fast: false
-      matrix: { part: [fenetres, charge, affichage] }
+      matrix: { part: [fenetres, charge, tache] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -31,4 +31,9 @@ jobs:
           copy %RUNNER_TEMP%\zlt\zlgame-win64-shipping.exe %RUNNER_TEMP%\zlt\autre.exe
       - name: Essais
         shell: bash
-        run: PART=${{ matrix.part }} ZLT="$RUNNER_TEMP/zlt" timeout 120 npx electron tests/win-ov/probe.js 2>&1 | cat
+        run: |
+          set -o pipefail
+          PART=${{ matrix.part }} ZLT="$RUNNER_TEMP/zlt" timeout 150 npx electron tests/win-ov/probe.js 2>&1 | cat
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.part == 'fenetres'
+        with: { name: captures, path: '${{ runner.temp }}/zlt/img', if-no-files-found: ignore }

@@ -84,6 +84,7 @@ J @{gpu=[math]::Min(100,$u); vram=$v}`,
 $sc=@(Get-PnpDevice -Class SmartCardReader -PresentOnly -ErrorAction SilentlyContinue).Count; $img=@(Get-PnpDevice -Class Image -PresentOnly -ErrorAction SilentlyContinue).Count
 $sen=@(Get-PnpDevice -Class Sensor -PresentOnly -ErrorAction SilentlyContinue).Count; $pr=@(Get-Printer -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch 'Microsoft|OneNote|Fax|PDF|XPS' }).Count
 J @{bluetooth=$bt; biometric=$bio; smartcard=$sc; scanner=$img; sensor=$sen; printer=$pr}`,
+  gameWin: '$gp=if($P.id){ Get-Process -Id ([int]$P.id) -ErrorAction SilentlyContinue } else { Get-Process -Name $P.n -ErrorAction SilentlyContinue }; J @($gp | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { [string]$_.MainWindowHandle })',
   setPriority: '$r=@(); Get-Process -Name $P.n | ForEach-Object { $r+=[string]$_.PriorityClass; $_.PriorityClass=$P.c }; J @{ok=($r.Count -gt 0); prev=$r}',
   memFree: '$o=Get-CimInstance Win32_OperatingSystem; J @{free=([int64]$o.FreePhysicalMemory*1024); total=([int64]$o.TotalVisibleMemorySize*1024)}',
   appProcs: 'J @(Get-Process | Where-Object { $_.Path } | ForEach-Object { @{n=$_.ProcessName; path=[string]$_.Path; desc=[string]$_.Description; win=($_.MainWindowHandle -ne 0)} })',
@@ -305,18 +306,21 @@ $dir=Join-Path $env:ProgramFiles 'ZeroLag Hub FPS'; New-Item -ItemType Directory
 $exe=Join-Path $dir 'PresentMon.exe'; Copy-Item -LiteralPath $src -Destination $exe -Force
 $out=[string]$P.out; if(-not $out.StartsWith($dir+'\\')){ J @{ok=$false; msg='chemin refusé'}; return }
 $q=[char]34
-$pm='--output_stdout --v1_metrics --no_track_gpu --no_track_input --no_track_display --no_console_stats --session_name ZeroLagHubTask --stop_existing_session --exclude dwm.exe --timed 21600 --terminate_after_timed'
+$pm='--output_stdout --no_track_gpu --no_track_input --track_frame_type --no_console_stats --session_name ZeroLagHubTask --stop_existing_session --exclude dwm.exe --timed 21600 --terminate_after_timed'
 $cmd=Join-Path $env:SystemRoot 'System32\\cmd.exe'
 $a=New-ScheduledTaskAction -Execute $cmd -Argument ('/d /c '+$q+$q+$exe+$q+' '+$pm+' > '+$q+$out+$q+$q)
 $a2=New-ScheduledTaskAction -Execute $exe -Argument '--session_name ZeroLagHubTask --terminate_existing_session'
 $pr=New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType S4U -RunLevel Highest
 $st=New-ScheduledTaskSettingsSet -Priority 2 -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 7) -MultipleInstances IgnoreNew
-Register-ScheduledTask -TaskName $P.name -Action $a -Principal $pr -Settings $st -Description 'ZeroLag Hub : mesure des images par seconde (PresentMon, Intel) pendant les parties. Lancée seulement par ZeroLag ; retrait depuis ZeroLag (Boost › Surcouche).' -Force | Out-Null
+Register-ScheduledTask -TaskName $P.name -Action $a -Principal $pr -Settings $st -Description 'ZeroLag Hub : mesure des images par seconde (PresentMon, Intel) pendant les parties. Lancée seulement par ZeroLag ; retrait depuis ZeroLag (Boost › Compteur FPS).' -Force | Out-Null
+$a3=New-ScheduledTaskAction -Execute $cmd -Argument ('/d /c '+$q+$q+$exe+$q+' '+$pm.Replace('--track_frame_type','--no_track_display')+' > '+$q+$out+$q+$q)
+Register-ScheduledTask -TaskName ($P.name+' - simple') -Action $a3 -Principal $pr -Settings $st -Description 'ZeroLag Hub : même mesure, sans suivi de l’affichage (utilisée si Windows ne le fournit pas).' -Force | Out-Null
 Register-ScheduledTask -TaskName ($P.name+' - fin') -Action $a2 -Principal $pr -Settings $st -Description 'ZeroLag Hub : arrête la mesure des images par seconde à la fin de la partie.' -Force | Out-Null
 J @{ok=$true}
 } catch { J @{ok=$false; msg=$_.Exception.Message} }`,
   fpsTaskRemove: `try {
 Unregister-ScheduledTask -TaskName $P.name -Confirm:$false -ErrorAction SilentlyContinue
+Unregister-ScheduledTask -TaskName ($P.name+' - simple') -Confirm:$false -ErrorAction SilentlyContinue
 Unregister-ScheduledTask -TaskName ($P.name+' - fin') -Confirm:$false -ErrorAction SilentlyContinue
 $dir=Join-Path $env:ProgramFiles 'ZeroLag Hub FPS'
 $left=@(Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { $_.TaskName -like 'ZeroLag Hub - mesure des FPS*' })

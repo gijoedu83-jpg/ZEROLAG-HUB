@@ -667,6 +667,25 @@ function fakeBackend(admin) {
   console.log(bad ? 'jeux : ' + bad + ' échec(s)' : 'jeux (autres lanceurs) : OK'); if (bad) process.exitCode = 1;
 })();
 
+/* Une seule mesure partagée (compteur + rapport), repli si Windows ne suit pas l'affichage. Faux PresentMon : n'écrit des lignes qu'avec --no_track_display. */
+if (process.platform !== 'win32') (async () => {
+  let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('  ÉCHEC mesure partagée : ' + m); } };
+  const id = require.resolve('../src/main/fps'), old = require.cache[id]; delete require.cache[id]; const F = require(id); if (old) require.cache[id] = old; // exemplaire à part : d'autres essais mesurent en même temps
+  const fs = require('fs'), D = fs.mkdtempSync(require('path').join(require('os').tmpdir(), 'zlpm-')), bin = D + '/pm', log = D + '/log', wait = ms => new Promise(r => setTimeout(r, ms));
+  fs.writeFileSync(bin, '#!' + process.execPath + '\nconst a = process.argv.slice(2); require("fs").appendFileSync(' + JSON.stringify(log) + ', a.join(" ") + "\\n"); if (a.includes("--terminate_existing_session")) process.exit(0);\n' +
+    'process.stdout.write("Application,ProcessID,TimeInMs,MsBetweenPresents,MsBetweenDisplayChange\\n"); let t = 0; if (a.includes("--no_track_display")) setInterval(() => { let s = ""; for (let i = 0; i < 5; i++) { t += 10; s += "jeu.exe,1," + t + ",10,NA\\n"; } process.stdout.write(s); }, 50); else setInterval(() => {}, 1000);\n'); fs.chmodSync(bin, 0o755);
+  const keep = Object.assign({}, F._T); Object.assign(F._T, { none: 600, relay: 50, check: 100 });
+  const o = { admin: true, bin, linger: 200 }, h1 = F.start('jeu.exe', o), h2 = F.start('jeu.exe', o);
+  await wait(400); ok(h1.alive() && !h1.live(), 'suivi complet : aucune ligne pour l’instant'); await wait(4200);
+  const l1 = h1.live(), l2 = h2.live(), runs = () => fs.readFileSync(log, 'utf8').split('\n').filter(x => /output_stdout/.test(x));
+  ok(l1 && l1.fps === 100 && l2 && l2.fps === 100, 'repli : 100 i/s pour les deux ' + JSON.stringify([l1 && l1.fps, l2 && l2.fps]));
+  ok(runs().length === 2 && /track_frame_type/.test(runs()[0]) && /no_track_display/.test(runs()[1]), 'un seul PresentMon à la fois : ' + runs().length);
+  h1.stop(); await wait(400); ok(h2.alive() && h2.live().age < 500, 'arrêter l’un ne coupe pas l’autre');
+  h2.stop(); const h3 = F.start('autre.exe', o); await wait(400); ok(h3.alive() && runs().length === 2, 'relais sans relancer la mesure'); h3.stop(); await wait(400); ok(!h3.alive(), 'puis tout est arrêté');
+  Object.assign(F._T, keep); fs.rmSync(D, { recursive: true, force: true });
+  console.log(bad ? 'mesure partagée : ' + bad + ' échec(s)' : 'mesure partagée : OK'); if (bad) process.exitCode = 1;
+})();
+
 /* Surcouche en jeu */
 (() => {
   let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('  ÉCHEC surcouche : ' + m); } };
@@ -694,41 +713,61 @@ function fakeBackend(admin) {
   }
   ok(F._modeOf('Composed: Flip') === 'composed' && F._modeOf('Hardware: Legacy Flip') === 'exclusive', 'modes d’affichage');
   ok(F._parser((ms, md) => { ok(ms === 7.2 && md === 'composed', 'colonne PresentMode lue'); })('Application,MsBetweenPresents,PresentMode\nx,7.2,Composed: Flip\n') === undefined, 'parser');
+  { // images affichées, images générées, image jamais affichée, petite fenêtre annexe du même programme, heures réelles
+    const got = []; const p2 = F._parser((ms, md, tm) => got.push([ms, md, tm]), 'game.exe');
+    p2('Application,ProcessID,SwapChainAddress,PresentRuntime,SyncInterval,PresentFlags,AllowsTearing,PresentMode,FrameType,TimeInMs,MsBetweenSimulationStart,MsBetweenPresents,MsBetweenDisplayChange,MsInPresentAPI\n');
+    for (let i = 0; i < 100; i++) p2('game.exe,7,0xA,DXGI,0,0,1,Hardware: Independent Flip,Application,' + i * 16 + ',NA,16,8,0.1\ngame.exe,7,0xA,DXGI,0,0,1,Hardware: Independent Flip,AMD AFMF,' + (i * 16 + 8) + ',NA,16,8,0.1\ngame.exe,7,0xA,DXGI,0,0,1,Hardware: Independent Flip,NotSet,' + (i * 16 + 9) + ',NA,16,NA,0.1\n' + (i % 10 ? '' : 'game.exe,7,0xB,DXGI,0,0,1,Composed: Flip,Application,' + i * 16 + ',NA,160,160,0.1\n'));
+    ok(got.length === 200 && got.every(x => x[0] === 8) && got[1][2] === 8, 'images affichées seulement, générées comprises (125 i/s pour 62 rendues) : ' + got.length);
+    const L3 = F._liveBuf(); got.forEach(x => F._liveAdd(L3, x[0], x[1], 5e6 + x[2] + 700, x[2])); const v3 = F._live(L3, 5e6 + 1600 + 700); ok(v3.fps === 125 && v3.mode === 'direct', 'compteur : 125 i/s ' + v3.fps);
+    const rp = []; const p3 = F._parser(ms => rp.push(ms), 'game.exe'); p3('Application,MsBetweenPresents,MsBetweenDisplayChange\n' + 'game.exe,10,NA\n'.repeat(400)); ok(rp.length >= 200 && rp.every(x => x === 10), 'affichage non suivi par Windows : repli sur les images présentées');
+    let n4 = 0; const p4 = F._parser(() => n4++, 'game.exe'); p4('Application,MsBetweenPresents,MsBetweenDisplayChange\n' + 'game.exe,10,10\n'.repeat(50) + 'game.exe,10,NA\n'.repeat(400)); ok(n4 === 50, 'jeu entièrement caché (bureau) : plus aucune image comptée ' + n4);
+  }
   // Fenêtre simulée
   const OV = require('../src/main/overlay'); let shown = false, sent = null, notes = 0, keys = [];
   class BW { constructor() { this.v = false; this.webContents = { send: (c, d) => { sent = d; }, setWindowOpenHandler() {}, on() {} }; } setAlwaysOnTop() {} setIgnoreMouseEvents(x) { this.ign = x; } loadFile() {} on() {} setBounds(b) { this.b = b; } isDestroyed() { return false; } isVisible() { return this.v; } showInactive() { this.v = shown = true; } hide() { this.v = false; } destroy() {} }
-  let cfg = { ov: false }, live = null, game = { exe: 'cs2.exe', name: 'CS2' };
-  const o = OV.create({ BrowserWindow: BW, screen: { getCursorScreenPoint: () => ({ x: 0, y: 0 }), getDisplayNearestPoint: () => ({ bounds: { x: 0, y: 0, width: 1920, height: 1080 } }), getPrimaryDisplay: () => ({ bounds: { x: 0, y: 0, width: 1920, height: 1080 } }) },
-    globalShortcut: { register: k => { keys.push(k); return true; }, unregister() {} }, engine: { boostConfig: () => cfg, boostState: () => null }, session: { live: () => live }, notify: () => notes++,
-    gameNow: () => game, fpsStart: () => ({ h: { alive: () => true, live: () => live && live.f, stop() {} } }), gpuRead: null, gpuTemp: null });
+  const scr = { getCursorScreenPoint: () => ({ x: 0, y: 0 }), getDisplayNearestPoint: () => ({ bounds: { x: 0, y: 0, width: 1920, height: 1080 } }), getPrimaryDisplay: () => ({ bounds: { x: 0, y: 0, width: 1920, height: 1080 } }) };
+  let cfg = { ov: false }, sess = null, f = null, game = { exe: 'cs2.exe', name: 'CS2' }, st = true, tries = 0, starts = 0, stops = 0, why = '';
+  const front = { check: async () => st, state: () => st, tries: () => tries };
+  const o = OV.create({ BrowserWindow: BW, screen: scr, globalShortcut: { register: k => { keys.push(k); return true; }, unregister() {} }, engine: { boostConfig: () => cfg, boostState: () => null }, session: { live: () => sess }, notify: () => notes++,
+    gameNow: () => game, fpsStart: () => { starts++; return why ? { why } : { h: { alive: () => true, live: () => f, stop() { stops++; } } }; }, gpuRead: null, gpuTemp: null, front });
+  const vis = () => o.state().visible;
   o._tick(); ok(!shown && !keys.length, 'désactivée par défaut : rien ne s’affiche');
-  cfg = { ov: true, ovAuto: false, ovPos: 'br' }; o._tick(); ok(!shown, 'jeu lancé mais aucune image reçue (bureau) : rien d’affiché');
-  live = { f: { fps: 140, pts: [7], age: 0 } }; o._tick(); ok(shown && sent && sent.f && sent.f.fps === 140 && keys[0] === 'Alt+Shift+Z', 'sans Boost ni rapport : affichée pendant un jeu de la liste');
-  live.f.age = 4000; o._tick(); ok(!o.state().visible, 'le jeu n’envoie plus d’images (bureau) : masquée');
-  live.f.age = 0; o._tick(); ok(o.state().visible, 'images de retour : réaffichée');
-  game = null; live = null; o._tick(); ok(!o.state().visible, 'jeu fermé : masquée');
-  // Contrôle automatique : affichage direct sans la surcouche, puis recomposé avec elle → masquée pour la partie
+  cfg = { ov: true, ovPos: 'br' }; o._tick(); ok(!shown, 'jeu lancé mais aucune image reçue : rien d’affiché');
+  f = { fps: 140, pts: [7], age: 0 }; o._tick(); ok(shown && sent && sent.game === 'CS2' && keys[0] === 'Alt+Shift+Z', 'sans Boost ni rapport : affichée devant un jeu de la liste');
+  st = false; o._fast(); ok(!vis(), 'autre application devant : masquée'); o._tick(); ok(!vis(), 'et reste masquée');
+  st = true; o._fast(); ok(vis(), 'retour dans le jeu : réaffichée');
+  f.age = 4000; o._fast(); ok(!vis(), 'le jeu n’affiche plus d’images : masquée'); f.age = 0; o._fast(); ok(vis(), 'images de retour : réaffichée');
+  st = null; o._fast(); ok(!vis(), 'fenêtre du jeu pas encore trouvée : masquée'); tries = 4; o._fast(); ok(vis(), 'fenêtre introuvable après 4 essais : images seules'); st = true;
+  sess = { game: 'CS2', exe: 'cs2.exe', f }; const s0 = stops; o._tick(); ok(vis() && stops === s0 + 1, 'rapport de partie : mêmes chiffres, une seule mesure');
+  sess = { game: 'CS2', exe: 'cs2.exe', f: null, fpsWhy: 'off' }; const n0 = starts; o._tick(); ok(starts === n0 + 1 && vis(), 'rapport sans FPS : le compteur garde sa propre mesure');
+  sess = { game: 'CS2', exe: 'cs2.exe', f }; game = null; o._tick(); ok(!vis(), 'compteur désactivé pour ce jeu : masqué même pendant un rapport');
+  sess = null; game = null; o._tick(); ok(!vis(), 'jeu fermé : masquée');
+  why = 'admin'; game = { exe: 'b.exe', name: 'B' }; o._tick(); ok(vis(), 'sans mesure des images : processeur et carte graphique devant le jeu'); st = false; o._fast(); ok(!vis(), '… et seulement devant le jeu'); why = ''; st = true;
+  // Option « Masquer s’il ralentit l’affichage »
   const realNow = Date.now; let t = 5e12; Date.now = () => t;
-  game = { exe: 'x.exe', name: 'X' }; cfg = { ov: true }; live = { f: { fps: 140, mode: 'direct', pts: [7] } };
-  const o2 = OV.create({ BrowserWindow: BW, screen: { getCursorScreenPoint: () => ({}), getDisplayNearestPoint: () => ({ bounds: { x: 0, y: 0, width: 100, height: 100 } }) }, globalShortcut: { register: () => true, unregister() {} },
-    engine: { boostConfig: () => cfg, boostState: () => null }, session: { live: () => null }, notify: () => notes++, gameNow: () => game, fpsStart: () => ({ h: { alive: () => true, live: () => live.f, stop() {} } }) });
-  o2._tick(); ok(!o2.state().visible, '4 premières secondes : masquée (mode d’affichage noté)');
-  t += 5000; o2._tick(); ok(o2.state().visible && o2.state().base === 'direct', 'puis affichée');
-  // Alt+Tab : le jeu passe en image recomposée → compteur masqué, sans alerte ; retour dans le jeu → réaffiché
-  live.f.mode = 'composed'; for (let i = 0; i < 3; i++) { t += 1000; o2._tick(); }
-  ok(!o2.state().visible && !o2.state().blocked && notes === 0, 'jeu quitté (Alt+Tab) : masquée sans alerte');
-  live.f.mode = 'direct'; t += 1000; o2._tick(); ok(o2.state().visible, 'retour dans le jeu : réaffichée');
-  live.f.age = 5000; t += 1000; o2._tick(); ok(!o2.state().visible, 'plus aucune image du jeu : masquée'); live.f.age = 0; t += 30000; o2._tick();
-  // Passage plein écran → fenêtré (recomposé) avec la même cadence : masqué un instant, puis revient avec ce mode comme référence
-  live.f.mode = live.f.mnow = 'composed'; t += 1000; o2._tick(); ok(!o2.state().visible, 'changement de mode : masquée d’abord');
-  for (let i = 0; i < 6; i++) { t += 1000; o2._tick(); } ok(o2.state().visible && o2.state().base === 'composed', 'même cadence après 5 s : nouveau mode retenu, réaffichée');
-  live.f.mode = live.f.mnow = 'direct'; t += 1000; o2._tick(); ok(o2.state().visible && o2.state().base === 'direct', 'retour en affichage direct : référence remise');
-  live.f.mnow = undefined; t += 30000; o2._tick();
-  // Recomposé à chaque réaffichage : c'est le compteur qui dégrade l'affichage → masqué pour la partie et signalé
-  for (let k = 0; k < 4; k++) { live.f.mode = 'composed'; t += 1000; o2._tick(); live.f.mode = 'direct'; t += 1000; o2._tick(); }
-  live.f.mode = 'composed'; t += 1000; o2._tick();
-  ok(!o2.state().visible && o2.state().blocked && notes === 1, 'affichage dégradé : masquée et signalée');
+  game = { exe: 'x.exe', name: 'X' }; f = { fps: 140, mode: 'direct', mnow: 'direct', pts: [7], age: 0 }; cfg = { ov: true, ovLag: true };
+  o._tick(); ok(!vis(), 'option : 2 s d’observation'); t += 2100; o._tick(); ok(vis(), 'puis affichée');
+  f.mnow = 'composed'; for (let i = 0; i < 4; i++) { t += 1000; o._tick(); } ok(!vis() && o.state().blocked && notes === 1, 'option : affichage dégradé, masquée et signalée');
+  cfg = { ov: true }; game = { exe: 'y.exe', name: 'Y' }; o._tick(); for (let i = 0; i < 9; i++) { t += 1000; o._tick(); } ok(vis() && notes === 1, 'sans l’option : le mode d’affichage ne masque jamais le compteur');
   Date.now = realNow;
+  // Ordre des fenêtres (du dessus vers le dessous)
+  (async () => {
+    let L = [], hs = [], one = false, clk = 1e6; const W = (...a) => { L = a.map(x => ({ id: 'window:' + x[0] + ':0', name: x[1] })); };
+    const fr = require('../src/main/front').create({ list: async () => L, handles: async () => hs, mine: () => ['window:9:1'], alone: () => one, now: () => clk });
+    const go = async m => { clk += 500; const r = await fr.check('jeu.exe', m); return r; }; let b2 = 0; const k2 = (c, m) => { if (!c) { b2++; console.log('  ÉCHEC fenêtres : ' + m); } };
+    W([9, 'ZeroLag'], [1, 'Jeu'], [2, 'Chrome']); hs = ['1']; k2(await go() === null, 'fenêtre du jeu inconnue au départ'); await new Promise(r => setTimeout(r, 5));
+    k2(await go() === true, 'jeu devant (surcouche ZeroLag ignorée)');
+    W([2, 'YouTube - Google Chrome'], [1, 'Jeu']); k2(await go() === false, 'navigateur devant'); W([1, 'Jeu'], [2, 'x']); k2(await go() === true, 'retour');
+    W([5, 'NVIDIA GeForce Overlay'], [1, 'Jeu']); k2(await go() === true, 'surcouche connue ignorée'); W([5, 'Overlay guide - Google Chrome'], [1, 'Jeu']); k2(await go() === false, 'page web au titre trompeur : pas une surcouche');
+    W([7, 'Outil'], [2, 'Claude'], [1, 'Jeu']); k2(await go() === false, 'deux fenêtres devant'); W([7, 'Outil'], [1, 'Jeu'], [2, 'Claude']); k2(await go() === true, 'fenêtre toujours au-dessus apprise au retour dans le jeu');
+    W([2, 'Claude'], [7, 'Outil'], [1, 'Jeu']); k2(await go() === false, 'autre fenêtre : toujours vue'); W([2, 'Claude'], [1, 'Jeu'], [7, 'Outil']); await go(); W([7, 'Outil'], [1, 'Jeu']); k2(await go() === false, 'fenêtre passée sous le jeu : de nouveau une fenêtre normale');
+    W([2, 'Claude']); k2(await go() === false, 'jeu réduit');
+    clk += 5000; hs = ['11']; await go(); await new Promise(r => setTimeout(r, 5)); W([11, 'Jeu'], [2, 'Claude']); k2(await go() === true, 'fenêtre recréée (plein écran ↔ fenêtré) : retrouvée'); hs = ['1']; clk += 5000; W([2, 'Claude']); await go(); await new Promise(r => setTimeout(r, 5));
+    { const f3 = require('../src/main/front').create({ list: async () => L, handles: async p => p === 'vrai.exe' ? ['3'] : ['1'], mine: () => [], now: () => clk }); W([1, 'Lanceur'], [3, 'Vrai jeu']); await f3.check('jeu.exe', ''); clk += 500; await new Promise(r => setTimeout(r, 5)); k2(await f3.check('jeu.exe', '') === true, 'programme attendu devant');
+      clk += 500; await f3.check('jeu.exe', '', 'vrai.exe'); await new Promise(r => setTimeout(r, 5)); clk += 500; k2(await f3.check('jeu.exe', '', 'vrai.exe') === false, 'programme réellement mesuré : sa fenêtre fait foi');
+      const f4 = require('../src/main/front').create({ list: async () => L, handles: async () => ['77'], mine: () => [], now: () => clk }); for (let i = 0; i < 5; i++) { clk += 3000; await f4.check('sans.exe', ''); await new Promise(r => setTimeout(r, 2)); } k2(f4.state() === null && f4.tries() >= 4, 'fenêtre sans titre, jamais listée : repli sur les images'); } W([8, 'Widget'], [1, 'Jeu']); one = true; k2(await go('direct') === false, 'inconnue devant'); for (let i = 0; i < 5; i++) await go('direct'); k2(fr.state() === true, 'un écran, affichage direct 2 s : rien ne recouvre le jeu');
+    console.log(b2 ? 'fenêtres : ' + b2 + ' échec(s)' : 'fenêtres : OK'); if (b2) process.exitCode = 1;
+  })();
   console.log(bad ? 'surcouche : ' + bad + ' échec(s)' : 'surcouche : OK'); if (bad) process.exitCode = 1;
 })();
 
@@ -738,7 +777,7 @@ function fakeBackend(admin) {
   const F = require('../src/main/fps'), fs = require('fs'), os = require('os'), path = require('path');
   const out = path.join(os.tmpdir(), 'zl-fps-' + process.pid + '.csv'), calls = [];
   fs.writeFileSync(out, 'vieux,fichier\n'); fs.utimesSync(out, new Date(Date.now() - 600000), new Date(Date.now() - 600000));
-  const h = F.startTask('Game.exe', { run: async (f, a) => { calls.push(a[0]); return { code: 0 }; }, name: 'ZeroLag Hub - mesure des FPS (u)', stop: 'ZeroLag Hub - mesure des FPS (u) - fin', out });
+  const h = F.startTask('Game.exe', { run: async (f, a) => { calls.push(a[0]); return { code: 0 }; }, name: 'ZeroLag Hub - mesure des FPS (u)', stop: 'ZeroLag Hub - mesure des FPS (u) - fin', out, linger: 0 });
   ok(h && calls[0] === '/run', 'tâche lancée par schtasks /run');
   await new Promise(r => setTimeout(r, 400)); ok(!h.live(), 'ancien fichier ignoré');
   let txt = 'Application,ProcessID,MsBetweenPresents,PresentMode\n';
@@ -757,7 +796,8 @@ function fakeBackend(admin) {
     for (let i = 0; i < 100; i++) rows += 'chrome.exe,16,Composed: Flip\nGTA5_Enhanced.exe,8,Hardware: Independent Flip\nRockstarLauncher.exe,16,Composed: Flip\n';
     p(rows); ok(n === 0 && p.app === 'playgtav.exe', 'pas de bascule avant 3 s');
     t = 4000; p(rows); ok(p.app === 'gta5_enhanced.exe' && n > 30 && n <= 100, 'bascule sur le jeu réel ' + p.app + ' ' + n);
-    n = 0; p('PlayGTAV.exe,10,Composed: Flip\nGTA5_Enhanced.exe,8,x\n'); ok(p.app === 'playgtav.exe' && n === 1, 'retour au jeu attendu dès qu’il affiche des images');
+    p('PlayGTAV.exe,10,Composed: Flip\n'.repeat(3)); ok(p.app === 'gta5_enhanced.exe', 'une image du lanceur ne suffit pas à quitter le vrai jeu');
+    n = 0; p('PlayGTAV.exe,10,Composed: Flip\n'.repeat(20)); ok(p.app === 'playgtav.exe' && n >= 10, 'retour au jeu attendu dès qu’il affiche vraiment des images');
     ok(F.NOT_GAME.test('chrome.exe') && F.NOT_GAME.test('RockstarLauncher.exe') && F.NOT_GAME.test('dwm.exe') && !F.NOT_GAME.test('gta5_enhanced.exe') && !F.NOT_GAME.test('r5apex.exe'), 'programmes jamais pris pour le jeu');
     ok(!/'--process_name'/.test(fs.readFileSync(require('path').join(__dirname, '../src/main/fps.js'), 'utf8')), 'mode admin : tous les programmes lus, jeu choisi par ZeroLag');
   }

@@ -1111,7 +1111,7 @@
   /* Dernière mesure : quel programme a été suivi, et combien d'images par seconde Windows a signalées pour chacun */
   function fpsDiagBox() {
     const d = S.fpsDiag; if (!d || !d.top || !d.top.length) return '';
-    return '<div class="card" style="margin-top:12px"><div class="group">Dernière mesure</div><div style="font-size:12.5px;line-height:1.7">Programme suivi : <b>' + esc(d.app) + '</b><br>' + d.top.map(x => esc(x.app) + ' : ' + x.ips + ' images/s').join('<br>') + '</div></div>';
+    return '<div class="card" style="margin-top:12px"><div class="group">Dernière mesure</div><div style="font-size:12.5px;line-height:1.7">Programme suivi : <b>' + esc(d.app) + '</b><br>' + (d.disp ? 'Images affichées' : 'Images présentées par le jeu') + ' : ' + d.shown + '/s' + (d.gen ? ' (dont ' + d.gen + ' générées)' : '') + '<br>' + d.top.map(x => esc(x.app) + ' : ' + x.ips + ' images/s').join('<br>') + '</div></div>';
   }
   function ovPreview(cfg) { // même disposition et même courbe que la vraie surcouche (durées d'image, pics rouges au-dessus du seuil)
     const top = 46, Y = v => 29.5 - Math.min(29, v / top * 29), yt = Y(30).toFixed(1);
@@ -1127,13 +1127,14 @@
   }
   function vOverlay() {
     const cfg = S.boostCfg || {}, on = cfg.ov === true;
-    const sw = (k, t, d, dis) => '<div class="row' + (dis ? ' off' : '') + '"><div><div class="row-t">' + t + '</div><div class="row-d">' + d + '</div></div><button class="sw' + ((k === 'ov' ? cfg.ov === true : cfg[k] !== false) ? ' on' : '') + '" data-bcfg="' + k + '"' + (dis ? ' disabled' : '') + '></button></div>';
+    const sw = (k, t, d, dis) => '<div class="row' + (dis ? ' off' : '') + '"><div><div class="row-t">' + t + '</div><div class="row-d">' + d + '</div></div><button class="sw' + ((k === 'ov' || k === 'ovLag' ? cfg[k] === true : cfg[k] !== false) ? ' on' : '') + '" data-bcfg="' + k + '"' + (dis ? ' disabled' : '') + '></button></div>';
     let h = '<div class="page-head"><div><h2>Compteur <span class="hl">FPS</span></h2><p class="lead">Images par seconde, 1% low, durée d’image et charge du PC par-dessus le jeu, avec ou sans Boost ni rapport de partie. Une fenêtre Windows ordinaire : rien n’est injecté dans le jeu.</p></div></div>';
     h += '<div class="ov-grid"><div>';
     if (!fpsOk()) h += '<div class="row ov-need"><div><div class="row-t">' + icon('lock') + 'Images par seconde : mode administrateur requis</div><div class="row-d">Sans lui, le compteur FPS n’affiche que le processeur et la carte graphique. Relancez ZeroLag en administrateur une seule fois : la mesure des FPS sans mode administrateur s’installe, et vous n’aurez plus à le refaire.</div></div><button class="btn pri" data-act="relaunch">' + icon('shield') + 'Relancer en admin</button></div>';
-    h += sw('ov', 'Afficher le compteur FPS pendant les parties', 'Dès qu’un jeu de votre liste tourne, avec ou sans Boost. Masquée sur le bureau et dans les menus du lanceur. Si le rapport de partie tourne, elle reprend ses mesures (rien n’est mesuré deux fois).') +
+    h += sw('ov', 'Afficher le compteur FPS pendant les parties', 'Dès qu’un jeu de votre liste est à l’écran, avec ou sans Boost. Il se masque quand vous passez sur une autre fenêtre ou sur le bureau, et revient avec le jeu. Images affichées à l’écran, images générées (frame generation) comprises.') +
       sw('ovSys', 'Processeur, carte graphique et température', 'Ligne sous les images par seconde (température : cartes NVIDIA).', !on) +
-      sw('ovAuto', 'Masquer s’il ralentit l’affichage (recommandé)', 'Si Windows doit recomposer l’image du jeu à cause du compteur FPS (une image de latence en plus, G-Sync / FreeSync coupé), il se masque pour la partie et une notification le signale.', !on);
+      sw('ovLag', 'Masquer s’il ralentit l’affichage', 'Désactivé par défaut. Si Windows doit recomposer l’image du jeu à cause du compteur FPS (une image de latence en plus, G-Sync / FreeSync coupé), il se masque pour la partie et une notification le signale.', !on);
+    if (S.fpsTask && S.fpsTask.ok && S.fpsTask.old && !(S.info && S.info.admin)) h += '<div class="row ov-need"><div><div class="row-t">' + icon('lock') + 'Mesure des FPS à mettre à jour</div><div class="row-d">L’outil installé date d’une ancienne version : il peut s’arrêter quand le processeur est chargé et ne voit pas toutes les images. Relancez ZeroLag en administrateur une seule fois : la mise à jour se fait toute seule.</div></div><button class="btn pri" data-act="relaunch">' + icon('shield') + 'Relancer en admin</button></div>';
     { const ft = S.fpsTask || {}, ok = !!ft.ok, want = ft.on !== false;
       h += '<div class="row"><div><div class="row-t">Mesure des FPS sans mode administrateur' + (ok ? ' <span class="badge ok">Autorisée</span>' : '') + '</div><div class="row-d">' +
         (ok ? 'Installée : les FPS sont mesurés même quand ZeroLag n’est pas en admin. Désactiver retire l’autorisation (Windows demande votre accord).' : 'Recommandé. Windows demande votre accord une seule fois (relance en admin), puis plus jamais pour les FPS. Seul l’outil de mesure (PresentMon, signé Intel, copié dans un dossier protégé) reçoit les droits, uniquement pendant vos parties.') +
@@ -1146,11 +1147,13 @@
     h += '</div><div class="ov-side"><div class="card ov-prev"><div class="group">Aperçu</div>' + ovPreview(cfg) + '</div>' + fpsDiagBox() + '</div></div>';
     h += '<div class="card ov-cond"><h3>' + icon('shield') + 'Conditions d’utilisation</h3><ul class="ov-cl">' +
       '<li><b>Jeux de votre liste</b> (Applications › Jeux) : elle s’affiche dès que l’un d’eux tourne (détection toutes les 8 s environ), sans Boost ni rapport nécessaires. Mesures arrêtées dès la fermeture du jeu.</li>' +
+      '<li><b>Seulement devant le jeu</b> : ZeroLag regarde deux fois par seconde quelle fenêtre est au-dessus des autres (l’ordre et le titre, rien n’est capturé ni enregistré). Autre application, bureau, menu Démarrer : le compteur se masque. La surcouche d’un autre logiciel peut le masquer au début : revenez une fois dans le jeu avec Alt+Tab, elle est alors reconnue.</li>' +
+      '<li><b>Images générées</b> : comptées quand le jeu ou le pilote les présente à Windows. Celles ajoutées par un programme à part (Lossless Scaling, par exemple) ne le sont pas. Le chiffre peut être plus bas que celui du jeu si Windows n’affiche pas toutes ses images.</li>' +
       '<li><b>Rapport de partie</b> : l’activer allume aussi le compteur FPS ; vous pouvez ensuite le désactiver seul ici, le rapport continue.</li>' +
-      '<li><b>Images par seconde</b> : lues par PresentMon (outil Intel signé). Il faut le mode administrateur, ou la « mesure des FPS sans mode administrateur » installée une fois (tâche planifiée Windows qui ne démarre jamais seule). Sans lui, le compteur indique « mode admin requis » : relancez ZeroLag en administrateur (bouton en bas à gauche), même pendant la partie : le jeu continue et le Boost en cours est gardé.</li>' +
+      '<li><b>Images par seconde</b> : lues par PresentMon (outil Intel signé). Il faut le mode administrateur, ou la « mesure des FPS sans mode administrateur » installée une fois (tâche planifiée Windows qui ne démarre jamais seule). Sans lui, le compteur n’affiche que le processeur et la carte graphique : relancez ZeroLag en administrateur (bouton en bas à gauche), même pendant la partie : le jeu continue et le Boost en cours est gardé.</li>' +
       '<li><b>Mode d’affichage du jeu</b> : plein écran sans bordure ou fenêtré. En plein écran exclusif (anciens jeux, ou réglage « Plein écran classique » activé pour ce jeu), Windows n’affiche rien par-dessus : elle reste invisible, sans gêner.</li>' +
       '<li><b>Écran</b> : celui où se trouve la souris au lancement du jeu (le jeu la garde au centre).</li>' +
-      '<li><b>Coût</b> : environ 1 à 2 % du processeur et de la carte graphique. Les 4 premières secondes, ZeroLag note le mode d’affichage du jeu sans le compteur FPS, puis le masque s’il le dégrade (option ci-dessus).</li>' +
+      '<li><b>Coût</b> : environ 1 à 2 % du processeur et de la carte graphique.</li>' +
       '<li><b>Anti-triche</b> : rien n’est injecté ni lu dans le jeu ; le compteur FPS est une fenêtre que les clics traversent, comme une notification.</li>' +
       '<li><b>Captures et diffusions</b> : absente d’une capture du jeu seul, visible dans une capture de l’écran entier.</li></ul></div>';
     return h;

@@ -26,7 +26,7 @@ let keepBoost = false;
 const FPS_TASK = (() => {
   const u = String(require('os').userInfo().username || 'user').replace(/[^\w.-]/g, '_'), dir = path.join(process.env.ProgramFiles || 'C:\\Program Files', 'ZeroLag Hub FPS');
   const name = 'ZeroLag Hub - mesure des FPS (' + u + ')';
-  return { name, stop: name + ' - fin', dir, out: path.join(dir, 'live-' + u + '.csv') };
+  return { name, stop: name + ' - fin', simple: name + ' - simple', dir, out: path.join(dir, 'live-' + u + '.csv') };
 })();
 let fpsTaskOk = false, fpsTaskOld = false;
 async function fpsTaskCheck() {
@@ -35,7 +35,7 @@ async function fpsTaskCheck() {
   try { const r = await backendWin.run('schtasks.exe', ['/query', '/tn', FPS_TASK.name, '/xml']), x = String((r && r.out) || '').replace(/\u0000/g, '');
     const r2 = await backendWin.run('schtasks.exe', ['/query', '/tn', FPS_TASK.stop]);
     fpsTaskOk = !!(r && r.code === 0) && !!(r2 && r2.code === 0) && /<LogonType>\s*S4U\s*<\/LogonType>/i.test(x) && /--output_stdout/.test(x) && require('fs').existsSync(path.join(FPS_TASK.dir, 'PresentMon.exe'));
-    fpsTaskOld = fpsTaskOk && !/<Priority>2<\/Priority>/.test(x); } catch (e) { fpsTaskOk = false; } // ancienne tâche en priorité basse : images perdues quand le jeu charge le processeur
+    fpsTaskOld = fpsTaskOk && !(/<Priority>2<\/Priority>/.test(x) && /--track_frame_type/.test(x)); } catch (e) { fpsTaskOk = false; } // ancienne tâche : priorité basse (plus de mesure quand le processeur est chargé), sans mode d'affichage ni images générées
   return fpsTaskOk;
 }
 async function fpsTaskInstall() {
@@ -55,7 +55,7 @@ async function fpsTaskRemove() {
 function fpsStartFor(exe) {
   const F = require('./fps');
   if (backend.isAdmin()) { const h = F.start(exe, { admin: true }); return h ? { h } : { why: F.exePath() ? 'start' : 'missing' }; }
-  if (fpsTaskOk) { const h = F.startTask(exe, { run: backendWin.run, name: FPS_TASK.name, stop: FPS_TASK.stop, out: FPS_TASK.out }); return h ? { h } : { why: 'start' }; }
+  if (fpsTaskOk) { const h = F.startTask(exe, { run: backendWin.run, name: FPS_TASK.name, stop: FPS_TASK.stop, simple: fpsTaskOld ? '' : FPS_TASK.simple, out: FPS_TASK.out }); return h ? { h } : { why: 'start' }; }
   return { why: 'admin' };
 }
 /* Vérification automatique des mises à jour : jamais quand la fenêtre est réduite, cachée dans la zone de notification
@@ -111,7 +111,7 @@ async function quit() {
     if (r === 0) { showWindow(); return; }
     drivers.stop();
   }
-  quitting = true; if (watcher) watcher.stop(); try { engine.monStop(); } catch (e) {} if (overlay) overlay.stop(); if (sessionRec) sessionRec.stop(); // rapport de la partie en cours enregistré
+  quitting = true; if (watcher) watcher.stop(); try { engine.monStop(); } catch (e) {} if (overlay) overlay.stop(); if (sessionRec) sessionRec.stop(); require('./fps').stopAll(); // rapport de la partie en cours enregistré
   // Quitter pendant un Boost : tout est rétabli avant de fermer (alimentation, services, priorité, applications).
   // Relance en administrateur pendant une partie : le Boost reste en place, la nouvelle instance le reprend.
   try { if (engine && engine.boostState() && !keepBoost) await Promise.race([engine.boost(false), sleep(8000)]); } catch (e) {}
@@ -307,7 +307,7 @@ app.whenReady().then(async () => {
       return { ok: !err, msg: err };
     },
     async icon(exe) { try { return (await app.getFileIcon(exe, { size: 'large' })).toDataURL(); } catch (e) { return null; } },
-    fpsTask: async () => ({ ok: await fpsTaskCheck(), on: engine.settings().fpsTask !== false, admin: backend.isAdmin() }),
+    fpsTask: async () => ({ ok: await fpsTaskCheck(), old: fpsTaskOld, on: engine.settings().fpsTask !== false, admin: backend.isAdmin() }),
     async fpsTaskSet(on) {
       engine.settings({ fpsTask: !!on });
       if (!backend.isAdmin()) return { ok: false, need: 'admin' };
@@ -342,7 +342,7 @@ app.whenReady().then(async () => {
     updPage: () => shell.openExternal(updater.state().page),
     browserClose: names => backend.browserClose ? backend.browserClose(Array.isArray(names) ? names.map(String) : []) : { ok: false, left: [] }, // fermeture normale, choisie par l'utilisateur
     openRepo: () => shell.openExternal('https://github.com/gijoedu83-jpg/ZEROLAG-HUB'), // adresse fixe : rien n'est transmis
-    updInstall: async () => { if (updater.state().status !== 'ready' || (drivers && drivers.busy())) return false; quitting = true; if (watcher) watcher.stop(); if (overlay) overlay.stop(); if (sessionRec) sessionRec.stop();
+    updInstall: async () => { if (updater.state().status !== 'ready' || (drivers && drivers.busy())) return false; quitting = true; if (watcher) watcher.stop(); if (overlay) overlay.stop(); if (sessionRec) sessionRec.stop(); require('./fps').stopAll();
       try { if (engine.boostState()) await Promise.race([engine.boost(false), sleep(8000)]); } catch (e) {} // Boost rétabli avant l'installation
       return updater.install(); }
   };
@@ -365,7 +365,7 @@ app.whenReady().then(async () => {
   fpsTaskCheck().then(async ok => {
     if (!backend.isAdmin()) return;
     if (process.argv.includes('--fpstask-off')) { engine.settings({ fpsTask: false }); if (ok) await fpsTaskRemove(); refreshUi(); return; }
-    if (ok && fpsTaskOld && engine.settings().fpsTask !== false) { await fpsTaskInstall(); refreshUi(); return; } // mise à niveau discrète (priorité au-dessus de la normale)
+    if (ok && fpsTaskOld && engine.settings().fpsTask !== false) { await fpsTaskInstall(); refreshUi(); return; } // mise à niveau discrète
     if (!ok && engine.settings().fpsTask !== false) { const r = await fpsTaskInstall(); if (r.ok) notify('FPS sans mode administrateur', 'Autorisé une fois pour toutes : le compteur FPS et le rapport afficheront les FPS sans relancer ZeroLag en admin.'); refreshUi(); }
   }).catch(() => {});
   // Relance en administrateur depuis « Jouer » : le jeu demandé est lancé avec le Boost dès que tout est prêt
@@ -383,7 +383,13 @@ app.whenReady().then(async () => {
   overlay = require('./overlay').create({ BrowserWindow, screen: require('electron').screen, globalShortcut: require('electron').globalShortcut, engine, session: sessionRec, notify,
     gameNow: () => { const c = watcher && (watcher.current() || watcher.playing()); return c && (engine.settings().noOv || []).includes(c.key || c.exe) ? null : c; }, // compteur FPS désactivé pour ce jeu
     fpsStart: fpsStartFor,
-    gpuRead: () => backend.ps('gpuLite', undefined, { low: true }), gpuTemp: require('./gputemp').create() });
+    gpuRead: () => backend.ps('gpuLite', undefined, { low: true }), gpuTemp: require('./gputemp').create(),
+    // Ordre des fenêtres : liste d'Electron, taille d'image 0 = aucune capture ; fenêtres du jeu : numéro donné par PowerShell, une fois par partie
+    front: require('./front').create({
+      list: () => require('electron').desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 0, height: 0 }, fetchWindowIcons: false }),
+      handles: p => { const id = (/#(\d+)$/.exec(p) || [])[1]; return backend.ps('gameWin', id ? { id: +id } : { n: String(p).replace(/\.exe$/i, '') }); },
+      mine: () => BrowserWindow.getAllWindows().filter(w => w !== win && !w.isDestroyed()).map(w => w.getMediaSourceId()),
+      alone: () => require('electron').screen.getAllDisplays().length === 1 }) });
   overlay.start();
   updater = createUpdater({ app, onChange: st => { if (win && !win.isDestroyed()) win.webContents.send('zl:upd', st); } });
   // Vérifications discrètes (updAuto) : au lancement, toutes les heures, à la réouverture de la fenêtre
