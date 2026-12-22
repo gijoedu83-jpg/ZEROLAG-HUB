@@ -162,11 +162,6 @@
     for (const p of C.PRESETS) { const pv = adapt(p).values; if (Object.keys(pv).every(id => { const t = C.byId(id), v = eff(id); return !valOk(S.states[id]) || (t.kind === 'choice' ? v === pv[id] : !!v === pv[id]); })) return p.id; }
     return 'custom';
   }
-  function presetsHtml() {
-    const a = presetActive();
-    return '<div class="presets">' + C.PRESETS.map(p => '<button class="preset' + (a === p.id ? ' on' : '') + '" data-preset="' + p.id + '"><i class="wm"></i><span><b>' + esc(p.label) + '</b><small>' + esc(p.hint) + '</small></span></button>').join('') +
-      '<button class="preset custom' + (a === 'custom' ? ' on' : '') + '" data-preset="custom"><span><b>Personnalisé</b><small>Vos réglages</small></span></button></div>';
-  }
   function recoTitle() {
     if (!S.sys) return 'Optimisez Windows pour le <em>jeu</em>';
     if (S.sys.laptop) return 'Optimisation <em>jeu</em> de votre portable';

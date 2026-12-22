@@ -82,7 +82,11 @@
       powerPlan: {
         /* Mode actif : identifiant réel (les modes du fabricant ou créés par l'utilisateur ont le leur). */
         async active() { const r = await b.run('powercfg.exe', ['/getactivescheme']); return { guid: ((r.out || '').match(GUID) || [''])[0].toLowerCase(), out: r.out || '' }; },
+        /* Pendant un Boost, le mode n'est que prêté : lecture et changement portent sur le mode choisi, rendu à l'arrêt
+         * (sinon le profil paraît « Personnalisé » en pleine partie, et un choix fait pendant le Boost serait perdu). */
+        lent() { const st = S.get('boostState'); return st && st.plan !== null && st.plan !== undefined && st.plan !== 2 && (st.planGuid || st.plan >= 0) ? st : null; },
         async get() {
+          const l = H.powerPlan.lent(); if (l) return l.plan;
           const { guid: g, out } = await H.powerPlan.active();
           if (g === C.POWER.balanced) return 0;
           if (g === C.POWER.high || (g && g === S.get('highGuid'))) return 1;
@@ -111,7 +115,8 @@
           if (!ok) throw new Error('Windows a refusé le changement de mode d’alimentation');
         },
         async set(t, idx) {
-          if (!backups()[t.id]) { const plan = (await H.powerPlan.active()).guid, bk = backups(); bk[t.id] = { at: Date.now(), plan }; S.set('backups', bk); }
+          if (!backups()[t.id]) { const l = H.powerPlan.lent(), plan = (l && l.planGuid) || (await H.powerPlan.active()).guid, bk = backups(); bk[t.id] = { at: Date.now(), plan }; S.set('backups', bk); }
+          const st = H.powerPlan.lent(); if (st) { st.plan = idx; delete st.planGuid; S.set('boostState', st); return; } // appliqué à l'arrêt du Boost
           await H.powerPlan.pick(idx);
         },
         /* Modes créés par ZeroLag : retirés à la restauration du PC d'origine (jamais le mode actif). */
@@ -274,6 +279,7 @@
     async function restoreOriginal() {
       const snap = S.get('original');
       if (!snap) return { ok: false, msg: 'Aucun profil d’origine enregistré' };
+      if (S.get('boostState')) await boost(false); // sinon l'arrêt du Boost déferait ensuite une partie de la restauration
       const adm = b.isAdmin(); let done = 0, skipped = 0; const errs = [];
       const tryDo = async (fn, needAdm) => { if (needAdm && !adm) { skipped++; return; } try { await fn(); done++; } catch (e) { errs.push(e.message); } };
       for (const r of snap.reg) await tryDo(() => r.prev ? b.regSet(r.k, r.n, r.prev.type, r.prev.data) : b.regDel(r.k, r.n), /^HKLM/.test(r.k));
@@ -294,6 +300,7 @@
       return { ok: !errs.length, done, skipped, errs: errs.slice(0, 5), partial: skipped > 0 };
     }
     async function windowsDefaults() {
+      if (S.get('boostState')) await boost(false);
       const adm = b.isAdmin(); let done = 0, skipped = 0; const errs = [];
       const tryDo = async (fn, needAdm) => { if (needAdm && !adm) { skipped++; return; } try { await fn(); done++; } catch (e) { errs.push(e.message); } };
       for (const t of C.TWEAKS) {

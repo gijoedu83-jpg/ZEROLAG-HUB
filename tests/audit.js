@@ -93,6 +93,12 @@ const CS = { name: 'CS', exe: 'D:\\J\\cs2.exe', store: 'Steam' };
     const w2 = pc(); w2.data = JSON.parse(JSON.stringify({ boostState: at })); w2.plan = 'x'; await w2.E.boost(false); eq(w2.plan, C.POWER.balanced, 'activation interrompue : mode rétabli au démarrage suivant'); }
   { const w = pc({ noHigh: true }), t = [{ id: 'powerPlan', value: 1 }]; await w.E.apply(t); eq((await w.E.states(['powerPlan'])).powerPlan, 1, 'Performances élevées absent du PC : recréé et reconnu'); await w.E.apply([{ id: 'powerPlan', value: 0 }]); await w.E.apply(t); eq(w.n, 1, 'recréé une seule fois'); }
 
+  { const w = pc(), st = async () => (await w.E.states(['powerPlan'])).powerPlan; await w.E.boost(true); eq(await st(), 0, 'pendant le Boost : le réglage affiché reste celui choisi (le profil ne devient pas « Personnalisé »)');
+    await w.E.apply([{ id: 'powerPlan', value: 1 }]); ok(w.plan !== C.POWER.high && w.plan !== C.POWER.balanced, 'choix fait pendant le Boost : le Boost garde Performances ultimes'); eq(await st(), 1, '… et le choix est affiché'); await w.E.boost(false); eq(w.plan, C.POWER.high, '… puis appliqué à l’arrêt du Boost');
+    eq(w.E.backups().powerPlan.plan, C.POWER.balanced, '… avec le bon mode d’origine en sauvegarde'); }
+  { const w = pc(); await w.E.boost(true); await w.E.apply([{ id: 'powerPlan', value: 2 }]); await w.E.boost(false); eq((await w.E.states(['powerPlan'])).powerPlan, 2, 'Performances ultimes choisi pendant le Boost : gardé'); }
+  { const w = pc(); await w.E.snapshot(); await w.E.boost(true); await w.E.restoreOriginal(); eq([w.E.boostState(), w.plan], [null, C.POWER.balanced], 'restauration du PC pendant un Boost : Boost arrêté d’abord'); }
+
   console.log('Boost : un seul à la fois');
   { const w = pc(); const r = await Promise.all([w.E.boost(true), w.E.boost(true)]); eq(r.map(x => !!x.already), [false, true], 'double clic : une seule activation'); await Promise.all([w.E.boost(false), w.E.boost(false)]); eq(w.plan, C.POWER.balanced, 'double arrêt sans effet de bord'); }
   { const w = pc(); await w.E.boost(true); let stop; w.onPs = async n => { if (n === 'setPriority' && !stop) { stop = w.E.boost(false); await stop; } }; await w.E.boostGame('D:\\J\\cs2.exe'); eq(w.E.boostState(), null, 'Boost arrêté pendant le changement de priorité : il ne réapparaît pas'); }

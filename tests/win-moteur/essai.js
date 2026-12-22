@@ -38,7 +38,7 @@ const plan = async () => ((await run('powercfg.exe', ['/getactivescheme'])).out.
   });
   await part('Alimentation', async () => {
     const m = ((await run('powercfg.exe', ['-duplicatescheme', C.POWER.balanced])).out.match(/[0-9a-f-]{36}/i) || [''])[0].toLowerCase(); await run('powercfg.exe', ['/changename', m, 'Mode fabricant']); await run('powercfg.exe', ['/setactive', m]);
-    ok(await plan() === m, 'mode du fabricant actif', m); E.boostConfig({ close: [], sync: false, memCheck: false }); const r = await E.boost(true); const p = await plan(); ok(p !== m && (await E.states(['powerPlan'])).powerPlan === 2, 'Boost : Performances ultimes', r.steps);
+    ok(await plan() === m, 'mode du fabricant actif', m); E.boostConfig({ close: [], sync: false, memCheck: false }); const r = await E.boost(true); const p = await plan(); ok(p !== m && p === store.get('ultimateGuid') && (await E.states(['powerPlan'])).powerPlan === -1, 'Boost : Performances ultimes, réglage affiché inchangé', r.steps);
     ok((await run('sc.exe', ['query', 'WSearch'])).out.length > 0, 'état des services lu', E.boostState().paused); await E.boost(false); ok(await plan() === m, 'mode du fabricant retrouvé', await plan());
     await E.apply([{ id: 'powerPlan', value: 2 }]); const u = await plan(); const x = await E.restoreOriginal(); ok(x.ok, 'PC d’origine restauré', x); ok(!(await run('powercfg.exe', ['/list'])).out.toLowerCase().includes(u), 'mode créé par ZeroLag retiré'); await run('powercfg.exe', ['/delete', m]);
   });
