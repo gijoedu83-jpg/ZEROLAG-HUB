@@ -34,7 +34,10 @@ r("if (S.tab === 'boost' && s.id === 'rapports' && sessNew())", "if (s.id === 'r
 r("    document.body.classList.toggle('nosub'", "    const g = C.TABS.find(t => t.gear); $('#topRight').innerHTML = '<button class=\"gear' + (S.tab === g.id && !S.search ? ' on' : '') + '\" data-tab=\"' + g.id + '\" title=\"Réglages de l’app, historique et restauration\" aria-label=\"Réglages de l’app, historique et restauration\">' + icon('gear') + '</button>';\n    document.body.classList.toggle('nosub'")
 # --- navigation : la page suffit, l'onglet s'en déduit
 r("  function go(tab, sub) {\n    S.tab = tab; S.sub = sub || C.TABS.find(t => t.id === tab).subs[0].id;", """  const isSec = id => C.SECS.some(x => x.id === id), pageOf = id => (isSec(id) ? 'windows' : id), tabOf = id => (C.TABS.find(t => t.subs.some(x => x.id === pageOf(id))) || C.TABS[0]).id;
-  const toSec = (id, slide) => { const e = document.getElementById('sec-' + id); if (e) { intoView(e, slide ? 'smooth' : 'auto'); e.classList.add('flash'); setTimeout(() => e.classList.remove('flash'), 1200); } };
+  const toSec = (id, slide) => { // position recalculée à chaque image : une actualisation des mesures n'arrête pas le défilement
+    const v = $('#view'), y0 = v.scrollTop, t0 = performance.now(), ms = slide && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 260 : 0;
+    const step = () => { const e = document.getElementById('sec-' + id); if (!e || S.sub !== 'windows') return; const k = ms ? Math.min(1, (performance.now() - t0) / ms) : 1, y = v.scrollTop + e.getBoundingClientRect().top - v.getBoundingClientRect().top - 14; v.scrollTop = y0 + (y - y0) * (1 - Math.pow(1 - k, 3)); if (k < 1) return requestAnimationFrame(step); e.classList.add('flash'); setTimeout(() => e.classList.remove('flash'), 1200); };
+    step(); };
   function go(tab, sub) {
     if (sub && isSec(sub)) { if (S.sub === 'windows' && !S.search) return toSec(sub, true); setTimeout(() => toSec(sub), 60); }
     const T = C.TABS.find(t => t.id === tab); S.sub = pageOf(sub || (T ? T.subs[0].id : tab)); S.tab = tabOf(S.sub);""")

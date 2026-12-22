@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- 22/12/2026 : 1240 × 860 reste la taille de référence de la fenêtre ; les proportions sont pensées pour une fenêtre de travail (pas pour le plein écran), avec adaptation au plein écran et aux petites fenêtres. Rangement en 5 onglets + roue dentée : nombre d’onglets et de sous-onglets jugé bon, ne pas réduire davantage.
 - **22/12** : Boost : jamais le lanceur du jeu en cours fermé ; fermeture normale d’abord, une application qui attend une réponse reste ouverte.
 - **22/12** : Pendant un Boost, le mode d’alimentation est seulement prêté : affichage et choix portent sur le réglage de l’utilisateur, appliqué à l’arrêt.
 - **22/12** : Nettoyage : fichiers temporaires de moins d’1 h gardés (installations en cours), jonctions jamais suivies.

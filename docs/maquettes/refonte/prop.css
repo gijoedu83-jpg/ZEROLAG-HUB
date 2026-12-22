@@ -1,0 +1,17 @@
+/* ---------- Proportions : fenêtre de travail (référence 1240 × 860), pas seulement plein écran ---------- */
+.lk { padding: 0; font: inherit; font-weight: 700; color: var(--c1); text-decoration: underline; text-decoration-color: rgba(18, 210, 255, .4); text-underline-offset: 3px; } .lk:hover { color: #8be9ff; }
+@media (max-height: 960px) {
+  #app { grid-template-rows: 92px 46px 1fr 66px; } body.nosub:not(.srch) #app { grid-template-rows: 92px 0 1fr 66px; }
+  .top { height: 92px; padding-top: 22px; }
+  #view { padding-top: 18px; padding-bottom: 16px; } body[data-tab=accueil] #view { padding-top: 14px; }
+  .bar-top:not(:has(+ .lead)):not(.hsec) { margin-bottom: 14px; } .bar-top + .lead, .page-head .h1 + .lead { margin-bottom: 14px; }
+  .grid { gap: 12px; } .grid.even .card.act { padding: 9px 14px 11px; }
+  .games .game { padding-top: 9px; padding-bottom: 9px; }
+  .row { padding-top: 9px; padding-bottom: 9px; } .pan { margin-bottom: 12px; }
+}
+/* Portables (1080p à 150 %, 1366 × 768) : l'essentiel d'abord, bouton Boost toujours visible */
+@media (max-height: 740px) {
+  #app { grid-template-rows: 74px 40px 1fr 58px; } body.nosub:not(.srch) #app { grid-template-rows: 74px 0 1fr 58px; }
+  .top { height: 74px; padding-top: 14px; } .top .search, .gear { height: 38px; } .gear { width: 38px; } .brand { transform: scale(.88); transform-origin: 0 50%; }
+  #view { padding-top: 14px; } .bottom .cta, .bottom .cta-more { height: 44px; }
+}

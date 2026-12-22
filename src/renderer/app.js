@@ -116,7 +116,7 @@
   const shortGpu = () => { const g = S.sys && S.sys.gpus && S.sys.gpus.find(x => /nvidia|amd|radeon|arc/i.test(x.name)) || (S.sys && S.sys.gpus && S.sys.gpus[0]); return g ? g.name.replace(/NVIDIA |GeForce |AMD |\(R\)|\(TM\)/g, '').trim() : ''; };
 
   /* Fait défiler la page seulement : scrollIntoView décale aussi toute la fenêtre (en-tête coupé). */
-  function intoView(e, top) { const v = $('#view'), r = e.getBoundingClientRect(), b = v.getBoundingClientRect(); v.scrollTo({ top: v.scrollTop + r.top - b.top - (top ? 14 : Math.max(14, (b.height - r.height) / 2)), behavior: top || 'auto' }); }
+  function intoView(e) { const v = $('#view'), r = e.getBoundingClientRect(), b = v.getBoundingClientRect(); v.scrollTop += r.top - b.top - Math.max(14, (b.height - r.height) / 2); }
   function go(tab, sub) {
     S.tab = tab; S.sub = sub || C.TABS.find(t => t.id === tab).subs[0].id; S.search = ''; $('#search').value = ''; closeSearch();
     render(true); loadFor();
