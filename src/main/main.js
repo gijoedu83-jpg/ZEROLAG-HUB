@@ -259,7 +259,7 @@ app.whenReady().then(async () => {
     startupSet: (item, on) => engine.startupSet(item, on),
     detectApps: () => engine.detectApps(),
     closeApp: id => engine.closeApp(id),
-    games: async () => { const g = await engine.games(); watcher.refreshGames(); buildTray(); return g; },
+    games: async () => { const g = await engine.games(); watcher.refreshGames(); buildTray(); engine.settings({ gamesScanVer: app.getVersion(), gamesScanAt: Date.now() }); return g; },
     removeGame: exe => engine.removeGame(exe),
     exeStates: exe => engine.exeStates(exe),
     sessions: () => engine.sessions(),
@@ -389,6 +389,17 @@ app.whenReady().then(async () => {
   setInterval(() => updAuto(3600e3 - 60e3), 3600e3);
   jumpList();
   applySettings();
+  // Liste des jeux relue en fond après une mise à jour de ZeroLag (nouvelles règles de détection) ou si elle date de plus de 7 jours,
+  // même si la fenêtre n'est jamais ouverte : un jeu doit être reconnu au lancement sans passer par l'app.
+  setTimeout(async () => {
+    try {
+      const st = engine.settings(), ver = app.getVersion();
+      if (st.gamesScanVer === ver && Date.now() - (st.gamesScanAt || 0) < 7 * 864e5) return;
+      if (watcher && (watcher.current() || watcher.playing())) return; // pas pendant une partie
+      await engine.games(); watcher.refreshGames(); buildTray();
+      engine.settings({ gamesScanVer: ver, gamesScanAt: Date.now() });
+    } catch (e) {}
+  }, 30000);
   const first = process.argv.slice(1);
   if (first.includes('--boost') || first.includes('--clean')) handleArgs(first);
   if (!HIDDEN || !engine.settings().tray) createWindow();
