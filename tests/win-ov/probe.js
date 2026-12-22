@@ -1,11 +1,11 @@
 /* Essai de la vraie surcouche sur un vrai Windows : modules de l'app (overlay, front, fps, tâche planifiée), jeu de test à cadence connue. */
 const { app, desktopCapturer, BrowserWindow, screen, globalShortcut } = require('electron');
-const { spawn, execFileSync } = require('child_process'), fs = require('fs'), path = require('path'), os = require('os');
+const { spawn, execFile } = require('child_process'), fs = require('fs'), path = require('path'), os = require('os');
 const R = path.join(__dirname, '..', '..', 'src', 'main'), F = require(path.join(R, 'fps')), BW = require(path.join(R, 'backend-win'));
 const D = process.env.ZLT || __dirname, EXE = 'zlgame-win64-shipping.exe', OUT = path.join(D, 'jeu.txt'), PART = process.env.PART || 'fenetres';
 const wait = ms => new Promise(r => setTimeout(r, ms)), P = os.constants.priority; let bad = 0;
 const ok = (c, m) => { console.log((c ? 'OK     ' : 'ÉCHEC  ') + m); if (!c) bad++; };
-const ps = c => { try { return execFileSync('powershell.exe', ['-NoProfile', '-Command', c], { encoding: 'utf8' }).trim(); } catch (e) { return 'ERR ' + e.message.slice(0, 200); } };
+const ps = c => new Promise(r => execFile('powershell.exe', ['-NoProfile', '-Command', c], { encoding: 'utf8' }, (e, o) => r(e ? 'ERR ' + e.message.slice(0, 200) : String(o).trim()))); // sans bloquer : le compteur continue de tourner
 const real = () => { try { return parseFloat(fs.readFileSync(OUT, 'utf8')); } catch (e) { return NaN; } };
 const list = () => desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 0, height: 0 }, fetchWindowIcons: false });
 const names = async () => (await list()).map(x => x.id.split(':')[1] + '=' + x.name.slice(-28)).join(' | ');
@@ -24,12 +24,12 @@ async function fenetres() {
   overlay.start(); await wait(2500); ok(!vis(), 'jeu pas encore détecté : rien'); { const L = await names(); console.log(L); }
   game = { exe: EXE, name: 'ZL Jeu' }; await to(true, 'jeu devant : affiché (repli de 13 s compris sur cette machine sans carte graphique)', 25000);
   await wait(3000); { const f = h.live(), r = real(); ok(f && near(f.fps, r), 'FPS affichés ' + (f && f.fps) + ' / réels ' + r + ' | affichage suivi : ' + !F.simple() + ' ' + JSON.stringify(F.diag())); } await shot('1-jeu');
-  ps('Start-Process ms-settings:'); await to(false, 'Paramètres Windows devant : masqué', 9000); await wait(1500); ok(!vis(), '… et reste masqué'); await shot('2-parametres');
-  hot(g.pid); await to(true, 'retour dans le jeu : affiché');
-  ps("$w=New-Object -ComObject WScript.Shell; $w.SendKeys('^{ESC}')"); await to(false, 'menu Démarrer : masqué'); await shot('3-demarrer');
-  ps("$w=New-Object -ComObject WScript.Shell; $w.SendKeys('{ESC}')"); await wait(300); hot(g.pid); await to(true, 'menu fermé : affiché');
-  ps('(New-Object -ComObject Shell.Application).MinimizeAll()'); await to(false, 'bureau (tout réduit) : masqué'); await shot('4-bureau'); await wait(1500); ok(!vis(), '… et reste masqué');
-  ps('(New-Object -ComObject Shell.Application).UndoMinimizeAll()'); hot(g.pid); await to(true, 'retour du bureau : affiché');
+  await ps('Start-Process ms-settings:'); await to(false, 'Paramètres Windows devant : masqué', 9000); await wait(1500); ok(!vis(), '… et reste masqué'); await shot('2-parametres');
+  await hot(g.pid); await to(true, 'retour dans le jeu : affiché');
+  await ps("$w=New-Object -ComObject WScript.Shell; $w.SendKeys('^{ESC}')"); await to(false, 'menu Démarrer : masqué'); await shot('3-demarrer');
+  await ps("$w=New-Object -ComObject WScript.Shell; $w.SendKeys('{ESC}')"); await wait(300); await hot(g.pid); await to(true, 'menu fermé : affiché');
+  await ps('(New-Object -ComObject Shell.Application).MinimizeAll()'); await to(false, 'bureau (tout réduit) : masqué'); await shot('4-bureau'); await wait(1500); ok(!vis(), '… et reste masqué');
+  await ps('(New-Object -ComObject Shell.Application).UndoMinimizeAll()'); await hot(g.pid); await to(true, 'retour du bureau : affiché');
   fs.writeFileSync(OUT + '.swap', ''); await wait(1500); await to(true, 'plein écran → fenêtré (fenêtre recréée) : toujours là ou revenu', 6000); await wait(4000); ok(vis(), '… et reste affiché'); { const f = h.live(), r = real(); ok(f && near(f.fps, r), 'FPS après le changement ' + (f && f.fps) + ' / ' + r); } await shot('5-fenetre');
   { const c0 = process.cpuUsage(), t0 = Date.now(); for (let i = 0; i < 40; i++) await list(); const c = process.cpuUsage(c0); console.log('ordre des fenêtres : ' + ((Date.now() - t0) / 40).toFixed(1) + ' ms par lecture, ' + ((c.user + c.system) / 40000).toFixed(1) + ' ms de processeur'); }
   g.kill(); await to(false, 'jeu fermé : masqué'); game = null; await wait(1200); overlay.stop(); F.stopAll();
@@ -49,8 +49,8 @@ async function tache() {
   const g = start(); await wait(2000); const h = F.startTask(EXE, { run: BW.run, name, stop: name + ' - fin', simple: name + ' - simple', out }); ok(!!h, 'mesure par la tâche lancée');
   const t = await until(() => h.live() && h.live().age < 900, 35000); ok(t >= 0, 'premières images après ' + (t / 1000).toFixed(1) + ' s | ' + h.error() + ' ' + h.why()); await wait(4000);
   const f = h.live(), r = real(); ok(f && near(f.fps, r), 'FPS par la tâche ' + (f && f.fps) + ' / réels ' + r); h.stop(); await wait(6000); F.stopAll(); await wait(3000);
-  const left = ps('@(Get-Process PresentMon* -ErrorAction SilentlyContinue).Count'); ok(left === '0', 'aucun PresentMon restant : ' + left);
-  const d = await BW.ps('fpsTaskRemove', { name }); ok(ps("@(Get-ScheduledTask | Where-Object { $_.TaskName -like 'ZeroLag Hub - mesure*' }).Count") === '0', 'tâches retirées ' + JSON.stringify(d)); g.kill();
+  const left = await ps('@(Get-Process PresentMon* -ErrorAction SilentlyContinue).Count'); ok(left === '0', 'aucun PresentMon restant : ' + left);
+  const d = await BW.ps('fpsTaskRemove', { name }); ok(await ps("@(Get-ScheduledTask | Where-Object { $_.TaskName -like 'ZeroLag Hub - mesure*' }).Count") === '0', 'tâches retirées ' + JSON.stringify(d)); g.kill();
 }
 app.on('window-all-closed', () => {}); // le compteur détruit sa fenêtre entre deux parties : l'essai continue
 app.whenReady().then(async () => { await ({ fenetres, charge, tache })[PART](); console.log(bad ? bad + ' échec(s)' : 'tout est bon'); setTimeout(() => app.exit(bad ? 1 : 0), 500); }).catch(e => { console.log('ERREUR', e.stack); app.exit(1); });

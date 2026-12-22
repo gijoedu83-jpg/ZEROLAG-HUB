@@ -818,6 +818,7 @@ if (process.platform !== 'win32') (async () => {
     }
     const q = F._parser(() => {}, 'game.exe'); q(Buffer.from('a,b\r\n')); ok(q.why() === 'entete', 'diagnostic : format illisible signalé');
   }
+  { const q = Object.entries(PS).filter(([, v]) => typeof v === 'string' && v.split('\n').some(l => /[\u2018-\u201b]/.test(l.replace(/#.*$/, '')))).map(x => x[0]); ok(!q.length, 'apostrophe typographique dans un script (PowerShell la prend pour un guillemet) : ' + q.join(', ')); }
   ok(/-LogonType S4U/.test(PS.fpsTaskInstall) && !/LogonType Interactive/.test(PS.fpsTaskInstall), 'tâche en arrière-plan : aucune fenêtre sur le bureau');
   ok(/LogonType>\\s\*S4U/.test(fs.readFileSync(require('path').join(__dirname, '../src/main/main.js'), 'utf8')), 'ancienne tâche (avec fenêtre) détectée et remplacée');
   try { fs.unlinkSync(out); } catch (e) {}
