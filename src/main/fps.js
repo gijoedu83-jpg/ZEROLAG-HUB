@@ -40,23 +40,26 @@ function liveBuf() { return { t: [], m: [], md: [], i0: 0 }; }
 function liveAdd(L, ms, mode, now) { if (!(ms > 0) || ms >= MAXMS) return; const t = Math.min(now, Math.max((L.vt || 0) + ms, now - 2500)); L.vt = t; L.t.push(t); L.m.push(ms); L.md.push(mode); if (L.t.length > 20000) { const k = L.t.length - 15000; L.t.splice(0, k); L.m.splice(0, k); L.md.splice(0, k); L.i0 = 0; } }
 function modeOf(s) { s = String(s || ''); return /independent flip/i.test(s) ? 'direct' : /composed/i.test(s) ? 'composed' : /legacy flip|fullscreen/i.test(s) ? 'exclusive' : ''; }
 function live(L, now, pts) {
-  pts = pts || 60; now = now || Date.now();
+  pts = pts || 80; now = now || Date.now();
   let i = L.i0; while (i < L.t.length && L.t[i] < now - LIVE) i++; L.i0 = i;
   if (L.i0 > 5000) { L.t.splice(0, L.i0); L.m.splice(0, L.i0); L.md.splice(0, L.i0); L.i0 = 0; i = 0; }
   const n = L.t.length - i; if (n < 10) return null;
   const tl = L.t[L.t.length - 1];
-  let s1 = 0, n1 = 0, lg = 0; const md = {}, B = new Array(pts).fill(0), step = LIVE / pts, sorted = [];
+  let s1 = 0, n1 = 0, lg = 0; const md = {}, B = new Array(pts).fill(0), Bs = new Array(pts).fill(0), Bn = new Array(pts).fill(0), step = LIVE / pts, sorted = [];
   for (let j = i; j < L.t.length; j++) {
     const t = L.t[j], ms = L.m[j]; sorted.push(ms); if (ms >= 50) lg++;
-    if (t >= tl - 1000) { s1 += ms; n1++; } // FPS : la dernière seconde d'images reçues
+    if (t >= tl - 500) { s1 += ms; n1++; } // FPS : la dernière demi-seconde d'images reçues (affichage 4 fois par seconde, réactif)
     if (t >= tl - 2000 && L.md[j]) md[L.md[j]] = (md[L.md[j]] || 0) + 1;
-    const b = Math.min(pts - 1, Math.max(0, Math.floor((t - (now - LIVE)) / step))); if (ms > B[b]) B[b] = ms;
+    const b = Math.min(pts - 1, Math.max(0, Math.floor((t - (now - LIVE)) / step))); if (ms > B[b]) B[b] = ms; Bs[b] += ms; Bn[b]++;
   }
+  // Stabilité (courbe de la surcouche) : écart entre l'image la plus longue de la tranche et la moyenne de la tranche.
+  // Images régulières = 0, quel que soit le nombre de FPS ; une saccade = un pic. Tranche vide = 0.
+  const jit = B.map((m, b) => Bn[b] ? +Math.max(0, m - Bs[b] / Bn[b]).toFixed(1) : 0);
   // Tranche sans image reçue (paquet arrivé en retard) : on garde la valeur précédente au lieu de 0 (un vrai blocage apparaît, lui, comme une image longue)
   for (let b = 1; b < pts; b++) if (!B[b] && B[b - 1]) B[b] = B[b - 1];
   sorted.sort((a, b) => a - b); const p99 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.99))];
   const mode = Object.keys(md).sort((a, b) => md[b] - md[a])[0] || '';
-  return { fps: n1 ? Math.round(1000 * n1 / s1) : null, ft: n1 ? +(s1 / n1).toFixed(1) : null, low1: Math.round(1000 / p99), lg, pts: B.map(x => +x.toFixed(1)), mode };
+  return { fps: n1 ? Math.round(1000 * n1 / s1) : null, ft: n1 ? +(s1 / n1).toFixed(1) : null, low1: Math.round(1000 / p99), lg, pts: B.map(x => +x.toFixed(1)), jit, mode };
 }
 
 /* Lecture d'une sortie CSV de PresentMon (--v1_metrics) : colonnes MsBetweenPresents et PresentMode. */
@@ -161,7 +164,7 @@ function startTask(exe, opt) {
       });
     });
   }
-  timer = setInterval(poll, 300);
+  timer = setInterval(poll, 150); // lecture du fichier de mesure : moins de retard (simple test de taille la plupart du temps)
   return {
     exe, task: true, sample: () => window_(st), live: () => live(L), long: () => st.lastLg, result: () => summary(st), alive: () => alive, error: () => err, why: () => !seen ? 'fichier' : feed ? feed.why() : '',
     stop() { // /end n'arrête que cmd : la tâche « - fin » ferme la session de mesure, PresentMon s'arrête alors de lui-même

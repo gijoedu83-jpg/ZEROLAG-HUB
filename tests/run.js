@@ -669,7 +669,7 @@ function fakeBackend(admin) {
     const L2 = F._liveBuf(); let t2 = 1e12; for (let k = 0; k < 30; k++) { t2 += k % 5 === 0 ? 1600 : 850; for (let i = 0; i < 34; i++) F._liveAdd(L2, 25, '', t2); }
     const r2 = F._live(L2, t2); ok(r2 && r2.fps === 40 && Math.min(...r2.pts) === 25, 'courbe sans faux creux : ' + JSON.stringify(r2 && { fps: r2.fps, min: Math.min(...r2.pts) }));
   }
-  ok(v && v.fps > 130 && v.fps < 150 && v.lg === 1 && v.pts.length === 60 && v.mode === 'direct', 'mesure en direct ' + JSON.stringify(v && { fps: v.fps, lg: v.lg, mode: v.mode }));
+  ok(v && v.fps > 130 && v.fps < 150 && v.lg === 1 && v.pts.length === 80 && v.jit.length === 80 && Math.max(...v.jit) > 60 && v.jit.filter(x => x > 1).length === 1 && v.mode === 'direct', 'mesure en direct ' + JSON.stringify(v && { fps: v.fps, lg: v.lg, mode: v.mode }));
   ok(F._modeOf('Composed: Flip') === 'composed' && F._modeOf('Hardware: Legacy Flip') === 'exclusive', 'modes d’affichage');
   ok(F._parser((ms, md) => { ok(ms === 7.2 && md === 'composed', 'colonne PresentMode lue'); })('Application,MsBetweenPresents,PresentMode\nx,7.2,Composed: Flip\n') === undefined, 'parser');
   // Fenêtre simulée

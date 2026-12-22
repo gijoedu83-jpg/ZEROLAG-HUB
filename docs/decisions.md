@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **22/12** : Courbe de la surcouche = stabilité (pas les FPS) ; rafraîchissement 4×/s en mémoire, pas de mesure supplémentaire.
 - **22/12** : Exclusion par jeu du Boost automatique seulement (interrupteur « Boost auto », activé par défaut). Les boutons « Jouer » (« Jouer avec Boost ») boostent toujours.
 - **22/12** : Moniteur, courbe réseau : 100 % = plus haut débit mesuré (mémorisé), pas la vitesse de l’adaptateur (courbe sinon plate).
 - **22/12** : Impact estimé : pourcentage + jauge en crans (gris / vert / rouge) ; courbes : tracé à 0 par défaut à l’ouverture.
