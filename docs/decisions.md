@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **22/12** : Plus de flèche jaune au-dessus du bouton de version ; le bouton seul signale la mise à jour.
 - **22/12** : La surcouche s’appelle « Compteur FPS ». Opacité du fond 0/25/50/75/100 % (75 % par défaut). La recherche mène aussi aux pages (« fps » → Compteur FPS).
 - **22/12** : Surcouche alignée sur la méthode de l’overlay de référence (courbe des durées d’image, seuil 1,5 × médiane ≥ 30 ms, 1 % bas sur 60 s). La courbe de stabilité est abandonnée.
 - **22/12** : Courbe de la surcouche = stabilité (pas les FPS) ; rafraîchissement 4×/s en mémoire, pas de mesure supplémentaire.

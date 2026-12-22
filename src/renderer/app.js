@@ -96,10 +96,6 @@
         const [ic, t, c] = us === 'checking' ? ['refresh', 'Recherche', 'mut'] : us === 'available' ? ['dl', 'Télécharger', 'go'] : us === 'downloading' ? ['dl', (u.percent || 0) + ' %', 'mut']
           : us === 'ready' ? ['restart', 'Installer', 'go'] : us === 'latest' ? ['ok', 'Vérifié', 'okc'] : us === 'error' ? ['refresh', 'Réessayer', 'warn'] : ['refresh', 'Vérifier', ''];
         return '<span class="ver-chk ' + c + '">' + icon(ic) + '<span>' + esc(t) + '</span></span>'; })() + (us === 'downloading' ? '<i class="ver-prog" style="width:' + (u.percent || 0) + '%"></i>' : '');
-    { // Flèche jaune animée au-dessus du bouton de version quand une mise à jour attend (disponible ou prête à installer)
-      const ar = $('#verArrow'), on = us === 'available' || us === 'ready';
-      if (ar) { ar.hidden = !on; if (on) ar.style.left = (ve.offsetLeft + ve.offsetWidth - 38) + 'px'; } // au-dessus du bouton d'action
-    }
     const profName = () => { const a = presetActive(); return a === 'custom' ? 'Personnalisé' : (C.PRESETS.find(p => p.id === a) || {}).label || 'Personnalisé'; };
     const cta = $('#cta');
     cta.className = 'cta' + (n ? ' apply' : S.burning ? ' burn' : S.boost ? ' live' : ' idle');
