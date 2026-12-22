@@ -1681,6 +1681,7 @@
       case 'openBackups': return api('openBackups');
       case 'updCheck': case 'updDownload': S.upd = await api(d.act); return render();
       case 'updPage': return api('updPage');
+      case 'openRepo': return api('openRepo');
       case 'verClick': { const u = S.upd; if (u.dev) return; if (u.status === 'available' && u.portable) return api('updPage'); if (u.status === 'available') { S.upd = await api('updDownload'); return render(); }
         if (u.status === 'ready') return updInstallAsk(); if (u.status === 'checking' || u.status === 'downloading') return; S.upd = await api('updCheck'); return render(); }
       case 'updInstall': return updInstallAsk();

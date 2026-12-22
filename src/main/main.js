@@ -315,6 +315,7 @@ app.whenReady().then(async () => {
     updCheck: () => updater.check(false),
     updDownload: () => updater.download(),
     updPage: () => shell.openExternal(updater.state().page),
+    openRepo: () => shell.openExternal('https://github.com/gijoedu83-jpg/ZEROLAG-HUB'), // adresse fixe : rien n'est transmis
     updInstall: async () => { if (updater.state().status !== 'ready' || (drivers && drivers.busy())) return false; quitting = true; if (watcher) watcher.stop(); if (overlay) overlay.stop(); if (sessionRec) sessionRec.stop();
       try { if (engine.boostState()) await Promise.race([engine.boost(false), sleep(8000)]); } catch (e) {} // Boost rétabli avant l'installation
       return updater.install(); }

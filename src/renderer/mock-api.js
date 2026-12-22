@@ -190,6 +190,7 @@
     fpsTask: async () => ({ ok: !!store.get('_fpsTask'), on: store.get('_fpsOn') !== false, admin: ADMIN }), fpsTaskSet: async on => { store.set('_fpsOn', !!on); if (!ADMIN) return { ok: false, need: 'admin' }; store.set('_fpsTask', !!on); return { ok: true }; },
     icon: async () => null, relaunchAdmin: async () => ({ ok: false, msg: 'Aperçu : non disponible' }), openBackups: async () => {},
     // Mises à jour (aperçu) : ?upd simule une nouvelle version disponible
+    openRepo: async () => null,
     updState: async () => Object.assign({ portable: /[?&]port/.test(location.search), dev: false, page: 'https://github.com/gijoedu83-jpg/ZEROLAG-HUB/releases' }, upd),
     updCheck: async () => { updSet({ status: 'checking' }); await new Promise(r => setTimeout(r, 600)); updSet(/[?&]upd/.test(location.search) ? { status: 'available', version: '0.4.0' } : { status: 'latest' }); return api.updState(); },
     updDownload: async () => { if (upd.status !== 'available') return api.updState(); let p = 0; const t = setInterval(() => { p += 20; if (p >= 100) { clearInterval(t); updSet({ status: 'ready', version: upd.version }); } else updSet({ status: 'downloading', version: upd.version, percent: p }); }, 250); return api.updState(); },
