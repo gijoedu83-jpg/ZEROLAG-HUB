@@ -302,4 +302,4 @@
   - Pilote graphique : GTX 900 / 10, RX 400 / 500 / Vega = correctifs de sécurité seulement (seuil d’un an) ; cartes plus anciennes = plus de rappel. Même règle dans Entretien › Pilotes.
   - Profils : Ryzen 7945HX3D / 9955HX3D reconnus (mode Équilibré gardé) ; planification GPU seulement si le pilote la propose (pas RX 6000 ni Arc A) ; réglages propres à Windows 11 laissés de côté sous Windows 10.
 - **EN ATTENTE DE L’ACCORD de l’utilisateur (22/12)** : nouvelle page Rapports (`docs/maquettes/rapport/`) et ajouts / retraits proposés pour le rapport, l’analyse et les profils.
-- **À faire ensuite** : pictogrammes des sous-menus (pas ceux du panneau de gauche).
+- **Pictogrammes des sous-menus vérifiés (22/12), aperçu EN ATTENTE DE L’ACCORD** (`docs/maquettes/pictos/`) : 23 dessins ajoutés, un seul par sens (la flèche ronde servait à 7 fonctions, la clé était minuscule, un cadenas pour un avertissement). Rien n’est appliqué dans l’app.
