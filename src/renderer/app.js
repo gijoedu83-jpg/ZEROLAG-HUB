@@ -915,7 +915,8 @@
   }
   /* Mini-moniteur : mesure seulement quand l'Accueil est affiché et la fenêtre visible ; mise à jour de la bande seule. */
   function miniHtml() {
-    const q = S.quick || {}, vt = vramTotal();
+    const q = Object.assign({}, S.quick, S.quickSm), vt = vramTotal();
+    if (q.cpu != null) q.cpu = Math.round(q.cpu); if (q.gpu != null) q.gpu = Math.round(q.gpu);
     const cell = (t, v, pct, sub) => { const p = Math.max(0, Math.min(100, Math.round(pct || 0))); return '<div class="mini-c' + (p >= 90 ? ' hot' : p >= 75 ? ' warm' : '') + '"><span>' + t + '</span><b>' + v + '</b><i><i style="width:' + p + '%"></i></i><small>' + sub + '</small></div>'; };
     return cell('Processeur', q.cpu == null ? '…' : q.cpu + ' %', q.cpu, (S.sys ? S.sys.threads + ' threads' : '')) +
       cell('Mémoire vive', q.ramUsed ? fmtB(q.ramUsed) : '…', q.ramTotal ? q.ramUsed / q.ramTotal * 100 : 0, q.ramTotal ? 'sur ' + fmtB(q.ramTotal) : '') +
@@ -923,13 +924,22 @@
       cell('Mémoire vidéo', q.vram == null ? '…' : fmtB(q.vram), vt && q.vram ? q.vram / vt * 100 : 0, vt ? 'sur ' + fmtB(vt) : '') +
       '<button class="mini-go" data-go="systeme:moniteur" title="Moniteur détaillé">' + icon('chart') + '</button>';
   }
+  /* Lissage des jauges de l'Accueil : moyenne glissante exponentielle (les pics d'une seconde ne font plus sauter la barre),
+   * la barre glisse ensuite en continu d'une valeur à l'autre (transition linéaire de la durée d'une mesure). */
+  function miniSmooth(r) {
+    const sm = S.quickSm || (S.quickSm = {}), A = 0.35;
+    for (const k of ['cpu', 'gpu', 'ramUsed', 'vram']) {
+      const v = r && r[k]; if (v == null || !isFinite(v)) continue;
+      sm[k] = sm[k] == null ? v : sm[k] + A * (v - sm[k]);
+    }
+  }
   let miniBusy = false;
   async function miniLoop() {
     if (miniBusy) return; miniBusy = true; let n = 0;
     try {
       while (S.tab === 'accueil' && !S.search) {
         if (!document.hidden) {
-          try { const r = await api('quickStats', true); S.quick = Object.assign({}, S.quick, r); } catch (e) {} // instantané : carte graphique = dernière mesure du PowerShell continu
+          try { const r = await api('quickStats', true); S.quick = Object.assign({}, S.quick, r); miniSmooth(r); } catch (e) {} // instantané : carte graphique = dernière mesure du PowerShell continu
           const el = document.getElementById('mini'); if (el) morph(el, miniHtml());
           n++;
         }

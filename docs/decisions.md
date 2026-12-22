@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **22/12** : Jauges de l’Accueil : valeurs lissées (moyenne glissante 0,35) et glissement linéaire 1 s, contre les à-coups.
 - **22/12** : Bouton de version : « Vérifié » expire après 10 min ; vérification auto au lancement, toutes les heures et à la réouverture, jamais fenêtre réduite, dans la zone de notification ou en jeu.
 - **22/12** : Impact : jauge pleine = profil Compétitif adapté au PC (`adapt`) ; DNS, hibernation et réglages indisponibles hors du maximum ; un réglage compte au plus jusqu’à sa valeur optimale. Vérifié : 100 % sur 3 PC types.
 - **22/12** : Impact estimé : plus de pourcentages ; gris = actuel, vert/rouge = effet des modifications en attente, plein = toutes les améliorations possibles pour CE PC ; poids par jauge selon le matériel (`hwW`).
