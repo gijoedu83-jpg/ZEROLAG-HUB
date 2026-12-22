@@ -168,3 +168,4 @@
 - **22/12** : 1.1.2 publiée sur demande (« passe en 1.1.2 »).
 - **22/12** : publication 1.1.2 annulée à la demande (run 51052778373 annulé, 1.1.1 reste Latest) ; « Copier ma configuration » refait au format Discord/Reddit (proposition 2 choisie), pilote NVIDIA 566.14. 1.1.2 à republier sur « publie ».
 - **22/12** (1.1.2) : Accueil, « Activer maintenant » et « Nettoyer » en contour (version A) ; restent en couleur Tout entretenir, Appliquer ce profil, ▶, BOOST.
+- **22/12** : **1.1.2 publiée (Latest)**, https://github.com/gijoedu83-jpg/ZEROLAG-HUB/releases/tag/v1.1.2 (navigateurs ouverts, Copier ma configuration Discord/Reddit, boutons de l'Accueil). Non testée sur vrai Windows. Rappel du 23/12 mis à jour.
