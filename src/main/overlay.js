@@ -112,6 +112,8 @@ function create({ BrowserWindow, screen, globalShortcut, engine, session, notify
         if (!ph.told) { ph.told = true; notify('Compteur FPS masqué', 'Il obligeait Windows à recomposer l’image du jeu (une image de latence en plus). Masqué pour cette partie ; le rapport continue.'); }
       }
     }
+    // Aucune image du jeu depuis 2 s (bureau, autre fenêtre, jeu réduit ou en chargement, mesure pas encore prête) : rien à afficher
+    if (!f || !(f.fps > 0) || (f.age || 0) > 2000) { hide(); return; }
     if (ph.blocked || userHidden || ph.gone) { hide(); return; }
     const pos = POS.includes(c.ovPos) ? c.ovPos : 'tl';
     const sc = scaleOf(c);
@@ -126,7 +128,8 @@ function create({ BrowserWindow, screen, globalShortcut, engine, session, notify
     let f = own && own.fps && own.fps.alive() ? own.fps.live() : null;
     if (!f && session && session.live) { const d = session.live(); f = d && d.f; }
     // Sortie / retour dans le jeu repérés à la demi-seconde : masquage et réaffichage sans attendre le contrôle d'une seconde
-    if (f && ph && ph.base === 'direct' && !ph.blocked && ((f.mnow || f.mode) === 'composed' || f.age > 2000) !== !!ph.gone) return tick();
+    const show = !!(f && f.fps > 0 && (f.age || 0) <= 2000 && !(ph && ph.base === 'direct' && (f.mnow || f.mode) === 'composed'));
+    if (ph && !ph.blocked && !userHidden && show !== win.isVisible()) return tick();
     if (!win.isVisible()) return;
     if (f && f.fps) win.webContents.send('ov:data', { fast: true, f });
   }

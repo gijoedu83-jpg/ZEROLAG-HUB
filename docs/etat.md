@@ -235,3 +235,4 @@
 - **1.1.10 publiée** (run 51126778574, Latest : https://github.com/gijoedu83-jpg/ZEROLAG-HUB/releases/tag/v1.1.10).
 - Vos jeux (validé) : ligne d'en-tête des fonctions (GPU dédié, Plein écran classique, Priorité haute, Boost auto, Compteur FPS), interrupteurs seuls en colonnes ; nouvel interrupteur Compteur FPS par jeu (`noOv`, actif par défaut ; watcher donne `key` = exe déclaré, gameNow l'écarte). Non publié.
 - **1.1.11 publiée** (run 51129013794, Latest : https://github.com/gijoedu83-jpg/ZEROLAG-HUB/releases/tag/v1.1.11) : Vos jeux en colonnes + Compteur FPS par jeu. Rien en attente.
+- Compteur FPS (après retour 1.1.11 : affiché « FPS en attente » sur le bureau et dans Chrome) : masqué dès que le jeu n'a envoyé aucune image depuis 2 s ou que la mesure n'a pas encore d'images, quel que soit le mode d'affichage ; vérifié toutes les 0,5 s. Plus de message « en attente » à l'écran. Non publié.

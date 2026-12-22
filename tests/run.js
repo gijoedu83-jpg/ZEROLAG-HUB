@@ -684,7 +684,10 @@ function fakeBackend(admin) {
     globalShortcut: { register: k => { keys.push(k); return true; }, unregister() {} }, engine: { boostConfig: () => cfg, boostState: () => null }, session: { live: () => live }, notify: () => notes++,
     gameNow: () => game, fpsStart: () => ({ h: { alive: () => true, live: () => live && live.f, stop() {} } }), gpuRead: null, gpuTemp: null });
   o._tick(); ok(!shown && !keys.length, 'désactivée par défaut : rien ne s’affiche');
-  cfg = { ov: true, ovAuto: false, ovPos: 'br' }; o._tick(); ok(shown && sent && sent.game === 'CS2' && keys[0] === 'Alt+Shift+Z', 'sans Boost ni rapport : affichée pendant un jeu de la liste');
+  cfg = { ov: true, ovAuto: false, ovPos: 'br' }; o._tick(); ok(!shown, 'jeu lancé mais aucune image reçue (bureau) : rien d’affiché');
+  live = { f: { fps: 140, pts: [7], age: 0 } }; o._tick(); ok(shown && sent && sent.f && sent.f.fps === 140 && keys[0] === 'Alt+Shift+Z', 'sans Boost ni rapport : affichée pendant un jeu de la liste');
+  live.f.age = 4000; o._tick(); ok(!o.state().visible, 'le jeu n’envoie plus d’images (bureau) : masquée');
+  live.f.age = 0; o._tick(); ok(o.state().visible, 'images de retour : réaffichée');
   game = null; live = null; o._tick(); ok(!o.state().visible, 'jeu fermé : masquée');
   // Contrôle automatique : affichage direct sans la surcouche, puis recomposé avec elle → masquée pour la partie
   const realNow = Date.now; let t = 5e12; Date.now = () => t;

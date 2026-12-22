@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **22/12** : Compteur FPS affiché seulement quand le jeu envoie des images (sinon masqué, plus d’« FPS en attente » à l’écran).
 - **22/12** : Vos jeux : ligne d’en-tête des fonctions + interrupteurs en colonnes ; bulle au survol = nom de la fonction + explication ; interrupteur Compteur FPS par jeu (actif par défaut).
 - **22/12** : Compteur FPS hors du jeu : masqué grâce au mode d’affichage mesuré par PresentMon, jamais par lecture de la fenêtre active (UI Automation écartée : risque antivirus).
 - **22/12** : Plus de flèche jaune au-dessus du bouton de version ; le bouton seul signale la mise à jour.
