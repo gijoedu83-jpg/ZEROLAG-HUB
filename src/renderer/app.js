@@ -824,7 +824,7 @@
       h += '<div class="home-row2"><div class="card home-clean"><div class="hc-t"><b>' + (!names.length ? 'Aucun nettoyage coché' : known.length ? '<em class="hc-v">' + fmtB(tot) + '</em> à libérer' : 'Fichiers à nettoyer') + '</b><span title="' + esc(names.join(' · ')) + '">' + (names.length ? names.length + ' catégorie' + (names.length > 1 ? 's' : '') : 'Choisissez quoi nettoyer (roue dentée)') + '</span></div>' +
         '<button class="btn out ico" data-go="entretien:nettoyage" title="Modifier la sélection" aria-label="Modifier la sélection">' + icon('gear') + '</button><button class="btn out" data-act="homeClean"' + (S.busy.cleanAll || !names.length ? ' disabled' : '') + '>' + icon('trash') + (S.busy.cleanAll ? 'Nettoyage…' : 'Nettoyer') + '</button></div>'; }
     // Performances : un seul bloc de mesures, distinct de la carte d'action du nettoyage (même ligne, même hauteur)
-    h += '<div class="card home-perf"><div class="mini" id="mini">' + miniHtml() + '</div></div></div>';
+    h += '<div class="card home-perf" data-go="systeme:moniteur" title="Ouvrir le moniteur détaillé" role="link" tabindex="0"><div class="mini" id="mini">' + miniHtml() + '</div></div></div>';
     h += homeProfiles();
     const games = (S.games || []).map((g, i) => ({ g, i, at: ((S.settings.played || {})[g.exe]) || 0 })).sort((a, b) => b.at - a.at || a.g.name.localeCompare(b.g.name, 'fr'));
     h += '<div class="bar-top hsec"><div class="group" style="margin:0;padding:0">Jouer avec Boost<span class="slots-n">' + homeSlots(games).filter(Boolean).length + ' / 4 emplacements</span></div><span class="grow"></span><button class="btn out sm" data-go="apps:jeux">' + icon('plus') + 'Gérer les jeux</button></div>';

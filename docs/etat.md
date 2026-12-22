@@ -175,3 +175,4 @@
 - **22/12** : 1.1.3 publiée sur demande (« Publie la 1.1.3 »).
 - **22/12** : **1.1.3 publiée (Latest)**, https://github.com/gijoedu83-jpg/ZEROLAG-HUB/releases/tag/v1.1.3 (FPS sans admin : sortie par redirection, tâche S4U + tâche - fin, repli sur le vrai jeu, erreur visible). À faire tester par l'utilisateur. Rappel du 23/12 mis à jour.
 - **22/12** : intro : plus de clic pour la passer (page vide pendant le chargement), elle disparaît quand l'app est prête. 1.1.3 : FPS toujours « en attente » chez l'utilisateur → lecteur d'en-tête robuste (MsBetweenPresents / FrameTime / MsBetweenAppStart, insensible à la casse, lignes sans durée ignorées) ; diagnostic PowerShell redemandé (tâche installée ? fichier lisible ? en-tête ? programmes).
+- **22/12** : Accueil : tout le cadre « Performances en direct » est cliquable → Système › Moniteur (survol : contour turquoise).
