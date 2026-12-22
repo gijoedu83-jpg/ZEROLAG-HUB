@@ -1,0 +1,31 @@
+name: Test surcouche (Windows réel)
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['tests/win-ov/**', '.github/workflows/test-surcouche.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - name: PresentMon (release officielle, empreinte vérifiée)
+        shell: bash
+        run: |
+          curl -sSfL -o build/presentmon/PresentMon.exe https://github.com/GameTechDev/PresentMon/releases/download/v2.6.1/PresentMon-2.6.1-x64.exe
+          echo "809c339627136cb618b1c702a330045614d90bed42a9a4c74f0d817d8142845a  build/presentmon/PresentMon.exe" | sha256sum -c -
+      - name: Jeu de test
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat"
+          mkdir %RUNNER_TEMP%\zlt
+          cl /nologo /O2 /EHsc tests\win-ov\game.cpp /Fe:%RUNNER_TEMP%\zlt\zlgame-win64-shipping.exe
+          copy %RUNNER_TEMP%\zlt\zlgame-win64-shipping.exe %RUNNER_TEMP%\zlt\autre.exe
+      - name: Essais
+        shell: bash
+        run: ZLT="$RUNNER_TEMP/zlt" timeout 300 npx electron tests/win-ov/probe.js 2>&1 | cat
