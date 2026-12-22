@@ -220,3 +220,4 @@
 - Surcouche : la courbe mesure la stabilité (écart image la plus longue − moyenne par tranche de 0,25 s : plat = stable, pics = saccades ; vert → orange → rouge), plus les FPS. FPS + courbe envoyés 2×/s (calcul en mémoire, choix utilisateur), FPS sur la dernière 0,5 s, fichier de mesure lu toutes les 0,15 s. Retard résiduel ≈ 1 s dû au traçage Windows (non réglable dans PresentMon). Non publié.
 - Surcouche : méthode de l'overlay de référence (courbe = durée d'image moyenne par tranche de 0,2 s sur 12 s, pic = image > max(30 ms, 1,5 × médiane), en rouge au-dessus du seuil ; échelle 1,1 × la plus longue entre 46 et 100 ms ; FPS sur 1 s ; 1 % bas = moyenne du 1 % le plus lent sur 60 s). Remplace la courbe de stabilité. Non publié.
 - Surcouche : ligne CPU / GPU / température centrée.
+- Surcouche : « image » (durée d'image) sur la ligne du bas, sous la courbe à gauche ; « 1 % bas » seul à droite des FPS.

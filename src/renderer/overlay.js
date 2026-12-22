@@ -20,7 +20,8 @@
   }
   function fpsText(f) {
     $('fps').parentNode.classList.remove('na'); $('fps').textContent = f.fps; const sub = $('sub'); sub.textContent = ''; // deux lignes calées sur le haut et le bas du nombre d'images
-    [['1 % bas ', f.low1 ? String(f.low1) : '–'], ['image ', Number(f.ft).toFixed(1).replace('.', ',') + ' ms']].forEach(([l, v]) => { const d = document.createElement('div'); txt(d, [l, ['b', v]]); sub.appendChild(d); });
+    const d = document.createElement('div'); txt(d, ['1 % bas ', ['b', f.low1 ? String(f.low1) : '–']]); sub.appendChild(d);
+    txt($('ft'), ['image ', ['b', Number(f.ft).toFixed(1).replace('.', ',') + ' ms']]); // durée d'image : ligne du bas, sous la courbe
   }
   window.zlOv.onData(d => {
     if (d.fast) { if (d.f && d.f.fps) { fpsText(d.f); if (d.f.g) curve(d.f.g, d.f.thr); } return; } // rafraîchissement rapide : FPS et courbe
