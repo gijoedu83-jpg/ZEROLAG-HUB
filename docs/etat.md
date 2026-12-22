@@ -213,3 +213,4 @@
 - Courbes : tracé à 0 sur toute la largeur dès l'ouverture, remplacé par la droite au fil des mesures ; Moniteur en courbes aussi pendant le chargement.
 - Impact estimé : retour du pourcentage (valeur après validation, écart +N / −N en vert / rouge) et jauge en 20 crans (gris actuel, vert amélioration, rouge dégradation).
 - Moniteur : courbe réseau par adaptateur ; 100 % = plus haut débit déjà mesuré (sens le plus chargé, mémorisé dans `localStorage zl.netMax`, au moins 1 Mo/s), affiché « max mesuré … ». Option non retenue pour l'instant : deux courbes réception / envoi.
+- Entretien : note « Les jeux les recompilent… » retirée du cache des shaders ; avertissement de dépannage en jaune (`hint`) ; cases compactes, hauteur par rangée (grid-auto-rows auto) : 3 rangées visibles au lieu de 2.
