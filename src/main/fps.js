@@ -36,8 +36,8 @@ function window_(st) { const w = st.win; const r = w.n >= 10 ? Math.round(1000 *
 const LIVE = 20000;
 function liveBuf() { return { t: [], m: [], md: [], i0: 0 }; }
 /* Horodatage : les images arrivent par paquets (lecture du fichier toutes les 0,3 s, sortie écrite par blocs) ; chaque image est datée
- * par son propre temps d'image à la suite de la précédente (pas l'heure de lecture), jamais plus d'1 s de retard : courbe régulière. */
-function liveAdd(L, ms, mode, now) { if (!(ms > 0) || ms >= MAXMS) return; const t = Math.min(now, Math.max((L.vt || 0) + ms, now - 1000)); L.vt = t; L.t.push(t); L.m.push(ms); L.md.push(mode); if (L.t.length > 20000) { const k = L.t.length - 15000; L.t.splice(0, k); L.m.splice(0, k); L.md.splice(0, k); L.i0 = 0; } }
+ * par son propre temps d'image à la suite de la précédente (pas l'heure de lecture), jamais plus de 2,5 s de retard : courbe régulière. */
+function liveAdd(L, ms, mode, now) { if (!(ms > 0) || ms >= MAXMS) return; const t = Math.min(now, Math.max((L.vt || 0) + ms, now - 2500)); L.vt = t; L.t.push(t); L.m.push(ms); L.md.push(mode); if (L.t.length > 20000) { const k = L.t.length - 15000; L.t.splice(0, k); L.m.splice(0, k); L.md.splice(0, k); L.i0 = 0; } }
 function modeOf(s) { s = String(s || ''); return /independent flip/i.test(s) ? 'direct' : /composed/i.test(s) ? 'composed' : /legacy flip|fullscreen/i.test(s) ? 'exclusive' : ''; }
 function live(L, now, pts) {
   pts = pts || 60; now = now || Date.now();
@@ -49,9 +49,11 @@ function live(L, now, pts) {
   for (let j = i; j < L.t.length; j++) {
     const t = L.t[j], ms = L.m[j]; sorted.push(ms); if (ms >= 50) lg++;
     if (t >= tl - 1000) { s1 += ms; n1++; } // FPS : la dernière seconde d'images reçues
-    if (t >= now - 2000 && L.md[j]) md[L.md[j]] = (md[L.md[j]] || 0) + 1;
+    if (t >= tl - 2000 && L.md[j]) md[L.md[j]] = (md[L.md[j]] || 0) + 1;
     const b = Math.min(pts - 1, Math.max(0, Math.floor((t - (now - LIVE)) / step))); if (ms > B[b]) B[b] = ms;
   }
+  // Tranche sans image reçue (paquet arrivé en retard) : on garde la valeur précédente au lieu de 0 (un vrai blocage apparaît, lui, comme une image longue)
+  for (let b = 1; b < pts; b++) if (!B[b] && B[b - 1]) B[b] = B[b - 1];
   sorted.sort((a, b) => a - b); const p99 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.99))];
   const mode = Object.keys(md).sort((a, b) => md[b] - md[a])[0] || '';
   return { fps: n1 ? Math.round(1000 * n1 / s1) : null, ft: n1 ? +(s1 / n1).toFixed(1) : null, low1: Math.round(1000 / p99), lg, pts: B.map(x => +x.toFixed(1)), mode };
