@@ -10,7 +10,7 @@
   const fmtB = n => !n ? '0' : n >= GB * 1000 ? (n / GB / 1024).toFixed(1).replace('.', ',') + ' To' : n >= GB ? (n / GB).toFixed(1).replace('.', ',') + ' Go' : n >= MB ? Math.round(n / MB) + ' Mo' : Math.max(1, Math.round(n / 1024)) + ' Ko';
 
   const IC = {
-    down: '<path d="M6 9l6 6 6-6"/>', dl: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', restart: '<path d="M4.6 15A8 8 0 1 0 6 6.3"/><path d="M4 3v4.5h4.5"/>', ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+    down: '<path d="M6 9l6 6 6-6"/>', pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>', dl: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', restart: '<path d="M4.6 15A8 8 0 1 0 6 6.3"/><path d="M4 3v4.5h4.5"/>', ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
     up: '<path d="M6 15l6-6 6 6"/>',
     gpu: '<rect x="2" y="6" width="20" height="11" rx="2"/><circle cx="9" cy="11.5" r="3"/><path d="M15 9.5h4M15 13.5h4M5 17v3M2 6V4"/>',
     ram: '<rect x="2" y="7" width="20" height="9" rx="1.5"/><path d="M6 10v3M10 10v3M14 10v3M18 10v3M5 16v2M9 16v2M15 16v2M19 16v2"/>',
@@ -49,7 +49,8 @@
       m.hidden = false;
       const done = v => { m.hidden = true; m.innerHTML = ''; res(v); };
       m.onclick = e => {
-        const b = e.target.closest('[data-i]');
+        const b = e.target.closest('[data-i]'), mv = e.target.closest('[data-mv]');
+        if (mv) { done(mv.dataset.mv); return; } // choix dans le corps de la fenêtre (ex. jeu d'un emplacement)
         if (!b && e.target.closest('[data-act="anIgn"]')) return; // Ignorer / Rétablir : la fenêtre reste ouverte
         if (!b && e.target.closest('[data-go],[data-run],[data-act]')) { if (m.querySelector('.dlg.an') && e.target.closest('[data-go]')) S.fromAn = true; done(null); return; } // action d'une ligne : fermer puis laisser agir
         if (b) { const def = buttons[+b.dataset.i]; done(def.value === undefined ? +b.dataset.i : (typeof def.value === 'function' ? def.value(m) : def.value)); }
@@ -799,16 +800,34 @@
       '<div class="home-btns"><button class="btn pri" data-act="boost">' + icon('bolt') + (live ? 'Arrêter le Boost' : 'Activer maintenant') + '</button><button class="btn out ico" data-go="boost" title="Réglages du Boost" aria-label="Réglages du Boost">' + icon('gear') + '</button>' + ((S.sessions || []).length ? '<button class="btn out rp-btn" data-go="boost:rapports" title="' + (sessNew() ? sessNew() + ' rapport' + (sessNew() > 1 ? 's' : '') + ' de partie non lu' + (sessNew() > 1 ? 's' : '') : 'Ce qui a limité votre PC pendant les dernières parties') + '"><span class="bell">' + icon('bell') + (sessNew() ? '<i class="unread">' + (sessNew() > 9 ? '9+' : sessNew()) + '</i>' : '') + '</span><em class="rp-l">Rapports</em></button>' : '') + '</div></div></div>';
     { const sel = cleanSel(), names = sel.map(id => (C.ACTIONS.find(a => a.id === id) || {}).title).filter(Boolean), known = sel.filter(id => S.scans[id]), tot = known.reduce((t, id) => t + (S.scans[id].bytes || 0), 0);
       // Épuré : total à libérer + nombre de catégories ; leur liste au survol
-      h += '<div class="card home-clean"><span class="hc-ic">' + icon('trash') + '</span><div class="hc-t"><b>Nettoyage rapide</b><span title="' + esc(names.join(' · ')) + '">' + (names.length ? (known.length ? '<em class="hc-v">' + fmtB(tot) + '</em> à libérer · ' : '') + names.length + ' catégorie' + (names.length > 1 ? 's' : '') : 'Aucun nettoyage coché') + '</span></div>' +
+      h += '<div class="home-row2"><div class="card home-clean"><span class="hc-ic">' + icon('trash') + '</span><div class="hc-t"><b>Nettoyage rapide</b><span title="' + esc(names.join(' · ')) + '">' + (names.length ? (known.length ? '<em class="hc-v">' + fmtB(tot) + '</em> à libérer · ' : '') + names.length + ' catégorie' + (names.length > 1 ? 's' : '') : 'Aucun nettoyage coché') + '</span></div>' +
         '<button class="btn out ico" data-go="entretien:nettoyage" title="Modifier la sélection" aria-label="Modifier la sélection">' + icon('gear') + '</button><button class="btn pri" data-act="homeClean"' + (S.busy.cleanAll || !names.length ? ' disabled' : '') + '>' + icon('trash') + (S.busy.cleanAll ? 'Nettoyage…' : 'Nettoyer') + '</button></div>'; }
-    h += '<div class="bar-top hsec"><div class="group" style="margin:0;padding:0">Performances en direct</div><span class="grow"></span></div>';
-    h += '<div class="mini" id="mini">' + miniHtml() + '</div>';
+    // Performances : un seul bloc de mesures, distinct de la carte d'action du nettoyage (même ligne, même hauteur)
+    h += '<div class="card home-perf"><div class="hp-h"><i></i>Performances en direct</div><div class="mini" id="mini">' + miniHtml() + '</div></div></div>';
     h += homeProfiles();
     const games = (S.games || []).map((g, i) => ({ g, i, at: ((S.settings.played || {})[g.exe]) || 0 })).sort((a, b) => b.at - a.at || a.g.name.localeCompare(b.g.name, 'fr'));
-    h += '<div class="bar-top hsec"><div class="group" style="margin:0;padding:0">Jouer avec Boost</div><span class="grow"></span><button class="btn out sm" data-go="apps:jeux">' + icon('plus') + 'Gérer les jeux</button></div>';
+    h += '<div class="bar-top hsec"><div class="group" style="margin:0;padding:0">Jouer avec Boost<span class="slots-n">' + homeSlots(games).filter(Boolean).length + ' / 4 emplacements</span></div><span class="grow"></span><button class="btn out sm" data-go="apps:jeux">' + icon('plus') + 'Gérer les jeux</button></div>';
+    const slots = homeSlots(games);
     h += !S.games ? '<div class="empty">Recherche de vos jeux…</div>' : !games.length ? '<div class="empty">Aucun jeu trouvé. Ajoutez-en dans Applications › Jeux.</div>' :
-      '<div class="home-games">' + games.slice(0, 8).map(({ g, i, at }) => { const ic = S.icons[g.exe]; return '<button class="card hg" data-play="' + i + '" title="Lancer ' + esc(g.name) + ' avec le Boost"><span class="game-ic"' + (ic ? ' style="background-image:url(' + ic + ')"' : '') + '>' + (ic ? '' : esc(g.name[0])) + '</span><span class="hg-t"><b>' + esc(g.name) + '</b><small>' + esc(g.store) + (at ? ' · joué le ' + new Date(at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '') + '</small></span><span class="hg-play">' + icon('play') + '</span></button>'; }).join('') + '</div>';
+      '<div class="home-games slots">' + slots.map((o, k) => !o ? '<button class="slot-e" data-hgslot="' + k + '" title="Choisir un jeu pour cet emplacement">' + icon('plus') + 'Choisir un jeu</button>' :
+        '<div class="hg-slot">' + (({ g, i, at }) => { const ic = S.icons[g.exe]; return '<button class="card hg" data-play="' + i + '" title="Lancer ' + esc(g.name) + ' avec le Boost"><span class="game-ic"' + (ic ? ' style="background-image:url(' + ic + ')"' : '') + '>' + (ic ? '' : esc(g.name[0])) + '</span><span class="hg-t"><b>' + esc(g.name) + '</b><small>' + esc(g.store) + (at ? ' · joué le ' + new Date(at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '') + '</small></span><span class="hg-play">' + icon('play') + '</span></button>'; })(o) + '<button class="hg-ed" data-hgslot="' + k + '" title="Changer de jeu" aria-label="Changer de jeu">' + icon('pen') + '</button></div>').join('') + '</div>';
     return h;
+  }
+  /* Accueil : 4 emplacements de jeux choisis ; par défaut, le dernier jeu lancé seul (les autres montrent qu'on peut les remplir) */
+  function homeSlots(games) {
+    const saved = S.settings.homeGames, byExe = e => e && games.find(o => o.g.exe === e);
+    if (!Array.isArray(saved)) return [games[0] || null, null, null, null];
+    return [0, 1, 2, 3].map(k => byExe(saved[k]) || null);
+  }
+  async function pickSlot(k) {
+    const games = (S.games || []).map((g, i) => ({ g, i })), cur = homeSlots((S.games || []).map((g, i) => ({ g, i, at: ((S.settings.played || {})[g.exe]) || 0 })).sort((a, b) => b.at - a.at || a.g.name.localeCompare(b.g.name, 'fr')));
+    const body = '<div class="slot-pick">' + games.map(({ g, i }) => '<button class="sp-g' + (cur[k] && cur[k].g.exe === g.exe ? ' on' : '') + '" data-mv="' + i + '"><span class="game-ic"' + (S.icons[g.exe] ? ' style="background-image:url(' + S.icons[g.exe] + ')"' : '') + '>' + (S.icons[g.exe] ? '' : esc(g.name[0])) + '</span><span><b>' + esc(g.name) + '</b><small>' + esc(g.store || '') + '</small></span></button>').join('') + '</div>';
+    const v = await modal('Emplacement ' + (k + 1) + ' : choisir un jeu', body, [{ label: 'Vider l’emplacement', value: 'clear', cls: 'ghost' }, { label: 'Annuler', value: null, cls: 'ghost' }], 'slotdlg');
+    if (v === null || v === undefined) return;
+    const pick = v === 'clear' ? -1 : +v;
+    const arr = cur.map(o => o ? o.g.exe : null);
+    if (v === 'clear') arr[k] = null; else if (S.games[pick]) { const e = S.games[pick].exe; const was = arr.indexOf(e); if (was >= 0) arr[was] = arr[k]; arr[k] = e; } // déjà placé ailleurs : les deux échangent
+    S.settings = await api('settings', { homeGames: arr }); render();
   }
   /* Profils dans l'Accueil : choix, liste exacte des changements (tous onglets), puis application. */
   function presetDiff(p) {
@@ -1632,6 +1651,7 @@
     if (d.drvsel !== undefined) { e.preventDefault(); drvOffers(); if (S.drvSel.has(d.drvsel)) S.drvSel.delete(d.drvsel); else S.drvSel.add(d.drvsel); return render(false, true); }
     if (d.drvtool !== undefined) { api('drvTool', d.drvtool); return; }
     if (d.tips !== undefined) { const g = S.games[+d.tips], t = g && TIPS.find(g.exe, g.name); if (t) await modal('Conseils pour ' + g.name, '<p class="row-d" style="margin:0 0 10px">Conseils généraux, à appliquer dans le jeu : ZeroLag ne lit pas vos réglages actuels et ne les modifie pas. Le rapport de partie indique ceux qui servent le plus sur votre PC.</p><ul class="tips-l">' + t.tips.map(x => '<li><i>' + ({ cpu: 'Processeur', gpu: 'Carte graphique', lat: 'Réactivité', vram: 'Mémoire vidéo', any: 'Général' })[x.k] + '</i>' + esc(x.t) + '</li>').join('') + '</ul>', [{ label: 'Fermer', cls: 'pri' }]); return; }
+    if (d.hgslot !== undefined) return pickSlot(+d.hgslot);
     if (d.rmgame !== undefined) { await api('removeGame', S.games[+d.rmgame].exe); S.games = await api('games'); return render(); }
     switch (d.act) {
       case 'svcWizard': return svcWizard();
