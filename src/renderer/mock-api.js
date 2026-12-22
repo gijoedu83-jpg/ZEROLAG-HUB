@@ -143,7 +143,7 @@
     tempScan: () => ({ bytes: sizes.tempScan }), shaderScan: () => ({ bytes: sizes.shaderScan }), recycleScan: () => ({ bytes: sizes.recycleScan }),
     wuScan: () => ({ bytes: sizes.wuScan }), thumbScan: () => ({ bytes: sizes.thumbScan }),
     tempClean: clean('tempScan'), shaderClean: clean('shaderScan'), recycleClean: clean('recycleScan'), wuClean: clean('wuScan'), thumbClean: clean('thumbScan'),
-    browsers: p => { const k = { cache: 1, history: 1.08, deep: 1.25 }[p.mode] || 1; const L = [['Chrome', 'chrome'], ['Edge', 'msedge'], ['Firefox', 'firefox']].map(([n], i) => ({ n, open: n === 'Edge', bytes: Math.round(sizes['b' + i] * k), hist: n !== 'Firefox', freed: 0 }));
+    browsers: p => { const k = { cache: 1, history: 1.08, deep: 1.25 }[p.mode] || 1; const L = [['Chrome', 'chrome'], ['Edge', 'msedge'], ['Firefox', 'firefox']].map(([n], i) => ({ n, open: (store.get('_bopen') || ['Chrome', 'Edge']).includes(n), bytes: Math.round(sizes['b' + i] * k), hist: n !== 'Firefox', freed: 0 }));
       if (p.go) L.forEach((b, i) => { if (!b.open) { b.freed = b.bytes; b.bytes = 0; sizes['b' + i] = 0; } }); store.set('_sizes', sizes);
       return { ok: true, list: L, bytes: L.reduce((t, b) => t + b.bytes, 0), freed: L.reduce((t, b) => t + b.freed, 0) }; },
     doScan: () => ({ bytes: sizes.doScan }), werScan: () => ({ bytes: sizes.werScan }), doClean: clean('doScan'), werClean: clean('werScan'),
@@ -191,6 +191,7 @@
     icon: async () => null, relaunchAdmin: async () => ({ ok: false, msg: 'Aperçu : non disponible' }), openBackups: async () => {},
     // Mises à jour (aperçu) : ?upd simule une nouvelle version disponible
     openRepo: async () => null,
+    browserClose: async names => { await new Promise(r => setTimeout(r, 600)); const o = (store.get('_bopen') || ['Chrome', 'Edge']).filter(n => !names.includes(n)); store.set('_bopen', o); return { ok: true, closed: names, left: [] }; },
     updState: async () => Object.assign({ portable: /[?&]port/.test(location.search), dev: false, page: 'https://github.com/gijoedu83-jpg/ZEROLAG-HUB/releases' }, upd),
     updCheck: async () => { updSet({ status: 'checking' }); await new Promise(r => setTimeout(r, 600)); updSet(/[?&]upd/.test(location.search) ? { status: 'available', version: '0.4.0' } : { status: 'latest' }); return api.updState(); },
     updDownload: async () => { if (upd.status !== 'available') return api.updState(); let p = 0; const t = setInterval(() => { p += 20; if (p >= 100) { clearInterval(t); updSet({ status: 'ready', version: upd.version }); } else updSet({ status: 'downloading', version: upd.version, percent: p }); }, 250); return api.updState(); },

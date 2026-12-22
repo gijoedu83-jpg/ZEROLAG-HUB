@@ -70,6 +70,7 @@ function create({ store, shell }) {
     regGet: R.regGet, regSet: R.regSet, regDel: R.regDel,
     run, ps, psStream, store,
     isAdmin: () => !!admin,
+    browserClose: names => BRW.close(names, { run: (f, a) => run(f, a, { timeout: 20000 }), sleep: ms => new Promise(r => setTimeout(r, ms)) }),
     async init() { try { admin = await ps('isAdmin'); } catch (e) { admin = false; } return admin; }, // PowerShell (fltmc.exe faisait bloquer le téléchargement par Chrome)
     console(cmdline) {
       spawn(sys32('cmd.exe'), ['/d', '/c', 'start "ZeroLag Hub" ' + sys32('cmd.exe') + ' /k ' + cmdline], { windowsVerbatimArguments: true, detached: true, stdio: 'ignore' }).unref();

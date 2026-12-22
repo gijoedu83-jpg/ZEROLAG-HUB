@@ -445,6 +445,24 @@
     const list = sc && sc.list ? (sc.list.length ? '<div class="blist">' + sc.list.map(b => '<span class="' + (b.open ? 'open' : '') + '" title="' + (b.open ? 'Ouvert : fermez-le pour le nettoyer' + (b.n === 'Edge' ? ' (Edge peut rester ouvert en arrière-plan : « Démarrage rapide » dans ses paramètres)' : '') : '') + '"><b>' + esc(b.n) + '</b>' + (b.open ? 'ouvert, ignoré' : fmtB(b.bytes)) + '</span>').join('') + '</div>' : '<div class="blist"><span>Aucun navigateur compatible trouvé</span></div>') : '';
     return seg + (m.id !== 'cache' ? '<p class="bmode-d' + (m.id === 'deep' ? ' warn' : '') + '">' + esc(m.d) + '</p>' : '') + list;
   }
+  /* Navigateurs ouverts : leur cache ne peut pas être vidé. Proposer de les fermer (fermeture normale, comme la croix), ou de les ignorer.
+     Renvoie false si l'utilisateur annule. */
+  async function browserOpenAsk() {
+    let sc = null; try { sc = await api('action', 'browserClean', 'scan'); S.scans.browserClean = sc; } catch (e) { return true; }
+    const o = ((sc && sc.list) || []).filter(b => b.open);
+    if (!o.length) return true;
+    const many = o.length > 1, names = o.map(b => b.n);
+    const r = await modal(many ? 'Navigateurs ouverts' : names[0] + ' est ouvert',
+      '<p>' + (many ? names.slice(0, -1).join(', ') + ' et ' + names[names.length - 1] + ' sont ouverts' : names[0] + ' est ouvert') + ' : ' + (many ? 'leur' : 'son') + ' cache ne peut pas être vidé tant qu' + (many ? '’ils tournent' : '’il tourne') + '.</p>' +
+      '<div class="bo-list">' + o.map(b => '<span>' + icon('globe') + '<b>' + esc(b.n) + '</b>' + fmtB(b.bytes) + '</span>').join('') + '</div>' +
+      '<p class="mut">ZeroLag ' + (many ? 'les ferme' : 'le ferme') + ' normalement, comme avec la croix. Pensez à enregistrer un formulaire ou un téléchargement en cours. Vos onglets reviennent à la réouverture si le navigateur est réglé pour les restaurer.</p>',
+      [{ label: 'Ignorer', cls: 'out', value: 'skip' }, { label: icon('x') + 'Fermer et nettoyer', cls: 'pri', value: 'close' }], 'bodlg');
+    if (r === null || r === undefined) return false;
+    if (r !== 'close') return true;
+    const c = await api('browserClose', names) || {};
+    if (c.left && c.left.length) { const pl = c.left.length > 1; toast(c.left.join(', ') + ' toujours ouvert' + (pl ? 's' : ''), (pl ? 'Ils tournent' : 'Il tourne') + ' en arrière-plan : cache ignoré.' + (c.left.includes('Edge') ? ' Pour Edge, désactivez « Démarrage rapide » dans ses paramètres (Système et performances).' : ''), 'warn'); }
+    return true;
+  }
   async function browserConfirm() {
     const m = bMode();
     if (m.id === 'cache') return true;
@@ -1471,7 +1489,7 @@
     const a = C.ACTIONS.find(x => x.id === id);
     if (a.admin && !S.info.admin) return needAdmin();
     if (a.confirm && !(await confirmDlg(a.title, a.confirm))) return;
-    if (a.modes && !(await browserConfirm())) return;
+    if (a.modes && (!(await browserConfirm()) || !(await browserOpenAsk()))) return;
     if (a.fix) return regFlow(a);
     S.busy[id] = true; S.results[id] = null; render();
     try {
@@ -1526,7 +1544,7 @@
   async function cleanAll(only) {
     const ids = Array.isArray(only) ? only : cleanSel();
     if (!ids.length) return toast('Aucun nettoyage coché', 'Cochez la case (en haut à droite) des cartes voulues.', 'warn');
-    if (ids.includes('browserClean') && !(await browserConfirm())) return;
+    if (ids.includes('browserClean') && (!(await browserConfirm()) || !(await browserOpenAsk()))) return;
     S.busy.cleanAll = true;
     let freed = 0;
     let left = 0; S.cleanRes = null;

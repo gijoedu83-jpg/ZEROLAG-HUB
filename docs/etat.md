@@ -163,3 +163,5 @@
   + Titres « Nettoyage rapide » et « Performances en direct » sur une même ligne au-dessus des deux cadres (sans voyant) ; carte de nettoyage : « X Go à libérer » + nombre de catégories, une seule poubelle (bouton).
 - **22/12 — Plan** : l'utilisateur teste demain la 1.1.0 (FPS sans mode admin, surcouche) ; si c'est bon, publier la 1.1.1 (tout ce qui est sur la branche depuis la 1.1.0). Rappel programmé le 23/12.
 - **22/12** : 1.1.1 publiée sur demande (« deploie la mise a jour »).
+- **22/12** : **1.1.1 publiée (Latest)**, https://github.com/gijoedu83-jpg/ZEROLAG-HUB/releases/tag/v1.1.1 .
+- **22/12** (pour la 1.1.2, sur la branche) : fenêtre « Navigateurs ouverts » avant le vidage du cache (Fermer et nettoyer / Ignorer / clic à côté = annuler). Fermeture normale (taskkill sans /F, comme la croix), attente 12 s ; restants (Edge Démarrage rapide) signalés puis ignorés. Code : app.js browserOpenAsk, browsers.js close, backend-win browserClose, API browserClose. Non testé sur vrai Windows.

@@ -490,6 +490,14 @@ function fakeBackend(admin) {
   const app = fs.readFileSync(path.join(__dirname, '../src/main/browsers.js'), 'utf8');
   ok(!/Cookies|History|cookies\.sqlite|Login Data|Local Storage|IndexedDB/.test(app.replace(/\/\*[\s\S]*?\*\//g, '')), 'browsers.js ne nomme aucun fichier de données personnelles');
   ok(fs.existsSync(path.join(ch, 'Default', 'Bookmarks')) && fs.existsSync(path.join(ch, 'Default', 'Login Data')), 'favoris et mots de passe jamais touchés');
+  /* Fermeture normale : taskkill sans /F, seulement les navigateurs choisis ; ce qui reste ouvert est signalé. */
+  const calls = []; let alive = ['chrome', 'msedge', 'explorer'];
+  const run = async (f, a) => { calls.push([f, a]); if (f === 'taskkill.exe') alive = alive.filter(p => p !== 'chrome'); return { out: alive.map(p => '"' + p + '.exe","1"').join('\r\n') }; };
+  const c = await BRW.close(['Chrome', 'Edge', 'Inconnu'], { run, sleep: async () => {}, wait: 2000 });
+  ok(JSON.stringify(c.closed) === '["Chrome"]' && JSON.stringify(c.left) === '["Edge"]', 'fermeture : restants signalés ' + JSON.stringify(c));
+  const tk = calls.filter(x => x[0] === 'taskkill.exe');
+  ok(tk.length === 1 && !tk[0][1].some(a => /^\/F$|^\/T$/i.test(a)) && tk[0][1].join(' ') === '/IM chrome.exe /IM msedge.exe', 'fermeture normale, jamais forcée ' + JSON.stringify(tk));
+  ok(!/'\/F'|'\/T'/i.test(app), 'browsers.js ne force jamais la fermeture');
   fs.rmSync(T, { recursive: true, force: true });
   console.log(bad ? 'navigateurs : ' + bad + ' échec(s)' : 'navigateurs sans PowerShell : OK');
   if (bad) process.exitCode = 1;

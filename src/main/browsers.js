@@ -93,4 +93,26 @@ function parseTasklist(txt) {
   return s;
 }
 
-module.exports = { scan, targets, parseTasklist, size, wipe };
+/* Fermeture NORMALE des navigateurs choisis par l'utilisateur (taskkill sans /F = comme la croix de la fenêtre).
+   Jamais d'arrêt forcé : tuer un navigateur avant de lire ses dossiers est le comportement d'un voleur de données (antivirus).
+   Ce qui reste ouvert (ex. Edge « Démarrage rapide » en arrière-plan) est renvoyé dans left, puis ignoré par le nettoyage.
+   deps : run(file, args) → { out }, sleep(ms). */
+const PROC = { Chrome: 'chrome', Edge: 'msedge', Brave: 'brave', Vivaldi: 'vivaldi', Opera: 'opera', 'Opera GX': 'opera', Firefox: 'firefox' };
+async function close(names, { run, sleep, wait }) {
+  const want = [...new Set((names || []).filter(n => PROC[n]))];
+  const procs = [...new Set(want.map(n => PROC[n]))];
+  if (!procs.length) return { ok: true, closed: [], left: [] };
+  await run('taskkill.exe', procs.reduce((a, p) => a.concat(['/IM', p + '.exe']), []));
+  let open = new Set(procs), t = 0;
+  const lim = wait || 12000;
+  while (t < lim) {
+    await sleep(500); t += 500;
+    const now = parseTasklist((await run('tasklist.exe', ['/FO', 'CSV', '/NH'])).out);
+    open = new Set(procs.filter(p => now.has(p)));
+    if (!open.size) break;
+  }
+  const left = want.filter(n => open.has(PROC[n]));
+  return { ok: true, closed: want.filter(n => !left.includes(n)), left };
+}
+
+module.exports = { scan, targets, parseTasklist, size, wipe, close, PROC };

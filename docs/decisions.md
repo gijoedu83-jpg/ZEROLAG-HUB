@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **22/12** : navigateurs ouverts au nettoyage : proposer de les fermer normalement (jamais d’arrêt forcé : comportement de voleur de données pour les antivirus), sinon ignorés.
 - **22/12** : publication de la 1.1.1 validée par l’utilisateur.
 - **22/12** : carte Boost de l’Accueil : « Boost auto », « Rapports », « FPS en jeu » (intitulés courts sur une ligne, détail au survol).
 - **22/12** : Accueil : le cadre des modifications d’un profil se replie après application et réapparaît au choix d’un autre profil.
