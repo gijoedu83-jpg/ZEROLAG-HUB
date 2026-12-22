@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **22/12** : Statuts d’actions jamais figés : « en cours dans une fenêtre séparée » disparaît à la fermeture de la fenêtre, « outil ouvert » après quelques secondes.
 - **22/12** : Compteur FPS affiché seulement quand le jeu envoie des images (sinon masqué, plus d’« FPS en attente » à l’écran).
 - **22/12** : Vos jeux : ligne d’en-tête des fonctions + interrupteurs en colonnes ; bulle au survol = nom de la fonction + explication ; interrupteur Compteur FPS par jeu (actif par défaut).
 - **22/12** : Compteur FPS hors du jeu : masqué grâce au mode d’affichage mesuré par PresentMon, jamais par lecture de la fenêtre active (UI Automation écartée : risque antivirus).

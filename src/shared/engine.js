@@ -213,8 +213,8 @@
       else if (phase === 'fix') r = await b.ps(a.fix, params);
       else if (a.run) { const o = await b.run(a.run[0], a.run[1]); r = { ok: o.code === 0, msg: (o.out || '').trim().split(/\r?\n/).filter(Boolean).slice(-2).join(' ') }; }
       else if (a.ps) r = await b.ps(a.ps, params);
-      else if (a.console) { await b.console(a.console); r = { ok: true, msg: 'Ouvert dans une fenêtre séparée.' }; }
-      else if (a.open) { await b.open(a.open); r = { ok: true, msg: 'Outil Windows ouvert.' }; }
+      else if (a.console) { await b.console(a.console, id); r = { ok: true, msg: 'En cours dans une fenêtre séparée.', con: id }; }
+      else if (a.open) { await b.open(a.open); r = { ok: true, msg: 'Outil Windows ouvert.', tmp: true }; }
       if (phase !== 'scan' && r && r.ok !== false) log(id, a.title, phase === 'fix' ? 'corrigé' : 'exécuté');
       return r;
     }
@@ -436,11 +436,11 @@
       if (kind === 'optimize') {
         // SSD : TRIM rapide, résultat dans l'app ; disque dur (ou inconnu) : défragmentation longue, dans une fenêtre avec sa progression
         if (media === 'SSD') { const r = await b.ps('volTrim', { l }); if (r && r.ok) log('vol' + l, 'TRIM du lecteur ' + l + ':', 'exécuté'); return r && r.ok ? { ok: true, msg: 'TRIM effectué.' } : r; }
-        await b.console('defrag ' + l + ': /O /U /V'); log('vol' + l, 'Optimisation du lecteur ' + l + ':', 'lancée');
-        return { ok: true, msg: 'Optimisation ouverte dans une fenêtre séparée.' };
+        await b.console('defrag ' + l + ': /O /U /V', 'vol' + l); log('vol' + l, 'Optimisation du lecteur ' + l + ':', 'lancée');
+        return { ok: true, msg: 'Optimisation en cours dans une fenêtre séparée.', con: 'vol' + l };
       }
-      if (kind === 'defrag') { await b.console('defrag ' + l + ': /D /U /V'); log('vol' + l, 'Défragmentation du lecteur ' + l + ':', 'lancée'); return { ok: true, msg: 'Défragmentation ouverte dans une fenêtre séparée.' }; }
-      if (kind === 'check') { await b.console('chkdsk ' + l + ': /scan'); log('vol' + l, 'Analyse du lecteur ' + l + ':', 'lancée'); return { ok: true, msg: 'Analyse ouverte dans une fenêtre séparée.' }; }
+      if (kind === 'defrag') { await b.console('defrag ' + l + ': /D /U /V', 'vol' + l); log('vol' + l, 'Défragmentation du lecteur ' + l + ':', 'lancée'); return { ok: true, msg: 'Défragmentation en cours dans une fenêtre séparée.', con: 'vol' + l }; }
+      if (kind === 'check') { await b.console('chkdsk ' + l + ': /scan', 'vol' + l); log('vol' + l, 'Analyse du lecteur ' + l + ':', 'lancée'); return { ok: true, msg: 'Analyse en cours dans une fenêtre séparée.', con: 'vol' + l }; }
       throw new Error('Action inconnue');
     }
     /* Test de débit : historique des 2 derniers résultats (comparaison avant / après un réglage). */

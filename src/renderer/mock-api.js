@@ -69,7 +69,7 @@
       await wait(name === 'games' || name === 'regScan' ? 900 : 350);
       return PSM[name] ? PSM[name](p) : { ok: true };
     },
-    console() {}, async open() {}, runLine() {}
+    console() {}, consoles: () => [], async open() {}, runLine() {}
   };
 
   const GB = 1024 ** 3, MB = 1024 ** 2;
@@ -176,7 +176,7 @@
     states: async ids => { const r = await eng.states(ids); if (!ids) { const c = JSON.parse(sessionStorage.getItem('zl.cache') || '{}'); c.states = r; sessionStorage.setItem('zl.cache', JSON.stringify(c)); } return r; }, apply: c => eng.apply(c), action: (i, p, x) => eng.action(i, p, x),
     openProcs: () => eng.openProcs(), addGameProc: exe => eng.addGameProc(exe),
     health: () => eng.health(),
-    uninstallApp: id => eng.uninstallApp(id), idxState: () => eng.idxState(), copyText: t => { window.__copied = t; try { navigator.clipboard.writeText(t).catch(() => {}); } catch (e) {} return true; }, volumes: () => eng.volumes(), volAction: (l, k, m) => eng.volAction(l, k, m),
+    uninstallApp: id => eng.uninstallApp(id), idxState: () => eng.idxState(), consoles: () => [], copyText: t => { window.__copied = t; try { navigator.clipboard.writeText(t).catch(() => {}); } catch (e) {} return true; }, volumes: () => eng.volumes(), volAction: (l, k, m) => eng.volAction(l, k, m),
     svcList: () => eng.svcList(), svcHw: () => eng.svcHw(), startupList: () => eng.startupList(), startupSet: (i, o) => eng.startupSet(i, o),
     detectApps: () => eng.detectApps(), closeApp: id => eng.closeApp(id), games: () => eng.games(),
     removeGame: e => eng.removeGame(e), exeStates: e => eng.exeStates(e),

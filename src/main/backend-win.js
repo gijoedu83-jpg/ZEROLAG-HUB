@@ -64,6 +64,7 @@ function psStream(name, params, onData, onEnd, opt) {
 }
 
 function create({ store, shell }) {
+  const cons = new Map(); // fenêtres de commande ouvertes, par clé de statut
   let admin = null;
   const R = reg.create(run);
   return {
@@ -72,9 +73,14 @@ function create({ store, shell }) {
     isAdmin: () => !!admin,
     browserClose: names => BRW.close(names, { run: (f, a) => run(f, a, { timeout: 20000 }), sleep: ms => new Promise(r => setTimeout(r, ms)) }),
     async init() { try { admin = await ps('isAdmin'); } catch (e) { admin = false; } return admin; }, // PowerShell (fltmc.exe faisait bloquer le téléchargement par Chrome)
-    console(cmdline) {
-      spawn(sys32('cmd.exe'), ['/d', '/c', 'start "ZeroLag Hub" ' + sys32('cmd.exe') + ' /k ' + cmdline], { windowsVerbatimArguments: true, detached: true, stdio: 'ignore' }).unref();
+    /* Fenêtre de commande séparée ; « start /wait » : le processus lanceur se termine quand l'utilisateur ferme la fenêtre,
+     * ce qui permet d'effacer le statut « ouvert dans une fenêtre séparée » (consoles() = fenêtres encore ouvertes). */
+    console(cmdline, key) {
+      const p = spawn(sys32('cmd.exe'), ['/d', '/c', 'start "ZeroLag Hub" /wait ' + sys32('cmd.exe') + ' /k ' + cmdline], { windowsVerbatimArguments: true, detached: true, stdio: 'ignore' });
+      p.unref();
+      if (key) { const k = String(key); cons.set(k, (cons.get(k) || 0) + 1); let done = false; const end = () => { if (done) return; done = true; const n = (cons.get(k) || 1) - 1; if (n > 0) cons.set(k, n); else cons.delete(k); }; p.on('exit', end); p.on('error', end); }
     },
+    consoles: () => [...cons.keys()],
     /* Ligne de désinstallation lue dans le registre : lancée par « start » (Windows demande l'élévation si besoin). */
     runLine(line) {
       let l = String(line || '').trim();

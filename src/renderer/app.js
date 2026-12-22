@@ -447,7 +447,7 @@
     if (k === 'defrag' && !(await confirmDlg('Défragmenter un SSD ?', 'Non recommandé : un SSD lit toutes ses données à la même vitesse, la défragmentation ne le rend pas plus rapide et l’use un peu (écritures inutiles). Le TRIM suffit à garder ses performances.', 'Défragmenter quand même'))) return;
     const key = 'vol' + l;
     if (k === 'optimize' && v.media === 'SSD') { S.busy[key] = true; render(); }
-    try { const r = await api('volAction', l, k, v.media); if (k !== 'open') S.results[key] = { ok: r.ok !== false, msg: r.ok === false ? (r.msg || 'Échec') : r.msg }; }
+    try { const r = await api('volAction', l, k, v.media); if (k !== 'open') { S.results[key] = { ok: r.ok !== false, msg: r.ok === false ? (r.msg || 'Échec') : r.msg, con: r.con }; conWatch(); } }
     catch (e) { S.results[key] = { ok: false, msg: e.message }; }
     S.busy[key] = false; render();
   }
@@ -1578,9 +1578,22 @@
     render();
   }
   /* Nettoyage terminé : « X libérés » quelques secondes, puis la carte affiche la nouvelle taille mesurée. */
-  function flashRes(id, res) {
+  function flashRes(id, res, ms) {
     S.results[id] = res;
-    setTimeout(() => { if (S.results[id] === res) { delete S.results[id]; if (S.tab === 'entretien' || S.tab === 'accueil') render(); } }, 4000);
+    setTimeout(() => { if (S.results[id] === res) { delete S.results[id]; if (S.tab === 'entretien' || S.tab === 'accueil') render(); } }, ms || 4000);
+  }
+  /* Statuts « en cours dans une fenêtre séparée » : effacés dès que l'utilisateur ferme la fenêtre (vérifié toutes les 2 s, en mémoire) */
+  let conT = null;
+  function conWatch() {
+    if (conT) return;
+    conT = setInterval(async () => {
+      const keys = Object.keys(S.results).filter(k => S.results[k] && S.results[k].con);
+      if (!keys.length) { clearInterval(conT); conT = null; return; }
+      let open; try { open = await api('consoles'); } catch (e) { return; }
+      if (!Array.isArray(open)) return;
+      let ch = false; keys.forEach(k => { if (!open.includes(S.results[k].con)) { delete S.results[k]; ch = true; } });
+      if (ch) render();
+    }, 2000);
   }
   async function runAction(id, btn) {
     const a = C.ACTIONS.find(x => x.id === id);
@@ -1597,7 +1610,8 @@
       if (r.list) { const o = r.list.filter(b => b.open).map(b => b.n); if (o.length) msg = fmtB(r.freed) + ' libérés · ignoré' + (o.length > 1 ? 's' : '') + ' (ouvert' + (o.length > 1 ? 's' : '') + ') : ' + o.join(', '); }
       if (r.code === 'ADMIN') msg = 'Droits administrateur requis';
       if (a.scan) { S.scans[id] = await api('action', id, 'scan'); if (r.ok !== false && r.code !== 'ADMIN') flashRes(id, { ok: true, msg }); else S.results[id] = { ok: r.ok !== false, msg }; }
-      else S.results[id] = { ok: r.ok !== false, msg };
+      else if (r.tmp) flashRes(id, { ok: true, msg }, 8000);
+      else { S.results[id] = { ok: r.ok !== false, msg, con: r.con }; conWatch(); }
       if (a.reboot && r.ok !== false) toast(a.title + ' : terminé', 'Redémarrez le PC pour finir.', 'warn');
     } catch (e) { S.results[id] = { ok: false, msg: e.message }; }
     S.busy[id] = false; render();
