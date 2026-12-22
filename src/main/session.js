@@ -75,7 +75,7 @@ function create({ engine, ps, stream, gameName, gameExe, fpsStart, gpuTemp, onRe
     live() {
       if (!sess || !sess.game || !gameName || !gameName()) return null;
       const S = sess.samples, l = sess.last || {}, back = k => { for (let i = S.length - 1; i >= Math.max(0, S.length - 8); i--) if (typeof S[i][k] === 'number') return S[i][k]; return undefined; };
-      return { game: sess.game, exe: sess.exe || '', f: fps && fps.live ? fps.live() : null, fpsWhy: fps ? '' : (sess.fpsWhy || (cfg().repFps === false ? 'off' : '')), cpu: l.cpu, gpu: back('gpu'), gt: back('gt') };
+      return { game: sess.game, exe: sess.exe || '', f: fps && fps.live ? fps.live() : null, fpsWhy: fps ? '' : (sess.fpsWhy || (cfg().repFps === false ? 'off' : '')), fpsDiag: fps && fps.why ? fps.why() : '', cpu: l.cpu, gpu: back('gpu'), gt: back('gt') };
     },
     _tick: tick, _sess: () => sess, _gpu: () => gpuS, _fps: () => fps
   };

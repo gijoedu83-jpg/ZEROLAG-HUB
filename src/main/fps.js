@@ -59,16 +59,31 @@ function live(L, now, pts) {
 const NOT_GAME = /^(dwm|explorer|zerolag hub|electron|chrome|msedge|msedgewebview2|firefox|opera|brave|vivaldi|discord|steam|steamwebhelper|epicgameslauncher|eadesktop|ubisoftconnect|upc|battle\.net|riotclientux|obs64|obs32|nvidia overlay|nvcontainer|gamebar|gamebarftserver|textinputhost|searchhost|searchapp|startmenuexperiencehost|shellexperiencehost|applicationframehost|lockapp|systemsettings|code|spotify|teams|ms-teams|slack|whatsapp|telegram|claude|chatgpt)\.exe$|launcher|webhelper|webview|overlay|crashhandler|crashreport/i;
 /* app : exe du jeu. S'il n'affiche aucune image après 3 s alors que d'autres programmes en affichent (lanceur enregistré
    à la place du jeu, exe renommé…), la mesure se cale sur le programme qui en affiche le plus, hors NOT_GAME. */
+/* Texte de PresentMon : UTF-8 ou UTF-16 (sortie redirigée selon la version) ; détecté sur les premiers octets, octet impair gardé pour la suite. */
+function decoder() {
+  let enc = null, carry = null;
+  return b => {
+    if (typeof b === 'string') return b;
+    if (carry) { b = Buffer.concat([carry, b]); carry = null; }
+    if (!enc) { if (b.length < 2) { carry = b; return ''; } enc = (b[0] === 0xff && b[1] === 0xfe) || (b[1] === 0 && b[0] !== 0) ? 'utf16le' : 'utf8'; if (b[0] === 0xff && b[1] === 0xfe) b = b.subarray(2); else if (b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf) b = b.subarray(3); }
+    if (enc === 'utf16le' && b.length % 2) { carry = b.subarray(b.length - 1); b = b.subarray(0, b.length - 1); }
+    return b.toString(enc);
+  };
+}
+
 function parser(onFrame, app, now) {
   let buf = '', col = -1, mcol = -1, acol = -1; app = app ? String(app).toLowerCase() : '';
   now = now || Date.now; const t0 = now(), cnt = new Map(); let mine = 0, use = app;
+  const dec = decoder(), seen = { rows: 0, hdr: false };
   const f = chunk => {
-    buf += chunk; let i;
+    buf += dec(chunk); let i;
     while ((i = buf.indexOf('\n')) >= 0) {
       const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
       if (!l) continue;
       const c = l.split(',');
+      seen.rows++;
       if (col < 0) { const h = c.map(x => x.trim().toLowerCase()); col = ['msbetweenpresents', 'frametime', 'msbetweenappstart'].map(k => h.indexOf(k)).find(k => k >= 0); if (col === undefined) col = -2; mcol = h.indexOf('presentmode'); acol = h.indexOf('application'); continue; } // ligne d'en-tête (colonnes v1 ou v2)
+      seen.hdr = col >= 0;
       if (app && acol >= 0) {
         const a = String(c[acol]).toLowerCase();
         if (a === app) { mine++; if (use !== app) { use = app; f.app = app; } } // le jeu attendu affiche des images : toujours lui
@@ -83,6 +98,8 @@ function parser(onFrame, app, now) {
     if (buf.length > 1 << 20) buf = '';
   };
   f.app = app;
+  /* Diagnostic affiché par la surcouche si rien n'arrive : fichier vide, en-tête illisible, jeu absent de la mesure */
+  f.why = () => !seen.rows ? 'vide' : !seen.hdr ? 'entete' : !f.n ? 'absent' : '';
   return f;
 }
 
@@ -103,11 +120,12 @@ function start(exe, opt) {
       '--session_name', 'ZeroLagHub', '--stop_existing_session'], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
   } catch (e) { return null; }
   try { os.setPriority(child.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch (e) {}
-  child.stdout.setEncoding('utf8'); child.stdout.on('data', parser((ms, md) => { add(st, ms); liveAdd(L, ms, md, Date.now()); }, exe));
+  const pf = parser((ms, md) => { add(st, ms); liveAdd(L, ms, md, Date.now()); }, exe);
+  child.stdout.on('data', pf);
   child.stderr.setEncoding('utf8'); child.stderr.on('data', d => { err = (err + d).slice(-500); });
   let alive = true; child.on('exit', () => { alive = false; }); child.on('error', () => { alive = false; });
   return {
-    exe, sample: () => window_(st), live: () => live(L), long: () => st.lastLg, result: () => summary(st), alive: () => alive, error: () => err.trim(),
+    exe, sample: () => window_(st), live: () => live(L), long: () => st.lastLg, result: () => summary(st), alive: () => alive, error: () => err.trim(), why: () => pf.why(),
     stop() {
       if (alive) { try { child.kill(); } catch (e) {} }
       alive = false;
@@ -134,13 +152,13 @@ function startTask(exe, opt) {
       fs.open(opt.out, 'r', (e2, fd) => {
         if (e2) { busy = false; return; }
         const b = Buffer.alloc(len);
-        fs.read(fd, b, 0, len, off, (e3, n) => { fs.close(fd, () => {}); if (!e3 && n) { off += n; feed(b.toString('utf8', 0, n)); } busy = false; });
+        fs.read(fd, b, 0, len, off, (e3, n) => { fs.close(fd, () => {}); if (!e3 && n) { off += n; feed(b.subarray(0, n)); } busy = false; });
       });
     });
   }
   timer = setInterval(poll, 300);
   return {
-    exe, task: true, sample: () => window_(st), live: () => live(L), long: () => st.lastLg, result: () => summary(st), alive: () => alive, error: () => err,
+    exe, task: true, sample: () => window_(st), live: () => live(L), long: () => st.lastLg, result: () => summary(st), alive: () => alive, error: () => err, why: () => !seen ? 'fichier' : feed ? feed.why() : '',
     stop() { // /end n'arrête que cmd : la tâche « - fin » ferme la session de mesure, PresentMon s'arrête alors de lui-même
       clearInterval(timer); opt.run('schtasks.exe', ['/end', '/tn', opt.name]).catch(() => {});
       if (opt.stop) opt.run('schtasks.exe', ['/run', '/tn', opt.stop]).catch(() => {});

@@ -725,6 +725,14 @@ function fakeBackend(admin) {
     p('game.exe,1234,0x1,DXGI,0,0,0,1.5,0.2,6.94\r\nclaude.exe,9,0x2,DXGI,1,0,0,1.6,0.1,16.6\r\ngame.exe,1234,0x1,DXGI,0,0,0,1.6,0.2,7.06\r\n');
     ok(n === 2 && Math.abs(sum - 14) < 1e-9, 'colonne msBetweenPresents (minuscule) lue : ' + n + ' images');
   }
+  { // sortie redirigée en UTF-16 (avec ou sans BOM), coupée à des endroits quelconques
+    const H = 'Application,ProcessID,SwapChainAddress,Runtime,SyncInterval,PresentFlags,Dropped,TimeInSeconds,msInPresentAPI,msBetweenPresents\r\n' + 'game.exe,1,0x1,DXGI,0,0,0,1,0,7\r\n'.repeat(4);
+    for (const b of [Buffer.from(H), Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(H, 'utf16le')]), Buffer.from(H, 'utf16le')]) {
+      let n = 0; const p = F._parser(() => n++, 'game.exe'); for (let i = 0; i < b.length; i += 7) p(b.subarray(i, i + 7));
+      ok(n === 4 && p.why() === '', 'sortie PresentMon lue quel que soit l\'encodage : ' + n + ' images');
+    }
+    const q = F._parser(() => {}, 'game.exe'); q(Buffer.from('a,b\r\n')); ok(q.why() === 'entete', 'diagnostic : format illisible signalé');
+  }
   ok(/-LogonType S4U/.test(PS.fpsTaskInstall) && !/LogonType Interactive/.test(PS.fpsTaskInstall), 'tâche en arrière-plan : aucune fenêtre sur le bureau');
   ok(/LogonType>\\s\*S4U/.test(fs.readFileSync(require('path').join(__dirname, '../src/main/main.js'), 'utf8')), 'ancienne tâche (avec fenêtre) détectée et remplacée');
   try { fs.unlinkSync(out); } catch (e) {}

@@ -18,7 +18,8 @@
     document.body.classList.toggle('b', String(d.pos || '')[0] === 'b');
     const f = d.f, big = $('fps').parentNode;
     if (f && f.fps) { big.classList.remove('na'); $('fps').textContent = f.fps; txt($('sub'), ['1 % bas ', ['b', String(f.low1)], ['br'], 'image ', ['b', Number(f.ft).toFixed(1).replace('.', ',') + ' ms']]); }
-    else { big.classList.add('na'); $('fps').textContent = d.fpsWhy === 'admin' ? 'FPS : mode admin requis' : d.fpsWhy === 'none' ? 'FPS : aucune image reçue' : 'FPS en attente…'; $('sub').textContent = ''; }
+    else { big.classList.add('na'); $('fps').textContent = d.fpsWhy === 'admin' ? 'FPS : mode admin requis' : d.fpsWhy === 'none' ? 'FPS : aucune image reçue' : 'FPS en attente…';
+      $('sub').textContent = ({ fichier: 'mesure : fichier non créé', vide: 'mesure : aucune donnée', entete: 'mesure : format illisible', absent: 'mesure : jeu non vu' })[d.fpsDiag] || ''; } // diagnostic sans nom de programme
     const sys = $('sys'); sys.textContent = '';
     const cell = (l, v) => { const s = document.createElement('span'); txt(s, l ? [l + ' ', ['b', v]] : [['b', v]]); sys.appendChild(s); };
     if (d.sys) { if (typeof d.cpu === 'number') cell('CPU', d.cpu + ' %'); if (typeof d.gpu === 'number') cell('GPU', d.gpu + ' %'); if (typeof d.gt === 'number') cell('', d.gt + ' °C'); }
