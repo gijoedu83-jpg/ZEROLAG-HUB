@@ -1,5 +1,7 @@
 # Décisions (la plus récente en haut)
 
+- **22/12** : ZeroLag un cran au-dessus de la normale pendant la mesure des FPS seulement (lecture et dessin du compteur), jamais plus haut, rendu à la fin : sinon le compteur gèle quand le jeu sature le processeur (vérifié sur un vrai Windows).
+- **22/12** : Moniteur : chaque colonne se classe dans les deux sens (demande de l’utilisateur). Toute suppression ou tout ajout de fonction lui est proposé avant.
 - **22/12** : Refonte poussée choisie : barre latérale à gauche, sous-pages en pastilles, surfaces sans contours, couleur de chaque jeu ; seul BOOST garde la forme penchée. Transitions dans le sens des menus, score animé une fois. Halo de « Boost auto » : trois vagues à l’ouverture de l’accueil, plus jamais en continu. Accueil : crayon à côté du bouton de lecture, jamais flottant dans l’angle.
 - 22/12/2026 : 1240 × 860 reste la taille de référence de la fenêtre ; les proportions sont pensées pour une fenêtre de travail (pas pour le plein écran), avec adaptation au plein écran et aux petites fenêtres. Rangement en 5 onglets + roue dentée : nombre d’onglets et de sous-onglets jugé bon, ne pas réduire davantage.
 - **22/12** : Boost : jamais le lanceur du jeu en cours fermé ; fermeture normale d’abord, une application qui attend une réponse reste ouverte.
