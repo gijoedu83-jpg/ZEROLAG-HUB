@@ -277,5 +277,5 @@
 - **EN ATTENTE DE L’ACCORD de l’utilisateur** (22/12, revue des fonctions ; rien de retiré ni d’ajouté) :
   - Retirer : bridage d’énergie (`powerThrottling` : profite aux applis de fond, pas au jeu, et compte à tort dans l’impact), les 3 services Xbox, cache ARP, réparation du registre (non prise en charge par Microsoft), « Priorité haute » par jeu (doublon du Boost).
   - Regrouper ou replier : services déjà à l’arrêt, Winsock + TCP/IP, miniatures + icônes, « GPU dédié » affiché seulement avec deux cartes graphiques, cases « Moniteur » et « Jouer avec Boost » de la page Boost, guide des surcouches déplacé du Moniteur vers Compteur FPS.
-  - Ajouter : raccourci des touches rémanentes (5 × Maj), fréquence variable pour les jeux fenêtrés ou anciens (`VRROptimizeEnable`, écran compatible), Resizable BAR (NVIDIA, information), limite d’images conseillée selon l’écran.
+  - Ajouter : raccourci des touches rémanentes (5 × Maj), fréquence variable pour les jeux DirectX 11 en plein écran qui ne la gèrent pas (`VRROptimizeEnable`, écran compatible ; orthographe du nom à vérifier sur un vrai Windows), Resizable BAR (NVIDIA, information), limite d’images conseillée selon l’écran.
   - Alléger les textes : Boost, Applications, Démarrage, Services (aperçus avant / après montrés).

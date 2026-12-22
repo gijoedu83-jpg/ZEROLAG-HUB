@@ -1441,3 +1441,5 @@ body[data-tab=accueil] #view { padding-top: 20px; }
 /* moniteur : chaque colonne se classe dans les deux sens (double flèche ; celle du sens en cours est allumée) */
 .mon-h .th { display: inline-flex; align-items: center; gap: 6px; justify-self: start; text-transform: inherit; white-space: nowrap; transition: color .15s; } .mon-h .th:hover { color: #dfe8f0; } .mon-h .th.on, .mon-h .th.on:hover { color: #2fe6c8; }
 .th-i { width: 8px; height: 12px; flex: none; fill: currentColor; } .th-i path { opacity: .3; } .mon-h .th:hover .th-i path { opacity: .55; } .mon-h .th .th-i path.k { opacity: 1; } .mon-h .th.on .th-i path:not(.k) { opacity: .22; }
+/* « Adapté à ce PC » : l'icône ne colle plus au texte */
+.pd-adapt .ic, .pd-adapt svg { margin-right: 6px; vertical-align: -2px; }
