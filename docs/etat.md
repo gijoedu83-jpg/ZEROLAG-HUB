@@ -288,4 +288,10 @@
   - `pauseUpdate` couvre Windows Update **et** l’indexation. « Relancer ces applications » est rangé avec les applications à fermer.
   - Ajoutés : `awake` (écran gardé allumé, `src/main/awake.js`, seulement quand un jeu de la liste tourne pendant un Boost) ; proposition des applications gourmandes ouvertes (`heavyOpen` : jamais discussion, périphériques, capture, lanceurs).
   - Boost auto activé à la toute première ouverture (`store.fresh`) ; les installations existantes gardent leur choix.
-- **À faire ensuite (demande du 22/12)** : vérifier le rapport de partie de A à Z et le refaire si nécessaire (aperçu avant / après, ajouts et retraits proposés avant).
+- **Rapport de partie vérifié de A à Z (22/12), défauts corrigés** (`session.js`, `session-report.js`, `fps.js`, `gputemp.js`) :
+  - Un rapport par jeu : deux jeux joués pendant le même Boost étaient mélangés ; en Boost manuel, rien n’arrivait avant l’arrêt du Boost (désormais 45 s après la fermeture du jeu).
+  - Mêmes définitions que le compteur : 1% low = moyenne du 1 % le plus lent ; saccade = 1,5 × la durée habituelle, 30 ms au moins. Rapports marqués `v: 2`, comparés entre eux seulement.
+  - Limite d’images reconnue (tranches de 5 s collées à un maximum) et comparée à la fréquence de l’écran : ce n’est plus « le processeur limite ».
+  - Jeu réduit exclu ; carte graphique non mesurée ≠ « partie trop courte » ; mémoire vive jugée sur ce qu’il reste (1 Go) et la durée ; mémoire vidéo réelle par `nvidia-smi`, ignorée sur un graphique intégré ; chaleur annoncée seulement si le pilote NVIDIA dit avoir ralenti la carte (ou 87 °C) ; un ping perdu ne suffit plus ; le jeu lui-même n’est plus listé comme application en fond.
+  - Conseils par jeu : jamais NVIDIA Reflex sans carte NVIDIA.
+- **À faire ensuite** : aperçu de la page Rapports et ajouts à valider ; analyse intelligente ; profils ; pictogrammes des sous-menus (pas ceux du panneau de gauche).

@@ -152,8 +152,9 @@ J @($G)`,
   gpuLite: `$u=@{}; foreach($x in Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine){ if($x.Name -match 'luid_(0x[0-9A-Fa-f]+_0x[0-9A-Fa-f]+).*engtype_3D$'){ $k=$matches[1]; $u[$k]=[int]$u[$k]+[int]$x.UtilizationPercentage } }
 $g=0; foreach($v in $u.Values){ if($v -gt $g){ $g=$v } }; if($g -gt 100){ $g=100 }
 $vu=[int64]0; foreach($x in Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory){ if([int64]$x.DedicatedUsage -gt $vu){ $vu=[int64]$x.DedicatedUsage } }
-$vt=[int64]0; foreach($x in @(Get-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}\\0*')){ $m=[int64]$x.'HardwareInformation.qwMemorySize'; if($m -gt $vt){ $vt=$m } }
-J @{gpu=$g; vu=$vu; vt=$vt}`,
+if($P -and $P.vn -and -not $gn){ $gn=@(Get-CimInstance Win32_VideoController -Property Name | ForEach-Object { [string]$_.Name }) }
+$vt=[int64]0; $vn=''; foreach($x in @(Get-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}\\0*')){ $m=[int64]$x.'HardwareInformation.qwMemorySize'; if($m -gt $vt -and (-not $gn -or $gn -contains [string]$x.DriverDesc)){ $vt=$m; $vn=[string]$x.DriverDesc } }
+J @{gpu=$g; vu=$vu; vt=$vt; vn=$vn}`,
   /* Fichier d'échange : lecture, gestion automatique par Windows, retour aux réglages sauvegardés ($P.auto, $P.set). */
   pfGet: `$cs=Get-CimInstance Win32_ComputerSystem
 J @{auto=[bool]$cs.AutomaticManagedPagefile; set=@(Get-CimInstance Win32_PageFileSetting | ForEach-Object { @{n=[string]$_.Name; i=[int]$_.InitialSize; m=[int]$_.MaximumSize} }); use=@(Get-CimInstance Win32_PageFileUsage | ForEach-Object { @{n=[string]$_.Name; a=[int]$_.AllocatedBaseSize} })}`,
@@ -229,7 +230,7 @@ J @{ok=$true; pnp=$pnp; reboot=[bool]$rb; av=$av; rp=$rp; bat=$bat; trimOff=([in
   hlNet: String.raw`$Ad=New-Object System.Collections.ArrayList
 foreach($a in Get-NetAdapter -Physical | Where-Object { $_.Status -eq 'Up' }){ [void]$Ad.Add(@{n=[string]$a.InterfaceDescription; sp=[int64]$a.ReceiveLinkSpeed; wifi=[bool](([string]$a.PhysicalMediaType + ' ' + [string]$a.InterfaceDescription) -match '802\.11|Wireless|Wi-Fi|WLAN')}) }
 $sig=$null; foreach($ln in (netsh wlan show interfaces)){ if($ln -match '^\s*Signal\s*:\s*(\d+)\s*%'){ $sig=[int]$Matches[1] } }
-$pg=$null; try { $rt=Get-CimInstance Win32_IP4RouteTable -Filter 'Destination=''0.0.0.0''' | Sort-Object Metric1 | Select-Object -First 1
+$pg=$null; try { $rt=Get-CimInstance Win32_IP4RouteTable -Filter 'Destination=''0.0.0.0'' AND Mask=''0.0.0.0''' | Sort-Object Metric1 | Select-Object -First 1
 if($rt -and ([string]$rt.NextHop) -match '^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)'){ $png=New-Object System.Net.NetworkInformation.Ping; $ok=0; $t=@()
 for($i=0;$i -lt 20;$i++){ try { $r=$png.Send([string]$rt.NextHop,1000,[byte[]]::new(32)); if($r.Status -eq 'Success'){ $ok++; $t+=[int]$r.RoundtripTime } } catch {}; Start-Sleep -Milliseconds 100 }
 $pg=@{n=20; ok=$ok; t=$t} } } catch {}
@@ -325,7 +326,7 @@ J @{ok=$true}
 /* Moniteur ouvert : un seul PowerShell qui mesure en continu (au lieu d'un nouveau toutes les 3 s).
    Il s'arrête seul si l'app disparaît ou au bout de 15 min ; l'app l'arrête dès que le moniteur n'est plus affiché. */
 const LOOP_HEAD = String.raw`$gw=$null; $wifi=$false; $png=$null; $pp0=@{}; $tp0=$null; $nc=[Environment]::ProcessorCount; $gex=(([string]$P.game).ToLower() -replace '\.exe$','')
-if($P.ping){ try { $rt=Get-CimInstance Win32_IP4RouteTable -Filter 'Destination=''0.0.0.0''' | Sort-Object Metric1 | Select-Object -First 1
+if($P.ping){ try { $rt=Get-CimInstance Win32_IP4RouteTable -Filter 'Destination=''0.0.0.0'' AND Mask=''0.0.0.0''' | Sort-Object Metric1 | Select-Object -First 1
 if($rt -and ([string]$rt.NextHop) -match '^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)'){ $gw=[string]$rt.NextHop; $png=New-Object System.Net.NetworkInformation.Ping } } catch {}
 try { $wifi=[bool]@(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' -and $_.NdisPhysicalMedium -eq 9 }).Count -and -not @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' -and $_.NdisPhysicalMedium -eq 14 }).Count } catch {} }`;
 /* Applications actives en fond (coupables des saccades) : temps processeur et octets lus/écrits de chaque programme

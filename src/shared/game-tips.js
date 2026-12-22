@@ -1,32 +1,32 @@
 /* ZeroLag Hub — conseils de réglages par jeu (catalogue local, aucune donnée en ligne).
    Chaque conseil : k = cas où il sert (cpu : processeur qui limite, gpu : carte graphique qui limite,
-   lat : réactivité / latence, any : général), t = texte. Reconnaissance par nom d'exe ou par nom du jeu. */
+   lat : réactivité / latence, any : général), t = texte, o = texte sans carte NVIDIA (Reflex n'y existe pas). Reconnaissance par nom d'exe ou par nom du jeu. */
 (function (root) {
   const G = [
     { id: 'cs2', name: 'Counter-Strike 2', exe: ['cs2.exe'], re: /counter.?strike/i, tips: [
-      { k: 'lat', t: 'Vidéo › Avancé : NVIDIA Reflex sur « Activé » pour réduire le délai entre la souris et l’image.' },
-      { k: 'cpu', t: 'Jeu très dépendant du processeur : fermez navigateur et logiciels de capture en fond, et laissez le Boost donner la priorité au jeu.' },
+      { k: 'lat', t: 'Vidéo › Avancé : NVIDIA Reflex sur « Activé » pour réduire le délai entre la souris et l’image.', o: 'Vidéo › Avancé : AMD Anti-Lag 2 sur « Activé » s’il est proposé, pour réduire le délai entre la souris et l’image.' },
+      { k: 'cpu', t: 'Jeu très dépendant du processeur : fermez navigateur et logiciels de capture en fond, le Boost peut le faire à votre place.' },
       { k: 'gpu', t: 'Ombres, filtrage des textures et anticrénelage MSAA sont les réglages qui coûtent le plus à la carte graphique.' },
       { k: 'any', t: 'Mode d’affichage « Plein écran » avec la fréquence maximale de votre écran.' }] },
     { id: 'valorant', name: 'VALORANT', exe: ['valorant-win64-shipping.exe', 'valorant.exe'], re: /valorant/i, tips: [
-      { k: 'lat', t: 'Vidéo › Qualité graphique : NVIDIA Reflex sur « Activé ». Limitez les images un peu au-dessus de la fréquence de l’écran pour des temps d’image réguliers.' },
+      { k: 'lat', t: 'Vidéo › Qualité graphique : NVIDIA Reflex sur « Activé ». Limitez les images un peu au-dessus de la fréquence de l’écran pour des temps d’image réguliers.', o: 'Limitez les images un peu au-dessus de la fréquence de l’écran pour des temps d’image réguliers.' },
       { k: 'cpu', t: 'Jeu limité surtout par le processeur : les réglages graphiques changent peu les FPS, fermez plutôt les applications en fond.' },
       { k: 'any', t: 'Mode d’affichage « Plein écran » ; désactivez la synchronisation verticale.' }] },
     { id: 'fortnite', name: 'Fortnite', exe: ['fortniteclient-win64-shipping.exe', 'fortnitelauncher.exe'], re: /fortnite/i, tips: [
       { k: 'gpu', t: 'Mode de rendu « Performances » (graphismes allégés) : bien plus d’images sur une carte graphique modeste.' },
       { k: 'gpu', t: 'Avec DirectX 12 : DLSS, FSR ou TSR en mode Performance pour gagner des images sans baisser la résolution.' },
-      { k: 'lat', t: 'NVIDIA Reflex sur « Activé » ; désactivez la synchronisation verticale.' },
+      { k: 'lat', t: 'NVIDIA Reflex sur « Activé » ; désactivez la synchronisation verticale.', o: 'Désactivez la synchronisation verticale.' },
       { k: 'cpu', t: 'Distance d’affichage et qualité des effets chargent aussi le processeur en fin de partie.' }] },
     { id: 'apex', name: 'Apex Legends', exe: ['r5apex.exe', 'r5apex_dx12.exe'], re: /apex legends/i, tips: [
-      { k: 'lat', t: 'NVIDIA Reflex sur « Activé » et synchronisation verticale désactivée.' },
+      { k: 'lat', t: 'NVIDIA Reflex sur « Activé » et synchronisation verticale désactivée.', o: 'Synchronisation verticale désactivée.' },
       { k: 'gpu', t: 'Ombres du soleil, volumétrie et budget de streaming des textures sont les réglages les plus lourds.' },
       { k: 'any', t: 'Mode d’affichage « Plein écran ».' }] },
     { id: 'cod', name: 'Call of Duty', exe: ['cod.exe', 'cod24-cod.exe', 'cod23-cod.exe'], re: /call of duty|warzone/i, tips: [
-      { k: 'lat', t: 'NVIDIA Reflex sur « Activé » ; synchronisation verticale désactivée.' },
+      { k: 'lat', t: 'NVIDIA Reflex sur « Activé » ; synchronisation verticale désactivée.', o: 'Synchronisation verticale désactivée.' },
       { k: 'gpu', t: 'Mise à l’échelle DLSS, FSR ou XeSS : le gain le plus important sans toucher à la résolution de l’écran.' },
       { k: 'vram', t: 'Laissez la limite de mémoire vidéo du jeu à sa valeur conseillée : au-delà, saccades garanties.' }] },
     { id: 'overwatch', name: 'Overwatch 2', exe: ['overwatch.exe'], re: /overwatch/i, tips: [
-      { k: 'lat', t: 'NVIDIA Reflex sur « Activé + Boost » ; images limitées « Personnalisé » un peu au-dessus de la fréquence de l’écran.' },
+      { k: 'lat', t: 'NVIDIA Reflex sur « Activé + Boost » ; images limitées « Personnalisé » un peu au-dessus de la fréquence de l’écran.', o: 'Images limitées « Personnalisé » un peu au-dessus de la fréquence de l’écran.' },
       { k: 'gpu', t: 'Échelle de rendu à 100 % (pas plus) ; ombres et qualité des effets en bas si la carte graphique limite.' }] },
     { id: 'lol', name: 'League of Legends', exe: ['league of legends.exe'], re: /league of legends/i, tips: [
       { k: 'any', t: 'Jeu léger : limitez les images à la fréquence de l’écran (Vidéo › Limite d’images) pour un PC plus frais et silencieux.' },
@@ -51,11 +51,11 @@
       { k: 'cpu', t: 'Distance d’affichage (en tronçons) : réglage principal ; 12 suffit souvent, au-delà le processeur s’essouffle.' },
       { k: 'any', t: 'Limitez les images à la fréquence de l’écran : le jeu chauffe inutilement en « Illimité ».' }] },
     { id: 'r6', name: 'Rainbow Six Siege', exe: ['rainbowsix.exe', 'rainbowsix_vulkan.exe', 'rainbowsix_be.exe'], re: /rainbow six/i, tips: [
-      { k: 'lat', t: 'NVIDIA Reflex sur « Activé » ; synchronisation verticale désactivée.' },
+      { k: 'lat', t: 'NVIDIA Reflex sur « Activé » ; synchronisation verticale désactivée.', o: 'Synchronisation verticale désactivée.' },
       { k: 'gpu', t: 'Qualité des ombres et occlusion ambiante en bas : gain important sans gêner la lisibilité.' }] },
     { id: 'pubg', name: 'PUBG: Battlegrounds', exe: ['tslgame.exe'], re: /pubg|battlegrounds/i, tips: [
       { k: 'gpu', t: 'Post-traitement, ombres et feuillage en « Très bas » : gain d’images et meilleure visibilité.' },
-      { k: 'lat', t: 'NVIDIA Reflex sur « Activé » ; synchronisation verticale désactivée.' }] }
+      { k: 'lat', t: 'NVIDIA Reflex sur « Activé » ; synchronisation verticale désactivée.', o: 'Synchronisation verticale désactivée.' }] }
   ];
   const base = p => String(p || '').split(/[\\/]/).pop().toLowerCase();
   /* Retrouve le jeu par le nom de son exe, sinon par son nom affiché. */
@@ -64,17 +64,20 @@
     return (e && G.find(g => g.exe.indexOf(e) >= 0 && !(e === 'javaw.exe' && name && !g.re.test(name)))) || (name && G.find(g => g.re.test(name))) || null;
   }
   /* Conseils utiles d'après le rapport : ceux du cas trouvé (processeur, carte graphique, mémoire vidéo), sinon les généraux. */
-  function forReport(r, max) {
+  /* Conseils d'un jeu pour CE PC : nv = false quand aucune carte NVIDIA n'est présente. */
+  const tipsFor = (g, nv) => g.tips.map(t => nv === false && t.o ? { k: t.k, t: t.o } : { k: t.k, t: t.t });
+  function forReport(r, max, nv) {
     const g = find(r && r.exe, r && r.game); if (!g) return [];
+    const tips = tipsFor(g, nv);
     const ids = (r.verdicts || []).map(v => v.id), want = [];
     if (ids.indexOf('cpu') >= 0) want.push('cpu');
     if (ids.indexOf('gpu') >= 0) want.push('gpu');
     if (ids.indexOf('vram') >= 0) want.push('vram');
     if (ids.indexOf('stutter') >= 0 || ids.indexOf('net') >= 0) want.push('lat');
-    let L = g.tips.filter(t => want.indexOf(t.k) >= 0);
-    if (!L.length) L = g.tips.filter(t => t.k === 'any' || t.k === 'lat');
+    let L = tips.filter(t => want.indexOf(t.k) >= 0);
+    if (!L.length) L = tips.filter(t => t.k === 'any' || t.k === 'lat');
     return L.slice(0, max || 2).map(t => t.t);
   }
-  const api = { GAMES: G, find, forReport };
+  const api = { GAMES: G, find, tipsFor, forReport };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ZL_TIPS = api;
 })(typeof window !== 'undefined' ? window : globalThis);

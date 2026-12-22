@@ -40,8 +40,8 @@ const t = async (name, fn, check) => {
     const t0 = Date.now(); setTimeout(() => { s.stop(); res(at); }, 30000);
   }), r => r.length === 2 && r.every(x => x.ok));
   await t('rapport : carte graphique en lecture continue (priorité basse)', () => new Promise(res => {
-    const s = B.psStream('gpuLoop', { pp: process.pid }, r => { res(r); s.stop(); }, e => { if (e !== 'arrêt') console.log('  fin : ' + String(e || '').replace(/\s+/g, ' ').slice(0, 900)); res(null); }, { low: true }); setTimeout(() => { s.stop(); res(null); }, 30000);
-  }), r => r && typeof r.gpu === 'number');
+    const s = B.psStream('gpuLoop', { pp: process.pid, vn: true }, r => { res(r); s.stop(); }, e => { if (e !== 'arrêt') console.log('  fin : ' + String(e || '').replace(/\s+/g, ' ').slice(0, 900)); res(null); }, { low: true }); setTimeout(() => { s.stop(); res(null); }, 30000);
+  }), r => r && typeof r.gpu === 'number' && typeof r.vn === 'string');
   await t('rapport : bridage du processeur et ping de la box', () => new Promise(res => {
     const s = B.psStream('gpuLoop', { pp: process.pid, ping: true }, r => { res(r); s.stop(); }, () => res(null), { low: true }); setTimeout(() => { s.stop(); res(null); }, 40000);
   }), r => r && typeof r.gpu === 'number' && (r.lim === null || typeof r.lim === 'number') && (r.pg === null || r.pg === undefined || (r.pg.n === 10 && Array.isArray([].concat(r.pg.t)))));

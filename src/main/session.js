@@ -6,19 +6,21 @@
 const os = require('os');
 const R = require('../shared/session-report.js');
 
-function create({ engine, ps, stream, gameName, gameExe, fpsStart, gpuTemp, onReport, every = 5000, gpuEvery = 15000 }) {
+function create({ engine, ps, stream, gameName, gameExe, gameAlt, fpsStart, gpuTemp, pcInfo, onReport, every = 5000, gpuEvery = 15000, gap = 45000 }) {
   let lastT = null, tAt = 0, tBusy = false;
   let timer = null, sess = null, prev = null, gpuAt = 0, gpuBusy = false, lastGpu = null, gpuS = null, fps = null;
-  /* Images par seconde (PresentMon) : lancé quand le jeu est détecté, arrêté avec la partie. */
+  /* Images par seconde (PresentMon) : lancé quand le jeu est détecté, arrêté avec la partie. Mesure perdue en route : 3 essais au plus, espacés. */
   function fpsOn(exe) {
     if (!fpsStart || !exe) return;
     if (fps && fps.exe === exe && fps.alive()) return;
-    if (sess.fpsTried === exe) return; // déjà essayé pour ce jeu : pas de relance en boucle
-    fpsOff(); sess.fpsTried = exe;
+    const T = sess.fpsTry = sess.fpsTry || {}, o = T[exe] = T[exe] || { n: 0, at: 0 };
+    if (o.n >= 3 || (o.n && Date.now() - o.at < 30000)) return;
+    fpsOff(); o.n++; o.at = Date.now();
     const r = fpsStart(exe);
-    if (r && r.h) fps = r.h; else sess.fpsWhy = (r && r.why) || 'indisponible';
+    if (r && r.h) fps = r.h; else { sess.fpsWhy = (r && r.why) || 'indisponible'; if (sess.fpsWhy === 'admin' || sess.fpsWhy === 'missing') o.n = 3; }
   }
-  function fpsOff() { if (fps) { const f = fps; fps = null; const res = f.stop(); if (sess && res) sess.fpsRes = res; } }
+  /* Plusieurs mesures dans la même partie (lanceur puis jeu, coupure) : la plus longue est gardée, c'est celle du jeu. */
+  function fpsOff() { if (fps) { const f = fps; fps = null; const res = f.stop(); if (!sess) return; if (res) { if (!sess.fpsRes || res.frames > sess.fpsRes.frames) { sess.fpsRes = res; sess.fpsExe = f.exe; } } else if (!sess.fpsWhy) sess.fpsWhy = 'start'; } }
 
   function cpuNow() {
     const c = os.cpus().map(x => { const t = x.times; return { idle: t.idle, all: t.user + t.nice + t.sys + t.idle + t.irq }; });
@@ -30,7 +32,7 @@ function create({ engine, ps, stream, gameName, gameExe, fpsStart, gpuTemp, onRe
   function gpuStop() { if (gpuS) { const x = gpuS; gpuS = null; try { x.stop(); } catch (e) {} } }
   function gpuStart() {
     if (stream) { // lecture continue : PowerShell lancé une seule fois pour la partie
-      if (!gpuS) { const me = gpuS = stream('gpuLoop', { pp: process.pid, ping: true, proc: true, game: (sess && sess.exe) || '' }, r => { lastGpu = r; }, () => { if (gpuS === me) gpuS = null; }); }
+      if (!gpuS) { const me = gpuS = stream('gpuLoop', { pp: process.pid, ping: true, proc: true, vn: true, game: (sess && sess.exe) || '' }, r => { lastGpu = r; }, () => { if (gpuS === me) gpuS = null; }); }
       return;
     }
     if (Date.now() - gpuAt >= gpuEvery) { gpuAt = Date.now(); readGpu(); }
@@ -44,26 +46,35 @@ function create({ engine, ps, stream, gameName, gameExe, fpsStart, gpuTemp, onRe
     fpsOff();
     const s = sess; sess = null; prev = null; lastGpu = null; gpuStop();
     if (!s || s.samples.length < 2) return; // aucun jeu détecté pendant le Boost : pas de rapport plutôt qu'un rapport trompeur
-    const r = R.report(s.samples, { game: s.game, exe: s.exe, fps: s.fpsRes || null, fpsWhy: s.fpsRes ? '' : s.fpsWhy || '' });
+    const r = R.report(s.samples, Object.assign({ game: s.game, exe: s.fpsExe || s.exe, fps: s.fpsRes || null, fpsWhy: s.fpsRes ? '' : s.fpsWhy || '' }, s.pc));
     if (onReport) onReport(r);
   }
+  const bare = p => String(p || '').split(/[\\/]/).pop().toLowerCase().replace(/\.exe$/, '');
+  function open(key) { sess = { key, samples: [], game: '', own: new Set() }; prev = null; cpuNow(); }
   function tick() {
     const st = engine.boostState(), on = !!st && engine.boostConfig().report === true;
     if (!on) { if (sess) finish(); return; }
-    if (!sess || sess.key !== st.at) { if (sess) finish(); sess = { key: st.at, samples: [], game: '' }; prev = null; cpuNow(); return; }
+    if (!sess || sess.key !== st.at) { if (sess) finish(); open(st.at); return; }
     const c = cpuNow();
     const g = gameName && gameName();
-    if (!g) { gpuStop(); lastGpu = null; fpsOff(); return; } // jeu pas lancé (ou déjà fermé) : rien n'est compté
-    sess.game = g; const exe = gameExe && gameExe(); if (exe) sess.exe = exe;
+    if (!g) { // jeu pas lancé, ou fermé : rien n'est compté ; absent plus de 45 s = partie terminée (Boost manuel laissé en marche)
+      gpuStop(); lastGpu = null; sess.away = sess.away || Date.now();
+      if (sess.game && Date.now() - sess.away >= gap) { finish(); open(st.at); }
+      return;
+    }
+    if (sess.game && sess.game !== g) { finish(); open(st.at); return; } // autre jeu pendant le même Boost : un rapport par jeu, jamais de mesures mélangées
+    sess.away = 0; sess.game = g; const exe = gameExe && gameExe(); if (exe) { sess.exe = exe; sess.own.add(bare(exe)); }
+    if (!sess.pc) { sess.pc = {}; try { if (gameAlt) for (const x of gameAlt()) sess.own.add(bare(x)); if (pcInfo) sess.pc = pcInfo() || {}; } catch (e) {} }
     gpuStart(); fpsOn(sess.exe);
     // Température NVIDIA : une lecture toutes les 15 s (nvidia-smi, priorité basse)
     if (gpuTemp && !tBusy && Date.now() - tAt >= gpuEvery) { tAt = Date.now(); tBusy = true; gpuTemp.read().then(r => { lastT = r; }).catch(() => {}).then(() => { tBusy = false; }); }
     if (!c) return;
-    const smp = { t: Date.now(), cpu: Math.round(c.cpu), core: Math.round(c.core), ram: Math.round((1 - os.freemem() / os.totalmem()) * 100) };
-    if (lastGpu && typeof lastGpu.gpu === 'number') { smp.gpu = lastGpu.gpu; if (lastGpu.vt > 0) smp.vram = Math.round(lastGpu.vu / lastGpu.vt * 100);
-      if (typeof lastGpu.lim === 'number') smp.lim = lastGpu.lim; if (lastGpu.pg) smp.pg = lastGpu.pg; if (lastGpu.top) smp.top = [].concat(lastGpu.top); lastGpu = null; }
-    if (lastT) { smp.gt = lastT.t; if (lastT.clk) smp.gclk = lastT.clk; if (lastT.max) smp.gmax = lastT.max; lastT = null; }
-    if (fps) { const f = fps.sample(); if (f) { smp.fps = f; const lg = fps.long ? fps.long() : 0; if (lg) smp.lg = lg; } }
+    const smp = { t: Date.now(), cpu: Math.round(c.cpu), core: Math.round(c.core), ram: Math.round((1 - os.freemem() / os.totalmem()) * 100), rf: Math.round(os.freemem() / 1048576) };
+    if (lastGpu && typeof lastGpu.gpu === 'number') { smp.gpu = lastGpu.gpu; if (lastGpu.vt > 0 && !R.IGPU.test(lastGpu.vn || '')) smp.vram = Math.min(100, Math.round(lastGpu.vu / lastGpu.vt * 100)); // graphique intégré : sa petite mémoire réservée est toujours pleine, le reste vient de la mémoire vive
+      // Applications en fond : sans le jeu lui-même (lanceur puis vrai programme)
+      if (typeof lastGpu.lim === 'number') smp.lim = lastGpu.lim; if (lastGpu.pg) smp.pg = lastGpu.pg; if (lastGpu.top) smp.top = [].concat(lastGpu.top).filter(p => p && !sess.own.has(bare(p.n))); lastGpu = null; }
+    if (lastT) { smp.gt = lastT.t; if (lastT.clk) smp.gclk = lastT.clk; if (lastT.max) smp.gmax = lastT.max; if (typeof lastT.hot === 'boolean') smp.gth = lastT.hot; if (lastT.vt > 0) smp.vram = Math.min(100, Math.round(lastT.vu / lastT.vt * 100)); if (typeof lastT.use === 'number') smp.gus = lastT.use; lastT = null; }
+    if (fps) { const f = fps.sample(); if (!f && sess.shown && fps.alive()) smp.off = 1; if (f) { sess.shown = 1; smp.fps = f; const lg = fps.long ? fps.long() : 0; if (lg) smp.lg = lg; } }
     sess.samples.push(smp); sess.last = smp;
     if (sess.samples.length > 3000) sess.samples.splice(0, sess.samples.length - 3000); // ~4 h de partie
   }

@@ -1,7 +1,7 @@
 /* ZeroLag Hub — interface. Toute action système passe par api() (pont Electron, ou simulation dans un navigateur). */
 (function () {
   'use strict';
-  const C = window.ZL_CATALOG, TIPS = window.ZL_TIPS || { find: () => null, forReport: () => [] }, DRV = window.ZL_DRIVERS;
+  const C = window.ZL_CATALOG, TIPS = window.ZL_TIPS || { find: () => null, tipsFor: () => [], forReport: () => [] }, DRV = window.ZL_DRIVERS;
   const $ = s => document.querySelector(s);
   const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const api = (m, ...a) => (window.zlBridge ? window.zlBridge.call(m, ...a) : window.zlMock.api[m](...a));
@@ -1230,6 +1230,8 @@
       (L.length ? sessionsHtml(L) : '<div class="empty">Aucun rapport pour l’instant. Lancez un jeu avec le Boost (au moins 2 minutes) : le rapport apparaît ici à la fin de la partie.</div>') +
       '<div class="foot-n">Mesures légères pendant le Boost : processeur et mémoire toutes les 5 s, carte graphique, température (NVIDIA), applications en fond, bridage et ping de la box toutes les 15 s en priorité basse ; images par seconde lues par PresentMon (Intel) en mode administrateur. Chaque mesure se désactive dans Jeux › Boost › Pendant le Boost.</div>';
   }
+  /* Carte NVIDIA présente ? undefined tant que le matériel n'est pas lu : textes NVIDIA gardés. */
+  const hasNv = () => S.sys && (S.sys.gpus || []).length ? S.sys.gpus.some(g => /nvidia|geforce/i.test(g.name || '')) : undefined;
   /* Partie précédente du même jeu (la liste est de la plus récente à la plus ancienne). */
   const sessKey = r => (r.exe || r.game || '').toLowerCase();
   const sessPrev = (L, i) => { const k = sessKey(L[i]); if (!k || L[i].verdicts.some(v => v.id === 'short')) return null; for (let j = i + 1; j < L.length; j++) if (sessKey(L[j]) === k && !L[j].verdicts.some(v => v.id === 'short')) return L[j]; return null; };
@@ -1243,7 +1245,7 @@
     const VI = { gpu: 'gpu', cpu: 'chip', ram: 'ram', vram: 'gpu', thr: 'plug', net: 'globe', stutter: 'chart', cul: 'x', bg: 'x', cap: 'screen', gtemp: 'gpu', ok: 'ok' };
     const num = v => v !== null && v !== undefined;
     return '<div class="sess-list">' + L.map((r, i) => {
-      const v = r.verdicts || [], main = v[0] || {}, short = main.id === 'short', F = r.fps, T = r.thr, N = r.net, p = short ? null : sessPrev(L, i), tips = short ? [] : TIPS.forReport(r, 2);
+      const v = r.verdicts || [], main = v[0] || {}, short = main.id === 'short', F = r.fps, T = r.thr, N = r.net, p = short ? null : sessPrev(L, i), tips = short ? [] : TIPS.forReport(r, 2, hasNv());
       const g = (S.games || []).find(x => gkey(x.exe) === gkey(r.exe) || x.name === r.game), ic = g && S.icons[g.exe], P = p && p.fps;
       const kpi = (l, a, b, inv) => { const d = num(b) ? a - b : null; return '<div class="kpi"><span>' + l + '</span><b>' + a + '</b>' + (d === null ? '' : '<small class="' + (!d ? '' : (d > 0) !== !!inv ? 'up' : 'down') + '">' + (d > 0 ? '+' : d < 0 ? '−' : '±') + Math.abs(d) + ' <i>avant : ' + b + '</i></small>') + '</div>'; };
       const bar = (l, x, hot, prev) => { const d = num(prev) && num(x) ? x - prev : null; return '<div class="ub' + (hot ? ' hot' : '') + '"><span>' + l + '</span><i><i style="width:' + Math.min(100, x || 0) + '%"></i></i><b>' + (num(x) ? x + ' %' : '–') + '</b><small>' + (d ? (d > 0 ? '+' : '−') + Math.abs(d) + ' pt' : '') + '</small></div>'; };
@@ -1884,7 +1886,7 @@
     if (d.gclose !== undefined) return gcfgClose(d.gclose);
     if (d.drvsel !== undefined) { e.preventDefault(); drvOffers(); if (S.drvSel.has(d.drvsel)) S.drvSel.delete(d.drvsel); else S.drvSel.add(d.drvsel); return render(false, true); }
     if (d.drvtool !== undefined) { api('drvTool', d.drvtool); return; }
-    if (d.tips !== undefined) { const g = S.games[+d.tips], t = g && TIPS.find(g.exe, g.name); if (t) await modal('Conseils pour ' + g.name, '<p class="row-d" style="margin:0 0 10px">Conseils généraux, à appliquer dans le jeu : ZeroLag ne lit pas vos réglages actuels et ne les modifie pas. Le rapport de partie indique ceux qui servent le plus sur votre PC.</p><ul class="tips-l">' + t.tips.map(x => '<li><i>' + ({ cpu: 'Processeur', gpu: 'Carte graphique', lat: 'Réactivité', vram: 'Mémoire vidéo', any: 'Général' })[x.k] + '</i>' + esc(x.t) + '</li>').join('') + '</ul>', [{ label: 'Fermer', cls: 'pri' }]); return; }
+    if (d.tips !== undefined) { const g = S.games[+d.tips], t = g && TIPS.find(g.exe, g.name); if (t) await modal('Conseils pour ' + g.name, '<p class="row-d" style="margin:0 0 10px">Conseils généraux, à appliquer dans le jeu : ZeroLag ne lit pas vos réglages actuels et ne les modifie pas. Le rapport de partie indique ceux qui servent le plus sur votre PC.</p><ul class="tips-l">' + TIPS.tipsFor(t, hasNv()).map(x => '<li><i>' + ({ cpu: 'Processeur', gpu: 'Carte graphique', lat: 'Réactivité', vram: 'Mémoire vidéo', any: 'Général' })[x.k] + '</i>' + esc(x.t) + '</li>').join('') + '</ul>', [{ label: 'Fermer', cls: 'pri' }]); return; }
     if (d.atips !== undefined) { const x = (S.apps || []).find(k => k.id === d.atips); if (x) await modal('Conseils pour ' + x.name, '<p class="row-d" style="margin:0 0 10px">À régler dans l’application : ZeroLag ne modifie pas les réglages des autres logiciels.</p><ul class="tips-l">' + x.tips.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>', [{ label: 'Fermer', cls: 'pri' }]); return; }
     if (d.hgslot !== undefined) return pickSlot(+d.hgslot);
     if (d.rmgame !== undefined) { await api('removeGame', S.games[+d.rmgame].exe); S.games = await api('games'); return render(); }

@@ -406,8 +406,10 @@ app.whenReady().then(async () => {
   sessionRec = require('./session').create({ engine, gpuTemp: require('./gputemp').create(), ps: backend.ps, stream: (n, p, d, e) => backend.psStream(n, p, d, e, { low: true }),
     gameName: () => { const c = watcher && (watcher.current() || watcher.playing()); return c ? c.name : ''; }, // seulement un jeu en cours
     gameExe: () => { const c = watcher && (watcher.current() || watcher.playing()); return c ? c.exe : ''; },
+    gameAlt: () => { const c = watcher && (watcher.current() || watcher.playing()), g = c && (engine.cachedGames() || []).find(x => x.name === c.name); return g ? [g.exe].concat(g.alt || []) : []; },
+    pcInfo: () => { const { screen } = require('electron'); return { ramGb: Math.round(require('os').totalmem() / 1073741824), hz: Math.round(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).displayFrequency || 0) }; }, // écran où se trouve la souris au lancement du jeu
     fpsStart: fpsStartFor,
-    onReport: r => { engine.addSession(r); const v = r.verdicts[0]; if (v && v.id !== 'short') notify('Rapport de partie' + (r.game ? ' : ' + r.game : ''), v.t + '. Détail dans la page Boost.'); refreshUi(); } });
+    onReport: r => { engine.addSession(r); const v = r.verdicts[0]; if (v && v.id !== 'short') notify('Rapport de partie' + (r.game ? ' : ' + r.game : ''), v.t + '. Détail dans Jeux › Rapports de partie.'); refreshUi(); } });
   sessionRec.start();
   // Surcouche en jeu (va avec le rapport de partie) : fenêtre transparente sur l'écran du jeu, rien d'injecté
   overlay = require('./overlay').create({ metrics: () => app.getAppMetrics(), BrowserWindow, screen: require('electron').screen, globalShortcut: require('electron').globalShortcut, engine, session: sessionRec, notify,

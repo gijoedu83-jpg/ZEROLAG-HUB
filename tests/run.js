@@ -637,6 +637,53 @@ function fakeBackend(admin) {
   console.log(bad ? 'mesures de partie : ' + bad + ' échec(s)' : 'mesures de partie : OK'); if (bad) process.exitCode = 1;
 })();
 
+/* Rapport de partie sur des PC différents : plafond d'images, jeu réduit, mémoire selon la quantité installée, graphique intégré, compteurs absents. */
+(async () => {
+  let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('  ÉCHEC rapport : ' + m); } };
+  const R = require('../src/shared/session-report'), F = require('../src/main/fps'), GT = require('../src/main/gputemp'), fps = o => Object.assign({ fps: 140, low1: 100, med: 141, frames: 60000, long: 3, pause: 0 }, o);
+  const mk = (n, f) => Array.from({ length: n }, (_, i) => Object.assign({ t: 1e12 + i * 5000, cpu: 40, core: 72, ram: 50, rf: 8000 }, i % 3 ? {} : { gpu: 62 }, f ? f(i) : {}));
+  const ids = r => r.verdicts.map(v => v.id).join(), one = (S, i) => R.report(S, i || {});
+  // plafond : même processeur chargé, mais images collées à un maximum
+  let r = one(mk(60, i => ({ fps: i % 9 ? 141 : 120 })), { hz: 144, fps: fps() }); ok(ids(r) === 'cap' && /maximum de votre écran/.test(r.verdicts[0].t) && r.cap === 141, 'plafond proche de l’écran, pas « le processeur limite » : ' + ids(r));
+  r = one(mk(60, () => ({ fps: 60 })), { hz: 165, fps: fps({ fps: 60, med: 60, low1: 50 }) }); ok(ids(r) === 'cap' && /165 Hz : relevez/.test(r.verdicts[0].d), 'limite bien sous l’écran signalée');
+  r = one(mk(60, i => ({ fps: 120 + (i * 37) % 90 })), { hz: 240, fps: fps() }); ok(ids(r) === 'cpu', 'images variables et carte graphique à 62 % : processeur ' + ids(r));
+  r = one(mk(60, i => ({ fps: 90 + (i * 37) % 30, gpu: 97 })), { hz: 144, fps: fps() }); ok(ids(r) === 'gpu', 'carte graphique à fond ' + ids(r));
+  // jeu réduit pendant la moitié du temps : ces moments ne comptent pas
+  r = one(mk(120, i => i % 2 && i > 60 ? { off: 1, gpu: 2, cpu: 5, core: 9 } : { gpu: 97, fps: 90 + (i * 37) % 30 }), { fps: fps() }); ok(ids(r) === 'gpu' && r.gpu === 97 && r.dur < 119 * 5000, 'jeu réduit exclu ' + ids(r) + ' ' + r.gpu);
+  // compteurs de Windows absents : dit clairement, jamais « partie trop courte » ; NVIDIA : valeur du pilote
+  r = one(mk(200, () => ({ gpu: undefined }))); ok(ids(r) === 'nogpu', 'carte graphique non mesurée ' + ids(r));
+  r = one(mk(200, i => ({ gpu: undefined, gus: i % 3 ? undefined : 98 }))); ok(ids(r) === 'gpu' && r.gpu === 98, 'utilisation lue par le pilote NVIDIA');
+  // mémoire vive : ce qu'il reste, pas le pourcentage
+  r = one(mk(60, () => ({ gpu: 97, ram: 91, rf: 5900 })), { ramGb: 64 }); ok(ids(r) === 'gpu', '91 % de 64 Go : pas saturée');
+  r = one(mk(60, () => ({ gpu: 97, ram: 91, rf: 700 })), { ramGb: 8 }); ok(ids(r) === 'gpu,ram' && /ajoutez de la mémoire/.test(r.verdicts[1].d), '8 Go avec 700 Mo libres : saturée');
+  r = one(mk(60, i => ({ gpu: 97, rf: i === 9 ? 500 : 6000, vram: i === 9 ? 99 : 80 }))); ok(ids(r) === 'gpu', 'pointe isolée de mémoire : rien de signalé ' + ids(r));
+  // box : un seul ping perdu n'est pas une connexion instable
+  r = one(mk(30, i => ({ gpu: 97, pg: i % 6 ? undefined : { n: 10, ok: i ? 10 : 9, t: [2, 2, 3], wifi: true } }))); ok(r.net.loss === 2 && ids(r) === 'gpu', 'un ping perdu sur 50 ignoré ' + ids(r));
+  // saccades de démarrage (shaders) ; application gourmande constante signalée même s'il y a eu des saccades
+  r = one(mk(200, i => ({ gpu: 97, lg: i < 40 ? 4 : i === 150 ? 1 : 0, fps: 90 + (i * 37) % 30, top: i % 3 ? undefined : [{ n: 'monapp', c: 14, io: 0 }] })), { fps: fps({ long: 161 }) }); ok(/début/.test((r.verdicts.find(v => v.id === 'stutter') || {}).t) && /bg/.test(ids(r)), 'saccades de début de partie, application constante ' + ids(r));
+  ok(['Intel(R) UHD Graphics 630', 'Intel(R) Iris(R) Xe Graphics', 'AMD Radeon(TM) Graphics', 'AMD Radeon(TM) Vega 8 Graphics', 'AMD Radeon 780M Graphics', 'Intel(R) Arc(TM) Graphics', 'Intel(R) Arc(TM) 140V GPU', 'Intel(R) Graphics'].every(n => R.IGPU.test(n)) && !['NVIDIA GeForce RTX 4070', 'AMD Radeon RX 6700 XT', 'AMD Radeon RX 7600M XT', 'Intel(R) Arc(TM) A770 Graphics', 'Intel(R) Arc(TM) B580 Graphics', 'NVIDIA GeForce GTX 1650', 'Radeon RX 580 Series'].some(n => R.IGPU.test(n)), 'graphiques intégrés reconnus');
+  ok(R.procLabel('WUDFHost').l === 'WUDFHost.exe' && R.procLabel('steam').l === 'Lanceur de jeux', 'hôte de pilotes ≠ Windows Update ; lanceur reconnu');
+  const h = GT.parse('84, 2100, 3105, 98, 7900, 8192, 0x0000000000000024\n'), h2 = GT.parse('70, 2700, 3105, 98, 7900, 8192, 0x0000000000000004\n'), h3 = GT.parse('70, 2700, 3105, 98, 7900, 8192\n');
+  ok(h.hot === true && h2.hot === false && h3.hot === undefined && h.vt === 8192, 'cause du ralentissement : chaleur ou limite de puissance');
+  // 1 % low : moyenne du 1 % le plus lent, comme le compteur ; saccades : 1,5 × la durée habituelle, 30 ms au moins
+  const st = F._stats(); for (let i = 0; i < 990; i++) F._add(st, 10); F._window(st); for (let i = 0; i < 5; i++) { F._add(st, 40); F._add(st, 100); } const m = F._summary(st);
+  ok(m.low1 === Math.round(1000 / 70) && m.long === 10, 'définitions du compteur FPS ' + JSON.stringify(m));
+  // un rapport par jeu pendant un même Boost, jeu fermé = rapport sans attendre la fin du Boost, jeu jamais listé comme application en fond
+  const SM = require('../src/main/session'); let g = 'A', exe = 'launcher.exe', out = [], push = null; const real = Date.now; let T = real(); Date.now = () => T;
+  try {
+    const parts = { 'launcher.exe': { fps: 30, frames: 400 }, 'a.exe': { fps: 140, frames: 90000 }, 'b.exe': { fps: 70, frames: 50000 } };
+    const rec = SM.create({ engine: { boostState: () => ({ at: 1 }), boostConfig: () => ({ report: true }) }, ps: async () => null, gameName: () => g, gameExe: () => exe, gameAlt: () => g === 'A' ? ['C:\\j\\launcher.exe', 'a.exe'] : [], pcInfo: () => ({ ramGb: 32, hz: 144 }),
+      stream: (n, p, d) => { push = d; return { stop() {} }; }, fpsStart: x => ({ h: { exe: x, alive: () => true, sample: () => 100, long: () => 0, stop: () => parts[x] } }), onReport: x => out.push(x) });
+    const go = n => { for (let i = 0; i < n; i++) { T += 5000; rec._tick(); if (push) push({ gpu: 97, vu: 9, vt: 10, vn: 'AMD Radeon(TM) Graphics', top: [{ n: 'a', c: 50, io: 0 }, { n: 'chrome', c: 5, io: 0 }] }); } };
+    go(4); exe = 'a.exe'; go(40); exe = 'launcher.exe'; go(2);
+    ok(rec._sess().samples.every(x => !(x.top || []).some(p => p.n === 'a')) && rec._sess().samples.every(x => x.vram === undefined), 'jeu absent des applications en fond, mémoire du graphique intégré ignorée');
+    g = 'B'; exe = 'b.exe'; go(40); ok(out.length === 1 && out[0].game === 'A' && out[0].exe === 'a.exe' && out[0].fps.fps === 140, 'premier jeu : son propre rapport, mesure du vrai jeu gardée ' + JSON.stringify(out.map(x => [x.game, x.exe, x.fps])));
+    g = ''; go(5); ok(out.length === 1, 'coupure courte : partie toujours ouverte'); go(8); ok(out.length === 2 && out[1].game === 'B' && out[1].fps.fps === 70, 'jeu fermé, Boost en marche : rapport produit');
+    go(20); ok(out.length === 2, 'aucun rapport vide ensuite');
+  } finally { Date.now = real; }
+  console.log(bad ? 'rapport sur divers PC : ' + bad + ' échec(s)' : 'rapport sur divers PC : OK'); if (bad) process.exitCode = 1;
+})();
+
 /* Conseils par jeu : reconnaissance par exe ou par nom, conseils choisis d'après le rapport */
 (() => {
   let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('  ÉCHEC conseils : ' + m); } };
@@ -650,6 +697,7 @@ function fakeBackend(admin) {
   ok(cpu.length === 1 && /processeur/.test(cpu[0]), 'conseil processeur pour cs2 ' + cpu);
   ok(T.forReport({ exe: 'cyberpunk2077.exe', verdicts: [{ id: 'gpu' }, { id: 'vram' }] }).length === 2, 'deux conseils au plus');
   ok(T.forReport({ exe: 'cs2.exe', verdicts: [{ id: 'ok' }] }).length >= 1, 'conseils généraux sinon');
+  ok(!T.GAMES.some(g => T.tipsFor(g, false).some(t => /Reflex/.test(t.t))) && /Reflex/.test(T.forReport({ exe: 'cs2.exe', verdicts: [{ id: 'net' }] }, 2, true)[0]) && !/Reflex/.test(T.forReport({ exe: 'cs2.exe', verdicts: [{ id: 'net' }] }, 2, false)[0]), 'Reflex seulement avec une carte NVIDIA');
   ok(T.GAMES.every(g => g.tips.every(t => /^(cpu|gpu|lat|vram|any)$/.test(t.k) && !/"/.test(t.t))), 'catégories valides');
   const html = require('fs').readFileSync(require('path').join(__dirname, '../src/renderer/index.html'), 'utf8');
   ok(html.indexOf('game-tips.js') > 0 && html.indexOf('game-tips.js') < html.indexOf('app.js'), 'chargé avant app.js');
