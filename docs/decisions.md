@@ -1,11 +1,15 @@
 # Décisions (la plus récente en haut)
 
-- **22/12** : PresentMon en priorité supérieure à la normale (perte d’images supposée, non confirmée) ; un lanceur n’est jamais mesuré à la place du jeu ; changement de mode d’affichage = nouvelle référence du compteur (5 s, ≥ 70 % de la cadence).
+- **22/12** : Compteur FPS visible seulement si le jeu est la fenêtre du dessus : ordre des fenêtres lu 2 fois par seconde par Electron (`desktopCapturer`, taille d’image 0, `front.js`) ; ni script en boucle, ni code natif, aucun titre enregistré.
+- **22/12** : FPS = images réellement affichées à l’écran, images générées comprises (demande utilisateur). Repli sur les images présentées si Windows ne suit pas l’affichage.
+- **22/12** : Une seule mesure PresentMon pour toute l’app (compteur + rapport), jamais deux sessions. Jamais en priorité basse : processeur à 100 %, PresentMon ne rend alors plus rien (vérifié sur un vrai Windows).
+- **22/12** : « Masquer s’il ralentit l’affichage » désactivé par défaut (`ovLag`) : n’avait jamais fonctionné et masquerait le compteur toute la partie sur certains PC.
+- **22/12** : Un lanceur n’est jamais mesuré à la place du jeu.
 - **22/12** : Statuts jamais figés dans tous les onglets : réussites effacées après 20 s, listes (démarrage, applications, disques) relues après 1 min et au retour dans l’app.
 - **22/12** : Statuts d’actions jamais figés : « en cours dans une fenêtre séparée » disparaît à la fermeture de la fenêtre, « outil ouvert » après quelques secondes.
 - **22/12** : Compteur FPS affiché seulement quand le jeu envoie des images (sinon masqué, plus d’« FPS en attente » à l’écran).
 - **22/12** : Vos jeux : ligne d’en-tête des fonctions + interrupteurs en colonnes ; bulle au survol = nom de la fonction + explication ; interrupteur Compteur FPS par jeu (actif par défaut).
-- **22/12** : Compteur FPS hors du jeu : masqué grâce au mode d’affichage mesuré par PresentMon, jamais par lecture de la fenêtre active (UI Automation écartée : risque antivirus).
+- **22/12** : ~~Compteur FPS hors du jeu : masqué grâce au mode d’affichage mesuré par PresentMon~~ (n’a jamais fonctionné : l’option `--no_track_display` supprimait cette colonne). Remplacé par l’ordre des fenêtres, voir plus haut. UI Automation reste écartée (risque antivirus).
 - **22/12** : Plus de flèche jaune au-dessus du bouton de version ; le bouton seul signale la mise à jour.
 - **22/12** : La surcouche s’appelle « Compteur FPS ». Opacité du fond 0/25/50/75/100 % (75 % par défaut). La recherche mène aussi aux pages (« fps » → Compteur FPS).
 - **22/12** : Surcouche alignée sur la méthode de l’overlay de référence (courbe des durées d’image, seuil 1,5 × médiane ≥ 30 ms, 1 % bas sur 60 s). La courbe de stabilité est abandonnée.
