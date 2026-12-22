@@ -33,7 +33,7 @@ function create({ BrowserWindow, screen, globalShortcut, engine, session, notify
       if (gpuRead) gpuRead().then(r => { if (own === o && r && typeof r.gpu === 'number') o.gpu = r.gpu; }).catch(() => {});
       if (gpuTemp) gpuTemp.read().then(r => { if (own === o && r) o.gt = r.t; }).catch(() => {});
     }
-    return { game: g.name, exe: g.exe, f: o.fps && o.fps.alive() ? o.fps.live() : null, fpsWhy: o.fps ? '' : o.why, cpu: cpuPct(o), gpu: o.gpu, gt: o.gt };
+    return { game: g.name, exe: g.exe, f: o.fps && o.fps.alive() ? o.fps.live() : null, fpsWhy: o.fps ? (o.fps.alive() ? '' : 'none') : o.why, cpu: cpuPct(o), gpu: o.gpu, gt: o.gt };
   }
   const cfg = () => engine.boostConfig() || {};
 

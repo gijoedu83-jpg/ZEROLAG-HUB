@@ -706,6 +706,16 @@ function fakeBackend(admin) {
   const PS = require('../src/main/ps-scripts').S;
   ok(/Get-AuthenticodeSignature/.test(PS.fpsTaskInstall) && /RunLevel Highest/.test(PS.fpsTaskInstall) && !/-AtLogon|New-ScheduledTaskTrigger/.test(PS.fpsTaskInstall), 'tâche : signature Intel vérifiée, aucun démarrage automatique');
   ok(/ProgramFiles/.test(PS.fpsTaskInstall) && /StartsWith\(\$dir/.test(PS.fpsTaskInstall), 'outil et sortie dans un dossier protégé');
+  { // jeu enregistré = lanceur : la mesure se cale sur le programme qui affiche des images (hors navigateurs, lanceurs…), puis revient au jeu attendu
+    let t = 0, n = 0; const now = () => t, p = F._parser(() => { n++; }, 'playgtav.exe', now);
+    p('Application,MsBetweenPresents,PresentMode\n'); let rows = '';
+    for (let i = 0; i < 100; i++) rows += 'chrome.exe,16,Composed: Flip\nGTA5_Enhanced.exe,8,Hardware: Independent Flip\nRockstarLauncher.exe,16,Composed: Flip\n';
+    p(rows); ok(n === 0 && p.app === 'playgtav.exe', 'pas de bascule avant 3 s');
+    t = 4000; p(rows); ok(p.app === 'gta5_enhanced.exe' && n > 30 && n <= 100, 'bascule sur le jeu réel ' + p.app + ' ' + n);
+    n = 0; p('PlayGTAV.exe,10,Composed: Flip\nGTA5_Enhanced.exe,8,x\n'); ok(p.app === 'playgtav.exe' && n === 1, 'retour au jeu attendu dès qu’il affiche des images');
+    ok(F.NOT_GAME.test('chrome.exe') && F.NOT_GAME.test('RockstarLauncher.exe') && F.NOT_GAME.test('dwm.exe') && !F.NOT_GAME.test('gta5_enhanced.exe') && !F.NOT_GAME.test('r5apex.exe'), 'programmes jamais pris pour le jeu');
+    ok(!/'--process_name'/.test(fs.readFileSync(require('path').join(__dirname, '../src/main/fps.js'), 'utf8')), 'mode admin : tous les programmes lus, jeu choisi par ZeroLag');
+  }
   ok(/-LogonType S4U/.test(PS.fpsTaskInstall) && !/LogonType Interactive/.test(PS.fpsTaskInstall), 'tâche en arrière-plan : aucune fenêtre sur le bureau');
   ok(/LogonType>\\s\*S4U/.test(fs.readFileSync(require('path').join(__dirname, '../src/main/main.js'), 'utf8')), 'ancienne tâche (avec fenêtre) détectée et remplacée');
   try { fs.unlinkSync(out); } catch (e) {}

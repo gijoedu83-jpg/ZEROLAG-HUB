@@ -55,20 +55,34 @@ function live(L, now, pts) {
 }
 
 /* Lecture d'une sortie CSV de PresentMon (--v1_metrics) : colonnes MsBetweenPresents et PresentMode. */
-function parser(onFrame, app) {
+/* Programmes qui affichent des images mais ne sont jamais le jeu (bureau, navigateurs, discussion, lanceurs, surcouches). */
+const NOT_GAME = /^(dwm|explorer|zerolag hub|electron|chrome|msedge|msedgewebview2|firefox|opera|brave|vivaldi|discord|steam|steamwebhelper|epicgameslauncher|eadesktop|ubisoftconnect|upc|battle\.net|riotclientux|obs64|obs32|nvidia overlay|nvcontainer|gamebar|gamebarftserver|textinputhost|searchhost|searchapp|startmenuexperiencehost|shellexperiencehost|applicationframehost|lockapp|systemsettings|code|spotify|teams|ms-teams|slack|whatsapp|telegram)\.exe$|launcher|webhelper|webview|overlay|crashhandler|crashreport/i;
+/* app : exe du jeu. S'il n'affiche aucune image après 3 s alors que d'autres programmes en affichent (lanceur enregistré
+   à la place du jeu, exe renommé…), la mesure se cale sur le programme qui en affiche le plus, hors NOT_GAME. */
+function parser(onFrame, app, now) {
   let buf = '', col = -1, mcol = -1, acol = -1; app = app ? String(app).toLowerCase() : '';
-  return chunk => {
+  now = now || Date.now; const t0 = now(), cnt = new Map(); let mine = 0, use = app;
+  const f = chunk => {
     buf += chunk; let i;
     while ((i = buf.indexOf('\n')) >= 0) {
       const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
       if (!l) continue;
       const c = l.split(',');
       if (col < 0) { col = c.indexOf('MsBetweenPresents'); mcol = c.indexOf('PresentMode'); acol = c.indexOf('Application'); continue; } // ligne d'en-tête
-      if (app && acol >= 0 && String(c[acol]).toLowerCase() !== app) continue; // sortie de la tâche : tous les programmes, on garde le jeu
+      if (app && acol >= 0) {
+        const a = String(c[acol]).toLowerCase();
+        if (a === app) { mine++; if (use !== app) { use = app; f.app = app; } } // le jeu attendu affiche des images : toujours lui
+        else if (a !== use) {
+          if (!mine && !NOT_GAME.test(a)) { const n = (cnt.get(a) || 0) + 1; cnt.set(a, n); if (now() - t0 > 3000 && n >= 60 && n === Math.max(...cnt.values())) { use = a; f.app = a; } }
+          if (a !== use) continue;
+        }
+      }
       onFrame(parseFloat(c[col]), mcol >= 0 ? modeOf(c[mcol]) : '');
     }
     if (buf.length > 1 << 20) buf = '';
   };
+  f.app = app;
+  return f;
 }
 
 function exePath() {
@@ -84,11 +98,11 @@ function start(exe, opt) {
   const st = stats(), L = liveBuf();
   let child = null, err = '';
   try {
-    child = spawn(bin, ['--process_name', exe, '--output_stdout', '--no_console_stats', '--v1_metrics', '--no_track_gpu', '--no_track_input', '--no_track_display',
+    child = spawn(bin, ['--exclude', 'dwm.exe', '--output_stdout', '--no_console_stats', '--v1_metrics', '--no_track_gpu', '--no_track_input', '--no_track_display',
       '--session_name', 'ZeroLagHub', '--stop_existing_session'], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
   } catch (e) { return null; }
   try { os.setPriority(child.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch (e) {}
-  child.stdout.setEncoding('utf8'); child.stdout.on('data', parser((ms, md) => { add(st, ms); liveAdd(L, ms, md, Date.now()); }));
+  child.stdout.setEncoding('utf8'); child.stdout.on('data', parser((ms, md) => { add(st, ms); liveAdd(L, ms, md, Date.now()); }, exe));
   child.stderr.setEncoding('utf8'); child.stderr.on('data', d => { err = (err + d).slice(-500); });
   let alive = true; child.on('exit', () => { alive = false; }); child.on('error', () => { alive = false; });
   return {
@@ -129,4 +143,4 @@ function startTask(exe, opt) {
     stop() { clearInterval(timer); if (alive) opt.run('schtasks.exe', ['/end', '/tn', opt.name]).catch(() => {}); alive = false; return summary(st); }
   };
 }
-module.exports = { start, startTask, exePath, _live: live, _liveBuf: liveBuf, _liveAdd: liveAdd, _modeOf: modeOf, _stats: stats, _add: add, _summary: summary, _parser: parser, _window: window_ };
+module.exports = { start, startTask, exePath, NOT_GAME, _live: live, _liveBuf: liveBuf, _liveAdd: liveAdd, _modeOf: modeOf, _stats: stats, _add: add, _summary: summary, _parser: parser, _window: window_ };
