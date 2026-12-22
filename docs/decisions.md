@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **22/12** : Courbes Accueil / Moniteur : seuls les pics se colorent (jaune-orangé > 75 %, rouge > 90 %).
 - **22/12** : Accueil : courbes 60 s façon surcouche par défaut, Moniteur pareil ; jauges en option dans les réglages (`homeBars`, Accueil et Moniteur).
 - **22/12** : Jauges de l’Accueil : valeur exacte (pas de moyenne), la barre glisse sans arrêt entre deux actualisations (durée = intervalle mesuré +15 %).
 - **22/12** : Bouton de version : « Vérifié » expire après 10 min ; vérification auto au lancement, toutes les heures et à la réouverture, jamais fenêtre réduite, dans la zone de notification ou en jeu.

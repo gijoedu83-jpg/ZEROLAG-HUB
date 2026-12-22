@@ -1072,13 +1072,9 @@ body[data-tab=accueil] .home-row2 { margin-top: 0; }
 /* Courbes des 60 dernières secondes (Accueil, Moniteur), style de la surcouche */
 .spark { grid-column: 1 / -1; position: relative; height: 26px; margin-top: 5px; border-top: 1px solid rgba(255, 255, 255, .07); }
 .spark svg { position: absolute; left: 0; right: 0; top: 3px; width: 100%; height: 22px; overflow: visible; }
-.spark .sp-l { fill: none; stroke: url(#zlSpk); stroke-width: 1.3; vector-effect: non-scaling-stroke; }
-.spark .sp-a { fill: url(#zlSpk); opacity: .12; }
-.mini-c.warm .spark .sp-l, .mini-c.warm .spark .sp-a { stroke: #ffc04d; } .mini-c.warm .spark .sp-a { fill: #ffc04d; }
-.mini-c.hot .spark .sp-l { stroke: #ff6d5d; } .mini-c.hot .spark .sp-a { fill: #ff6d5d; }
+.spark .sp-l { fill: none; stroke: url(#zlSpkV); stroke-width: 1.3; vector-effect: non-scaling-stroke; }
+.spark .sp-a { fill: url(#zlSpkV); opacity: .12; }
 .spark.g-sp { height: 40px; margin-top: 10px; } .spark.g-sp svg { height: 34px; }
-.gauge.warm .spark .sp-l { stroke: #ffc04d; } .gauge.warm .spark .sp-a { fill: #ffc04d; }
-.gauge.hot .spark .sp-l { stroke: #ff6d5d; } .gauge.hot .spark .sp-a { fill: #ff6d5d; }
 /* .mini-sw : bascule courbes / jauges de l'Accueil (icône seule, infobulle) */
 /* Accueil : même hauteur de cadre en courbes et en jauges (zone graphique de 24 px dans les deux modes) */
 .home-perf .mini-c .spark { height: 20px; margin-top: 4px; }
@@ -1097,3 +1093,4 @@ body[data-tab=accueil] .home-row2 { margin-top: 0; }
   .hg-ed { right: 42px; top: 4px; width: 20px; height: 20px; }
   .slot-e { min-height: 54px; gap: 6px; font-size: 12.5px; }
 }
+/* Courbes : couleur selon la hauteur (dégradé vertical fixe) : seuls les pics passent au jaune-orangé (> 75 %) puis au rouge (> 90 %) */

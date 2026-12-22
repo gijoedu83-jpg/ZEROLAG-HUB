@@ -209,3 +209,4 @@
 - Accueil : le pictogramme à droite du cadre des performances devient la bascule courbes / jauges (`data-set=homeBars`, icône de ce que le clic affichera) ; le cadre reste cliquable vers le Moniteur.
 - Même hauteur de cadre en courbes et en jauges (Accueil 87 px, Moniteur 157 px mesurés dans les deux modes).
 - Jeux de l'Accueil : 4 emplacements toujours sur une ligne ; sous 1100 px de large, cartes compactes (avant : 2 × 2).
+- Courbes : couleur selon la hauteur (dégradé vertical `#zlSpkV`) : bleu-vert, seuls les pics > 75 % en jaune-orangé et > 90 % en rouge (plus de changement de couleur de toute la courbe).
