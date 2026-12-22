@@ -855,7 +855,7 @@
       '<h3>Boost</h3><p>' + (live ? 'Votre PC est en configuration jeu : tout sera rétabli à l’arrêt.' : 'Applis fermées, jeu prioritaire, mises à jour en pause. Tout est rétabli après.') + '</p>' +
       '<div class="hb-opts"><label class="hb-auto" title="Boost automatique : un jeu de votre liste démarre → Boost ; il se ferme → tout est rétabli."><button class="sw sm' + (S.settings.autoBoost ? ' on' : '') + '" data-set="autoBoost" role="switch" aria-checked="' + !!S.settings.autoBoost + '"></button><span>Boost auto</span></label>' +
       '<label class="hb-auto hb-rep" title="Rapports de partie : après chaque partie avec le Boost (jeu de votre liste détecté), indique ce qui a limité votre PC : processeur, carte graphique, mémoire. Mesures légères, rien n’est envoyé en ligne."><button class="sw sm' + ((S.boostCfg || {}).report ? ' on' : '') + '" data-bcfg="report" role="switch" aria-checked="' + !!(S.boostCfg || {}).report + '"></button><span>Rapports</span></label>' +
-        '<label class="hb-auto hb-rep" title="Surcouche en jeu : images par seconde, stabilité, processeur et carte graphique par-dessus le jeu. Réglages dans Boost › Surcouche."><button class="sw sm' + ((S.boostCfg || {}).ov === true ? ' on' : '') + '" data-bcfg="ov" role="switch" aria-checked="' + ((S.boostCfg || {}).ov === true) + '"></button><span>FPS en jeu</span></label></div>' +
+        '<label class="hb-auto hb-rep" title="Compteur FPS en jeu : images par seconde, 1% low, durée d’image, processeur et carte graphique par-dessus le jeu. Réglages dans Boost › Compteur FPS."><button class="sw sm' + ((S.boostCfg || {}).ov === true ? ' on' : '') + '" data-bcfg="ov" role="switch" aria-checked="' + ((S.boostCfg || {}).ov === true) + '"></button><span>FPS en jeu</span></label></div>' +
       '<div class="home-btns"><button class="btn out" data-act="boost">' + icon('bolt') + (live ? 'Arrêter le Boost' : 'Activer maintenant') + '</button><button class="btn out ico" data-go="boost" title="Réglages du Boost" aria-label="Réglages du Boost">' + icon('gear') + '</button>' + ((S.sessions || []).length ? '<button class="btn out rp-btn" data-go="boost:rapports" title="' + (sessNew() ? sessNew() + ' rapport' + (sessNew() > 1 ? 's' : '') + ' de partie non lu' + (sessNew() > 1 ? 's' : '') : 'Ce qui a limité votre PC pendant les dernières parties') + '"><span class="bell">' + icon('bell') + (sessNew() ? '<i class="unread">' + (sessNew() > 9 ? '9+' : sessNew()) + '</i>' : '') + '</span><em class="rp-l">Rapports</em></button>' : '') + '</div></div></div>';
     { const sel = cleanSel(), names = sel.map(id => (C.ACTIONS.find(a => a.id === id) || {}).title).filter(Boolean), known = sel.filter(id => S.scans[id]), tot = known.reduce((t, id) => t + (S.scans[id].bytes || 0), 0);
       // Épuré : total à libérer + nombre de catégories ; leur liste au survol
@@ -1122,12 +1122,12 @@
   function vOverlay() {
     const cfg = S.boostCfg || {}, on = cfg.ov === true;
     const sw = (k, t, d, dis) => '<div class="row' + (dis ? ' off' : '') + '"><div><div class="row-t">' + t + '</div><div class="row-d">' + d + '</div></div><button class="sw' + ((k === 'ov' ? cfg.ov === true : cfg[k] !== false) ? ' on' : '') + '" data-bcfg="' + k + '"' + (dis ? ' disabled' : '') + '></button></div>';
-    let h = '<div class="page-head"><div><h2>Surcouche <span class="hl">en jeu</span></h2><p class="lead">Images par seconde, stabilité et charge du PC par-dessus le jeu, avec ou sans Boost ni rapport de partie. Une fenêtre Windows ordinaire : rien n’est injecté dans le jeu.</p></div></div>';
+    let h = '<div class="page-head"><div><h2>Compteur <span class="hl">FPS</span></h2><p class="lead">Images par seconde, 1% low, durée d’image et charge du PC par-dessus le jeu, avec ou sans Boost ni rapport de partie. Une fenêtre Windows ordinaire : rien n’est injecté dans le jeu.</p></div></div>';
     h += '<div class="ov-grid"><div>';
-    if (!fpsOk()) h += '<div class="row ov-need"><div><div class="row-t">' + icon('lock') + 'Images par seconde : mode administrateur requis</div><div class="row-d">Sans lui, la surcouche n’affiche que le processeur et la carte graphique. Relancez ZeroLag en administrateur une seule fois : la mesure des FPS sans mode administrateur s’installe, et vous n’aurez plus à le refaire.</div></div><button class="btn pri" data-act="relaunch">' + icon('shield') + 'Relancer en admin</button></div>';
-    h += sw('ov', 'Afficher la surcouche pendant les parties', 'Dès qu’un jeu de votre liste tourne, avec ou sans Boost. Masquée sur le bureau et dans les menus du lanceur. Si le rapport de partie tourne, elle reprend ses mesures (rien n’est mesuré deux fois).') +
+    if (!fpsOk()) h += '<div class="row ov-need"><div><div class="row-t">' + icon('lock') + 'Images par seconde : mode administrateur requis</div><div class="row-d">Sans lui, le compteur FPS n’affiche que le processeur et la carte graphique. Relancez ZeroLag en administrateur une seule fois : la mesure des FPS sans mode administrateur s’installe, et vous n’aurez plus à le refaire.</div></div><button class="btn pri" data-act="relaunch">' + icon('shield') + 'Relancer en admin</button></div>';
+    h += sw('ov', 'Afficher le compteur FPS pendant les parties', 'Dès qu’un jeu de votre liste tourne, avec ou sans Boost. Masquée sur le bureau et dans les menus du lanceur. Si le rapport de partie tourne, elle reprend ses mesures (rien n’est mesuré deux fois).') +
       sw('ovSys', 'Processeur, carte graphique et température', 'Ligne sous les images par seconde (température : cartes NVIDIA).', !on) +
-      sw('ovAuto', 'Masquer si elle ralentit l’affichage (recommandé)', 'Si Windows doit recomposer l’image du jeu à cause de la surcouche (une image de latence en plus, G-Sync / FreeSync coupé), elle se masque pour la partie et une notification le signale.', !on);
+      sw('ovAuto', 'Masquer s’il ralentit l’affichage (recommandé)', 'Si Windows doit recomposer l’image du jeu à cause du compteur FPS (une image de latence en plus, G-Sync / FreeSync coupé), il se masque pour la partie et une notification le signale.', !on);
     { const ft = S.fpsTask || {}, ok = !!ft.ok, want = ft.on !== false;
       h += '<div class="row"><div><div class="row-t">Mesure des FPS sans mode administrateur' + (ok ? ' <span class="badge ok">Autorisée</span>' : '') + '</div><div class="row-d">' +
         (ok ? 'Installée : les FPS sont mesurés même quand ZeroLag n’est pas en admin. Désactiver retire l’autorisation (Windows demande votre accord).' : 'Recommandé. Windows demande votre accord une seule fois (relance en admin), puis plus jamais pour les FPS. Seul l’outil de mesure (PresentMon, signé Intel, copié dans un dossier protégé) reçoit les droits, uniquement pendant vos parties.') +
@@ -1140,12 +1140,12 @@
     h += '</div><div class="ov-side"><div class="card ov-prev"><div class="group">Aperçu</div>' + ovPreview(cfg) + '</div></div></div>';
     h += '<div class="card ov-cond"><h3>' + icon('shield') + 'Conditions d’utilisation</h3><ul class="ov-cl">' +
       '<li><b>Jeux de votre liste</b> (Applications › Jeux) : elle s’affiche dès que l’un d’eux tourne (détection toutes les 8 s environ), sans Boost ni rapport nécessaires. Mesures arrêtées dès la fermeture du jeu.</li>' +
-      '<li><b>Rapport de partie</b> : l’activer allume aussi la surcouche ; vous pouvez ensuite la désactiver seule ici, le rapport continue.</li>' +
-      '<li><b>Images par seconde</b> : lues par PresentMon (outil Intel signé). Il faut le mode administrateur, ou la « mesure des FPS sans mode administrateur » installée une fois (tâche planifiée Windows qui ne démarre jamais seule). Sans lui, la surcouche indique « mode admin requis » : relancez ZeroLag en administrateur (bouton en bas à gauche), même pendant la partie : le jeu continue et le Boost en cours est gardé.</li>' +
+      '<li><b>Rapport de partie</b> : l’activer allume aussi le compteur FPS ; vous pouvez ensuite le désactiver seul ici, le rapport continue.</li>' +
+      '<li><b>Images par seconde</b> : lues par PresentMon (outil Intel signé). Il faut le mode administrateur, ou la « mesure des FPS sans mode administrateur » installée une fois (tâche planifiée Windows qui ne démarre jamais seule). Sans lui, le compteur indique « mode admin requis » : relancez ZeroLag en administrateur (bouton en bas à gauche), même pendant la partie : le jeu continue et le Boost en cours est gardé.</li>' +
       '<li><b>Mode d’affichage du jeu</b> : plein écran sans bordure ou fenêtré. En plein écran exclusif (anciens jeux, ou réglage « Plein écran classique » activé pour ce jeu), Windows n’affiche rien par-dessus : elle reste invisible, sans gêner.</li>' +
       '<li><b>Écran</b> : celui où se trouve la souris au lancement du jeu (le jeu la garde au centre).</li>' +
-      '<li><b>Coût</b> : environ 1 à 2 % du processeur et de la carte graphique. Les 4 premières secondes, ZeroLag note le mode d’affichage du jeu sans la surcouche, puis la masque si elle le dégrade (option ci-dessus).</li>' +
-      '<li><b>Anti-triche</b> : rien n’est injecté ni lu dans le jeu ; la surcouche est une fenêtre que les clics traversent, comme une notification.</li>' +
+      '<li><b>Coût</b> : environ 1 à 2 % du processeur et de la carte graphique. Les 4 premières secondes, ZeroLag note le mode d’affichage du jeu sans le compteur FPS, puis le masque s’il le dégrade (option ci-dessus).</li>' +
+      '<li><b>Anti-triche</b> : rien n’est injecté ni lu dans le jeu ; le compteur FPS est une fenêtre que les clics traversent, comme une notification.</li>' +
       '<li><b>Captures et diffusions</b> : absente d’une capture du jeu seul, visible dans une capture de l’écran entier.</li></ul></div>';
     return h;
   }
@@ -1453,13 +1453,24 @@
       '<div class="group" style="margin-top:24px">Sécurité</div><div class="row"><div><div class="row-t">Tout est réversible</div><div class="row-d">Chaque valeur est sauvegardée avant d’être modifiée ; désactiver une optimisation remet exactement la valeur d’origine. Le registre corrigé est exporté en .reg.</div></div></div>' +
       '</div><aside class="side"><div class="card"><h3>ZeroLag Hub</h3><div class="kv"><span>Version</span><b>' + esc(S.info.version) + '</b></div><div class="kv"><span>Mode</span><b>' + (S.info.admin ? 'Administrateur' : 'Standard') + '</b></div><div class="sub" style="margin:10px 0 0">Aucune donnée n’est envoyée sur internet (seule la recherche de mise à jour lit la page publique des versions). Polices Exo 2 (licence OFL).</div></div></aside></div>';
   }
+  const SEARCH_PAGES = [
+    { go: 'boost:surcouche', t: 'Compteur FPS', k: 'fps surcouche images par seconde overlay superposition 1% low saccades frame time durée d’image opacité', d: 'Affichage des FPS, du 1% low et de la courbe des durées d’image par-dessus le jeu ; position, taille, opacité.' },
+    { go: 'boost:rapports', t: 'Rapports de partie', k: 'rapport partie fps historique comparaison avant après', d: 'Bilan de chaque partie : FPS, saccades, température, ping de la box.' },
+    { go: 'boost:boost', t: 'Réglages du Boost', k: 'boost jeu automatique priorité fermer applications', d: 'Ce que le Boost fait pendant vos parties.' },
+    { go: 'systeme:moniteur', t: 'Moniteur', k: 'moniteur processeur cpu gpu mémoire ram réseau température courbes', d: 'Charge du PC en direct.' },
+    { go: 'apps:jeux', t: 'Vos jeux', k: 'jeux steam epic boost auto gpu dédié plein écran', d: 'Liste des jeux, réglages par jeu et Boost automatique.' },
+    { go: 'systeme:reglages', t: 'Réglages de l’app', k: 'réglages paramètres mise à jour démarrage jauges courbes', d: 'Démarrage avec Windows, mises à jour, affichage.' }
+  ];
   function vSearch() {
     const q = fold(S.search.trim());
+    const where = (tab, sub) => { const T = C.TABS.find(t => t.id === tab) || { label: tab, subs: [] }; const s2 = T.subs.find(s => s.id === sub); return T.label + (s2 ? ' › ' + s2.label : ''); };
     const tw = C.TWEAKS.filter(t => fold(t.title + ' ' + t.desc + ' ' + t.group).includes(q));
     const ac = C.ACTIONS.filter(a => !a.hidden && fold(a.title + ' ' + a.desc).includes(q));
-    if (!tw.length && !ac.length) return '<h1 class="h1">Aucun résultat</h1><p class="lead">Essayez « alimentation », « souris », « DNS », « cache »…</p>';
-    const where = (tab, sub) => { const T = C.TABS.find(t => t.id === tab); return T.label + ' › ' + T.subs.find(s => s.id === sub).label; };
-    return '<h1 class="h1">Résultats pour « ' + esc(S.search.trim()) + ' »</h1>' + tw.map(t => '<div class="row" data-go="optim:' + t.sub + ':' + t.id + '" style="cursor:pointer"><div><div class="row-t">' + esc(t.title) + '<span class="badge">' + esc(where('optim', t.sub)) + '</span></div><div class="row-d">' + esc(t.desc) + '</div></div>' + control(t) + '</div>').join('') +
+    // Pages de l'app : trouvées par leurs mots-clés (ex. « fps » → réglages de la surcouche)
+    const pg = q ? SEARCH_PAGES.filter(p => fold(p.t + ' ' + p.k).split(/[\s,]+/).some(w => w.startsWith(q)) || fold(p.t + ' ' + p.k).includes(q)) : [];
+    const pgH = pg.map(p => '<div class="row" data-go="' + p.go + '" style="cursor:pointer"><div><div class="row-t">' + esc(p.t) + '<span class="badge">' + esc(where(p.go.split(':')[0], p.go.split(':')[1])) + '</span></div><div class="row-d">' + esc(p.d) + '</div></div><span class="btn ghost">Ouvrir ' + icon('right') + '</span></div>').join('');
+    if (!tw.length && !ac.length && !pg.length) return '<h1 class="h1">Aucun résultat</h1><p class="lead">Essayez « alimentation », « souris », « DNS », « cache »…</p>';
+    return '<h1 class="h1">Résultats pour « ' + esc(S.search.trim()) + ' »</h1>' + pgH + tw.map(t => '<div class="row" data-go="optim:' + t.sub + ':' + t.id + '" style="cursor:pointer"><div><div class="row-t">' + esc(t.title) + '<span class="badge">' + esc(where('optim', t.sub)) + '</span></div><div class="row-d">' + esc(t.desc) + '</div></div>' + control(t) + '</div>').join('') +
       ac.map(a => '<div class="row" data-go="entretien:' + a.sub + '" style="cursor:pointer"><div><div class="row-t">' + esc(a.title) + '<span class="badge">' + esc(where('entretien', a.sub)) + '</span></div><div class="row-d">' + esc(a.desc) + '</div></div><span class="btn ghost">Ouvrir ' + icon('right') + '</span></div>').join('');
   }
 
@@ -1656,7 +1667,7 @@
     // Surcouche ou rapport activés sans mode administrateur : proposé avant de lancer (pas besoin de quitter le jeu ensuite)
     const bc = S.boostCfg || {};
     if (!fpsOk() && (bc.ov === true || bc.report === true) && !S.noAdminOk) {
-      const go = await modal('Lancer en mode administrateur ?', '<p class="row-d" style="margin:0">' + (bc.ov === true ? 'La surcouche' : 'Le rapport de partie') + ' a besoin du mode administrateur pour les images par seconde. Relancez ZeroLag maintenant : ' + esc(g.name) + ' démarrera tout seul ensuite, avec le Boost.</p>' + (S.fpsTask && S.fpsTask.on === false ? '' : '<p class="row-d" style="margin:10px 0 0">' + ONCE + '</p>'),
+      const go = await modal('Lancer en mode administrateur ?', '<p class="row-d" style="margin:0">' + (bc.ov === true ? 'Le compteur FPS' : 'Le rapport de partie') + ' a besoin du mode administrateur pour les images par seconde. Relancez ZeroLag maintenant : ' + esc(g.name) + ' démarrera tout seul ensuite, avec le Boost.</p>' + (S.fpsTask && S.fpsTask.on === false ? '' : '<p class="row-d" style="margin:10px 0 0">' + ONCE + '</p>'),
         [{ label: 'Jouer sans', value: 'no', cls: 'ghost' }, { label: 'Relancer en admin et jouer', value: 'yes', cls: 'pri' }]);
       if (go === 'yes') { toast('Relance en administrateur…', 'Acceptez la demande de Windows ; ' + g.name + ' se lancera ensuite.'); const r = await api('relaunchAdmin', g.exe); if (r.ok) return; toast('Relance refusée', 'Lancement sans mode administrateur.', 'warn'); }
       else if (go !== 'no') return; // fenêtre fermée : rien n'est lancé
@@ -1734,11 +1745,11 @@
       if (d.bcfg === 'report' && v) ch.ov = true; // activer le rapport allume aussi la surcouche (désactivable ensuite seule)
       if (d.bcfg === 'ov' && v) ch.ov = true;
       S.boostCfg = await api('boostConfig', ch);
-      if (ch.ov && !cfg.ov && d.bcfg === 'report') toast('Surcouche en jeu activée', 'Elle accompagne le rapport de partie. Désactivable seule dans Boost › Surcouche.');
+      if (ch.ov && !cfg.ov && d.bcfg === 'report') toast('Compteur FPS activé', 'Il accompagne le rapport de partie. Désactivable seul dans Boost › Compteur FPS.');
       // Images par seconde = mode administrateur : proposé dès l'activation (surcouche ou rapport)
       if (v && (d.bcfg === 'ov' || d.bcfg === 'report') && !fpsOk()) {
         render();
-        const go = await modal('Relancer en administrateur ?', '<p class="row-d" style="margin:0">Les images par seconde (FPS, saccades, courbe de stabilité) sont lues par PresentMon, que Windows réserve au mode administrateur. Sans lui, ' + (d.bcfg === 'ov' ? 'la surcouche' : 'le rapport') + ' n’affiche que le processeur et la carte graphique.</p><p class="row-d" style="margin:10px 0 0">' + (S.fpsTask && S.fpsTask.on === false ? '' : ONCE + ' ') + 'Vos réglages sont gardés ; un Boost en cours aussi. Windows demande votre accord.</p>',
+        const go = await modal('Relancer en administrateur ?', '<p class="row-d" style="margin:0">Les images par seconde (FPS, saccades, courbe de stabilité) sont lues par PresentMon, que Windows réserve au mode administrateur. Sans lui, ' + (d.bcfg === 'ov' ? 'le compteur FPS' : 'le rapport') + ' n’affiche que le processeur et la carte graphique.</p><p class="row-d" style="margin:10px 0 0">' + (S.fpsTask && S.fpsTask.on === false ? '' : ONCE + ' ') + 'Vos réglages sont gardés ; un Boost en cours aussi. Windows demande votre accord.</p>',
           [{ label: 'Continuer sans', value: false, cls: 'ghost' }, { label: 'Relancer en admin', value: true, cls: 'pri' }]);
         if (go) { toast('Relance en administrateur…', 'Acceptez la demande de Windows.'); const r = await api('relaunchAdmin'); if (!r.ok) toast('Relance refusée', r.msg || '', 'warn'); }
       }

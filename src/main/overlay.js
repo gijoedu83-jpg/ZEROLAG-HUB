@@ -103,7 +103,7 @@ function create({ BrowserWindow, screen, globalShortcut, engine, session, notify
       ph.bad = mode === 'composed' ? ph.bad + 1 : 0;
       if (ph.bad >= 3 && !ph.blocked) {
         ph.blocked = true;
-        if (!ph.told) { ph.told = true; notify('Surcouche masquée', 'Elle obligeait Windows à recomposer l’image du jeu (une image de latence en plus). Masquée pour cette partie ; le rapport continue.'); }
+        if (!ph.told) { ph.told = true; notify('Compteur FPS masqué', 'Il obligeait Windows à recomposer l’image du jeu (une image de latence en plus). Masqué pour cette partie ; le rapport continue.'); }
       }
     }
     if (ph.blocked || userHidden) { hide(); return; }

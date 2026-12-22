@@ -363,7 +363,7 @@ app.whenReady().then(async () => {
   fpsTaskCheck().then(async ok => {
     if (!backend.isAdmin()) return;
     if (process.argv.includes('--fpstask-off')) { engine.settings({ fpsTask: false }); if (ok) await fpsTaskRemove(); refreshUi(); return; }
-    if (!ok && engine.settings().fpsTask !== false) { const r = await fpsTaskInstall(); if (r.ok) notify('FPS sans mode administrateur', 'Autorisé une fois pour toutes : la surcouche et le rapport afficheront les FPS sans relancer ZeroLag en admin.'); refreshUi(); }
+    if (!ok && engine.settings().fpsTask !== false) { const r = await fpsTaskInstall(); if (r.ok) notify('FPS sans mode administrateur', 'Autorisé une fois pour toutes : le compteur FPS et le rapport afficheront les FPS sans relancer ZeroLag en admin.'); refreshUi(); }
   }).catch(() => {});
   // Relance en administrateur depuis « Jouer » : le jeu demandé est lancé avec le Boost dès que tout est prêt
   const playArg = process.argv.find(a => a.startsWith('--play='));
