@@ -11,6 +11,8 @@ const BRW = require('./browsers');
 const SYS = process.env.SystemRoot || 'C:\\Windows';
 const sys32 = f => path.join(SYS, 'System32', f);
 const PSEXE = path.join(SYS, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+/* PSModulePath laissé par une autre version de PowerShell (7…) : Windows PowerShell ne trouve plus ses propres modules. Sans lui, il reprend sa liste d'origine. */
+function psEnv(params) { const e = Object.assign({}, process.env, PS.envFor(params)); for (const k of Object.keys(e)) if (/^psmodulepath$/i.test(k)) delete e[k]; return e; }
 
 function run(file, args, opt) {
   const exe = /[\\/]/.test(file) ? file : sys32(file);
@@ -33,7 +35,7 @@ function ps(name, params, opt) {
   const script = PS.build(name, params);
   return new Promise((resolve, reject) => {
     const child = execFile(PSEXE, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script],
-      { windowsHide: true, timeout: 10 * 60000, maxBuffer: 64 * 1024 * 1024, encoding: 'utf8', env: Object.assign({}, process.env, PS.envFor(params)) },
+      { windowsHide: true, timeout: 10 * 60000, maxBuffer: 64 * 1024 * 1024, encoding: 'utf8', env: psEnv(params) },
       (err, stdout) => {
         const txt = String(stdout || '').trim();
         const last = txt.split(/\r?\n/).filter(l => /^[\[{]|^(true|false)$/.test(l.trim())).pop();
@@ -49,7 +51,7 @@ function ps(name, params, opt) {
 function psStream(name, params, onData, onEnd, opt) {
   const script = PS.build(name, params);
   const child = spawn(PSEXE, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script],
-    { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: Object.assign({}, process.env, PS.envFor(params)) });
+    { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: psEnv(params) });
   let errTxt = ''; child.stderr.setEncoding('utf8'); child.stderr.on('data', d => { errTxt = (errTxt + d).slice(-2000); });
   let buf = '', ended = false;
   const end = (code, sig) => { if (!ended) { ended = true; if (onEnd) onEnd(errTxt.trim() || (code instanceof Error ? code.message : 'code ' + code + (sig ? ' ' + sig : ''))); } };

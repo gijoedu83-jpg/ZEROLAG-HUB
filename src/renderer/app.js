@@ -116,10 +116,14 @@
     cta.className = 'cta' + (n ? ' apply' : S.burning ? ' burn' : S.boost ? ' live' : ' idle');
     $('#ctaText').textContent = n ? 'APPLIQUER (' + n + ')' : S.boost && !S.burning ? 'ARRÊTER' : 'BOOST';
     $('#ctaSub').textContent = S.boost && !S.burning ? 'LE BOOST' : 'MANUEL'; $('#ctaSub').hidden = !!n; $('#cta').title = n || S.boost ? '' : 'Activer le Boost maintenant, sans attendre le lancement d’un jeu';
-    let st = '<b>' + (S.boost ? 'Boost actif' : n ? n + ' modification' + (n > 1 ? 's' : '') + ' en attente' : 'Prêt à jouer') + '</b><span>';
-    st += S.boost ? 'Depuis ' + new Date(S.boost.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + ' · ' + (S.boost.cfgGame ? 'réglages de ' + esc(gameLabel(S.boost.cfgGame)) : 'réglages généraux') + (S.boost.closed && S.boost.closed.length ? ' · ' + S.boost.closed.length + ' app(s) fermée(s)' : '')
-      : 'Profil ' + esc(profName()) + ' · ' + (S.settings && S.settings.autoBoost ? 'Boost auto activé' : 'Boost manuel') + (S.sys ? ' · ' + esc(shortGpu()) : '');
-    $('#status').innerHTML = st + '</span>';
+    /* Barre du bas : ce qui va se passer au lancement d'un jeu (profil et carte graphique, déjà sur l'accueil et qui ne changent pas, n'y sont plus). */
+    const pl = (k, w) => k + ' ' + w + (k > 1 ? 's' : ''), auto = !!(S.settings && S.settings.autoBoost), fpsOn = !!(S.boostCfg && S.boostCfg.ov === true), rb = Object.keys(S.pending).filter(id => (C.byId(id) || {}).reboot).length;
+    const ng = watchedGames().length, bg = S.boost && (S.boost.cfgGame || S.boost.game), nc = S.boost && S.boost.closed ? S.boost.closed.length : 0;
+    const [k, t, d] = n ? ['wait', pl(n, 'modification') + ' en attente', 'Rien ne change avant « Appliquer »' + (rb ? ' · ' + rb + ' avec redémarrage' : '')]
+      : S.boost ? ['on', 'Boost actif' + (bg ? ' : ' + gameLabel(bg) : ''), 'Depuis ' + new Date(S.boost.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + (nc ? ' · ' + nc + (nc > 1 ? ' applications fermées' : ' application fermée') : '') + ' · tout est rétabli à l’arrêt']
+      : [auto ? 'on' : 'off', 'Boost auto ' + (auto ? 'activé' : 'désactivé'), (!auto ? 'Appuyez sur Boost avant de jouer' : ng ? ng + (ng > 1 ? ' jeux surveillés' : ' jeu surveillé') : 'Au lancement d’un jeu') + ' · compteur FPS ' + (fpsOn ? 'activé' : 'coupé')];
+    const se = $('#status'); se.className = 'status ' + k; if (n) delete se.dataset.go; else se.dataset.go = 'jeux:boost'; se.title = n ? '' : 'Ouvrir la page Boost';
+    se.innerHTML = '<b>' + esc(t) + '</b><span>' + esc(d) + '</span>';
   }
   const shortGpu = () => { const g = S.sys && S.sys.gpus && S.sys.gpus.find(x => /nvidia|amd|radeon|arc/i.test(x.name)) || (S.sys && S.sys.gpus && S.sys.gpus[0]); return g ? g.name.replace(/NVIDIA |GeForce |AMD |\(R\)|\(TM\)/g, '').trim() : ''; };
 
@@ -529,6 +533,7 @@
   const gkey = exe => String(exe || '').split('\\').pop().toLowerCase();
   const gbase = p => String(p || '').split('\\').pop().toLowerCase();
   const noAuto = () => (S.settings && S.settings.noAuto) || [];
+  const watchedGames = () => (S.games || []).filter(g => !noAuto().includes(gkey(g.exe))); // jeux dont le lancement déclenche le Boost automatique
   const noOv = () => (S.settings && S.settings.noOv) || []; // jeux sans compteur FPS // jeux exclus du Boost automatique (« Jouer » boost toujours)
   const gcfgOf = exe => (S.gameCfgs || {})[gkey(exe)] || null;
   const gameLabel = k => { const g = (S.games || []).find(x => gkey(x.exe) === k); return g ? g.name : String(k).replace(/\.exe$/i, ''); };
@@ -1264,10 +1269,10 @@
     const x3d = C.x3dDual(S.sys && S.sys.cpu), prof = { plan: !x3d && S.states.powerPlan === 2 };
     const OI = { plan: 'bolt', priority: 'play', memCheck: 'ram', pauseSearch: 'search', pauseUpdate: 'update', report: 'chart', sync: 'globe', dvr: 'image', relaunch: 'refresh' };
     const opt = (k, t, d, full) => '<div class="row ric' + (OI[k] ? '' : ' subo') + (cfg[k] ? ' is-on' : '') + '"><span class="ri">' + (OI[k] ? icon(OI[k]) : '') + '</span><div><div class="row-t">' + t + (prof[k] ? '<span class="badge prof">Déjà réglé par votre profil</span>' : '') + '</div><div class="row-d"' + (full && !prof[k] ? ' title="' + esc(full) + '"' : '') + '>' + (prof[k] ? 'Le Boost n’y change rien.' : d) + '</div></div><button class="sw' + (cfg[k] ? ' on' : '') + '" data-bcfg="' + k + '"></button></div>';
-    const nGames = (S.games || []).length;
+    const nGames = watchedGames().length, nOut = (S.games || []).length - nGames;
     let b = '<div class="group">Déclenchement</div>' +
       '<div class="row hl"><div><div class="row-t">Boost automatique au lancement d’un jeu</div><div class="row-d" title="À la fermeture du jeu, tout est rétabli. Contrôle léger toutes les 8 s.">' + (S.settings.autoBoost ? 'S’active quand un jeu de votre liste démarre.' : 'Désactivé : seulement avec le bouton Boost ou « Jouer ».') + '</div></div><button class="sw' + (S.settings.autoBoost ? ' on' : '') + '" data-set="autoBoost"></button></div>' +
-      '<div class="row"><div><div class="row-t">' + (S.games ? nGames + ' jeu' + (nGames > 1 ? 'x' : '') + ' surveillé' + (nGames > 1 ? 's' : '') : 'Jeux surveillés') + '</div><div class="row-d">Steam, Epic, EA, Ubisoft, GOG, Battle.net, Xbox et vos ajouts.</div></div><button class="btn out sm" data-go="jeux:jeux">' + icon('play') + 'Gérer</button></div>' +
+      '<div class="row"><div><div class="row-t">' + (S.games ? nGames + ' jeu' + (nGames > 1 ? 'x' : '') + ' surveillé' + (nGames > 1 ? 's' : '') + (nOut ? ' <span class="badge">' + nOut + ' exclu' + (nOut > 1 ? 's' : '') + '</span>' : '') : 'Jeux surveillés') + '</div><div class="row-d">Steam, Epic, EA, Ubisoft, GOG, Battle.net, Xbox et vos ajouts.</div></div><button class="btn out sm" data-go="jeux:jeux">' + icon('play') + 'Gérer</button></div>' +
       (() => { const k = Object.keys(S.gameCfgs || {}); return k.length ? '<div class="row"><div><div class="row-t">' + k.length + ' jeu' + (k.length > 1 ? 'x' : '') + ' avec réglages personnalisés</div><div class="row-d">' + k.map(x => esc(gameLabel(x))).join(', ') + ' : ' + (k.length > 1 ? 'leurs propres réglages remplacent ceux ci-dessous quand ils lancent' : 'ses propres réglages remplacent ceux ci-dessous quand il lance') + ' le Boost.</div></div><button class="btn out sm" data-go="jeux:jeux">' + icon('bolt') + 'Modifier</button></div>' : ''; })() +
       '<div class="group" style="margin-top:24px">Pendant le Boost</div>' +
       // Une ligne par fonction ; le détail est dans l'info-bulle
@@ -1867,7 +1872,7 @@
     }
     if (d.noauto !== undefined) {
       const k = d.noauto, l = noAuto().filter(x => x !== k); if (l.length === noAuto().length) l.push(k);
-      S.settings = await api('settings', { noAuto: l }); return render();
+      S.settings = await api('settings', { noAuto: l }); renderBottom(); return render();
     }
     if (d.exe !== undefined) {
       const g = S.games[+d.exe], id = 'exe:' + d.k + ':' + g.exe, cur = (S.gst[g.exe] || {})[id];

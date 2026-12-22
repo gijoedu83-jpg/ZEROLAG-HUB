@@ -1447,3 +1447,10 @@ body[data-tab=accueil] #view { padding-top: 20px; }
 .ap-t { align-self: flex-start; font-size: 12.5px; }
 .ret-l { margin: 0; padding: 0; list-style: none; } .ret-l li { padding: 8px 12px; border-radius: 8px; background: rgba(148, 178, 208, .06); font-size: 13.5px; } .ret-l li + li { margin-top: 6px; }
 .ov-oth { margin-top: 14px; }
+
+/* Barre du bas : état en un coup d'œil (point vert = automatique ou actif, gris = coupé, orange = à appliquer), clic = page Boost */
+.status { align-items: flex-start; text-align: left; cursor: default; border-radius: 0; } .status[data-go] { cursor: pointer; }
+.status b { position: relative; display: block; max-width: 100%; padding-left: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .status span { max-width: 100%; }
+.status b::before { content: ''; position: absolute; left: 0; top: .5em; width: 7px; height: 7px; border-radius: 50%; background: #6b7a8c; } .status.on b::before { background: var(--c2); } .status.wait b::before { background: var(--warn); }
+.status[data-go]:hover b { color: #7ff0dc; }
+@media (max-width: 1120px) { .status span { display: none; } .status b { white-space: normal; font-size: 13.5px; line-height: 1.25; max-height: 2.5em; } } /* petite fenêtre : l'essentiel, sur deux lignes */

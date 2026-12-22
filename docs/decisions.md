@@ -1,5 +1,8 @@
 # Décisions (la plus récente en haut)
 
+- **22/12** : Fonctions sans effet en jeu retirées (bridage d’énergie, services Xbox, cache ARP, réparation du registre, « Priorité haute » par jeu). Toute fonction retirée remet la valeur d’avant chez ceux qui mettent à jour ; les anciennes copies .reg ne sont pas réimportées (entrées mortes).
+- **22/12** : Touches rémanentes et fréquence variable : au choix, hors profils. Resizable BAR et limite d’images : information seulement.
+- **22/12** : Barre du bas : seulement ce qui change ou ce qui va se passer, jamais une information fixe déjà visible ailleurs.
 - **22/12** : ZeroLag un cran au-dessus de la normale pendant la mesure des FPS seulement (lecture et dessin du compteur), jamais plus haut, rendu à la fin : sinon le compteur gèle quand le jeu sature le processeur (vérifié sur un vrai Windows).
 - **22/12** : Moniteur : chaque colonne se classe dans les deux sens (demande de l’utilisateur). Toute suppression ou tout ajout de fonction lui est proposé avant.
 - **22/12** : Refonte poussée choisie : barre latérale à gauche, sous-pages en pastilles, surfaces sans contours, couleur de chaque jeu ; seul BOOST garde la forme penchée. Transitions dans le sens des menus, score animé une fois. Halo de « Boost auto » : trois vagues à l’ouverture de l’accueil, plus jamais en continu. Accueil : crayon à côté du bouton de lecture, jamais flottant dans l’angle.

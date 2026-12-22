@@ -22,14 +22,13 @@ Principe : l'**analyse** corrige ce qui est sans aucun inconvénient pour un PC 
 | Bloquer les applications en arrière-plan | | | ● | ● | applis du Store : plus de notifications quand elles sont fermées |
 | Couper la télémétrie | | | ● | ● | aucun pour l'usage, rapports à Microsoft réduits |
 | Services inutiles (fax, démo, cartes hors ligne) | | | ● | ● | aucun pour la plupart |
-| Désactiver le bridage d'énergie | | | | ● | consommation en hausse (portable : jamais) |
 | Effets visuels : priorité aux performances | | | | ● | Windows moins joli (animations, ombres) |
 | Désactiver l'accélération de la souris | | | | ● | sensation du curseur différente au bureau |
 | Supprimer la limitation réseau multimédia | | | | ● | redémarrage |
 
 **Jamais dans un profil (choix manuel)** : veille prolongée (désactive le démarrage rapide), serveur DNS, services Windows (assistant guidé).
 
-**Ce que l'analyse vérifie en plus** (conseils, rien d'automatique) : fichiers inutiles, programmes gourmands au démarrage, registre, espace disque, dernier redémarrage, fréquence de l'écran, mémoire saturée ou limitée, Windows sur disque dur, vitesse de la RAM (XMP/EXPO), pilote graphique ancien, portable sur batterie, intégrité de la mémoire (info).
+**Ce que l'analyse vérifie en plus** (conseils, rien d'automatique) : fichiers inutiles, programmes gourmands au démarrage, espace disque, dernier redémarrage, fréquence de l'écran, mémoire saturée ou limitée, Windows sur disque dur, vitesse de la RAM (XMP/EXPO), pilote graphique ancien, portable sur batterie, intégrité de la mémoire (info).
 L'analyse peut **suggérer** un profil selon le matériel, sans l'appliquer. « Tout optimiser » = réglages de la colonne Analyse + nettoyage.
 
 ## Rangement des onglets
