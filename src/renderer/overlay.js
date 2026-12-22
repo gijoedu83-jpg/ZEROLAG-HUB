@@ -18,23 +18,21 @@
     line.setAttribute('d', d); area.setAttribute('d', d + 'L200 30L0 30Z');
     const yt = Y(thr || 30); clipR.setAttribute('height', yt.toFixed(1)); hiL.setAttribute('d', d); hiA.setAttribute('d', d + 'L200 ' + yt.toFixed(1) + 'L0 ' + yt.toFixed(1) + 'Z');
   }
-  const S = {};
   function fpsText(f) {
     $('fps').parentNode.classList.remove('na'); $('fps').textContent = f.fps; const sub = $('sub'); sub.textContent = ''; // deux lignes calées sur le haut et le bas du nombre d'images
     const d = document.createElement('div'); txt(d, ['1 % bas ', ['b', f.low1 ? String(f.low1) : '–']]); sub.appendChild(d);
-    S.ft = Number(f.ft).toFixed(1).replace('.', ',') + ' ms'; const c = document.getElementById('ftc'); if (c) txt(c, ['image ', ['b', S.ft]]); // durée d'image : sur la ligne CPU / GPU
+    txt($('ft'), ['image ', ['b', Number(f.ft).toFixed(1).replace('.', ',') + ' ms']]); // durée d'image : ligne du bas, sous la courbe
   }
   window.zlOv.onData(d => {
     if (d.fast) { if (d.f && d.f.fps) { fpsText(d.f); if (d.f.g) curve(d.f.g, d.f.thr); } return; } // rafraîchissement rapide : FPS et courbe
     document.body.classList.toggle('b', String(d.pos || '')[0] === 'b');
     const f = d.f, big = $('fps').parentNode;
     if (f && f.fps) fpsText(f);
-    else { S.ft = ''; big.classList.add('na'); $('fps').textContent = d.fpsWhy === 'admin' ? 'FPS : mode admin requis' : d.fpsWhy === 'none' ? 'FPS : aucune image reçue' : 'FPS en attente…';
+    else { big.classList.add('na'); $('fps').textContent = d.fpsWhy === 'admin' ? 'FPS : mode admin requis' : d.fpsWhy === 'none' ? 'FPS : aucune image reçue' : 'FPS en attente…';
       $('sub').textContent = ({ fichier: 'mesure : fichier non créé', vide: 'mesure : aucune donnée', entete: 'mesure : format illisible', absent: 'mesure : jeu non vu' })[d.fpsDiag] || ''; } // diagnostic sans nom de programme
     const sys = $('sys'); sys.textContent = '';
     const cell = (l, v) => { const s = document.createElement('span'); txt(s, l ? [l + ' ', ['b', v]] : [['b', v]]); sys.appendChild(s); };
     if (d.sys) { if (typeof d.cpu === 'number') cell('CPU', d.cpu + ' %'); if (typeof d.gpu === 'number') cell('GPU', d.gpu + ' %'); if (typeof d.gt === 'number') cell('', d.gt + ' °C'); }
-    if (S.ft) { cell('image', S.ft); sys.lastChild.id = 'ftc'; }
     $('st').textContent = d.boost ? 'BOOST' : 'EN DIRECT';
     ov.classList.toggle('nog', !(f && f.g));
     if (f && f.g) { curve(f.g, f.thr); const lg = $('lg'); lg.textContent = f.lg ? f.lg + ' saccade' + (f.lg > 1 ? 's' : '') : 'stable'; lg.className = f.lg ? 'hot' : ''; }

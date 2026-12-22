@@ -38,5 +38,5 @@ body { font-family: 'Exo2', 'Segoe UI', sans-serif; color: #e9f2f9; }
 .row { justify-content: center; } /* CPU, GPU, température centrés */
 /* « 1 % bas » seul : posé sur la ligne de base du nombre de FPS */
 .big:not(.na) em { justify-content: flex-end; padding-bottom: 1px; }
-.row { gap: 7px; white-space: nowrap; } .row span { flex: none; }
-.row { gap: 6px; font-size: 10px; }
+.lg #ft { color: #8fa0b2; } .lg #ft b { color: #e9f2f9; }
+.big:not(.na) em { align-self: baseline; display: block; padding: 0; } /* « 1 % bas » sur la ligne de base des FPS */
