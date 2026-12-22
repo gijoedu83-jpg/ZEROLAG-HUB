@@ -2,6 +2,7 @@
 'use strict';
 const { execFile, spawn } = require('child_process');
 const path = require('path');
+const fs = require('fs');
 const os = require('os');
 const reg = require('./reg');
 const PS = require('./ps-scripts');
@@ -67,6 +68,16 @@ function create({ store, shell }) {
   const cons = new Map(); // fenêtres de commande ouvertes, par clé de statut
   let admin = null;
   const R = reg.create(run);
+  /* Ouvre un programme, un dossier ou une adresse de lancement (steam://…) avec les droits normaux de l'utilisateur : quand ZeroLag tourne en
+   * administrateur, c'est l'Explorateur qui l'ouvre (sinon jeux et applications hériteraient de ces droits : OneDrive refuse, glisser-déposer coupé…).
+   * Renvoie '' ou le message d'erreur. */
+  async function openApp(target) {
+    const uri = /^[a-z][\w.+-]+:\/\//i.test(target);
+    if (!uri && !fs.existsSync(target)) return 'Fichier introuvable : ' + target;
+    if (admin) return new Promise(res => execFile(path.join(SYS, 'explorer.exe'), [/[ ,;=]/.test(target) ? '"' + target + '"' : target], { windowsVerbatimArguments: true }, () => res(''))); // code de retour toujours 1 : non significatif
+    if (uri) { try { await shell.openExternal(target); return ''; } catch (e) { return e.message || 'ouverture refusée'; } }
+    return shell.openPath(target);
+  }
   return {
     regGet: R.regGet, regSet: R.regSet, regDel: R.regDel,
     run, ps, psStream, store,
@@ -94,9 +105,10 @@ function create({ store, shell }) {
       if (target === 'devmgmt') { spawn(sys32('mmc.exe'), ['devmgmt.msc'], { detached: true, stdio: 'ignore' }).unref(); return; }
       if (target === 'sysprotect') { spawn(sys32('SystemPropertiesProtection.exe'), [], { detached: true, stdio: 'ignore' }).unref(); return; }
       if (target === 'cleanmgr') { spawn(sys32('cleanmgr.exe'), [], { detached: true, stdio: 'ignore' }).unref(); return; }
-      const err = await shell.openPath(target);
+      const err = await openApp(target);
       if (err) throw new Error(err);
-    }
+    },
+    openApp
   };
 }
 

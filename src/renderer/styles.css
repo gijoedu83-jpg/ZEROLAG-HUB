@@ -1125,3 +1125,8 @@ body[data-tab=accueil] .home-row2 { margin-top: 0; }
 .games-h { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; padding: 0 16px; margin-bottom: -2px; }
 .games-h span { font-size: 12px; font-weight: 700; color: #b8c5d2; text-align: center; line-height: 1.25; align-self: end; }
 .games-h .badge { font-style: normal; margin-left: 4px; vertical-align: 1px; }
+
+/* Audit 1.1.15 : petits défauts d'affichage */
+.mon-n small.tag { align-self: center; line-height: 1.4; }
+.io-sp .sp-l { stroke: url(#zlSpk); } .io-sp .sp-a { fill: url(#zlSpk); } /* débit : 100 % = record mesuré, pas une alerte (jamais de rouge) */
+.page-head .h1 + .lead { margin-top: -10px; }

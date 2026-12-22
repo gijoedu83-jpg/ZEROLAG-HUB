@@ -6,7 +6,7 @@ const fs = require('fs'), path = require('path');
 const REPO = 'https://github.com/gijoedu83-jpg/ZEROLAG-HUB/releases';
 
 function createUpdater({ app, onChange }) {
-  let au = null, state = { status: 'idle' }, last = 0, latestT = null;
+  let au = null, state = { status: 'idle' }, last = 0, latestT = null, silent = false, before = null;
   const set = s => { state = Object.assign({ at: Date.now() }, s); try { onChange(state); } catch (e) {} };
   // Installée par l'installateur = désinstalleur à côté de l'exe (le zip portable contient aussi app-update.yml, il n'en a pas)
   const installed = () => app.isPackaged && fs.existsSync(path.join(path.dirname(process.execPath), 'Uninstall ZeroLag Hub.exe'));
@@ -24,7 +24,8 @@ function createUpdater({ app, onChange }) {
     au.on('update-not-available', () => { set({ status: 'latest' }); clearTimeout(latestT); latestT = setTimeout(() => { if (state.status === 'latest') set({ status: 'idle' }); }, 10 * 60e3); });
     au.on('download-progress', p => set({ status: 'downloading', version: state.version, percent: Math.round(p.percent || 0) }));
     au.on('update-downloaded', i => set({ status: 'ready', version: i.version }));
-    au.on('error', e => set({ status: 'error', version: state.version, msg: /404|Not Found|No published/i.test(String(e && e.message)) ? 'Aucune version publiée trouvée.' : 'Serveur de mise à jour injoignable. Réessayez plus tard.' }));
+    au.on('error', e => set(silent && state.status !== 'downloading' ? before || { status: 'idle' } : { // vérification automatique sans Internet : pas d'alerte, une version déjà annoncée le reste
+      status: 'error', version: state.version, msg: /404|Not Found|No published/i.test(String(e && e.message)) ? 'Aucune version publiée trouvée.' : 'Serveur de mise à jour injoignable. Réessayez plus tard.' }));
     return au;
   }
   return {
@@ -32,13 +33,13 @@ function createUpdater({ app, onChange }) {
     async check(auto, gap) {
       // Vérification automatique : au plus une fois par « gap » (1 h par défaut) ; manuelle : toujours
       if (auto && Date.now() - last < (gap || 3600e3)) return this.state();
-      last = Date.now();
+      last = Date.now(); silent = !!auto; before = state.status === 'available' ? state : null;
       const u = load(); if (!u) return this.state();
       if (state.status === 'downloading' || state.status === 'ready') return this.state();
       try { await u.checkForUpdates(); } catch (e) {}
       return this.state();
     },
-    async download() { const u = load(); if (!u || !installed() || state.status !== 'available') return this.state(); try { u.downloadUpdate(); } catch (e) {} return this.state(); },
+    async download() { const u = load(); if (!u || !installed() || state.status !== 'available') return this.state(); silent = false; Promise.resolve(u.downloadUpdate()).catch(() => {}); return this.state(); },
     install() { const u = load(); if (!u || !installed() || state.status !== 'ready') return false; u.quitAndInstall(true, true); return true; }
   };
 }

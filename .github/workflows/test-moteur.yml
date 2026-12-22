@@ -1,0 +1,25 @@
+name: Test moteur (Windows réel)
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['tests/win-moteur/**', '.github/workflows/test-moteur.yml', 'src/shared/engine.js', 'src/shared/catalog.js', 'src/main/ps-scripts.js', 'src/main/backend-win.js', 'src/main/reg.js', 'src/main/store.js']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tests/audit.js
+      - name: Programme de test
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat"
+          mkdir %RUNNER_TEMP%\zlm
+          cl /nologo /O2 /EHsc tests\win-moteur\fenetre.cpp /Fe:%RUNNER_TEMP%\zlm\fenetre.exe
+      - name: Essais
+        shell: bash
+        run: ZLT="$(cygpath -w "$RUNNER_TEMP/zlm")" timeout 240 node tests/win-moteur/essai.js

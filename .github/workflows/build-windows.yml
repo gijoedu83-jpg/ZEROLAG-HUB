@@ -24,6 +24,7 @@ jobs:
         with: { node-version: 22 }
       - run: npm install --no-audit --no-fund
       - run: node tests/run.js
+      - run: node tests/audit.js
       - name: PresentMon (mesure des FPS) depuis la release officielle, empreinte vérifiée
         shell: bash
         run: |

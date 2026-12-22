@@ -5,6 +5,8 @@
   const $ = s => document.querySelector(s);
   const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const api = (m, ...a) => (window.zlBridge ? window.zlBridge.call(m, ...a) : window.zlMock.api[m](...a));
+  /* Typographie : espaces insécables dans « … » et avant : ; ? ! % (un guillemet ou un « : » ne se retrouve plus seul en début de ligne). Textes seulement, jamais les attributs. */
+  const nb = h => String(h).replace(/>[^<]+/g, x => x.replace(/« /g, '«\u00a0').replace(/ (?=[»:;?!%](?:[\s.,)»]|$))/g, '\u00a0'));
   const fold = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const GB = 1024 ** 3, MB = 1024 ** 2;
   const fmtB = n => !n ? '0' : n >= GB * 1000 ? (n / GB / 1024).toFixed(1).replace('.', ',') + ' To' : n >= GB ? (n / GB).toFixed(1).replace('.', ',') + ' Go' : n >= MB ? Math.round(n / MB) + ' Mo' : Math.max(1, Math.round(n / 1024)) + ' Ko';
@@ -37,17 +39,19 @@
   function toast(msg, sub, kind) {
     const t = document.createElement('div');
     t.className = 'toast' + (kind ? ' ' + kind : '');
-    t.innerHTML = esc(msg) + (sub ? '<small>' + esc(sub) + '</small>' : '');
+    t.innerHTML = nb('<span>' + esc(msg) + '</span>' + (sub ? '<small>' + esc(sub) + '</small>' : ''));
     $('#toasts').appendChild(t);
     setTimeout(() => { t.style.transition = 'opacity .3s'; t.style.opacity = '0'; setTimeout(() => t.remove(), 320); }, kind === 'bad' ? 6000 : 4200);
   }
   function modal(title, body, buttons, cls) {
     return new Promise(res => {
       const m = $('#modal');
-      m.innerHTML = '<div class="dlg' + (cls ? ' ' + cls : '') + '"><div class="dlg-h">' + esc(title) + '</div><div class="dlg-b">' + body + '</div><div class="dlg-f">' +
-        buttons.map((b, i) => '<button class="btn ' + (b.cls || '') + '" data-i="' + i + '">' + b.label + '</button>').join('') + '</div></div>';
+      m.innerHTML = nb('<div class="dlg' + (cls ? ' ' + cls : '') + '"><div class="dlg-h">' + esc(title) + '</div><div class="dlg-b">' + body + '</div><div class="dlg-f">' +
+        buttons.map((b, i) => '<button class="btn ' + (b.cls || '') + '" data-i="' + i + '">' + b.label + '</button>').join('') + '</div></div>');
       m.hidden = false;
-      const done = v => { m.hidden = true; m.innerHTML = ''; res(v); };
+      const done = v => { m.hidden = true; m.innerHTML = ''; m.cancel = null; res(v); };
+      if (m.cancel) m.cancel(); // une autre fenêtre était ouverte : elle compte comme fermée
+      m.cancel = () => done(null); // touche Échap
       m.onclick = e => {
         const b = e.target.closest('[data-i]'), mv = e.target.closest('[data-mv]');
         if (mv) { done(mv.dataset.mv); return; } // choix dans le corps de la fenêtre (ex. jeu d'un emplacement)
@@ -59,6 +63,9 @@
     });
   }
   const confirmDlg = (title, text, ok) => modal(title, '<p>' + esc(text) + '</p>', [{ label: 'Annuler', value: false, cls: 'ghost' }, { label: ok || 'Continuer', value: true, cls: 'pri' }]);
+  const errTxt = e => String((e && e.message) || e || '').replace(/^Error invoking remote method '[^']*': (Error: )?/, '');
+  // Filet de sécurité : une action refusée par Windows s'affiche toujours (avant : aucun retour à l'écran)
+  addEventListener('unhandledrejection', e => { const m = errTxt(e.reason); if (m) toast('Action impossible', m, 'bad'); });
   const needAdmin = () => toast('Droits administrateur requis', 'Cliquez sur « Relancer en admin » en bas, à côté de la version.', 'warn');
 
   const eff = id => (id in S.pending ? S.pending[id] : S.states[id]);
@@ -143,6 +150,7 @@
     else h = S.sub === 'moniteur' ? vMonitor() : S.sub === 'historique' ? vHistory() : S.sub === 'pilotes' ? vDrivers() : S.sub === 'reglages' ? vSettings() : vSys();
     if (S.tab === 'accueil') S.fromAn = false;
     else if (S.fromAn && !S.search) h = '<button class="an-back" data-act="backAn">' + icon('left') + 'Retour à l’analyse</button>' + h;
+    h = nb(h);
     const y = v.scrollTop;
     if (soft) { morph(v, h); return; } // mise à jour en place (mesures en direct) : barres animées, survol et défilement conservés
     v.innerHTML = h;
@@ -520,11 +528,11 @@
   async function gcfgOpen(g) {
     S.gcfgExe = g.exe;
     if (!S.boostCfg) { try { S.boostCfg = await api('boostConfig'); } catch (e) {} }
-    if (!S.cands) getCands().then(() => { const b = $('#modal .dlg-b'); if (b && S.gcfgExe === g.exe) b.innerHTML = gcfgBody(); });
+    if (!S.cands) getCands().then(() => { const b = $('#modal .dlg-b'); if (b && S.gcfgExe === g.exe) b.innerHTML = nb(gcfgBody()); });
     const p = modal('Boost pour ' + g.name, gcfgBody(), [{ label: 'Fermer', cls: 'pri' }], 'gcfg'); await p;
     S.gcfgExe = null; render(false, true);
   }
-  function gcfgPaint() { const b = $('#modal .dlg-b'); if (b) b.innerHTML = gcfgBody(); }
+  function gcfgPaint() { const b = $('#modal .dlg-b'); if (b) b.innerHTML = nb(gcfgBody()); }
   async function gcfgSet(k) {
     const exe = S.gcfgExe; if (!exe) return; const c = gcfgOf(exe);
     if (k === 'on') await api('gameCfg', exe, c ? null : {});
@@ -964,7 +972,7 @@
           const el = document.getElementById('mini');
           if (el) { // durée du glissement = temps réel entre deux actualisations (+15 %) : la barre est toujours en mouvement, sans arrêt entre deux valeurs
             const tn = performance.now(), dt = miniLast ? tn - miniLast : 1000; miniLast = tn;
-            el.style.setProperty('--mt', Math.max(800, Math.min(3000, dt * 1.15)).toFixed(0) + 'ms'); morph(el, miniHtml());
+            el.style.setProperty('--mt', Math.max(800, Math.min(3000, dt * 1.15)).toFixed(0) + 'ms'); morph(el, nb(miniHtml()));
           }
           n++;
         }
@@ -1128,7 +1136,7 @@
   function vOverlay() {
     const cfg = S.boostCfg || {}, on = cfg.ov === true;
     const sw = (k, t, d, dis) => '<div class="row' + (dis ? ' off' : '') + '"><div><div class="row-t">' + t + '</div><div class="row-d">' + d + '</div></div><button class="sw' + ((k === 'ov' || k === 'ovLag' ? cfg[k] === true : cfg[k] !== false) ? ' on' : '') + '" data-bcfg="' + k + '"' + (dis ? ' disabled' : '') + '></button></div>';
-    let h = '<div class="page-head"><div><h2>Compteur <span class="hl">FPS</span></h2><p class="lead">Images par seconde, 1% low, durée d’image et charge du PC par-dessus le jeu, avec ou sans Boost ni rapport de partie. Une fenêtre Windows ordinaire : rien n’est injecté dans le jeu.</p></div></div>';
+    let h = '<div class="page-head"><div><h1 class="h1">Compteur <em>FPS</em></h1><p class="lead">Images par seconde, 1% low, durée d’image et charge du PC par-dessus le jeu, avec ou sans Boost ni rapport de partie. Une fenêtre Windows ordinaire : rien n’est injecté dans le jeu.</p></div></div>';
     h += '<div class="ov-grid"><div>';
     if (!fpsOk()) h += '<div class="row ov-need"><div><div class="row-t">' + icon('lock') + 'Images par seconde : mode administrateur requis</div><div class="row-d">Sans lui, le compteur FPS n’affiche que le processeur et la carte graphique. Relancez ZeroLag en administrateur une seule fois : la mesure des FPS sans mode administrateur s’installe, et vous n’aurez plus à le refaire.</div></div><button class="btn pri" data-act="relaunch">' + icon('shield') + 'Relancer en admin</button></div>';
     h += sw('ov', 'Afficher le compteur FPS pendant les parties', 'Dès qu’un jeu de votre liste est à l’écran, avec ou sans Boost. Il se masque quand vous passez sur une autre fenêtre ou sur le bureau, et revient avec le jeu. Images affichées à l’écran, images générées (frame generation) comprises.') +
@@ -1172,7 +1180,7 @@
   function sessCompare(r, p) {
     const dl = (a, b, u, inv) => { if (a === null || a === undefined || b === null || b === undefined) return ''; const d = a - b; const cls = !d ? '' : (d > 0) !== !!inv ? ' up' : ' down'; return '<span class="cmp-d' + cls + '">' + (d > 0 ? '+' : d < 0 ? '−' : '±') + Math.abs(d) + u + '</span>'; };
     const f = r.fps, g = p.fps, parts = [];
-    if (f && g) { parts.push('FPS moyen <b>' + g.fps + ' → ' + f.fps + '</b> ' + dl(f.fps, g.fps, '')); parts.push('1 % bas <b>' + g.low1 + ' → ' + f.low1 + '</b> ' + dl(f.low1, g.low1, '')); }
+    if (f && g) { parts.push('FPS moyen <b>' + g.fps + ' → ' + f.fps + '</b> ' + dl(f.fps, g.fps, '')); parts.push('1% low <b>' + g.low1 + ' → ' + f.low1 + '</b> ' + dl(f.low1, g.low1, '')); }
     parts.push('Processeur ' + dl(r.cpu, p.cpu, ' pt', true)); if (r.gpu !== null && p.gpu !== null) parts.push('Carte graphique ' + dl(r.gpu, p.gpu, ' pt'));
     const ch = histBetween(p.at, r.at), when = new Date(p.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
     const chT = ch.length ? 'Changé depuis : ' + ch.slice(0, 3).map(h => esc(h.title) + (h.what ? ' (' + esc(h.what) + ')' : '')).join(', ') + (ch.length > 3 ? ' et ' + (ch.length - 3) + ' autre' + (ch.length > 4 ? 's' : '') : '') + '.' : 'Aucun réglage ZeroLag changé entre les deux parties.';
@@ -1186,7 +1194,7 @@
     return '<div class="sess-list">' + L.map((r, i) => {
       const v = r.verdicts || [], main = v[0] || {}, short = main.id === 'short', F = r.fps, T = r.thr, N = r.net, p = short ? null : sessPrev(L, i), tips = short ? [] : TIPS.forReport(r, 2);
       return '<div class="card sess' + (short ? ' short' : '') + '"><div class="sess-h"><b>' + esc(r.game || 'Partie') + '</b><span>' + when(r.at) + ' · ' + dur(r.dur) + '</span></div>' +
-        (short ? '' : (F ? '<div class="sess-m sess-fps"><span>FPS moyen <b>' + F.fps + '</b></span><span>1 % bas <b>' + F.low1 + '</b></span>' + (F.long ? '<span>Saccades <b>' + F.long + '</b></span>' : '') + '</div>' : '') +
+        (short ? '' : (F ? '<div class="sess-m sess-fps"><span>FPS moyen <b>' + F.fps + '</b></span><span>1% low <b>' + F.low1 + '</b></span>' + (F.long ? '<span>Saccades <b>' + F.long + '</b></span>' : '') + '</div>' : '') +
           '<div class="sess-m"><span>Processeur <b>' + r.cpu + ' %</b></span><span>Carte graphique <b>' + (r.gpu === null ? '–' : r.gpu + ' %') + '</b></span><span>Mémoire max <b>' + r.ram + ' %</b></span>' + (r.vram !== null && r.vram !== undefined ? '<span>Mémoire vidéo max <b>' + r.vram + ' %</b></span>' : '') +
           (T ? '<span>Bridage <b>' + (T.pct ? T.pct + ' % du temps' : 'aucun') + '</b></span>' : '') + (N && N.avg !== null ? '<span>Ping box <b>' + N.avg + ' ms</b>' + (N.loss ? ' · ' + N.loss + ' % perdus' : '') + '</span>' : '') +
           (r.gtemp ? '<span>Température carte graphique <b>' + r.gtemp.avg + ' °C</b> · max ' + r.gtemp.max + ' °C</span>' : '') + '</div>' +
@@ -1218,7 +1226,7 @@
       opt('pauseSearch', 'Mettre l’indexation en pause' + (S.info.admin ? '' : ' <span class="badge adm">Admin</span>'), 'Arrête la recherche Windows (indexation) pendant le jeu, relancée à l’arrêt. Évite les pics disque et processeur.') +
       opt('pauseUpdate', 'Mettre Windows Update en pause' + (S.info.admin ? '' : ' <span class="badge adm">Admin</span>'), 'Pas de téléchargement ni d’installation pendant la partie (sauf installation déjà en cours). Relancé à l’arrêt.') +
       opt('report', 'Rapport de partie', 'Pendant qu’un jeu de votre liste tourne avec le Boost, mesure légère du processeur, de la carte graphique et de la mémoire (toutes les 5 à 15 s, priorité basse) ; à la fin, ce qui a limité votre PC. Reste sur le PC.') +
-      (cfg.report ? opt('repFps', '— Mesurer les images par seconde' + (S.info.admin ? '' : ' <span class="badge adm">Admin</span>'), 'FPS moyen, 1 % bas et saccades, lus par PresentMon (outil Intel signé, fourni avec ZeroLag) sans toucher au jeu : moins de 1 % d’un cœur. Mode administrateur requis.') +
+      (cfg.report ? opt('repFps', '— Mesurer les images par seconde' + (S.info.admin ? '' : ' <span class="badge adm">Admin</span>'), 'FPS moyen, 1% low et saccades, lus par PresentMon (outil Intel signé, fourni avec ZeroLag) sans toucher au jeu : moins de 1 % d’un cœur. Mode administrateur requis.') +
         opt('repProc', '— Repérer les applications en cause', 'Toutes les 15 s, temps processeur et lectures / écritures des applications en fond : le rapport dit lesquelles tournaient pendant les saccades (antivirus, Windows Update, synchronisation…). Lecture seule, priorité basse.') +
         opt('repTemp', '— Température de la carte graphique (NVIDIA)', 'Température et fréquence toutes les 15 s, lues par l’outil fourni avec le pilote NVIDIA. Sans effet sur les cartes AMD et Intel (pas de lecture fiable).') +
         opt('repPing', '— Mesurer la latence vers la box', 'Ping de votre box (réseau local uniquement) toutes les 15 s pendant la partie : repère un Wi-Fi ou un câble instable. Quelques octets, aucun effet sur le jeu.') : '') +
@@ -1575,6 +1583,8 @@
     render();
   }
   async function toggleBoost() {
+    if (S.boosting) return; // double clic
+    S.boosting = true;
     const on = !S.boost;
     // Activation : l'incandescence traverse le bouton et laisse place à « Arrêter le Boost »
     const burn = on ? (S.burning = true, renderChrome(), new Promise(r => setTimeout(r, 950))) : null;
@@ -1584,7 +1594,8 @@
       S.boost = await api('boostState');
       await refreshStates();
       toast(on ? 'Boost activé' : 'Boost arrêté', (r.steps || []).join(' · ') || (on ? '' : 'Réglages rétablis.'));
-    } catch (e) { toast('Boost impossible', e.message, 'bad'); }
+    } catch (e) { toast('Boost impossible', errTxt(e), 'bad'); }
+    S.burning = S.boosting = false; // même après une erreur : le bouton ne reste jamais bloqué
     render();
   }
   /* Nettoyage terminé : « X libérés » quelques secondes, puis la carte affiche la nouvelle taille mesurée. */
@@ -1782,7 +1793,7 @@
       }
       return render(); }
     if (d.set) { S.settings = await api('settings', { [d.set]: !S.settings[d.set] }); return render(); }
-    if (d.close) { await api('closeApp', d.close); toast('Application fermée'); S.apps = await api('detectApps'); return render(); }
+    if (d.close) { const r = await api('closeApp', d.close); if (r && r.ok === false) toast('Application restée ouverte', r.msg || '', 'warn'); else toast('Application fermée'); S.apps = await api('detectApps'); return render(); }
     if (d.run) return runAction(d.run, el);
     if (d.noov !== undefined) {
       const k = d.noov, l = noOv().filter(x => x !== k); if (l.length === noOv().length) l.push(k);
@@ -1875,7 +1886,7 @@
   $('#cta').addEventListener('click', () => (Object.keys(S.pending).length ? applyPending() : toggleBoost()));
   $('#ctaMore').addEventListener('click', e => { e.stopPropagation(); playMenu(); });
   $('#search').addEventListener('input', e => { S.search = e.target.value; render(); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#modal').hidden) { $('#modal').hidden = true; $('#modal').innerHTML = ''; } else if (S.search || document.activeElement === $('#search')) { S.search = ''; $('#search').value = ''; $('#search').blur(); closeSearch(); render(); } } if (e.ctrlKey && e.key === 'f') { e.preventDefault(); openSearch(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#modal').hidden) { if ($('#modal').cancel) $('#modal').cancel(); } else if (S.search || document.activeElement === $('#search')) { S.search = ''; $('#search').value = ''; $('#search').blur(); closeSearch(); render(); } } if (e.ctrlKey && e.key === 'f') { e.preventDefault(); openSearch(); } });
   /* Recherche : loupe à droite des onglets, ouverte au clic ou par Ctrl+F ; en petite fenêtre, le champ prend la ligne des sous-onglets. */
   const NARROW = 1240;
   function openSearch() {
@@ -1896,7 +1907,7 @@
     if (f) $('#search').focus(); } });
   // Fenêtre réaffichée (gardée en mémoire après fermeture) : réglages relus en fond, boucles relancées.
   if (window.zlBridge) window.zlBridge.onWin(st => { if (st !== 'show' || !S.info) return; S.appsAt = S.startupAt = S.volsAt = 0; loadFor(); refreshStates().then(() => render()).catch(() => {}); /* retour dans l'app : tout ce qui a pu changer dehors est relu */ api('boostState').then(b => { S.boost = b; render(); }).catch(() => {}); });
-  const onUpd = u => { S.upd = u || {}; render(); };
+  const onUpd = u => { S.upd = u || {}; render(false, true); }; // mise à jour en place : pas de page redessinée à chaque pourcentage
   if (window.zlBridge && window.zlBridge.onUpd) window.zlBridge.onUpd(onUpd); else if (window.zlMock && window.zlMock.onUpd) window.zlMock.onUpd(onUpd);
   if (window.zlBridge && window.zlBridge.onRefresh) window.zlBridge.onRefresh(async () => { api('fpsTask').then(f => { S.fpsTask = f || null; if (S.tab === 'boost') render(); }).catch(() => {}); try { S.sessions = await api('sessions'); } catch (e) {} S.boost = await api('boostState'); S.settings = await api('settings'); await refreshStates(); render(); });
 

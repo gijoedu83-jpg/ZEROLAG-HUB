@@ -17,6 +17,7 @@
     if (t === 'REG_BINARY') return String(v).replace(/[^0-9a-f]/gi, '').toUpperCase();
     return String(v);
   }
+  const dnsList = x => String(x || '').split(/[ ,]+/).filter(Boolean);
   const same = (t, a, b) => norm(t, a) === norm(t, b);
 
   function createEngine(b) {
@@ -27,71 +28,96 @@
       h.unshift({ at: Date.now(), id, title, what });
       S.set('history', h.slice(0, 300));
     };
+    /* Une seule modification à la fois : deux clics rapprochés ne s'écrasent plus leurs sauvegardes (lecture, attente de Windows, écriture). */
+    let queue = Promise.resolve();
+    const serial = f => (...a) => { const r = queue.then(() => f(...a)); queue = r.catch(() => {}); return r; };
+    const sc = async (...a) => { const r = await b.run('sc.exe', a); if (r.code !== 0) throw new Error('service ' + a[1] + ' : refusé par Windows (code ' + r.code + ')'); };
+    const okPs = async (n, p, m) => { const r = await b.ps(n, p); if (!r || r.ok === false) throw new Error((r && r.msg) || m); return r; };
     const need = t => { if (t.admin && !b.isAdmin()) { const e = new Error('Droits administrateur requis'); e.code = 'ADMIN'; throw e; } };
 
     /* ---- opérations registre ---- */
+    /* Entrées qui regroupent plusieurs réglages (« A=1;B=0; » ou « ~ DRAPEAU1 DRAPEAU2 ») : seule notre partie est écrite ou retirée,
+       les autres (HDR automatique, taux de rafraîchissement variable, « exécuter en administrateur »…) sont gardées. */
+    const cut = (o, d) => String(d || '').split(o.part === 'kv' ? ';' : /\s+/).map(x => x.trim()).filter(x => x && x !== '~');
+    const partKey = (o, x) => (o.part === 'kv' ? x.split('=')[0] : x).toLowerCase();
+    const join = (o, l) => (o.part === 'kv' ? l.map(x => x + ';').join('') : '~ ' + l.join(' '));
+    const partHas = (o, d) => cut(o, d).some(x => x.toLowerCase() === o.v.toLowerCase());
+    const partWith = (o, d) => { const l = cut(o, d), i = l.findIndex(x => partKey(o, x) === partKey(o, o.v)); if (i < 0) l.push(o.v); else l[i] = o.v; return join(o, l); };
+    async function partUndo(o, prev) { // remet notre partie comme avant (ou la retire), sans toucher au reste
+      const cur = await b.regGet(o.k, o.n); if (!cur && !prev) return;
+      const was = cut(o, prev && prev.data).find(x => partKey(o, x) === partKey(o, o.v));
+      const l = cut(o, cur && cur.data).filter(x => partKey(o, x) !== partKey(o, o.v)); if (was) l.push(was);
+      if (l.length) await b.regSet(o.k, o.n, o.t, join(o, l)); else await b.regDel(o.k, o.n);
+    }
     async function opsMatch(ops) {
       for (const o of ops) {
         const cur = await b.regGet(o.k, o.n);
+        if (o.part) { if (!partHas(o, cur && cur.data)) return false; continue; }
         const val = cur ? cur.data : (o.a === undefined ? null : o.a);
         if (!same(o.t, val, o.v)) return false;
       }
       return true;
     }
     async function backupOps(id, ops) {
-      const all = backups();
-      if (all[id]) return;
+      if (backups()[id]) return;
       const list = [];
       for (const o of ops) list.push({ k: o.k, n: o.n, prev: await b.regGet(o.k, o.n) });
-      all[id] = { at: Date.now(), ops: list };
+      const all = backups(); all[id] = { at: Date.now(), ops: list };
       S.set('backups', all);
     }
-    async function writeOps(ops) { for (const o of ops) await b.regSet(o.k, o.n, o.t, o.v); }
+    async function writeOps(ops) { for (const o of ops) await b.regSet(o.k, o.n, o.t, o.part ? partWith(o, ((await b.regGet(o.k, o.n)) || {}).data) : o.v); }
+    const undoDef = async o => { if (o.part) await partUndo(o, null); else if (o.d !== undefined) await b.regSet(o.k, o.n, o.t, o.d); else await b.regDel(o.k, o.n); };
     async function restoreOps(id, ops) {
-      const all = backups(), bk = all[id];
+      const bk = backups()[id];
       if (bk) {
-        for (const p of bk.ops) { if (p.prev) await b.regSet(p.k, p.n, p.prev.type, p.prev.data); else await b.regDel(p.k, p.n); }
-        delete all[id]; S.set('backups', all);
+        for (const p of bk.ops) { const o = (ops || []).find(x => x.part && x.k === p.k && x.n === p.n); if (o) await partUndo(o, p.prev); else if (p.prev) await b.regSet(p.k, p.n, p.prev.type, p.prev.data); else await b.regDel(p.k, p.n); }
+        const all = backups(); delete all[id]; S.set('backups', all);
       } else {
-        for (const o of ops) { if (o.d !== undefined) await b.regSet(o.k, o.n, o.t, o.d); else await b.regDel(o.k, o.n); }
+        for (const o of ops) await undoDef(o);
       }
     }
 
     /* ---- gestionnaires spéciaux ---- */
     const H = {
       powerPlan: {
-        async get(t) {
-          const r = await b.run('powercfg.exe', ['/getactivescheme']);
-          const g = ((r.out || '').match(GUID) || [''])[0].toLowerCase();
+        /* Mode actif : identifiant réel (les modes du fabricant ou créés par l'utilisateur ont le leur). */
+        async active() { const r = await b.run('powercfg.exe', ['/getactivescheme']); return { guid: ((r.out || '').match(GUID) || [''])[0].toLowerCase(), out: r.out || '' }; },
+        async get() {
+          const { guid: g, out } = await H.powerPlan.active();
           if (g === C.POWER.balanced) return 0;
-          if (g === C.POWER.high) return 1;
-          if (g === C.POWER.ultimate || g === S.get('ultimateGuid')) return 2;
-          return /ultim/i.test(r.out || '') ? 2 : -1;
+          if (g === C.POWER.high || (g && g === S.get('highGuid'))) return 1;
+          if (g === C.POWER.ultimate || (g && g === S.get('ultimateGuid'))) return 2;
+          return /ultim/i.test(out) ? 2 : -1;
+        },
+        async use(g) { return (await b.run('powercfg.exe', ['/setactive', g])).code === 0; },
+        /* Copie d'un mode de Windows absent de la liste, créée une seule fois puis réutilisée. */
+        async copy(key, model) {
+          let g = S.get(key); const list = ((await b.run('powercfg.exe', ['/list'])).out || '').toLowerCase();
+          if (g && list.indexOf(g) >= 0) return g;
+          const d = await b.run('powercfg.exe', ['-duplicatescheme', model]);
+          g = ((d.out || '').match(GUID) || [''])[0].toLowerCase(); if (g) S.set(key, g);
+          return g;
+        },
+        async pick(idx) {
+          let ok;
+          if (idx === 2) {
+            const g = await H.powerPlan.copy('ultimateGuid', C.POWER.ultimate);
+            if (!g) throw new Error('Mode Performances ultimes indisponible sur ce PC');
+            ok = await H.powerPlan.use(g);
+          } else {
+            ok = await H.powerPlan.use(idx === 0 ? C.POWER.balanced : C.POWER.high);
+            if (!ok && idx === 1) { const g = await H.powerPlan.copy('highGuid', C.POWER.high); ok = !!g && await H.powerPlan.use(g); } // plan absent (portables « Modern Standby »)
+          }
+          if (!ok) throw new Error('Windows a refusé le changement de mode d’alimentation');
         },
         async set(t, idx) {
-          const bk = backups();
-          if (!bk[t.id]) {
-            const r = await b.run('powercfg.exe', ['/getactivescheme']);
-            bk[t.id] = { at: Date.now(), plan: ((r.out || '').match(GUID) || [''])[0] }; S.set('backups', bk);
-          }
-          let g = idx === 0 ? C.POWER.balanced : C.POWER.high;
-          if (idx === 2) {
-            const list = (await b.run('powercfg.exe', ['/list'])).out || '';
-            g = S.get('ultimateGuid');
-            if (!g || list.toLowerCase().indexOf(g) < 0) {
-              const d = await b.run('powercfg.exe', ['-duplicatescheme', C.POWER.ultimate]);
-              g = ((d.out || '').match(GUID) || [''])[0].toLowerCase();
-              if (!g) throw new Error('Mode Performances ultimes indisponible sur ce PC');
-              S.set('ultimateGuid', g);
-            }
-          }
-          let r = await b.run('powercfg.exe', ['/setactive', g]);
-          if (r.code !== 0 && idx === 1) { // plan absent (portables « Modern Standby ») : on le recrée
-            const d = await b.run('powercfg.exe', ['-duplicatescheme', C.POWER.high]);
-            const ng = ((d.out || '').match(GUID) || [''])[0];
-            if (ng) r = await b.run('powercfg.exe', ['/setactive', ng]);
-          }
-          if (r.code !== 0) throw new Error('Windows a refusé le changement de mode d’alimentation');
+          if (!backups()[t.id]) { const plan = (await H.powerPlan.active()).guid, bk = backups(); bk[t.id] = { at: Date.now(), plan }; S.set('backups', bk); }
+          await H.powerPlan.pick(idx);
+        },
+        /* Modes créés par ZeroLag : retirés à la restauration du PC d'origine (jamais le mode actif). */
+        async forget() {
+          const act = (await H.powerPlan.active()).guid;
+          for (const k of ['ultimateGuid', 'highGuid']) { const g = S.get(k); if (g && g !== act && (await b.run('powercfg.exe', ['/delete', g])).code === 0) S.set(k, null); }
         }
       },
       pagefile: {
@@ -103,7 +129,7 @@
             const r = await b.ps('pfAuto'); if (!r || !r.ok) throw new Error('Windows a refusé le changement');
           } else {
             const p = bk[t.id] ? bk[t.id].pf : { auto: false, set: [{ n: 'C:\\pagefile.sys', i: 0, m: 0 }] }; // sans sauvegarde : taille gérée par le système sur C:
-            await b.ps('pfRestore', p); delete bk[t.id]; S.set('backups', bk);
+            await okPs('pfRestore', p, 'Windows a refusé le changement'); delete bk[t.id]; S.set('backups', bk);
           }
         }
       },
@@ -129,22 +155,27 @@
           return found > 0;
         },
         async set(t, on) {
-          const bk = backups();
           if (on) {
-            if (!bk[t.id]) { const prev = {}; for (const s of t.services) prev[s] = await H.svc.startType(s); bk[t.id] = { at: Date.now(), svc: prev }; S.set('backups', bk); }
+            if (!backups()[t.id]) {
+              const prev = {}, run = {};
+              for (const s of t.services) { prev[s] = await H.svc.startType(s); run[s] = prev[s] !== null && (await svcState(s)) === 'RUNNING'; }
+              const bk = backups(); bk[t.id] = { at: Date.now(), svc: prev, run }; S.set('backups', bk);
+            }
             for (const s of t.services) {
               if ((await H.svc.startType(s)) === null) continue;
               await b.run('sc.exe', ['stop', s]);
-              await b.run('sc.exe', ['config', s, 'start=', 'disabled']);
+              await sc('config', s, 'start=', 'disabled');
             }
           } else {
-            const prev = (bk[t.id] && bk[t.id].svc) || {};
+            const old = backups()[t.id] || {}, prev = old.svc || {}, run = old.run || {};
             for (const s of t.services) {
-              const st = prev[s] || 'demand';
+              const st = prev[s] || (t.svcDefault || {})[s] || 'demand';
               if ((await H.svc.startType(s)) === null) continue;
-              await b.run('sc.exe', ['config', s, 'start=', st === 'disabled' ? 'demand' : st]);
+              await sc('config', s, 'start=', st === 'disabled' ? 'demand' : st);
+              // Service qui tournait avant (ou automatique) : relancé tout de suite, sans attendre un redémarrage du PC
+              if (s in run ? run[s] : /auto/.test(st)) await b.run('sc.exe', ['start', s]);
             }
-            delete bk[t.id]; S.set('backups', bk);
+            const bk = backups(); delete bk[t.id]; S.set('backups', bk);
           }
         }
       },
@@ -152,15 +183,14 @@
         async get(t) {
           const ad = await b.ps('dnsGet');
           if (!ad || !ad.length) return 0;
-          const cur = ad.map(a => (a.static || '').split(/[ ,]+/).filter(Boolean).join(','));
+          const cur = ad.map(a => dnsList(a.static).join(','));
           if (cur.every(c => !c)) return 0;
           for (let i = 1; i < t.servers.length; i++) if (cur.every(c => c === t.servers[i].join(','))) return i;
           return -1;
         },
         async set(t, idx) {
-          const bk = backups();
-          if (!bk[t.id]) { bk[t.id] = { at: Date.now(), dns: await b.ps('dnsGet') }; S.set('backups', bk); }
-          await b.ps('dnsSet', { servers: t.servers[idx] || [] });
+          if (!backups()[t.id]) { const dns = await b.ps('dnsGet'), bk = backups(); bk[t.id] = { at: Date.now(), dns }; S.set('backups', bk); }
+          await okPs('dnsSet', { servers: t.servers[idx] || [], v6: (t.servers6 || [])[idx] || [] }, 'Windows a refusé le changement de DNS');
         }
       }
     };
@@ -247,11 +277,17 @@
       const adm = b.isAdmin(); let done = 0, skipped = 0; const errs = [];
       const tryDo = async (fn, needAdm) => { if (needAdm && !adm) { skipped++; return; } try { await fn(); done++; } catch (e) { errs.push(e.message); } };
       for (const r of snap.reg) await tryDo(() => r.prev ? b.regSet(r.k, r.n, r.prev.type, r.prev.data) : b.regDel(r.k, r.n), /^HKLM/.test(r.k));
-      if (snap.plan) await tryDo(async () => { const x = await b.run('powercfg.exe', ['/setactive', snap.plan]); if (x.code !== 0) throw new Error('mode d’alimentation'); });
-      for (const s in snap.svc) if (snap.svc[s]) await tryDo(() => b.run('sc.exe', ['config', s, 'start=', snap.svc[s]]), true);
-      if (snap.hib !== null && snap.hib !== undefined) await tryDo(() => b.run('powercfg.exe', ['/hibernate', snap.hib ? 'on' : 'off']), true);
-      if (snap.pf) await tryDo(() => b.ps('pfRestore', snap.pf), true);
-      if (snap.dns && snap.dns.length) { const st = (snap.dns[0].static || '').split(/[ ,]+/).filter(Boolean); await tryDo(() => b.ps('dnsSet', { servers: st }), true); }
+      if (snap.plan) await tryDo(async () => { if (!(await H.powerPlan.use(snap.plan))) throw new Error('mode d’alimentation'); await H.powerPlan.forget(); });
+      // Réglages propres à chaque jeu (carte graphique, plein écran, priorité) : annulés aussi
+      for (const id of Object.keys(backups()).filter(x => x.startsWith('exe:'))) { const t = find(id); if (t) await tryDo(() => restoreOps(id, t.ops), t.admin); }
+      for (const s in snap.svc) if (snap.svc[s]) await tryDo(async () => { // seulement ce qui a changé
+        const cur = await H.svc.startType(s); if (cur === null || cur === snap.svc[s]) return;
+        await sc('config', s, 'start=', snap.svc[s]); if (cur === 'disabled' && /auto/.test(snap.svc[s])) await b.run('sc.exe', ['start', s]);
+      }, true);
+      if (snap.hib !== null && snap.hib !== undefined) await tryDo(async () => { if ((await H.hibernate.get()) === !!snap.hib) await H.hibernate.set(null, !snap.hib); }, true); // seulement si l'état a changé
+      if (snap.pf) await tryDo(async () => { const c = await b.ps('pfGet'), k = x => (x && x.auto ? 'auto' : JSON.stringify(((x && x.set) || []).map(v => [v.n, v.i, v.m]))); if (k(c) !== k(snap.pf)) await okPs('pfRestore', snap.pf, 'fichier d’échange'); }, true);
+      // DNS : chaque carte réseau retrouve ses propres serveurs
+      if (snap.dns && snap.dns.length) await tryDo(() => okPs('dnsSet', { per: snap.dns.map(x => ({ idx: x.idx, name: x.name || '', servers: dnsList(x.static), v6: dnsList(x.static6) })) }, 'DNS'), true);
       for (const x of snap.startup || []) await tryDo(() => b.regSet(x.hive + APPROVED[x.src], x.name, 'REG_BINARY', (x.enabled ? '02' : '03') + '0000000000000000000000'), x.hive === 'HKLM');
       if (!skipped) clearTweakBackups();
       log('restore', 'Restauration du PC d’origine', skipped ? 'partielle' : 'effectuée');
@@ -262,16 +298,17 @@
       const tryDo = async (fn, needAdm) => { if (needAdm && !adm) { skipped++; return; } try { await fn(); done++; } catch (e) { errs.push(e.message); } };
       for (const t of C.TWEAKS) {
         const hk = t.admin;
-        if (t.ops) await tryDo(async () => { for (const o of t.ops) { if (o.d !== undefined) await b.regSet(o.k, o.n, o.t, o.d); else await b.regDel(o.k, o.n); } }, hk);
+        if (t.ops) await tryDo(async () => { for (const o of t.ops) await undoDef(o); }, hk);
         else if (t.handler === 'powerPlan') await tryDo(() => H.powerPlan.set(t, 0));
         else if (t.handler === 'hibernate') await tryDo(() => H.hibernate.set(t, false), true);
-        else if (t.handler === 'pagefile') await tryDo(() => b.ps('pfAuto'), true);
-        else if (t.handler === 'dns') await tryDo(() => b.ps('dnsSet', { servers: [] }), true);
-        else if (t.handler === 'svc') await tryDo(async () => { for (const s of t.services) if ((await H.svc.startType(s)) !== null) await b.run('sc.exe', ['config', s, 'start=', t.svcDefault[s]]); }, true);
+        else if (t.handler === 'pagefile') await tryDo(() => okPs('pfAuto', undefined, 'fichier d’échange'), true);
+        else if (t.handler === 'dns') await tryDo(() => okPs('dnsSet', { servers: [] }, 'DNS'), true);
+        else if (t.handler === 'svc') await tryDo(async () => { for (const s of t.services) { const c = await H.svc.startType(s); if (c !== null && c !== t.svcDefault[s]) await sc('config', s, 'start=', t.svcDefault[s]); } }, true);
       }
+      for (const id of Object.keys(backups()).filter(x => x.startsWith('exe:'))) { const t = find(id); if (t) await tryDo(() => restoreOps(id, t.ops), t.admin); }
       for (const t of C.RETIRED || []) {
-        if (t.handler === 'svc') await tryDo(async () => { for (const s of t.services) if ((await H.svc.startType(s)) !== null) await b.run('sc.exe', ['config', s, 'start=', t.svcDefault[s]]); }, true);
-        else await tryDo(async () => { for (const o of t.ops) { if (o.d !== undefined) await b.regSet(o.k, o.n, o.t, o.d); else await b.regDel(o.k, o.n); } }, true);
+        if (t.handler === 'svc') await tryDo(async () => { for (const s of t.services) { const c = await H.svc.startType(s); if (c !== null && c !== t.svcDefault[s]) await sc('config', s, 'start=', t.svcDefault[s]); } }, true);
+        else await tryDo(async () => { for (const o of t.ops) await undoDef(o); }, true);
       }
       if (!skipped) clearTweakBackups();
       log('defaults', 'Valeurs par défaut de Windows', skipped ? 'partielles' : 'appliquées');
@@ -328,16 +365,42 @@
     }
     async function closeApp(id) {
       const a = C.APPS.find(x => x.id === id); if (!a) return { ok: false };
-      for (const p of a.procs) await b.run('taskkill.exe', ['/IM', p, '/T', '/F']);
-      log('close:' + id, 'Fermeture : ' + a.name, 'exécuté');
-      return { ok: true };
+      const r = await closeProcs([{ id, name: a.name, procs: a.procs, soft: SOFT.has(a.cat) }]), left = r.left.length > 0;
+      log('close:' + id, 'Fermeture : ' + a.name, left ? 'laissée ouverte' : 'exécuté');
+      return left ? { ok: false, msg: a.name + ' attend une réponse de votre part (travail non enregistré, enregistrement en cours…).' } : { ok: true };
+    }
+    /* Fermeture d'applications. Jamais l'arborescence (/T) : un jeu lancé par Steam ou Epic est un « enfant » du lanceur et serait fermé avec lui.
+     * soft (navigateurs, création, capture, applications ajoutées par l'utilisateur) : fermeture normale d'abord, comme la croix de la fenêtre.
+     *   Une fenêtre encore ouverte ensuite = l'application pose une question (travail à enregistrer) : elle est laissée ouverte.
+     *   Sans fenêtre (restée en arrière-plan) : arrêtée, sauf les navigateurs (jamais d'arrêt forcé).
+     * Autres (lanceurs, messageries, synchronisation) : la croix les cache seulement près de l'horloge, d'où l'arrêt direct. */
+    const SOFT = new Set(['Navigateur', 'Création', 'Capture']);
+    const isBrowser = id => (C.APPS.find(x => x.id === id) || {}).cat === 'Navigateur';
+    const wait = ms => new Promise(r => setTimeout(r, b.fast ? 0 : ms));
+    async function closeProcs(list) {
+      const left = [], soft = list.filter(x => x.soft), low = x => x.procs.map(n => n.toLowerCase());
+      for (const x of list.filter(y => !y.soft)) for (const n of x.procs) await b.run('taskkill.exe', ['/IM', n, '/F']);
+      if (!soft.length) return { left };
+      const names = async () => new Set(String((await b.run('tasklist.exe', ['/fo', 'csv', '/nh'])).out || '').split(/\r?\n/).map(l => (l.match(/^"([^"]+)"/) || [])[1]).filter(Boolean).map(n => n.toLowerCase()));
+      for (const x of soft) for (const n of x.procs) await b.run('taskkill.exe', ['/IM', n]);
+      let rest = soft;
+      for (let i = 0; i < 8 && rest.length; i++) { await wait(500); const run = await names(); rest = rest.filter(x => low(x).some(n => run.has(n))); }
+      if (!rest.length) return { left };
+      const win = new Set([].concat((await b.ps('appProcs')) || []).filter(p => p && p.win).map(p => String(p.n).toLowerCase() + '.exe'));
+      for (const x of rest) {
+        if (low(x).some(n => win.has(n))) left.push(x.id);
+        else if (!isBrowser(x.id)) for (const n of x.procs) await b.run('taskkill.exe', ['/IM', n, '/F']);
+      }
+      return { left };
     }
     async function games() {
-      const found = (await b.ps('games')) || [];
+      const old = S.get('gamesCache') || [], ids = new Set((S.get('customGames') || []).map(g => String(g.exe).toLowerCase()));
+      let found = await b.ps('games').catch(() => null); // lecture ratée (Windows occupé) : la liste connue est gardée, un jeu ne disparaît pas
+      found = Array.isArray(found) ? found : old.filter(g => !ids.has(String(g.exe).toLowerCase()));
       const custom = S.get('customGames') || [];
       const seen = new Set();
       const all = found.concat(custom.map(g => Object.assign({ store: 'Ajouté' }, g))).filter(g => g.exe && !seen.has(g.exe.toLowerCase()) && seen.add(g.exe.toLowerCase()));
-      S.set('gamesCache', all.map(g => Object.assign(g.app ? { name: g.name, exe: g.exe, app: g.app } : { name: g.name, exe: g.exe }, Array.isArray(g.alt) && g.alt.length ? { alt: g.alt.slice(0, 4) } : {}))); // alt : vrai programme du jeu quand le magasin déclare un lanceur (ex. jeux Unreal : …-Shipping.exe)
+      S.set('gamesCache', all.map(g => Object.assign({ name: g.name, exe: g.exe }, g.app ? { app: g.app } : {}, g.store ? { store: g.store } : {}, g.uri ? { uri: g.uri } : {}, Array.isArray(g.alt) && g.alt.length ? { alt: g.alt.slice(0, 4) } : {}))); // alt : vrai programme du jeu quand le magasin déclare un lanceur (ex. jeux Unreal : …-Shipping.exe)
       return all;
     }
     function addGame(exe, name) {
@@ -385,16 +448,27 @@
       const gm = new Set((S.get('gamesCache') || []).map(g => String(g.exe).split('\\').pop().replace(/\.exe$/i, '').toLowerCase()));
       const apps = Object.values(by).map(g => Object.assign(g, { cpu: Math.round(g.cpu * 10) / 10, gpu: Math.min(100, g.gpu), sys: isSysProc(g.name, g.path), self: SELF.test(g.name), game: gm.has(g.name.toLowerCase()) }))
         .sort((a, b2) => (b2.cpu - a.cpu) || (b2.ram - a.ram));
-      const gpu = Math.min(100, apps.reduce((t, a) => t + a.gpu, 0));
+      const gpu = typeof r.gpu === 'number' ? r.gpu : Math.min(100, apps.reduce((t, a) => t + a.gpu, 0)); // carte la plus chargée, comme dans le rapport et l'Accueil
       const disks = [].concat(r.disks || []).filter(Boolean), net = [].concat(r.net || []).filter(Boolean);
       return { at: Date.now(), sample: monLast && monLast.r === r ? monLast.at : Date.now(), cpu: r.cpu, cores: r.cores, ramTotal: r.ramTotal, ramUsed: r.ramTotal - r.ramFree, vramUsed: r.vramUsed, gpu, apps, disks, net };
     }
     const sumUp = m => m ? { cpu: m.cpu, ramUsed: m.ramUsed, vramUsed: m.vramUsed } : null;
     /* Fermer une application depuis le moniteur : jamais un processus Windows ni ZeroLag Hub. */
+    const LAUNCHER = { Steam: 'steam', Epic: 'epic', 'Battle.net': 'battlenet', EA: 'ea', Ubisoft: 'ubisoft', GOG: 'gog', Riot: 'riot' };
+    /* Lanceurs à garder ouverts pendant le Boost : ceux des jeux en cours et celui du jeu qu'on s'apprête à lancer (sinon le jeu se ferme ou ne démarre pas). */
+    function keepLaunchers(running, exe) {
+      const keep = new Set(), bn = p => String(p).split('\\').pop().toLowerCase();
+      for (const g of S.get('gamesCache') || []) {
+        if (!(exe && bn(g.exe) === bn(exe)) && ![g.exe].concat(g.alt || []).some(p => running.has(bn(p)))) continue;
+        const id = LAUNCHER[g.store] || (/\\steamapps\\/i.test(g.exe) ? 'steam' : /\\epic games\\/i.test(g.exe) ? 'epic' : /\\riot games\\/i.test(g.exe) ? 'riot' : null);
+        if (id) keep.add(id);
+      }
+      return keep;
+    }
     async function killProc(name) {
       const n = String(name || '');
       if (!/^[\w .()+-]{1,80}$/.test(n) || isSysProc(n)) return { ok: false, msg: 'Processus Windows : fermeture refusée' };
-      const r = await b.run('taskkill.exe', ['/IM', n + '.exe', '/T', '/F']);
+      const r = await b.run('taskkill.exe', ['/IM', n + '.exe', '/F']);
       log('kill:' + n.toLowerCase(), 'Fermeture : ' + n, r.code === 0 ? 'exécuté' : 'échec');
       return { ok: r.code === 0, msg: r.code === 0 ? '' : 'Fermeture impossible (droits administrateur ?)' };
     }
@@ -462,8 +536,8 @@
     /* ---- applications à fermer pendant le Boost : catalogue + toute application ouverte + ajouts manuels ---- */
     const HELPER = /webview2|crashpad|helper|updater?$|update$|service$|svc$|broker|elevat|setup|install|uninst|notifier|agent$|tray$|^steamwebhelper$|^epicwebhelper$/i;
     function closeEntry(id) {
-      const a = C.APPS.find(x => x.id === id); if (a) return { name: a.name, procs: a.procs };
-      const c = (S.get('closeCustom') || {})[id]; return c ? { name: c.name, procs: [c.exe + '.exe'] } : null;
+      const a = C.APPS.find(x => x.id === id); if (a) return { name: a.name, procs: a.procs, soft: SOFT.has(a.cat) };
+      const c = (S.get('closeCustom') || {})[id]; return c ? { name: c.name, procs: [c.exe + '.exe'], soft: true } : null;
     }
     /* Ajouter un jeu par son processus : applications ouvertes avec une fenêtre, hors Windows et jeux déjà connus. */
     async function openProcs() {
@@ -554,18 +628,25 @@
       const n = String(exe).split('\\').pop().replace(/\.exe$/i, '');
       if ((st.prio || []).some(x => x.n.toLowerCase() === n.toLowerCase())) return { ok: true, already: true };
       const r = await b.ps('setPriority', { n, c: 'High' });
-      if (r && r.ok) { st.prio = (st.prio || []).concat([{ n, prev: (r.prev || [])[0] || 'Normal' }]); S.set('boostState', st); }
+      if (r && r.ok) {
+        const prev = (r.prev || [])[0] || 'Normal', now = S.get('boostState'); // relu : le Boost a pu être arrêté pendant l'appel à Windows
+        if (!now || now.at !== st.at) { await b.ps('setPriority', { n, c: prev }); return { ok: false }; }
+        now.prio = (now.prio || []).concat([{ n, prev }]); S.set('boostState', now);
+      }
       return r || { ok: false };
     }
-    async function boost(on, exe) {
+    async function boostRun(on, exe) {
       const st = S.get('boostState'), gk = exe && gameCfgs()[gameKey(exe)] ? gameKey(exe) : null, cfg = effConfig(gk);
       const steps = [];
       if (on) {
         if (st) return { ok: true, already: true, state: st };
         const ns = { at: Date.now(), plan: null, closed: [], prio: [], paused: [] };
         if (gk) ns.cfgGame = gk; // réglages propres à ce jeu
+        const keep = () => { const c = S.get('boostState'); if (c && c.at === ns.at) for (const k of ['game', 'gameAt', 'prio']) if (c[k] !== undefined) ns[k] = c[k]; S.set('boostState', ns); }; // enregistré à chaque étape : un arrêt brutal pendant l'activation reste réparable au démarrage
+        const monOn = !!monS;
         let pre = null;
         try { pre = await monitor(); ns.before = sumUp(pre); } catch (e) {} // mesure avant Boost (comparaison dans le moniteur)
+        if (!monOn) monStop(); // moniteur fermé : la mesure ne continue pas pendant le chargement du jeu
         // Ryzen X3D à deux blocs de cœurs : le pilote AMD place le jeu sur les cœurs à cache 3D seulement en mode Équilibré
         let x3d = false; try { const c = await b.regGet('HKLM\\HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0', 'ProcessorNameString'); x3d = C.x3dDual(c && c.data); } catch (e) {}
         // Portable sur batterie : Performances ultimes viderait la batterie et chaufferait sans gain (Windows bride sur batterie)
@@ -574,20 +655,27 @@
         else if (cfg.plan && bat) steps.push('Sur batterie : mode d’alimentation inchangé (branchez le chargeur pour les Performances ultimes)');
         if (cfg.plan && !x3d && !bat) {
           const t = C.byId('powerPlan');
-          try { ns.plan = await H.powerPlan.get(t); if (ns.plan !== 2) { await H.powerPlan.set(t, 2); } steps.push('Performances ultimes'); }
-          catch (e) { steps.push('Alimentation : ' + e.message); }
+          try { ns.plan = await H.powerPlan.get(t); if (ns.plan !== 2) { ns.planGuid = (await H.powerPlan.active()).guid; keep(); await H.powerPlan.pick(2); } steps.push('Performances ultimes'); }
+          catch (e) { ns.plan = null; delete ns.planGuid; steps.push('Alimentation : ' + e.message); }
         }
         // Synchronisation cloud (OneDrive, Dropbox, Google Drive) : fermée pendant la partie si elle tourne, relancée à l'arrêt
         const toClose = [...new Set((cfg.close || []).concat(cfg.sync ? C.APPS.filter(a => a.cat === 'Cloud').map(a => a.id) : []))];
         if (toClose.length) {
           const procs = (await b.ps('processes')) || [];
+          const run = new Set(procs.map(x => String(x.n).toLowerCase() + '.exe')), used = keepLaunchers(run, exe), todo = [], kept = [];
           for (const id of toClose) {
             const a = closeEntry(id); if (!a) continue;
-            const p = procs.find(x => a.procs.some(n => n.toLowerCase() === String(x.n).toLowerCase() + '.exe'));
+            let p = null; for (const n of a.procs) { const l = procs.filter(x => String(x.n).toLowerCase() + '.exe' === n.toLowerCase()); p = p || l.find(x => x.path) || l[0]; } // programme principal d'abord : c'est lui qui sera relancé
             if (!p) continue;
-            ns.closed.push({ id, name: a.name, path: p.path || null });
-            for (const n of a.procs) await b.run('taskkill.exe', ['/IM', n, '/T', '/F']);
+            if (used.has(id)) { kept.push(a.name); continue; }
+            todo.push(Object.assign({ id }, a)); ns.closed.push({ id, name: a.name, path: p.path || null });
           }
+          if (todo.length) {
+            keep();
+            const r = await closeProcs(todo);
+            if (r.left.length) { steps.push('Laissé ouvert (attend une réponse de votre part) : ' + ns.closed.filter(c => r.left.includes(c.id)).map(c => c.name).join(', ')); ns.closed = ns.closed.filter(c => !r.left.includes(c.id)); }
+          }
+          if (kept.length) steps.push('Laissé ouvert (nécessaire au jeu) : ' + kept.join(', '));
           if (ns.closed.length) steps.push(ns.closed.length + ' application(s) fermée(s)');
           // Libéré = consommation mesurée juste avant la fermeture (chiffre réel, pas une estimation)
           if (pre && ns.closed.length) {
@@ -598,41 +686,47 @@
         if (cfg.pauseSearch || cfg.pauseUpdate) {
           if (!b.isAdmin()) steps.push('Indexation et Windows Update : droits administrateur requis pour la pause');
           else {
-            if (cfg.pauseSearch) { const p = await svcPause(['WSearch']); ns.paused.push(...p); if (p.length) steps.push('Indexation en pause'); }
+            if (cfg.pauseSearch) { const p = await svcPause(['WSearch']); ns.paused.push(...p); keep(); if (p.length) steps.push('Indexation en pause'); }
             if (cfg.pauseUpdate) {
               if (b.wuBusy && b.wuBusy()) steps.push('Pilotes en cours d’installation par Windows Update : pas de pause');
               else if (await svcState('TrustedInstaller') === 'RUNNING') steps.push('Mise à jour Windows en cours d’installation : pas de pause');
-              else { const p = await svcPause(['wuauserv', 'UsoSvc', 'DoSvc']); ns.paused.push(...p); if (p.length) steps.push('Windows Update en pause'); }
+              else { const p = await svcPause(['wuauserv', 'UsoSvc', 'DoSvc']); ns.paused.push(...p); keep(); if (p.length) steps.push('Windows Update en pause'); }
             }
           }
         }
         if (cfg.dvr) { // enregistrement en continu de la Game Bar : en pause seulement s'il était actif
-          try { const cur = await b.regGet(DVR[0], DVR[1]); if (cur && Number(cur.data) === 1) { await b.regSet(DVR[0], DVR[1], 'REG_DWORD', 0); ns.dvr = cur; steps.push('Enregistrement en arrière-plan en pause'); } } catch (e) {}
+          try { const cur = await b.regGet(DVR[0], DVR[1]); if (cur && Number(cur.data) === 1) { ns.dvr = cur; keep(); await b.regSet(DVR[0], DVR[1], 'REG_DWORD', 0); steps.push('Enregistrement en arrière-plan en pause'); } } catch (e) {}
         }
         if (cfg.memCheck) {
           try { const m = await b.ps('memFree'); if (m && m.total && m.free / m.total < LOW_MEM) { ns.lowMem = m; steps.push('Mémoire faible : ' + (m.free / 1073741824).toFixed(1) + ' Go libres, fermez des applications lourdes'); } } catch (e) {}
         }
-        S.set('boostState', ns);
+        keep();
         log('boost', 'Boost', 'activé');
         return { ok: true, steps, state: ns, summary: boostSummary(ns, cfg, steps) };
       }
       if (!st) return { ok: true, already: true };
-      if (st.plan !== null && st.plan !== undefined && st.plan >= 0 && st.plan !== 2) { try { await H.powerPlan.set(C.byId('powerPlan'), st.plan); steps.push('Alimentation restaurée'); } catch (e) {} }
+      if (st.plan !== null && st.plan !== undefined && st.plan !== 2 && (st.planGuid || st.plan >= 0)) { // mode du fabricant ou personnel compris (planGuid)
+        try { if (!(st.planGuid && await H.powerPlan.use(st.planGuid)) && st.plan >= 0) await H.powerPlan.pick(st.plan); steps.push('Alimentation restaurée'); } catch (e) {}
+      }
       for (const n of st.paused || []) { try { await b.run('sc.exe', ['start', n]); } catch (e) {} }
       if ((st.paused || []).length) steps.push('Indexation / Windows Update relancés');
       if (st.dvr) { try { await b.regSet(DVR[0], DVR[1], st.dvr.type, st.dvr.data); steps.push('Enregistrement en arrière-plan rétabli'); } catch (e) {} }
       for (const p of st.prio || []) { try { await b.ps('setPriority', { n: p.n, c: p.prev || 'Normal' }); } catch (e) {} }
-      if (cfg.relaunch) for (const c of st.closed || []) if (c.path) { try { await b.open(c.path); } catch (e) {} }
       S.set('boostState', null);
+      if (cfg.relaunch) for (const c of st.closed || []) if (c.path) { try { await b.open(c.path); } catch (e) {} }
       log('boost', 'Boost', 'désactivé');
       return { ok: true, steps };
     }
+
+    /* Un seul démarrage ou arrêt à la fois : double clic, Boost auto et zone de notification ne se croisent plus. */
+    let boosting = Promise.resolve();
+    const boost = (on, exe) => { const r = boosting.then(() => boostRun(on, exe)); boosting = r.catch(() => {}); return r; };
 
     /* Rapports de partie (gardés sur le PC, 20 derniers). */
     function addSession(r) { const l = S.get('sessions') || []; l.unshift(r); S.set('sessions', l.slice(0, 20)); log('session', 'Rapport de partie', (r.verdicts[0] || {}).t || ''); return true; }
     const sessions = () => S.get('sessions') || [];
 
-    return { retireOld, addSession, sessions, health, openProcs, addGameProc, svcList, svcHw, volumes, volAction, idxState, uninstallApp, snapshot, restoreOriginal, windowsDefaults, original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, states, apply, action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame, exeStates,
+    return { retireOld: serial(retireOld), addSession, sessions, health, openProcs, addGameProc, svcList, svcHw, volumes, volAction, idxState, uninstallApp, snapshot, restoreOriginal: serial(restoreOriginal), windowsDefaults: serial(windowsDefaults), original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, states, apply: serial(apply), action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame, exeStates,
       cachedGames: () => S.get('gamesCache') || [], boost, gameCfg, gameCfgs, effConfig, boostGame, markGame, clearGame, boostConfig, closeCandidates, setClose, addCloseExe, monitor, monStop, procCpu, killProc, isSysProc, boostState: () => S.get('boostState') || null,
       history: () => S.get('history') || [], note: log, backups,
       settings(p) { if (p) S.set('settings', Object.assign({}, S.get('settings'), p)); return Object.assign({ intro: true, restoreFirst: true, tray: true, autoBoost: false, autostart: false, bgAlert: true, boostNotify: true, updCheck: true, homeBars: false }, S.get('settings')); },

@@ -1,0 +1,76 @@
+/* Essai du moteur sur un VRAI Windows jetable (GitHub Actions, administrateur) : modifie la machine puis vérifie le retour à l'identique.
+ * À ne pas lancer sur un PC personnel. */
+'use strict';
+if (process.platform !== 'win32' || !process.env.GITHUB_ACTIONS) { console.log('essai moteur : seulement sur la machine de test'); process.exit(0); }
+const fs = require('fs'), path = require('path'), { spawn, execFileSync } = require('child_process');
+const T = process.env.ZLT; fs.mkdirSync(T, { recursive: true });
+const TMP = path.join(T, 'temp'); fs.mkdirSync(TMP, { recursive: true }); process.env.TEMP = process.env.TMP = TMP;
+const B = require('../../src/main/backend-win'), { createEngine } = require('../../src/shared/engine'), C = require('../../src/shared/catalog');
+const store = require('../../src/main/store').create(path.join(T, 'donnees'));
+const later = ms => new Promise(r => setTimeout(r, ms));
+let fail = 0; const ok = (c, m, x) => { console.log((c ? 'OK    ' : 'ÉCHEC ') + m + (x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 500))); if (!c) fail++; };
+const until = async (f, ms) => { for (let t = 0; t < ms; t += 250) { if (await f()) return true; await later(250); } return false; };
+const part = async (n, f) => { const t = Date.now(); console.log('--- ' + n); try { await f(); } catch (e) { ok(false, n + ' : ' + e.stack); } console.log('    (' + (Date.now() - t) + ' ms)'); };
+const run = (f, a) => B.run(f, a), running = async n => (await run('tasklist.exe', ['/fo', 'csv', '/nh'])).out.toLowerCase().includes('"' + n.toLowerCase() + '"');
+const plan = async () => ((await run('powercfg.exe', ['/getactivescheme'])).out.match(/[0-9a-f-]{36}/i) || [''])[0].toLowerCase();
+
+(async () => {
+  const be = B.create({ store, shell: { openPath: async () => 'non utilisé', openExternal: async () => { throw new Error('non utilisé'); } } }); ok(await be.init() === true, 'administrateur');
+  const E = createEngine(be); await E.snapshot();
+
+  await part('Nettoyage : jonctions et fichiers récents', async () => {
+    const cible = path.join(T, 'documents'); fs.mkdirSync(cible); fs.writeFileSync(path.join(cible, 'precieux.txt'), 'x');
+    const mk = n => { const d = path.join(TMP, n); fs.mkdirSync(path.join(d, 'sous'), { recursive: true }); fs.writeFileSync(path.join(d, 'sous', 'f.tmp'), Buffer.alloc(200000)); return d; };
+    const vieux = mk('vieux'), neuf = mk('neuf'); fs.symlinkSync(cible, path.join(vieux, 'sous', 'lien'), 'junction'); fs.symlinkSync(cible, path.join(TMP, 'lien2'), 'junction'); fs.writeFileSync(path.join(TMP, 'seul.log'), 'y');
+    const old = "$d=(Get-Date).AddDays(-2); foreach($n in 'vieux','seul.log','lien2'){ $i=Get-Item -LiteralPath (Join-Path $env:TEMP $n) -Force; $i.CreationTime=$d; $i.LastWriteTime=$d }";
+    execFileSync('powershell.exe', ['-NoProfile', '-Command', old]);
+    const r = await B.ps('tempClean'); ok(r.ok && r.freed >= 200000, 'fichiers temporaires vidés', r);
+    ok(!fs.existsSync(vieux) && !fs.existsSync(path.join(TMP, 'seul.log')), 'anciens fichiers supprimés'); ok(fs.existsSync(path.join(neuf, 'sous', 'f.tmp')), 'fichiers de moins d’une heure gardés (installation en cours)');
+    ok(fs.existsSync(path.join(cible, 'precieux.txt')), 'dossier visé par une jonction intact'); ok(!fs.existsSync(path.join(TMP, 'lien2')), 'la jonction elle-même est retirée');
+  });
+  await part('Registre : accents, partage, réparation', async () => {
+    const exe = 'D:\\Jeux\\Épée été\\héros.exe', K = 'HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences';
+    await be.regSet(K, exe, 'REG_SZ', 'AutoHDREnable=1;'); ok(((await be.regGet(K, exe)) || {}).data === 'AutoHDREnable=1;', 'nom avec accents relu', await be.regGet(K, exe));
+    let r = await E.apply([{ id: 'exe:gpu:' + exe, value: true }]); ok(r[0].ok && (await be.regGet(K, exe)).data === 'AutoHDREnable=1;GpuPreference=2;', 'carte dédiée ajoutée sans perdre le HDR auto', await be.regGet(K, exe)); ok((await E.exeStates(exe))['exe:gpu:' + exe] === true, 'interrupteur reconnu allumé');
+    r = await E.apply([{ id: 'exe:gpu:' + exe, value: false }]); ok((await be.regGet(K, exe)).data === 'AutoHDREnable=1;', 'retour à l’identique'); await be.regDel(K, exe);
+    await be.regSet('HKCU\\Software\\ZLEssai', 'mort', 'REG_SZ', 'C:\\absent.exe'); const f = await B.ps('regFix', { items: [{ key: 'HKCU\\Software\\ZLEssai', name: 'mort' }] }); ok(f.fixed === 1 && fs.readdirSync(f.backup).some(x => /\.reg$/.test(x)), 'entrée réparée, copie .reg présente', f); ok(!(await be.regGet('HKCU\\Software\\ZLEssai', 'mort')), 'entrée supprimée');
+    const g = await B.ps('regFix', { items: [{ key: 'HKCU\\Software\\ZLAbsent', name: 'x' }] }); ok(g.fixed === 0 && g.total === 1, 'copie impossible : rien n’est supprimé', g);
+  });
+  await part('Alimentation', async () => {
+    const m = ((await run('powercfg.exe', ['-duplicatescheme', C.POWER.balanced])).out.match(/[0-9a-f-]{36}/i) || [''])[0].toLowerCase(); await run('powercfg.exe', ['/changename', m, 'Mode fabricant']); await run('powercfg.exe', ['/setactive', m]);
+    ok(await plan() === m, 'mode du fabricant actif', m); E.boostConfig({ close: [], sync: false, memCheck: false }); const r = await E.boost(true); const p = await plan(); ok(p !== m && (await E.states(['powerPlan'])).powerPlan === 2, 'Boost : Performances ultimes', r.steps);
+    ok((await run('sc.exe', ['query', 'WSearch'])).out.length > 0, 'état des services lu', E.boostState().paused); await E.boost(false); ok(await plan() === m, 'mode du fabricant retrouvé', await plan());
+    await E.apply([{ id: 'powerPlan', value: 2 }]); const u = await plan(); const x = await E.restoreOriginal(); ok(x.ok, 'PC d’origine restauré', x); ok(!(await run('powercfg.exe', ['/list'])).out.toLowerCase().includes(u), 'mode créé par ZeroLag retiré'); await run('powercfg.exe', ['/delete', m]);
+  });
+  await part('Services', async () => {
+    const q = async () => [await E._H.svc.startType('Spooler'), /RUNNING/.test((await run('sc.exe', ['query', 'Spooler'])).out)]; await run('sc.exe', ['config', 'Spooler', 'start=', 'auto']); await run('sc.exe', ['start', 'Spooler']); await until(async () => (await q())[1], 10000);
+    let r = await E.apply([{ id: 'svc_Spooler', value: true }]); await until(async () => !(await q())[1], 10000); ok(r[0].ok && (await q()).join() === 'disabled,false', 'service coupé', await q());
+    r = await E.apply([{ id: 'svc_Spooler', value: false }]); ok(await until(async () => (await q()).join() === 'auto,true', 10000), 'service réactivé et relancé', await q());
+  });
+  await part('DNS', async () => {
+    const a = await B.ps('dnsGet'); ok(Array.isArray(a) && a.every(x => 'static6' in x), 'lecture par carte réseau', a);
+    if (a.length) { const r = await E.apply([{ id: 'dns', value: 1 }]); const b = await B.ps('dnsGet'); ok(r[0].ok && b.every(x => /1\.1\.1\.1/.test(x.static)), 'Cloudflare appliqué', [r, b]); ok((await E.states(['dns'])).dns === 1, 'reconnu');
+      const d = await B.ps('dnsSet', { per: a.map(x => ({ idx: x.idx, name: x.name, servers: x.static.split(/[ ,]+/).filter(Boolean), v6: x.static6.split(/[ ,]+/).filter(Boolean) })) }); const c = await B.ps('dnsGet'); ok(d.ok && JSON.stringify(c) === JSON.stringify(a), 'retour à l’identique', c); } else console.log('      aucune carte physique');
+  });
+  await part('Fermeture des applications', async () => {
+    const F = path.join(T, 'fenetre.exe'), L = { zlnormal: 'normal', zlquestion: 'question', zlfond: 'fond' }; for (const n in L) { fs.copyFileSync(F, path.join(T, n + '.exe')); spawn(path.join(T, n + '.exe'), [L[n]], { detached: true, stdio: 'ignore' }).unref(); E.setClose('proc:' + n, true, { exe: n, name: n }); }
+    await until(async () => (await running('zlnormal.exe')) && (await running('zlquestion.exe')) && (await running('zlfond.exe')), 8000); await later(1000);
+    const r = await E.boost(true); ok(!(await running('zlnormal.exe')), 'fermée normalement'); ok(await running('zlquestion.exe'), 'application qui pose une question : laissée ouverte', r.steps); ok(!(await running('zlfond.exe')), 'application sans fenêtre : arrêtée');
+    ok(E.boostState().closed.map(c => c.id).sort().join() === 'proc:zlfond,proc:zlnormal', 'liste de relance exacte', E.boostState().closed); await E.boost(false); ok(await until(async () => await running('zlnormal.exe'), 15000), 'relancée à l’arrêt (par l’Explorateur, droits normaux)');
+    for (const n in L) await run('taskkill.exe', ['/IM', n + '.exe', '/F']);
+  });
+  await part('Lancement des jeux', async () => {
+    const d = path.join(T, 'Épée, tome=2 (été)'); fs.mkdirSync(d); const out = path.join(T, 'lance.txt'), cmd = path.join(d, 'jeu.cmd'); fs.writeFileSync(cmd, '@echo ok> "' + out + '"\r\n');
+    ok(await be.openApp(cmd) === '' && await until(() => fs.existsSync(out), 15000), 'dossier avec accents, virgule et espaces'); ok(/introuvable/.test(await be.openApp('C:\\absent\\x.exe')), 'fichier absent : message clair');
+    const js = path.join(T, 'uri.js'), o2 = path.join(T, 'uri.txt'); fs.writeFileSync(js, 'require("fs").writeFileSync(' + JSON.stringify(o2) + ', process.argv[2])');
+    const P = 'HKCU\\Software\\Classes\\zlessai'; await run('reg.exe', ['add', P, '/ve', '/d', 'URL:zlessai', '/f']); await run('reg.exe', ['add', P, '/v', 'URL Protocol', '/d', '', '/f']); await run('reg.exe', ['add', P + '\\shell\\open\\command', '/ve', '/d', '"' + process.execPath + '" "' + js + '" "%1"', '/f']);
+    const u = 'zlessai://apps/fn%3A4fe75%3AFortnite?action=launch&silent=true'; await be.openApp(u); ok(await until(() => fs.existsSync(o2) && fs.readFileSync(o2, 'utf8').length > 5, 15000) && fs.readFileSync(o2, 'utf8') === u, 'adresse de lancement transmise entière au magasin', fs.existsSync(o2) ? fs.readFileSync(o2, 'utf8') : 'rien');
+  });
+  await part('Détection : adresses de lancement', async () => {
+    const S = path.join(T, 'Steam'), g = path.join(S, 'steamapps', 'common', 'Mon jeu'); fs.mkdirSync(g, { recursive: true }); fs.writeFileSync(path.join(g, 'jeu.exe'), Buffer.alloc(5000)); fs.writeFileSync(path.join(S, 'steamapps', 'appmanifest_4242.acf'), '"AppState"\n{\n "appid" "4242"\n "name" "Mon jeu"\n "installdir" "Mon jeu"\n}'); await be.regSet('HKCU\\Software\\Valve\\Steam', 'SteamPath', 'REG_SZ', S.replace(/\\/g, '/'));
+    const M = path.join(process.env.ProgramData, 'Epic', 'EpicGamesLauncher', 'Data', 'Manifests'), e = path.join(T, 'Epic', 'Jeu'); fs.mkdirSync(M, { recursive: true }); fs.mkdirSync(e, { recursive: true }); fs.writeFileSync(path.join(e, 'j.exe'), 'x'); fs.writeFileSync(path.join(M, 'a.item'), JSON.stringify({ DisplayName: 'Jeu Epic', InstallLocation: e, LaunchExecutable: 'j.exe', AppCategories: ['public', 'games'], CatalogNamespace: 'fn', CatalogItemId: '4fe75', AppName: 'Fortnite' }));
+    const l = await E.games(), s = l.find(x => x.name === 'Mon jeu') || {}, p = l.find(x => x.name === 'Jeu Epic') || {}; ok(s.uri === 'steam://rungameid/4242' && s.store === 'Steam', 'Steam', s); ok(p.uri === 'com.epicgames.launcher://apps/fn%3A4fe75%3AFortnite?action=launch&silent=true', 'Epic', p); ok(E.cachedGames().find(x => x.name === 'Mon jeu').uri === s.uri, 'adresse gardée en mémoire');
+    const m = await B.ps('monitor'); ok(typeof m.gpu === 'number' && m.gpu >= 0 && m.gpu <= 100, 'moniteur : carte graphique', m.gpu);
+  });
+  console.log(fail ? fail + ' échec(s)' : 'essai moteur : tout réussi'); process.exit(fail ? 1 : 0);
+})();

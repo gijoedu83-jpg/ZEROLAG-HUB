@@ -3,10 +3,11 @@
 
 /* Analyse la sortie de « reg query KEY /v NAME ». Exporté pour les tests. */
 function parseQuery(out, name) {
-  const lines = String(out || '').split(/\r?\n/);
-  for (const l of lines) {
-    const m = l.match(/^ {4}(.*?) {4}(REG_[A-Z_]+)(?: {4}(.*))?$/);
-    if (!m) continue;
+  const lines = String(out || '').split(/\r?\n/), re = /^ {4}(.*?) {4}(REG_[A-Z_]+)(?: {4}(.*))?$/;
+  const rows = lines.map(l => l.match(re)).filter(Boolean);
+  // Nom avec accents (dossier d'un jeu…) : reg.exe l'écrit dans la page de code de la console, illisible ici. Une seule valeur demandée, une seule reçue : c'est elle.
+  if (name !== undefined && rows.length === 1 && /[^\x20-\x7e]/.test(String(name))) name = undefined;
+  for (const m of rows) {
     if (name !== undefined && m[1].toLowerCase() !== String(name).toLowerCase()) continue;
     return { type: m[2], data: parseData(m[2], m[3] === undefined ? '' : m[3]) };
   }

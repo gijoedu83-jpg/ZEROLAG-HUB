@@ -46,7 +46,7 @@
     { id: 'windowedOpt', sub: 'jeu', group: 'Carte graphique', kind: 'toggle', title: 'Optimisations des jeux fenêtrés',
       desc: 'Les jeux en fenêtre sans bordure obtiennent la latence du plein écran (réglage Windows 11).',
       gain: { f: 1, l: 2, r: 0 }, ops: [
-        { k: HKCU + '\\Software\\Microsoft\\DirectX\\UserGpuPreferences', n: 'DirectXUserGlobalSettings', t: 'REG_SZ', v: 'SwapEffectUpgradeEnable=1;' }] },
+        { k: HKCU + '\\Software\\Microsoft\\DirectX\\UserGpuPreferences', n: 'DirectXUserGlobalSettings', t: 'REG_SZ', part: 'kv', v: 'SwapEffectUpgradeEnable=1' }] },
     { id: 'mouseAccel', sub: 'jeu', group: 'Souris', kind: 'toggle', title: 'Désactiver l’accélération de la souris',
       desc: 'Visée constante : le curseur parcourt la même distance quelle que soit la vitesse du geste.',
       session: true, gain: { f: 0, l: 1, r: 0 }, ops: [
@@ -91,6 +91,7 @@
       desc: 'Serveur qui traduit les noms de sites en adresses. Choix de fiabilité ou de confidentialité : sans effet sur le ping en jeu.',
       admin: true, options: ['Automatique', 'Cloudflare', 'Google', 'Quad9'], def: 0,
       servers: [[], ['1.1.1.1', '1.0.0.1'], ['8.8.8.8', '8.8.4.4'], ['9.9.9.9', '149.112.112.112']],
+      servers6: [[], ['2606:4700:4700::1111', '2606:4700:4700::1001'], ['2001:4860:4860::8888', '2001:4860:4860::8844'], ['2620:fe::fe', '2620:fe::9']],
       gain: [{ f: 0, l: 0, r: 0 }, { f: 0, l: 1, r: 1 }, { f: 0, l: 1, r: 1 }, { f: 0, l: 1, r: 1 }] },
     { id: 'deliveryOpt', sub: 'reseau', group: 'Bande passante', kind: 'toggle', title: 'Couper le partage des mises à jour (P2P)',
       desc: 'Votre connexion ne sert plus à envoyer des mises à jour Windows à d’autres PC.',
@@ -287,9 +288,9 @@
     const base = String(exe).split('\\').pop();
     return [
       { id: 'exe:gpu:' + exe, kind: 'toggle', title: 'Carte graphique haute performance', desc: 'Force la carte graphique dédiée (portables à deux GPU).',
-        ops: [{ k: HKCU + '\\Software\\Microsoft\\DirectX\\UserGpuPreferences', n: exe, t: 'REG_SZ', v: 'GpuPreference=2;' }] },
+        ops: [{ k: HKCU + '\\Software\\Microsoft\\DirectX\\UserGpuPreferences', n: exe, t: 'REG_SZ', part: 'kv', v: 'GpuPreference=2' }] },
       { id: 'exe:fso:' + exe, kind: 'toggle', title: 'Désactiver les optimisations plein écran', desc: 'Utile pour les anciens jeux DirectX 9/11 qui saccadent en plein écran.',
-        ops: [{ k: HKCU + '\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers', n: exe, t: 'REG_SZ', v: '~ DISABLEDXMAXIMIZEDWINDOWEDMODE' }] },
+        ops: [{ k: HKCU + '\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers', n: exe, t: 'REG_SZ', part: 'flag', v: 'DISABLEDXMAXIMIZEDWINDOWEDMODE' }] },
       { id: 'exe:prio:' + exe, kind: 'toggle', admin: true, title: 'Priorité processeur haute', desc: 'Le jeu démarre toujours en priorité haute.',
         ops: [{ k: HKLM + '\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options\\' + base + '\\PerfOptions', n: 'CpuPriorityClass', t: 'REG_DWORD', v: 3 }] }
     ];

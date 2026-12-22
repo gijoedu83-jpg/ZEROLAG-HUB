@@ -17,7 +17,7 @@ function parse(out) {
   return { t: a[0], clk: a[1] > 0 ? a[1] : null, max: a[2] > 0 ? a[2] : null, use: a[3] >= 0 ? a[3] : null };
 }
 function create() {
-  let bin = null, off = false;
+  let bin = null, off = false, miss = 0;
   return {
     read() {
       if (off || process.platform !== 'win32') return Promise.resolve(null);
@@ -25,7 +25,7 @@ function create() {
       if (!bin) { off = true; return Promise.resolve(null); }
       return new Promise(res => {
         const c = execFile(bin, ['--query-gpu=temperature.gpu,clocks.gr,clocks.max.gr,utilization.gpu', '--format=csv,noheader,nounits'], { windowsHide: true, timeout: 5000 }, (err, out) => {
-          const r = err ? null : parse(out); if (!r) off = true; // échec : pas de nouvel essai pendant cette session
+          const r = err ? null : parse(out); miss = r ? 0 : miss + 1; if (miss >= 3) off = true; // 3 échecs de suite (pilote sans cette mesure) : plus d'essai ; un seul = PC occupé
           res(r);
         });
         try { if (c && c.pid) os.setPriority(c.pid, os.constants.priority.PRIORITY_LOW); } catch (e) {}

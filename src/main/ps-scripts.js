@@ -12,7 +12,9 @@ const PRE = [
   '[Console]::OutputEncoding=[Text.Encoding]::UTF8',
   'function J($o){ ConvertTo-Json -InputObject $o -Compress -Depth 6 }',
   'function sz($p){ if($p -and (Test-Path -LiteralPath $p)){ [int64](Get-ChildItem -LiteralPath $p -Recurse -Force -File | Measure-Object -Property Length -Sum).Sum } else { [int64]0 } }',
-  'function wipe($p){ if($p -and (Test-Path -LiteralPath $p)){ Get-ChildItem -LiteralPath $p -Force | Remove-Item -Recurse -Force } }',
+  // Liens et jonctions : seul le lien est retiré, jamais le contenu du dossier visé ; $h (heures) : ce qui est plus récent est gardé
+  'function unlinks($e){ if($e.Attributes -band [IO.FileAttributes]::ReparsePoint){ @($e) } elseif($e.PSIsContainer){ @(Get-ChildItem -LiteralPath $e.FullName -Recurse -Force -Attributes Directory+ReparsePoint) } }',
+  'function wipe($p,$h){ if($p -and (Test-Path -LiteralPath $p)){ $lim=(Get-Date).AddHours(-[double]$h); foreach($e in @(Get-ChildItem -LiteralPath $p -Force)){ if($h -and ($e.LastWriteTime -gt $lim -or $e.CreationTime -gt $lim)){ continue }; foreach($l in @(unlinks $e)){ if($l){ try { if($l.PSIsContainer){ [IO.Directory]::Delete($l.FullName,$false) } else { [IO.File]::Delete($l.FullName) } } catch {} } }; if((Test-Path -LiteralPath $e.FullName) -and -not ($e.Attributes -band [IO.FileAttributes]::ReparsePoint)){ Remove-Item -LiteralPath $e.FullName -Recurse -Force } } } }',
   "function shaderDirs(){ $l=$env:LOCALAPPDATA; @((Join-Path $l 'D3DSCache'),(Join-Path $l 'NVIDIA\\DXCache'),(Join-Path $l 'NVIDIA\\GLCache'),(Join-Path $l 'AMD\\DxCache'),(Join-Path $l 'AMD\\DxcCache'),(Join-Path $l 'AMD\\GLCache'),(Join-Path $l 'AMD\\VkCache'),(Join-Path (Split-Path $l) 'LocalLow\\NVIDIA\\PerDriverVersion\\DXCache')) }",
   "function tempDirs(){ @($env:TEMP,(Join-Path $env:windir 'Temp')) }",
   "function thumbs(){ Get-ChildItem -LiteralPath (Join-Path $env:LOCALAPPDATA 'Microsoft\\Windows\\Explorer') -Filter 'thumbcache_*.db' -Force }",
@@ -63,22 +65,24 @@ J @(Get-ItemProperty -Path $p | Where-Object { $_.DisplayName } | ForEach-Object
 $os=Get-CimInstance Win32_OperatingSystem
 $cpu=(Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor | Where-Object { $_.Name -eq '_Total' }).PercentProcessorTime
 $gp=@{}; foreach($x in Get-Process){ $gp[$x.Id]=$x }
-$vm=@{}; $gu=@{}; $vt=[int64]0
+$vm=@{}; $gu=@{}; $gl=@{}; $vt=[int64]0
 foreach($x in Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUProcessMemory){ if($x.Name -match '^pid_(\d+)_'){ $k=[int]$matches[1]; $vm[$k]=[int64]$vm[$k]+[int64]$x.DedicatedUsage } }
-foreach($x in Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine){ if($x.Name -match '^pid_(\d+)_.*engtype_3D'){ $k=[int]$matches[1]; $gu[$k]=[int]$gu[$k]+[int]$x.UtilizationPercentage } }
-foreach($x in Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory){ $vt+=[int64]$x.DedicatedUsage }
+foreach($x in Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine){ if($x.Name -match '^pid_(\d+)_(luid_[0-9A-Fa-fx]+_[0-9A-Fa-fx]+).*engtype_3D'){ $k=[int]$matches[1]; $q=$matches[2]; $gu[$k]=[int]$gu[$k]+[int]$x.UtilizationPercentage; $gl[$q]=[int]$gl[$q]+[int]$x.UtilizationPercentage } }
+$gx=0; foreach($y in $gl.Values){ if($y -gt $gx){ $gx=$y } }; if($gx -gt 100){ $gx=100 }
+foreach($x in Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory){ if([int64]$x.DedicatedUsage -gt $vt){ $vt=[int64]$x.DedicatedUsage } }
 $L=New-Object System.Collections.ArrayList
 foreach($x in Get-CimInstance Win32_PerfFormattedData_PerfProc_Process){ $id=[int]$x.IDProcess; if($id -le 0 -or $id -eq $PID){ continue }; $c=[double]$x.PercentProcessorTime/$cores; $m=[int64]$x.WorkingSetPrivate; $v=[int64]$vm[$id]; if($c -lt 0.5 -and $m -lt 20MB -and $v -le 0){ continue }; $q=$gp[$id]; $n=$(if($q){ $q.ProcessName } else { ($x.Name -split '#')[0] }); [void]$L.Add(@{i=$id; n=[string]$n; c=[math]::Round($c,1); m=$m; v=$v; g=[int]$gu[$id]; p=$(if($q){ [string]$q.Path } else { '' })}) }
 $Dk=New-Object System.Collections.ArrayList; foreach($y in Get-CimInstance Win32_PerfFormattedData_PerfDisk_LogicalDisk){ if($y.Name -match '^[A-Z]:$'){ [void]$Dk.Add(@{l=$y.Name.Substring(0,1); r=[int64]$y.DiskReadBytesPersec; w=[int64]$y.DiskWriteBytesPersec; a=[math]::Max(0,[math]::Min(100,100-[int]$y.PercentIdleTime))}) } }
 $Nt=New-Object System.Collections.ArrayList; foreach($y in Get-CimInstance Win32_PerfFormattedData_Tcpip_NetworkInterface){ if([int64]$y.CurrentBandwidth -gt 0 -and $y.Name -notmatch 'isatap|Teredo|Loopback|Pseudo'){ [void]$Nt.Add(@{n=[string]$y.Name; rx=[int64]$y.BytesReceivedPersec; tx=[int64]$y.BytesSentPersec; bw=[int64]$y.CurrentBandwidth}) } }
-J @{cpu=[int]$cpu; cores=$cores; ramTotal=([int64]$os.TotalVisibleMemorySize*1024); ramFree=([int64]$os.FreePhysicalMemory*1024); vramUsed=$vt; procs=$L; disks=@($Dk); net=@($Nt)}`,
+J @{cpu=[int]$cpu; cores=$cores; ramTotal=([int64]$os.TotalVisibleMemorySize*1024); ramFree=([int64]$os.FreePhysicalMemory*1024); vramUsed=$vt; gpu=$gx; procs=$L; disks=@($Dk); net=@($Nt)}`,
   /* Applications gourmandes pendant un Boost : temps processeur de chaque programme sur 2 s (Get-Process, sans compteurs WMI). */
   procCpu: String.raw`$cores=[Environment]::ProcessorCount; $a=@{}; foreach($x in Get-Process){ $a[$x.Id]=[double]$x.TotalProcessorTime.TotalMilliseconds }
 $sw=[Diagnostics.Stopwatch]::StartNew(); Start-Sleep -Seconds 2; $el=[double]$sw.Elapsed.TotalMilliseconds
 $L=New-Object System.Collections.ArrayList; foreach($x in Get-Process){ if($x.Id -ne $PID -and $a.ContainsKey($x.Id)){ $c=([double]$x.TotalProcessorTime.TotalMilliseconds-$a[$x.Id])/$el/$cores*100; if($c -ge 5){ [void]$L.Add(@{n=[string]$x.ProcessName; c=[math]::Round($c,1); p=[string]$x.Path}) } } }
 J @($L)`,
-  gpuQuick: String.raw`$u=0; foreach($x in Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine){ if($x.Name -match 'engtype_3D'){ $u+=[int]$x.UtilizationPercentage } }
-$v=[int64]0; foreach($x in Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory){ $v+=[int64]$x.DedicatedUsage }
+  gpuQuick: String.raw`$ul=@{}; foreach($x in Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine){ if($x.Name -match 'luid_(0x[0-9A-Fa-f]+_0x[0-9A-Fa-f]+).*engtype_3D$'){ $k=$matches[1]; $ul[$k]=[int]$ul[$k]+[int]$x.UtilizationPercentage } }
+$u=0; foreach($y in $ul.Values){ if($y -gt $u){ $u=$y } }
+$v=[int64]0; foreach($x in Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory){ if([int64]$x.DedicatedUsage -gt $v){ $v=[int64]$x.DedicatedUsage } }
 J @{gpu=[math]::Min(100,$u); vram=$v}`,
   svcHw: String.raw`$bt=@(Get-PnpDevice -Class Bluetooth -PresentOnly -ErrorAction SilentlyContinue).Count; $bio=@(Get-PnpDevice -Class Biometric -PresentOnly -ErrorAction SilentlyContinue).Count
 $sc=@(Get-PnpDevice -Class SmartCardReader -PresentOnly -ErrorAction SilentlyContinue).Count; $img=@(Get-PnpDevice -Class Image -PresentOnly -ErrorAction SilentlyContinue).Count
@@ -102,12 +106,12 @@ if($steam){
   if(Test-Path -LiteralPath $lf){ foreach($m in [regex]::Matches((Get-Content -LiteralPath $lf -Raw -Encoding UTF8),'\\x22path\\x22\\s+\\x22([^\\x22]+)\\x22')){ $x=$m.Groups[1].Value.Replace('\\\\','\\'); if(-not ($libs -contains $x)){ [void]$libs.Add($x) } } }
   foreach($lib in $libs){ Get-ChildItem -LiteralPath (Join-Path $lib 'steamapps') -Filter 'appmanifest_*.acf' | ForEach-Object {
     $t=Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8; $n=vdf $t 'name'; $i=vdf $t 'installdir'
-    if($n -and $i -and ($n -notmatch 'Steamworks|Redistributable|Proton|Runtime|SDK|Soundtrack|Dedicated Server')){ $e=bestExe (Join-Path $lib ('steamapps\\common\\'+$i)); if($e){ [void]$G.Add(@{name=$n; exe=$e.FullName; store='Steam'}) } } } }
+    if($n -and $i -and ($n -notmatch 'Steamworks|Redistributable|Proton|Runtime|SDK|Soundtrack|Dedicated Server')){ $e=bestExe (Join-Path $lib ('steamapps\\common\\'+$i)); if($e){ [void]$G.Add(@{name=$n; exe=$e.FullName; store='Steam'; uri=('steam://rungameid/'+([string]$_.BaseName).Replace('appmanifest_',''))}) } } } }
 }
 $em=Join-Path $env:ProgramData 'Epic\\EpicGamesLauncher\\Data\\Manifests'
-Get-ChildItem -LiteralPath $em -Filter *.item | ForEach-Object { $j=Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 | ConvertFrom-Json; if($j.LaunchExecutable -and $j.InstallLocation -and ($j.AppCategories -contains 'games')){ $x=(Join-Path $j.InstallLocation $j.LaunchExecutable); $alt=@(@(Split-Path $x) + @(Get-ChildItem -LiteralPath $j.InstallLocation -Directory -ErrorAction SilentlyContinue | ForEach-Object { Join-Path $_.FullName 'Binaries\\Win64' }) | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { Get-ChildItem -LiteralPath $_ -Filter '*Shipping*.exe' -ErrorAction SilentlyContinue } | Where-Object { $_.Name -notmatch '_(BE|EAC)' } | ForEach-Object { $_.Name } | Select-Object -Unique -First 4); [void]$G.Add(@{name=[string]$j.DisplayName; exe=$x; store='Epic'; alt=$alt}) } }
+Get-ChildItem -LiteralPath $em -Filter *.item | ForEach-Object { $j=Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 | ConvertFrom-Json; if($j.LaunchExecutable -and $j.InstallLocation -and ($j.AppCategories -contains 'games')){ $x=(Join-Path $j.InstallLocation $j.LaunchExecutable); $alt=@(@(Split-Path $x) + @(Get-ChildItem -LiteralPath $j.InstallLocation -Directory -ErrorAction SilentlyContinue | ForEach-Object { Join-Path $_.FullName 'Binaries\\Win64' }) | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { Get-ChildItem -LiteralPath $_ -Filter '*Shipping*.exe' -ErrorAction SilentlyContinue } | Where-Object { $_.Name -notmatch '_(BE|EAC)' } | ForEach-Object { $_.Name } | Select-Object -Unique -First 4); $uri=$null; if($j.CatalogNamespace -and $j.CatalogItemId -and $j.AppName){ $uri='com.epicgames.launcher://apps/'+[uri]::EscapeDataString([string]$j.CatalogNamespace+':'+[string]$j.CatalogItemId+':'+[string]$j.AppName)+'?action=launch&silent=true' }; [void]$G.Add(@{name=[string]$j.DisplayName; exe=$x; store='Epic'; alt=$alt; uri=$uri}) } }
 function known($loc){ $l=($loc.TrimEnd('\\')+'\\').ToLower(); foreach($gm in $G){ if(([string]$gm.exe).ToLower().StartsWith($l)){ return $true } }; return $false }
-function addG($n,$e,$st,$app){ if($n -and $e -and (Test-Path -LiteralPath $e)){ [void]$G.Add(@{name=[string]$n; exe=[string]$e; store=$st; app=$app}) } }
+function addG($n,$e,$st,$app,$uri){ if($n -and $e -and (Test-Path -LiteralPath $e)){ [void]$G.Add(@{name=[string]$n; exe=[string]$e; store=$st; app=$app; uri=$uri}) } }
 try { foreach($k in @(Get-ItemProperty -Path 'HKLM:\\SOFTWARE\\WOW6432Node\\GOG.com\\Games\\*' -ErrorAction SilentlyContinue)){ $loc=[string]$k.path; if($k.exe -and $k.gameName -and $loc -and -not (known $loc)){ addG $k.gameName ([string]$k.exe) 'GOG' $null } } } catch {}
 $U=@('HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*')
 foreach($k in @(Get-ItemProperty -Path $U -ErrorAction SilentlyContinue)){ try {
@@ -123,7 +127,8 @@ foreach($k in @(Get-ItemProperty -Path $U -ErrorAction SilentlyContinue)){ try {
   if(-not (Test-Path -LiteralPath $loc) -or (known $loc)){ continue }
   $e=$null; $di=([string]$k.DisplayIcon).Split(',')[0].Trim().Trim([char]34)
   if($di -match '[.]exe$' -and (Split-Path $di -Leaf) -notmatch $skip -and (Test-Path -LiteralPath $di) -and $di.ToLower().StartsWith($loc.ToLower())){ $e=$di } else { $b=bestExe $loc; if($b){ $e=$b.FullName } }
-  addG $n $e $st $null
+  $uri=$null; if($st -eq 'Ubisoft' -and $id -match '^Uplay Install (\d+)$'){ $uri='uplay://launch/'+$matches[1]+'/0' }
+  addG $n $e $st $null $uri
 } catch {} }
 foreach($dr in [IO.DriveInfo]::GetDrives()){ try {
   if($dr.DriveType -ne 'Fixed' -or -not $dr.IsReady){ continue }
@@ -158,22 +163,27 @@ Get-CimInstance Win32_PageFileSetting | Remove-CimInstance
 foreach($x in @($P.set)){ if($x.n){ New-CimInstance -ClassName Win32_PageFileSetting -Property @{Name=[string]$x.n} | Out-Null; $e=Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -eq [string]$x.n }; if($e){ Set-CimInstance -InputObject $e -Property @{InitialSize=[uint32]$x.i; MaximumSize=[uint32]$x.m} } } }
 if($P.auto){ Set-CimInstance -InputObject (Get-CimInstance Win32_ComputerSystem) -Property @{AutomaticManagedPagefile=$true} }
 J @{ok=$true; auto=[bool](Get-CimInstance Win32_ComputerSystem).AutomaticManagedPagefile}`,
-  dnsGet: `J @(Get-NetAdapter -Physical | Where-Object { $_.Status -eq 'Up' } | ForEach-Object { $k='HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\\Interfaces\\'+$_.InterfaceGuid; @{idx=$_.ifIndex; name=[string]$_.Name; static=[string](Get-ItemProperty -LiteralPath $k).NameServer} })`,
+  dnsGet: `J @(Get-NetAdapter -Physical | Where-Object { $_.Status -eq 'Up' } | ForEach-Object { $k='HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\\Interfaces\\'+$_.InterfaceGuid; @{idx=$_.ifIndex; name=[string]$_.Name; static=[string](Get-ItemProperty -LiteralPath $k).NameServer; static6=[string](Get-ItemProperty -LiteralPath $k.Replace('\\Tcpip\\','\\Tcpip6\\')).NameServer} })`,
 
   dnsSet: `
 try {
   foreach($a in @(Get-NetAdapter -Physical | Where-Object { $_.Status -eq 'Up' })){
-    if(@($P.servers).Count -gt 0){ Set-DnsClientServerAddress -InterfaceIndex $a.ifIndex -ServerAddresses @($P.servers) -ErrorAction Stop } else { Set-DnsClientServerAddress -InterfaceIndex $a.ifIndex -ResetServerAddresses -ErrorAction Stop }
+    $s4=@($P.servers | Where-Object { $_ }); $s6=@($P.v6 | Where-Object { $_ })
+    if($P.per){ $m=@($P.per | Where-Object { $_.name -eq $a.Name -or (-not $_.name -and $_.idx -eq $a.ifIndex) })[0]; if(-not $m){ continue }; $s4=@($m.servers | Where-Object { $_ }); $s6=@($m.v6 | Where-Object { $_ }) }
+    elseif($s6.Count -and -not @(Get-NetIPAddress -InterfaceIndex $a.ifIndex -AddressFamily IPv6 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -match '^[23]' }).Count){ $s6=@() }
+    Set-DnsClientServerAddress -InterfaceIndex $a.ifIndex -ResetServerAddresses -ErrorAction Stop
+    if($s4.Count){ Set-DnsClientServerAddress -InterfaceIndex $a.ifIndex -ServerAddresses $s4 -ErrorAction Stop }
+    if($s6.Count){ try { Set-DnsClientServerAddress -InterfaceIndex $a.ifIndex -ServerAddresses $s6 -ErrorAction Stop } catch {} }
   }
   Clear-DnsClientCache; J @{ok=$true}
 } catch { J @{ok=$false; msg=$_.Exception.Message} }`,
 
   tempScan: 'J @{bytes=(sumDirs (tempDirs))}',
-  tempClean: '$b=sumDirs (tempDirs); foreach($d in tempDirs){ wipe $d }; $a=sumDirs (tempDirs); J @{ok=$true; freed=[int64]($b-$a); left=$a}',
+  tempClean: '$b=sumDirs (tempDirs); foreach($d in tempDirs){ wipe $d 1 }; $a=sumDirs (tempDirs); J @{ok=$true; freed=[int64]($b-$a); left=$a}',
   shaderScan: 'J @{bytes=(sumDirs (shaderDirs))}',
   shaderClean: '$b=sumDirs (shaderDirs); foreach($d in shaderDirs){ wipe $d }; $a=sumDirs (shaderDirs); J @{ok=$true; freed=[int64]($b-$a); left=$a}',
   recycleScan: "$t=[int64]0; foreach($d in Get-PSDrive -PSProvider FileSystem){ $t+=(sz (Join-Path $d.Root '$Recycle.Bin')) }; J @{bytes=$t}",
-  recycleClean: "$b=[int64]0; foreach($d in Get-PSDrive -PSProvider FileSystem){ $b+=(sz (Join-Path $d.Root '$Recycle.Bin')) }; Clear-RecycleBin -Force; J @{ok=$true; freed=$b}",
+  recycleClean: "$b=[int64]0; foreach($d in Get-PSDrive -PSProvider FileSystem){ $b+=(sz (Join-Path $d.Root '$Recycle.Bin')) }; Clear-RecycleBin -Force; $a=[int64]0; foreach($d in Get-PSDrive -PSProvider FileSystem){ $a+=(sz (Join-Path $d.Root '$Recycle.Bin')) }; J @{ok=$true; freed=[int64][math]::Max(0,$b-$a); left=$a}",
   wuScan: "J @{bytes=(sz (Join-Path $env:windir 'SoftwareDistribution\\Download'))}",
   wuClean: "$p=Join-Path $env:windir 'SoftwareDistribution\\Download'; $b=sz $p; Stop-Service -Name wuauserv,bits -Force; wipe $p; Start-Service -Name wuauserv,bits; $a=sz $p; J @{ok=$true; freed=[int64]($b-$a); left=$a}",
   doScan: "J @{bytes=(sz (Join-Path $env:windir 'ServiceProfiles\\NetworkService\\AppData\\Local\\Microsoft\\Windows\\DeliveryOptimization\\Cache'))}",
@@ -291,7 +301,8 @@ J @{items=@($I); checked=$cnt; places=9; ms=[int]$W.ElapsedMilliseconds}`,
 $dir=Join-Path $env:APPDATA 'ZeroLag Hub\\backups'; New-Item -ItemType Directory -Force -Path $dir | Out-Null
 $ts=Get-Date -Format 'yyyyMMdd-HHmmss'; $n=0; $done=0; $seen=@{}
 foreach($it in @($P.items)){
-  if(-not $seen.ContainsKey($it.key)){ $n++; $seen[$it.key]=1; reg.exe export $it.key (Join-Path $dir ('reg-'+$ts+'-'+$n+'.reg')) /y | Out-Null }
+  if(-not $seen.ContainsKey($it.key)){ $n++; $seen[$it.key]=1; $bf=Join-Path $dir ('reg-'+$ts+'-'+$n+'.reg'); reg.exe export $it.key $bf /y | Out-Null; if($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $bf)){ $seen[$it.key]=2 } }
+  if($seen[$it.key] -ne 2){ continue }
   try { if($it.name){ Remove-ItemProperty -LiteralPath ('Registry::'+$it.key) -Name $it.name -ErrorAction Stop } else { Remove-Item -LiteralPath ('Registry::'+$it.key) -Recurse -ErrorAction Stop }; $done++ } catch {}
 }
 J @{ok=$true; fixed=$done; total=@($P.items).Count; backup=$dir}`,

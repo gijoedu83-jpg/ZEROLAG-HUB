@@ -171,12 +171,22 @@ async function quickClean() {
 }
 function prioLater(exe) { for (const d of [6000, 20000, 45000]) setTimeout(() => engine.boostGame(exe).catch(() => {}), d); } // le jeu met un moment à démarrer
 /* Jeux Xbox (Microsoft Store) : lancés par Windows avec leur identifiant d'application (sinon le jeu refuse de démarrer). */
-function openGame(exe) {
+async function openGame(exe) {
   const g = (backend.store.get('gamesCache') || []).find(x => x.exe && x.exe.toLowerCase() === String(exe).toLowerCase());
   if (g && g.app && /^[\w.-]+_[a-z0-9]+![\w.-]+$/i.test(g.app)) return new Promise(res => require('child_process').execFile('explorer.exe', ['shell:AppsFolder\\' + g.app], () => res('')));
-  return shell.openPath(exe);
+  // Steam, Epic, Ubisoft : lancés par leur magasin, comme leur raccourci du bureau (connexion au compte, options de lancement) ; à défaut, le programme directement
+  if (g && g.uri && LAUNCH_URI.test(g.uri) && require('fs').existsSync(exe) && app.getApplicationNameForProtocol(g.uri) && !(await backend.openApp(g.uri))) return '';
+  return backend.openApp(exe);
 }
-async function playGame(g) { const r = await engine.boost(true, g.exe); if (!r.already) engine.markGame(g.exe); boostNote(g.name, r); await openGame(g.exe); prioLater(g.exe); applySettings(); refreshUi(); }
+const LAUNCH_URI = /^(steam:\/\/rungameid\/\d{1,20}|com\.epicgames\.launcher:\/\/apps\/[\w.%-]{3,300}\?action=launch&silent=true|uplay:\/\/launch\/\d{1,10}\/0)$/;
+/* « Jouer » : Boost puis jeu. Jeu impossible à lancer : le Boost mis pour lui est retiré. */
+async function startGame(exe, name) {
+  const r = await engine.boost(true, exe); if (!r.already) engine.markGame(exe);
+  const err = await openGame(exe);
+  if (err) { if (!r.already) await engine.boost(false); } else { boostNote(name, r); prioLater(exe); }
+  applySettings(); return err;
+}
+async function playGame(g) { const err = await startGame(g.exe, g.name); if (err) notify(g.name + ' : lancement impossible', err, 'warn'); refreshUi(); }
 
 /* Clic droit sur l'icône de la zone de notification. */
 async function buildTray() {
@@ -301,9 +311,8 @@ app.whenReady().then(async () => {
       return engine.addGame(r.filePaths[0]);
     },
     async launch(exe, withBoost) {
-      if (withBoost) { const r = await engine.boost(true, exe); if (!r.already) engine.markGame(exe); boostNote(String(exe).split('\\').pop().replace(/\.exe$/i, ''), r); }
-      const err = await openGame(exe);
-      if (withBoost && !err) { prioLater(exe); applySettings(); }
+      const g = (engine.cachedGames() || []).find(x => x.exe === exe);
+      const err = withBoost ? await startGame(exe, g ? g.name : String(exe).split('\\').pop().replace(/\.exe$/i, '')) : await openGame(exe);
       return { ok: !err, msg: err };
     },
     async icon(exe) { try { return (await app.getFileIcon(exe, { size: 'large' })).toDataURL(); } catch (e) { return null; } },
