@@ -221,3 +221,4 @@
 - Surcouche : méthode de l'overlay de référence (courbe = durée d'image moyenne par tranche de 0,2 s sur 12 s, pic = image > max(30 ms, 1,5 × médiane), en rouge au-dessus du seuil ; échelle 1,1 × la plus longue entre 46 et 100 ms ; FPS sur 1 s ; 1 % bas = moyenne du 1 % le plus lent sur 60 s). Remplace la courbe de stabilité. Non publié.
 - Surcouche : ligne CPU / GPU / température centrée.
 - Surcouche : « image » sous la courbe à gauche, ligne CPU / GPU / température centrée (taille d'origine), « 1 % bas » sur la ligne de base des FPS.
+- Surcouche : libellé « 1% low » (au lieu de « 1 % bas »).
