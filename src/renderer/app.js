@@ -1108,6 +1108,11 @@
   const OV_KEYS = ['Alt+Shift+Z', 'Ctrl+Shift+Z', 'Ctrl+Alt+O'];
   const OV_SIZES = [0.5, 0.75, 1, 1.25, 1.5], OV_OPAC = [0, 0.25, 0.5, 0.75, 1];
   const ovOp = c => { const v = Number(c && c.ovOpacity); return v >= 0 && v <= 1 && c.ovOpacity !== undefined ? OV_OPAC.reduce((b, k) => Math.abs(k - v) < Math.abs(b - v) ? k : b) : 0.75; }; // valeur la plus proche des choix
+  /* Dernière mesure : quel programme a été suivi, et combien d'images par seconde Windows a signalées pour chacun */
+  function fpsDiagBox() {
+    const d = S.fpsDiag; if (!d || !d.top || !d.top.length) return '';
+    return '<div class="card" style="margin-top:12px"><div class="group">Dernière mesure</div><div style="font-size:12.5px;line-height:1.7">Programme suivi : <b>' + esc(d.app) + '</b><br>' + d.top.map(x => esc(x.app) + ' : ' + x.ips + ' images/s').join('<br>') + '</div></div>';
+  }
   function ovPreview(cfg) { // même disposition et même courbe que la vraie surcouche (durées d'image, pics rouges au-dessus du seuil)
     const top = 46, Y = v => 29.5 - Math.min(29, v / top * 29), yt = Y(30).toFixed(1);
     let d = ''; for (let i = 0; i < 60; i++) { let v = 7 + Math.sin(i * 1.7) * 0.4 + Math.sin(i * 0.37) * 0.6; if (i === 23) v = 41; if (i === 43) v = 35; d += (i ? 'L' : 'M') + (i * 200 / 59).toFixed(1) + ' ' + Y(v).toFixed(1); }
@@ -1138,7 +1143,7 @@
     h += '<div class="row' + (on ? '' : ' off') + '"><div><div class="row-t">Taille</div><div class="row-d">De 50 % à 150 % de la taille normale.</div></div><div class="chips">' + OV_SIZES.map(k => '<button class="chipt' + ((cfg.ovScale || 1) === k ? ' on' : '') + '" data-ovsize="' + k + '"' + (on ? '' : ' disabled') + '>' + Math.round(k * 100) + ' %</button>').join('') + '</div></div>';
     h += '<div class="row' + (on ? '' : ' off') + '"><div><div class="row-t">Opacité du fond</div><div class="row-d">Fond plus ou moins transparent ; les chiffres et la courbe restent nets.</div></div><div class="chips">' + OV_OPAC.map(k => '<button class="chipt' + (ovOp(cfg) === k ? ' on' : '') + '" data-ovop="' + k + '"' + (on ? '' : ' disabled') + '>' + Math.round(k * 100) + ' %' + '</button>').join('') + '</div></div>';
     h += '<div class="row' + (on ? '' : ' off') + '"><div><div class="row-t">Raccourci pour masquer / afficher</div><div class="row-d">Fonctionne pendant la partie, sans quitter le jeu.</div></div><div class="chips">' + OV_KEYS.map(k => '<button class="chipt' + ((cfg.ovKey || OV_KEYS[0]) === k ? ' on' : '') + '" data-ovkey="' + k + '"' + (on ? '' : ' disabled') + '>' + k.replace(/Ctrl/, 'Ctrl') + '</button>').join('') + '</div></div>';
-    h += '</div><div class="ov-side"><div class="card ov-prev"><div class="group">Aperçu</div>' + ovPreview(cfg) + '</div></div></div>';
+    h += '</div><div class="ov-side"><div class="card ov-prev"><div class="group">Aperçu</div>' + ovPreview(cfg) + '</div>' + fpsDiagBox() + '</div></div>';
     h += '<div class="card ov-cond"><h3>' + icon('shield') + 'Conditions d’utilisation</h3><ul class="ov-cl">' +
       '<li><b>Jeux de votre liste</b> (Applications › Jeux) : elle s’affiche dès que l’un d’eux tourne (détection toutes les 8 s environ), sans Boost ni rapport nécessaires. Mesures arrêtées dès la fermeture du jeu.</li>' +
       '<li><b>Rapport de partie</b> : l’activer allume aussi le compteur FPS ; vous pouvez ensuite le désactiver seul ici, le rapport continue.</li>' +
@@ -1496,6 +1501,7 @@
       if (S.tab === 'systeme' && S.sub === 'moniteur') monLoop();
       if (S.tab === 'accueil') miniLoop();
       if (S.tab === 'boost' || S.tab === 'accueil') jobs.push(api('sessions').then(r => { S.sessions = r || []; render(); }).catch(() => {}));
+      if (S.tab === 'boost' && S.sub === 'surcouche') jobs.push(api('fpsDiag').then(r => { S.fpsDiag = r || null; render(); }).catch(() => {}));
       if (S.tab === 'boost' && S.sub === 'rapports') jobs.push(api('history').then(r => { S.history = r || []; render(); }).catch(() => {}));
       if (S.tab === 'boost') jobs.push(getCands().then(() => render())); // liste affichée tout de suite si préchargée, puis remise à jour
       if (S.tab === 'systeme' && S.sub === 'pilotes') drvLoad();

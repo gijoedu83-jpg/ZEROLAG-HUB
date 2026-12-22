@@ -48,7 +48,8 @@ function create({ engine, run, notify, onChange, onBoost, intervalMs, minRunMs }
       const r = await run('tasklist.exe', ['/fo', 'csv', '/nh']);
       const running = parseTasklist(r.out);
       // Programme du jeu en cours : celui déclaré par le magasin ou son vrai programme (alt, ex. lanceur Epic → …-Shipping.exe)
-      const live = g => [base(g.exe)].concat((g.alt || []).map(base)).find(n => running.has(n));
+      // Le vrai programme d'abord : le lanceur reste souvent ouvert pendant la partie
+      const live = g => (g.alt || []).map(base).concat([base(g.exe)]).find(n => running.has(n));
       { const p = list.find(live); playing = p ? { exe: live(p), name: p.name, key: base(p.exe) } : null; }
       const found = (linked && running.has(linked) ? list.find(g => base(g.exe) === linked) : null) || (engine.settings().autoBoost ? list.find(g => live(g) && !(engine.settings().noAuto || []).includes(base(g.exe))) : null);
       // Jeu lancé par « Jouer » qui ne démarre jamais (lanceur fermé, erreur) : on ne bloque pas le Boost, il reste manuel après 3 min
@@ -58,6 +59,10 @@ function create({ engine, run, notify, onChange, onBoost, intervalMs, minRunMs }
         current = { exe: live(found) || base(found.exe), name: found.name, key: base(found.exe), at: Date.now(), auto: !st || (!!linked && base(found.exe) === linked) };
         if (!st) { const r = await engine.boost(true, found.exe); if (onBoost) onBoost(found.name, r); else notify('Boost activé', found.name + ' détecté : PC en configuration jeu.'); onChange(); }
         if (engine.boostState()) await engine.boostGame(String(found.exe).replace(/[^\\]+$/, live(found) || base(found.exe))); // priorité Élevée sur le jeu (Boost auto ou manuel)
+      } else if (found && current && base(found.exe) === current.key && live(found) && live(found) !== current.exe) {
+        // Le lanceur était seul au départ, le vrai jeu vient de démarrer : mesure et priorité passent sur lui
+        current.exe = live(found);
+        if (engine.boostState()) await engine.boostGame(String(found.exe).replace(/[^\\]+$/, current.exe));
       } else if (!found && current) {
         const was = current; current = null;
         // Disparu en moins d'une minute = simple lanceur (le vrai jeu tourne sous un autre nom) : le Boost reste actif, en manuel.

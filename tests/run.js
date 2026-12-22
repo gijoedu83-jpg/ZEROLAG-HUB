@@ -439,7 +439,12 @@ function fakeBackend(admin) {
   let ba = null; const pa = []; const engA = { settings: () => ({ autoBoost: true }), cachedGames: () => [{ name: 'Fortnite', exe: 'D:\\Epic\\Fortnite\\FortniteGame\\Binaries\\Win64\\FortniteLauncher.exe', alt: ['FortniteClient-Win64-Shipping.exe'] }], boostState: () => ba, boost: async on => { ba = on ? { at: 1 } : null; return { ok: true }; }, boostGame: async e => { pa.push(e); return {}; } };
   const wA = W.create({ engine: engA, run: async () => ({ code: 0, out: '"FortniteClient-Win64-Shipping.exe","9"' }), notify: () => {}, onChange: () => {}, minRunMs: 0 });
   await wA._tick(); chk(ba && wA.playing() && wA.playing().exe === 'fortniteclient-win64-shipping.exe' && /fortniteclient-win64-shipping\.exe$/.test(pa[0] || ''), 'lanceur Epic : vrai programme du jeu reconnu (' + JSON.stringify(wA.playing()) + ' ' + pa[0] + ')');
-  console.log(f ? 'watcher : ' + f + ' échec(s)' : 'watcher : 13 réussis');
+  // Le lanceur démarre seul, puis le vrai jeu à côté : on passe sur le jeu
+  ba = null; pa.length = 0; let outB = '"FortniteLauncher.exe","8"';
+  const wB = W.create({ engine: engA, run: async () => ({ code: 0, out: outB }), notify: () => {}, onChange: () => {}, minRunMs: 0 });
+  await wB._tick(); outB += '\n"FortniteClient-Win64-Shipping.exe","9"'; await wB._tick();
+  chk(wB.current() && wB.current().exe === 'fortniteclient-win64-shipping.exe' && /shipping\.exe$/.test(pa[pa.length - 1] || ''), 'lanceur puis jeu : le jeu prend le relais (' + JSON.stringify(wB.current()) + ')');
+  console.log(f ? 'watcher : ' + f + ' échec(s)' : 'watcher : 14 réussis');
   if (f) process.exitCode = 1;
 })();
 
@@ -679,6 +684,13 @@ function fakeBackend(admin) {
     for (let now = 1e6; now < 1e6 + 20000; now += 300) { while (gen < now - 1e6 - 1000) { F._liveAdd(L, 6.94, 'direct', now); gen += 6.94; } v = F._live(L, now); if (v && now > 1e6 + 5000) mx = Math.max(mx, v.age); }
     ok(mx < 500, 'en jeu : images reçues en continu (âge ' + mx + ' ms)');
     v = F._live(L, 1e6 + 22500); ok(v && v.age > 2000, 'jeu réduit / plus d’images : âge > 2 s');
+  }
+  { // lanceur attendu qui affiche 8 i/s, vrai jeu à 100 i/s : c'est le jeu qui est mesuré
+    let clk = 1e6; const got = []; const pp = F._parser(ms => got.push(ms), 'FortniteLauncher.exe', () => clk);
+    pp('Application,MsBetweenPresents,PresentMode\n');
+    for (let k = 0; k < 1200; k++) { clk += 10; pp('FortniteClient-Win64-Shipping.exe,10,Hardware: Independent Flip\n'); if (k % 12 === 0) pp('FortniteLauncher.exe,120,Composed: Flip\n'); }
+    ok(got.length > 800 && got.every(x => x === 10), 'lanceur jamais mesuré à la place du jeu (' + got.length + ')');
+    const dg = F.diag(); ok(dg && dg.app === 'fortniteclient-win64-shipping.exe' && dg.top[0].ips >= 98 && dg.top[0].ips <= 101, 'diagnostic : programme et images/s ' + JSON.stringify(dg));
   }
   ok(F._modeOf('Composed: Flip') === 'composed' && F._modeOf('Hardware: Legacy Flip') === 'exclusive', 'modes d’affichage');
   ok(F._parser((ms, md) => { ok(ms === 7.2 && md === 'composed', 'colonne PresentMode lue'); })('Application,MsBetweenPresents,PresentMode\nx,7.2,Composed: Flip\n') === undefined, 'parser');

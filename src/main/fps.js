@@ -90,9 +90,14 @@ function decoder() {
   };
 }
 
+/* Diagnostic de la dernière mesure (page Compteur FPS) : programme suivi et images reçues par seconde pour chaque programme, comptées
+ * sans passer par les durées d'image. Reste sur le PC. */
+let lastDiag = null;
 function parser(onFrame, app, now) {
   let buf = '', col = -1, mcol = -1, acol = -1; app = app ? String(app).toLowerCase() : '';
   now = now || Date.now; const t0 = now(), cnt = new Map(); let mine = 0, use = app;
+  const weak = /launcher|start_protected/i.test(app); // un lanceur n'est jamais le jeu : ses images ne bloquent pas la recherche du vrai programme
+  let rate = new Map(), rateAt = t0;
   const dec = decoder(), seen = { rows: 0, hdr: false };
   const f = chunk => {
     buf += dec(chunk); let i;
@@ -105,6 +110,9 @@ function parser(onFrame, app, now) {
       seen.hdr = col >= 0;
       if (app && acol >= 0) {
         const a = String(c[acol]).toLowerCase();
+        rate.set(a, (rate.get(a) || 0) + 1);
+        { const el = now() - rateAt; if (el >= 5000) { lastDiag = { at: now(), app: use, top: [...rate].map(([n, k]) => ({ app: n, ips: Math.round(k * 1000 / el) })).sort((x, y) => y.ips - x.ips).slice(0, 4) }; rate = new Map(); rateAt = now(); } }
+        if (weak && a === app) continue;
         if (a === app) { mine++; if (use !== app) { use = app; f.app = app; } } // le jeu attendu affiche des images : toujours lui
         else if (a !== use) {
           if (!mine && !NOT_GAME.test(a)) { const n = (cnt.get(a) || 0) + 1; cnt.set(a, n); if (now() - t0 > 3000 && n >= 60 && n === Math.max(...cnt.values())) { use = a; f.app = a; } }
@@ -185,4 +193,4 @@ function startTask(exe, opt) {
     }
   };
 }
-module.exports = { start, startTask, exePath, NOT_GAME, _live: live, _liveBuf: liveBuf, _liveAdd: liveAdd, _modeOf: modeOf, _stats: stats, _add: add, _summary: summary, _parser: parser, _window: window_ };
+module.exports = { diag: () => lastDiag, start, startTask, exePath, NOT_GAME, _live: live, _liveBuf: liveBuf, _liveAdd: liveAdd, _modeOf: modeOf, _stats: stats, _add: add, _summary: summary, _parser: parser, _window: window_ };
