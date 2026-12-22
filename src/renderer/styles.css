@@ -1115,3 +1115,6 @@ body[data-tab=accueil] .home-row2 { margin-top: 0; }
 .ovp .big em { align-self: baseline; }
 .ovp .lg span:first-child { color: #8fa0b2; }
 .ovp.clear { text-shadow: 0 1px 2px #000, 0 0 3px rgba(0, 0, 0, .8); }
+/* Accueil, performances : pas de contour au survol du cadre ; seul le bouton courbes / jauges en prend un à son survol */
+.home-perf[data-go]:hover, .home-perf[data-go]:hover .mini-go { box-shadow: none; }
+.home-perf .mini-go.mini-sw:hover { box-shadow: inset 0 0 0 1px rgba(47, 230, 200, .6); border-radius: 8px; }
