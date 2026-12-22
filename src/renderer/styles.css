@@ -1011,3 +1011,6 @@ body.nosub:not(.srch) #app { grid-template-rows: 104px 0 1fr 70px; }
 .sp-g b { display: block; font-size: 13.5px; color: #eef4f9; } .sp-g small { display: block; font-size: 11.5px; color: #8796a8; }
 .dlg.slotdlg { width: min(560px, 92vw); }
 body[data-tab=accueil] .home-row2 > .card { margin: 0; } /* la marge du haut de l’ancien nettoyage décalait la carte */
+/* Carte Boost de l'Accueil : état (« Boost inactif / actif ») en haut à droite, aligné sur la marge droite et sur le titre */
+.home-boost { position: relative; }
+.home-boost .boost-top { position: absolute; top: 25px; right: 20px; margin: 0; }

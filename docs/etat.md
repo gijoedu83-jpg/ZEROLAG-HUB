@@ -159,3 +159,4 @@
   + Accueil réagencé : Nettoyage rapide (carte d’action teintée, liseré) et Performances en direct (bloc de mesures) sur une même ligne, même hauteur ; « Jouer avec Boost » = une rangée de 4 emplacements (réglage `homeGames`, par défaut le dernier jeu lancé seul), crayon / « Choisir un jeu » → fenêtre de choix, « Vider l’emplacement ». Tout tient en 1240 × 860.
   + Profils de l’Accueil : après application (complète ou partielle), le cadre des modifications se replie (`S.pdHide`) et la rangée de jeux remonte ; il réapparaît au prochain clic sur un profil.
   + Carte Boost de l’Accueil : interrupteurs « Boost auto », « Rapports », « FPS en jeu » (même réglage que Boost › Surcouche, relance admin proposée si besoin), explications au survol.
+  + État « Boost inactif / actif » en haut à droite de la carte, aligné sur la marge droite et sur le titre.
