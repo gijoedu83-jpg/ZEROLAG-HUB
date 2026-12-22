@@ -380,6 +380,8 @@ app.whenReady().then(async () => {
   overlay.start();
   updater = createUpdater({ app, onChange: st => { if (win && !win.isDestroyed()) win.webContents.send('zl:upd', st); } });
   if (engine.settings().updCheck !== false) setTimeout(() => updater.check(true).catch(() => {}), 20000); // une vérification discrète après le démarrage
+  // App laissée ouverte (zone de notification) : nouvelle vérification discrète toutes les 6 h, pour signaler une version sortie entre-temps
+  setInterval(() => { if (engine.settings().updCheck !== false) updater.check(true).catch(() => {}); }, 3600e3);
   jumpList();
   applySettings();
   const first = process.argv.slice(1);

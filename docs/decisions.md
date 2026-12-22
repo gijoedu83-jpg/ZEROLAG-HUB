@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **22/12** : Bouton de version : « Vérifié » expire après 10 min ; nouvelle vérification auto toutes les 6 h si l’app reste ouverte.
 - **22/12** : Impact : jauge pleine = profil Compétitif adapté au PC (`adapt`) ; DNS, hibernation et réglages indisponibles hors du maximum ; un réglage compte au plus jusqu’à sa valeur optimale. Vérifié : 100 % sur 3 PC types.
 - **22/12** : Impact estimé : plus de pourcentages ; gris = actuel, vert/rouge = effet des modifications en attente, plein = toutes les améliorations possibles pour CE PC ; poids par jauge selon le matériel (`hwW`).
 - **22/12** : température processeur NON ajoutée : zone thermique Windows fixe chez l utilisateur (27,9 °C en jeu), pilote noyau exclu (antivirus).

@@ -6,7 +6,7 @@ const fs = require('fs'), path = require('path');
 const REPO = 'https://github.com/gijoedu83-jpg/ZEROLAG-HUB/releases';
 
 function createUpdater({ app, onChange }) {
-  let au = null, state = { status: 'idle' }, last = 0;
+  let au = null, state = { status: 'idle' }, last = 0, latestT = null;
   const set = s => { state = Object.assign({ at: Date.now() }, s); try { onChange(state); } catch (e) {} };
   // Installée par l'installateur = désinstalleur à côté de l'exe (le zip portable contient aussi app-update.yml, il n'en a pas)
   const installed = () => app.isPackaged && fs.existsSync(path.join(path.dirname(process.execPath), 'Uninstall ZeroLag Hub.exe'));
@@ -20,7 +20,8 @@ function createUpdater({ app, onChange }) {
     au.autoDownload = false; au.autoInstallOnAppQuit = false; au.allowPrerelease = true; au.logger = null;
     au.on('checking-for-update', () => set({ status: 'checking' }));
     au.on('update-available', i => set({ status: 'available', version: i.version }));
-    au.on('update-not-available', () => set({ status: 'latest' }));
+    // « Vérifié » ne vaut qu'au moment de la vérification : après 10 min le bouton revient à « Vérifier » (une version a pu sortir entre-temps)
+    au.on('update-not-available', () => { set({ status: 'latest' }); clearTimeout(latestT); latestT = setTimeout(() => { if (state.status === 'latest') set({ status: 'idle' }); }, 10 * 60e3); });
     au.on('download-progress', p => set({ status: 'downloading', version: state.version, percent: Math.round(p.percent || 0) }));
     au.on('update-downloaded', i => set({ status: 'ready', version: i.version }));
     au.on('error', e => set({ status: 'error', version: state.version, msg: /404|Not Found|No published/i.test(String(e && e.message)) ? 'Aucune version publiée trouvée.' : 'Serveur de mise à jour injoignable. Réessayez plus tard.' }));

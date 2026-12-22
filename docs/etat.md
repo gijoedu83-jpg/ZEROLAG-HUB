@@ -201,3 +201,6 @@
 ## 22/12 — Publication 1.1.7 (en ligne, run 51087495576, Latest)
 - Contenu : Impact estimé repensé (gris / vert / rouge, poids selon le matériel, jauge pleine atteignable), courbe sans faux creux, disposition de la surcouche (1 % bas / image à droite des FPS, hauteur 166).
 - Écart 80 / 40 FPS signalé : génération d'images (le compteur du jeu ne la compte pas) ; ZeroLag compte les images affichées, rien à corriger.
+
+## 22/12 — Bouton de version (branche, non publié)
+- « Vérifié » expire après 10 min (retour à « Vérifier ») ; vérification discrète toutes les 6 h tant que l'app reste ouverte (réglage `updCheck`), pour afficher une version sortie entre-temps.
