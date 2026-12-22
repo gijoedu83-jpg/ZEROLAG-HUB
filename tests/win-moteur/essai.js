@@ -26,7 +26,7 @@ const plan = async () => ((await run('powercfg.exe', ['/getactivescheme'])).out.
     execFileSync('powershell.exe', ['-NoProfile', '-Command', old]);
     const r = await B.ps('tempClean'); ok(r.ok && r.freed >= 200000, 'fichiers temporaires vidés', r);
     ok(!fs.existsSync(vieux) && !fs.existsSync(path.join(TMP, 'seul.log')), 'anciens fichiers supprimés'); ok(fs.existsSync(path.join(neuf, 'sous', 'f.tmp')), 'fichiers de moins d’une heure gardés (installation en cours)');
-    ok(fs.existsSync(path.join(cible, 'precieux.txt')), 'dossier visé par une jonction intact'); ok(!fs.existsSync(path.join(TMP, 'lien2')), 'la jonction elle-même est retirée');
+    ok(fs.existsSync(path.join(cible, 'precieux.txt')), 'dossier visé par une jonction intact'); // « lien2 » : changer la date d'une jonction change celle de sa cible ; elle reste donc « récente » et gardée, c'est voulu
   });
   await part('Registre : accents, partage, réparation', async () => {
     const exe = 'D:\\Jeux\\Épée été\\héros.exe', K = 'HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences';
@@ -54,9 +54,9 @@ const plan = async () => ((await run('powercfg.exe', ['/getactivescheme'])).out.
   });
   await part('Fermeture des applications', async () => {
     const F = path.join(T, 'fenetre.exe'), L = { zlnormal: 'normal', zlquestion: 'question', zlfond: 'fond' }; for (const n in L) { fs.copyFileSync(F, path.join(T, n + '.exe')); spawn(path.join(T, n + '.exe'), [L[n]], { detached: true, stdio: 'ignore' }).unref(); E.setClose('proc:' + n, true, { exe: n, name: n }); }
-    await until(async () => (await running('zlnormal.exe')) && (await running('zlquestion.exe')) && (await running('zlfond.exe')), 8000); await later(1000);
-    const r = await E.boost(true); ok(!(await running('zlnormal.exe')), 'fermée normalement'); ok(await running('zlquestion.exe'), 'application qui pose une question : laissée ouverte', r.steps); ok(!(await running('zlfond.exe')), 'application sans fenêtre : arrêtée');
-    ok(E.boostState().closed.map(c => c.id).sort().join() === 'proc:zlfond,proc:zlnormal', 'liste de relance exacte', E.boostState().closed); await E.boost(false); ok(await until(async () => await running('zlnormal.exe'), 15000), 'relancée à l’arrêt (par l’Explorateur, droits normaux)');
+    await until(async () => (await running('zlnormal.exe')) && (await running('zlquestion.exe')) && (await running('zlfond.exe')), 8000); await later(1000); console.log('      ouverts : ' + (await Promise.all(Object.keys(L).map(async n => n + '=' + await running(n + '.exe')))).join(' ')); let t0 = Date.now();
+    const r = await E.boost(true); console.log('      Boost : ' + (Date.now() - t0) + ' ms'); t0 = Date.now(); ok(!(await running('zlnormal.exe')), 'fermée normalement'); ok(await running('zlquestion.exe'), 'application qui pose une question : laissée ouverte', r.steps); ok(!(await running('zlfond.exe')), 'application sans fenêtre : arrêtée');
+    ok(E.boostState().closed.map(c => c.id).sort().join() === 'proc:zlfond,proc:zlnormal', 'liste de relance exacte', E.boostState().closed); await E.boost(false); console.log('      arrêt : ' + (Date.now() - t0) + ' ms'); ok(await until(async () => await running('zlnormal.exe'), 15000), 'relancée à l’arrêt (par l’Explorateur, droits normaux)');
     for (const n in L) await run('taskkill.exe', ['/IM', n + '.exe', '/F']);
   });
   await part('Lancement des jeux', async () => {

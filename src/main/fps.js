@@ -54,7 +54,7 @@ function modeOf(s) { s = String(s || ''); return /hardware composed/i.test(s) ? 
  * - 1 % bas : moyenne du 1 % d'images les plus lentes de la dernière minute ;
  * - courbe : 12 dernières secondes de durées d'image, tranches de 0,2 s = moyenne de la tranche, sauf si une image dépasse
  *   le seuil de saccade (1,5 × la médiane, 30 ms au moins) : la tranche montre alors cette image (pic). */
-const GRAPH = 12000, LOWS = 60000;
+const GRAPH = 12000;
 function live(L, now, pts) {
   pts = pts || 60; now = now || Date.now();
   let i = L.i0; while (i < L.t.length && L.t[i] < now - LIVE) i++; L.i0 = i;
@@ -201,7 +201,7 @@ function procSource(bin, simple, push) {
  * Il écrit un CSV de tous les programmes ; ZeroLag le lit au fur et à mesure et ne garde que le jeu. */
 function taskSource(o, simple, push) {
   const t0 = Date.now(), task = simple && o.simple ? o.simple : o.name;
-  let off = 0, alive = true, err = '', seen = false, busy = false, ino = 0;
+  let off = 0, alive = true, err = '', seen = false, busy = false;
   o.run('schtasks.exe', ['/run', '/tn', task]).then(r => { if (r && r.code) { alive = false; err = 'tâche introuvable'; } }).catch(() => { alive = false; err = 'tâche'; });
   function poll() {
     if (busy || !alive) return; busy = true;

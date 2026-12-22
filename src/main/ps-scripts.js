@@ -22,6 +22,8 @@ const PRE = [
   "function sumDirs($a){ $t=[int64]0; foreach($d in $a){ $t+=(sz $d) }; $t }"
 ].join('\n');
 
+// Cartes réseau reliées à Internet : cartes physiques (sauf celles prêtées à un commutateur Hyper-V : elles n'ont plus d'adresse IP) et carte Hyper-V qui les remplace
+const NICS = "function nics { $l=@(Get-NetAdapter -Physical | Where-Object { $_.Status -eq 'Up' }); $l+=@(Get-NetAdapter | Where-Object { $_.Status -eq 'Up' -and $_.InterfaceDescription -match '^Hyper-V Virtual Ethernet' -and (Get-NetRoute -InterfaceIndex $_.ifIndex -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue) }); $l | Where-Object { Get-DnsClientServerAddress -InterfaceIndex $_.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue } }";
 const S = {
   isAdmin: 'J ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)',
 
@@ -163,11 +165,12 @@ Get-CimInstance Win32_PageFileSetting | Remove-CimInstance
 foreach($x in @($P.set)){ if($x.n){ New-CimInstance -ClassName Win32_PageFileSetting -Property @{Name=[string]$x.n} | Out-Null; $e=Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -eq [string]$x.n }; if($e){ Set-CimInstance -InputObject $e -Property @{InitialSize=[uint32]$x.i; MaximumSize=[uint32]$x.m} } } }
 if($P.auto){ Set-CimInstance -InputObject (Get-CimInstance Win32_ComputerSystem) -Property @{AutomaticManagedPagefile=$true} }
 J @{ok=$true; auto=[bool](Get-CimInstance Win32_ComputerSystem).AutomaticManagedPagefile}`,
-  dnsGet: `J @(Get-NetAdapter -Physical | Where-Object { $_.Status -eq 'Up' } | ForEach-Object { $k='HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\\Interfaces\\'+$_.InterfaceGuid; @{idx=$_.ifIndex; name=[string]$_.Name; static=[string](Get-ItemProperty -LiteralPath $k).NameServer; static6=[string](Get-ItemProperty -LiteralPath $k.Replace('\\Tcpip\\','\\Tcpip6\\')).NameServer} })`,
+  dnsGet: NICS + `; J @(nics | ForEach-Object { $k='HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\\Interfaces\\'+$_.InterfaceGuid; @{idx=$_.ifIndex; name=[string]$_.Name; static=[string](Get-ItemProperty -LiteralPath $k).NameServer; static6=[string](Get-ItemProperty -LiteralPath $k.Replace('\\Tcpip\\','\\Tcpip6\\')).NameServer} })`,
 
-  dnsSet: `
+  dnsSet: NICS + `
 try {
-  foreach($a in @(Get-NetAdapter -Physical | Where-Object { $_.Status -eq 'Up' })){
+  $n=@(nics); if(-not $n.Count -and -not $P.per){ J @{ok=$false; msg='Aucune carte réseau connectée'}; return }
+  foreach($a in $n){
     $s4=@($P.servers | Where-Object { $_ }); $s6=@($P.v6 | Where-Object { $_ })
     if($P.per){ $m=@($P.per | Where-Object { $_.name -eq $a.Name -or (-not $_.name -and $_.idx -eq $a.ifIndex) })[0]; if(-not $m){ continue }; $s4=@($m.servers | Where-Object { $_ }); $s6=@($m.v6 | Where-Object { $_ }) }
     elseif($s6.Count -and -not @(Get-NetIPAddress -InterfaceIndex $a.ifIndex -AddressFamily IPv6 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -match '^[23]' }).Count){ $s6=@() }

@@ -9,5 +9,5 @@ int WINAPI WinMain(HINSTANCE i, HINSTANCE, LPSTR c, int) {
   ask = strstr(c, "question") != 0;
   WNDCLASSA k = {}; k.lpfnWndProc = P; k.hInstance = i; k.lpszClassName = "ZLTest"; RegisterClassA(&k);
   CreateWindowA("ZLTest", "Fenetre de test", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 50, 50, 300, 200, 0, 0, i, 0);
-  SetTimer(0, 0, 120000, 0); MSG g; while (GetMessage(&g, 0, 0, 0) > 0) { if (g.message == WM_TIMER && !g.hwnd) break; DispatchMessage(&g); } return 0;
+  UINT_PTR fin = SetTimer(0, 0, 120000, 0); MSG g; while (GetMessageA(&g, 0, 0, 0) > 0) { if (g.message == WM_TIMER && !g.hwnd && g.wParam == fin) break; DispatchMessageA(&g); } return 0; // Windows pose ses propres minuteurs sans fenêtre : seul le nôtre arrête le programme
 }

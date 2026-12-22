@@ -1127,6 +1127,6 @@ body[data-tab=accueil] .home-row2 { margin-top: 0; }
 .games-h .badge { font-style: normal; margin-left: 4px; vertical-align: 1px; }
 
 /* Audit 1.1.15 : petits défauts d'affichage */
-.mon-n small.tag { align-self: center; line-height: 1.4; }
+.mon-n small.tag { align-self: center; line-height: 1.4; } .mon-n small.tag.game { display: inline-block; } /* .game = carte d'un jeu : sa grille étirait la vignette */
 .io-sp .sp-l { stroke: url(#zlSpk); } .io-sp .sp-a { fill: url(#zlSpk); } /* débit : 100 % = record mesuré, pas une alerte (jamais de rouge) */
 .page-head .h1 + .lead { margin-top: -10px; }
