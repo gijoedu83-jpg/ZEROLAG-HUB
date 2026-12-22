@@ -1038,3 +1038,7 @@ body[data-tab=accueil] .home-row2 { margin-top: 0; }
 .ver-arrow[hidden] { display: none; }
 .ver-arrow svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 6px rgba(255, 181, 71, .65)); }
 @keyframes verArrow { 0%, 100% { transform: translateY(-6px); } 50% { transform: translateY(4px); } }
+/* Animation d'ouverture désactivée : écran de chargement fixe (logo et barre), sans animation */
+#intro.still, #intro.still * { animation: none !important; }
+#intro.still .intro-glow { opacity: .6; }
+#intro.still { transition: opacity .2s ease, visibility .2s; }

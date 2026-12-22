@@ -1363,7 +1363,7 @@
     const st = S.settings;
     const opt = (k, t, d) => '<div class="row"><div><div class="row-t">' + t + '</div><div class="row-d">' + d + '</div></div><button class="sw' + (st[k] ? ' on' : '') + '" data-set="' + k + '"></button></div>';
     return '<h1 class="h1">Réglages</h1><div class="cols"><div>' +
-      opt('intro', 'Animation d’ouverture', 'Logo animé au lancement de ZeroLag Hub.') +
+      opt('intro', 'Animation d’ouverture', 'Logo animé au lancement de ZeroLag Hub. Désactivée : simple écran de chargement, l’app s’affiche dès qu’elle est prête.') +
       opt('restoreFirst', 'Point de restauration avant la 1re modification', 'Recommandé : photo de Windows prise automatiquement (en administrateur).') +
       '<div class="group" style="margin-top:24px">Arrière-plan</div>' +
       opt('tray', 'Rester dans la zone de notification', 'Fermer la fenêtre libère sa mémoire ; ZeroLag Hub reste disponible près de l’horloge (clic droit : Boost, jeux, nettoyage rapide).') +
@@ -1787,13 +1787,18 @@
     const t0 = Date.now();
     S.settings = await api('settings');
     const reload = /[?&]reload/.test(location.search); // réouverture sans données gardées : chargement sans attente du logo
-    const skipIntro = !S.settings.intro || reload || /[?&]nointro/.test(location.search);
-    if (skipIntro && !reload) intro.classList.add('out');
+    const nointro = /[?&]nointro/.test(location.search);
+    const skipIntro = reload || nointro;
+    // Animation d'ouverture coupée : écran de chargement fixe (sans animation) jusqu'à ce que l'app soit prête, jamais une page vide
+    const quiet = !S.settings.intro && !skipIntro;
+    if (quiet) intro.classList.add('still');
+    if (nointro) intro.classList.add('out');
     const step = (p, m) => { bar.style.width = p + '%'; if (m) msg.textContent = m; };
     // Pas de clic pour passer l'intro : elle disparaît une fois l'app prête (sinon page vide pendant le chargement)
     // Réouverture depuis l'icône : affichage immédiat avec les données gardées par le processus principal, mise à jour en fond.
-    const cache = skipIntro && !reload ? await api('bootCache').catch(() => null) : null;
+    const cache = (nointro || quiet) ? await api('bootCache').catch(() => null) : null;
     if (cache) {
+      intro.classList.add('out');
       S.info = await api('info'); api('updState').then(u => { S.upd = u || {}; }).catch(() => {}); api('fpsTask').then(f => { S.fpsTask = f || null; }).catch(() => {}); S.states = cache.states; S.sys = cache.sys || null; S.original = cache.original || null;
       S.boost = await api('boostState'); S.boostCfg = await api('boostConfig');
       render(true); document.documentElement.dataset.ready = '1';
@@ -1803,7 +1808,7 @@
       return;
     }
     // Réouverture sans données gardées (fenêtre libérée) : logo + barre de chargement plutôt qu'une page vide.
-    if (skipIntro && !reload && /[?&]nointro/.test(location.search)) { intro.style.transition = ''; intro.classList.remove('out'); }
+    if (nointro) { intro.style.transition = ''; intro.classList.remove('out'); }
     step(15, 'Connexion à Windows…');
     S.info = await api('info'); api('updState').then(u => { S.upd = u || {}; }).catch(() => {}); api('fpsTask').then(f => { S.fpsTask = f || null; }).catch(() => {});
     // Lectures en parallèle (chacune lance Windows PowerShell) ; aucune analyse : elle se lance à la main.
@@ -1819,7 +1824,7 @@
     render(true);
     setTimeout(loadFor, 600); setTimeout(prefetch, 3000); // l'analyse se lance à la main (bouton « Analyser mon PC »)
     const wait = Math.max(0, 4200 - (Date.now() - t0)); // logo visible environ 4 s
-    setTimeout(() => intro.classList.add('out'), skipIntro ? 0 : wait);
+    setTimeout(() => intro.classList.add('out'), skipIntro || quiet ? 0 : wait);
     document.documentElement.dataset.ready = '1';
   }
   boot().catch(e => { document.body.insertAdjacentHTML('beforeend', '<div class="toast bad" style="position:fixed;left:30px;bottom:30px">Démarrage impossible : ' + esc(e.message) + '</div>'); });
