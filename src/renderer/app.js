@@ -213,7 +213,7 @@
   function meter(label, now, next, max) {
     const pc = v => max > 0 ? Math.max(0, Math.min(100, v / max * 100)) : 0, a = pc(now), b = pc(next), lo = Math.min(a, b), d = Math.abs(b - a);
     return '<div class="st"><span>' + label + '</span><div class="st-t"><i class="st-n" style="width:' + lo.toFixed(1) + '%"></i>' +
-      (d >= 0.5 ? '<i class="st-' + (b > a ? 'up' : 'dn') + '" style="left:' + lo.toFixed(1) + '%;width:' + d.toFixed(1) + '%"></i>' : '') + '</div></div>';
+      (d >= 0.5 ? '<i class="st-' + (b > a ? 'up' : 'dn') + (lo >= 0.5 ? ' cut' : '') + '" style="left:' + lo.toFixed(1) + '%;width:' + d.toFixed(1) + '%"></i>' : '') + '</div></div>';
   }
   function hwSum(pr) {
     const s = S.sys, a = [];
