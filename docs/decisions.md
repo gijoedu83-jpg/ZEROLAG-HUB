@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **22/12** : tâche de mesure des FPS en S4U (arrière-plan, aucune fenêtre), jamais Interactive ; pas de « conhost --headless » ni autre astuce de masquage (risque antivirus).
 - **22/12** : Accueil : un seul bouton en couleur par zone importante (Tout entretenir, Appliquer ce profil, ▶, BOOST) ; doublons en contour.
 - **22/12** : « Copier ma configuration » = format Discord / Reddit (gras + citation, « -# Relevé avec ZeroLag Hub »), choisi parmi 2 aperçus.
 - **22/12** : navigateurs ouverts au nettoyage : proposer de les fermer normalement (jamais d’arrêt forcé : comportement de voleur de données pour les antivirus), sinon ignorés.

@@ -307,7 +307,7 @@ $out=[string]$P.out; if(-not $out.StartsWith($dir+'\\')){ J @{ok=$false; msg='ch
 $q=[char]34
 $arg='--output_file '+$q+$out+$q+' --v1_metrics --no_track_gpu --no_track_input --no_track_display --no_console_stats --session_name ZeroLagHubTask --stop_existing_session --exclude dwm.exe --timed 21600 --terminate_after_timed'
 $a=New-ScheduledTaskAction -Execute $exe -Argument $arg
-$pr=New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive -RunLevel Highest
+$pr=New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType S4U -RunLevel Highest
 $st=New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 7) -MultipleInstances IgnoreNew
 Register-ScheduledTask -TaskName $P.name -Action $a -Principal $pr -Settings $st -Description 'ZeroLag Hub : mesure des images par seconde (PresentMon, Intel) pendant les parties. Lancée seulement par ZeroLag ; retrait depuis ZeroLag (Boost › Surcouche).' -Force | Out-Null
 J @{ok=$true}

@@ -29,7 +29,8 @@ const FPS_TASK = (() => {
 })();
 let fpsTaskOk = false;
 async function fpsTaskCheck() {
-  try { const r = await backendWin.run('schtasks.exe', ['/query', '/tn', FPS_TASK.name]); fpsTaskOk = !!(r && r.code === 0) && require('fs').existsSync(path.join(FPS_TASK.dir, 'PresentMon.exe')); } catch (e) { fpsTaskOk = false; }
+  // Tâche en arrière-plan (S4U, sans fenêtre) exigée : l'ancienne version (Interactive) ouvrait la console de PresentMon sur le bureau → à réinstaller
+  try { const r = await backendWin.run('schtasks.exe', ['/query', '/tn', FPS_TASK.name, '/xml']); fpsTaskOk = !!(r && r.code === 0) && /<LogonType>\s*S4U\s*<\/LogonType>/i.test(String(r.out || '').replace(/\u0000/g, '')) && require('fs').existsSync(path.join(FPS_TASK.dir, 'PresentMon.exe')); } catch (e) { fpsTaskOk = false; }
   return fpsTaskOk;
 }
 async function fpsTaskInstall() {

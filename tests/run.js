@@ -706,6 +706,8 @@ function fakeBackend(admin) {
   const PS = require('../src/main/ps-scripts').S;
   ok(/Get-AuthenticodeSignature/.test(PS.fpsTaskInstall) && /RunLevel Highest/.test(PS.fpsTaskInstall) && !/-AtLogon|New-ScheduledTaskTrigger/.test(PS.fpsTaskInstall), 'tâche : signature Intel vérifiée, aucun démarrage automatique');
   ok(/ProgramFiles/.test(PS.fpsTaskInstall) && /StartsWith\(\$dir/.test(PS.fpsTaskInstall), 'outil et sortie dans un dossier protégé');
+  ok(/-LogonType S4U/.test(PS.fpsTaskInstall) && !/LogonType Interactive/.test(PS.fpsTaskInstall), 'tâche en arrière-plan : aucune fenêtre sur le bureau');
+  ok(/LogonType>\\s\*S4U/.test(fs.readFileSync(require('path').join(__dirname, '../src/main/main.js'), 'utf8')), 'ancienne tâche (avec fenêtre) détectée et remplacée');
   try { fs.unlinkSync(out); } catch (e) {}
   console.log(bad ? 'fps sans admin : ' + bad + ' échec(s)' : 'fps sans admin : OK'); if (bad) process.exitCode = 1;
 })();
