@@ -207,3 +207,5 @@
 - Jauges de l'Accueil adoucies : valeur exacte affichée, la barre glisse en continu d'une actualisation à la suivante (durée = intervalle mesuré +15 %, variable `--mt`, jamais d'arrêt). Pas de moyenne glissante (refusée : la jauge doit montrer la vraie valeur).
 - Courbes des 60 dernières secondes (style surcouche, échelle 0–100 %) à la place des jauges sur l'Accueil ; réglage « Jauges à la place des courbes » (`homeBars`, désactivé par défaut) pour revenir aux jauges. Moniteur : courbes à la place des jauges aussi (même réglage). Historique commun `S.hist` (`histPush`, `spark`), dégradé `#zlSpk` dans index.html.
 - Accueil : le pictogramme à droite du cadre des performances devient la bascule courbes / jauges (`data-set=homeBars`, icône de ce que le clic affichera) ; le cadre reste cliquable vers le Moniteur.
+- Même hauteur de cadre en courbes et en jauges (Accueil 87 px, Moniteur 157 px mesurés dans les deux modes).
+- Jeux de l'Accueil : 4 emplacements toujours sur une ligne ; sous 1100 px de large, cartes compactes (avant : 2 × 2).
