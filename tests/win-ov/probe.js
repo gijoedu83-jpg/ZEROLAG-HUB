@@ -43,6 +43,7 @@ async function charge() {
   let last = Date.now(), lag = 0, jeu = 0; const T0 = last, trous = [], tick = setInterval(() => { const n = Date.now(); lag = Math.max(lag, n - last - 100); last = n; try { jeu = Math.max(jeu, n - fs.statSync(OUT).mtimeMs); } catch (e) {} }, 100);
   for (let i = 0; i < 40; i++) { await wait(500); const f = a.live(); if (!f) continue; if (f.age > 1200) trous.push(((Date.now() - T0) / 1000).toFixed(1) + ' s:' + f.age); mx = Math.max(mx, f.age); lo = Math.min(lo, f.fps); hi = Math.max(hi, f.fps); }
   const r = real(); ok(hi && near(lo, r, 0.1) && near(hi, r, 0.1) && mx < 2000, 'processeur à 100 % (' + N + ' cœurs) pendant 20 s : de ' + lo + ' à ' + hi + ' / réels ' + r + ', plus long silence ' + mx + ' ms');
+  const l1 = lag; try { os.setPriority(0, P.PRIORITY_ABOVE_NORMAL); } catch (e) { console.log('priorité refusée ' + e.message); } await wait(1500); lag = 0; await wait(20000); console.log('retard de la boucle : priorité normale ' + l1 + ' ms, un cran au-dessus ' + lag + ' ms (priorité ' + os.getPriority(0) + ')'); lag = l1;
   clearInterval(tick); console.log('retards : boucle ' + lag + ' ms, jeu ' + Math.round(jeu) + ' ms, silences ' + (trous.join(' ') || 'aucun'));
   burn.forEach(x => x.kill()); a.stop(); F.stopAll(); g.kill();
 }
