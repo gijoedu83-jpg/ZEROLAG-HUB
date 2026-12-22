@@ -684,6 +684,28 @@ function fakeBackend(admin) {
   console.log(bad ? 'rapport sur divers PC : ' + bad + ' échec(s)' : 'rapport sur divers PC : OK'); if (bad) process.exitCode = 1;
 })();
 
+/* Reconnaissance du matériel : analyse, profils et pilotes en dépendent. */
+(() => {
+  let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('  ÉCHEC matériel : ' + m); } }, H = require('../src/shared/hardware'), C = require('../src/shared/catalog'), GB = 1073741824;
+  const each = (L, f, want, m) => L.forEach(n => ok(f(n) === want, m + ' : ' + n + ' → ' + f(n)));
+  each(['NVIDIA GeForce RTX 4090 Laptop GPU', 'Radeon (TM) RX 480 Graphics', 'AMD Radeon RX 6600', 'AMD Radeon(TM) RX 6500M', 'Intel(R) Arc(TM) A770 Graphics', 'Intel(R) Arc(TM) B580 Graphics', 'AMD Radeon VII', 'AMD Radeon R9 200 Series', 'AMD Radeon R7 M265', 'NVIDIA Quadro P2000'], H.dedicated, true, 'carte dédiée');
+  each(['Intel(R) UHD Graphics 770', 'Intel(R) Iris(R) Xe Graphics', 'Intel(R) Arc(TM) Graphics', 'Intel(R) Arc(TM) 140V GPU (16GB)', 'AMD Radeon(TM) Graphics', 'AMD Radeon 780M Graphics', 'AMD Radeon(TM) R7 Graphics', 'AMD Radeon(TM) Vega 8 Graphics', 'AMD Radeon(TM) 610M', 'Microsoft Basic Display Adapter', ''], H.dedicated, false, 'puce intégrée');
+  each(['NVIDIA GeForce RTX 3060', 'NVIDIA GeForce GTX 1060 6GB', 'NVIDIA GeForce GTX 1650', 'AMD Radeon RX 7800 XT', 'AMD Radeon RX 9070 XT', 'Intel(R) Arc(TM) B580 Graphics'], H.hags, true, 'planification GPU');
+  each(['NVIDIA GeForce GTX 970', 'AMD Radeon RX 6600', 'Radeon (TM) RX 480 Graphics', 'Intel(R) Arc(TM) A770 Graphics', 'AMD Radeon(TM) Graphics'], H.hags, false, 'pas de planification GPU');
+  each(['NVIDIA GeForce GTX 970', 'NVIDIA GeForce GTX 1080 Ti', 'NVIDIA GeForce GT 1030', 'NVIDIA GeForce MX150', 'Radeon RX 580 Series', 'Radeon RX Vega'], H.support, 'sec', 'pilotes de sécurité');
+  each(['NVIDIA GeForce GTX 760', 'NVIDIA GeForce GT 710', 'AMD Radeon R9 200 Series', 'AMD Radeon HD 7900 Series', 'NVIDIA GeForce GTX 860M'], H.support, 'old', 'plus de pilote');
+  each(['NVIDIA GeForce RTX 2060', 'NVIDIA GeForce GTX 1660 SUPER', 'NVIDIA GeForce RTX 5070', 'AMD Radeon RX 6700 XT', 'AMD Radeon RX 9070 XT', 'Intel(R) Arc(TM) B580 Graphics'], H.support, '', 'pilotes suivis');
+  [['CT8G4DFS8266.C8FD1', 26, 0], ['M378A5244CB0-CTD', 26, 0], ['F4-3600C16-8GTZNC', 26, 3600], ['CMK16GX4M2B3200C16', 26, 3200], ['KF432C16BB/8', 26, 3200], ['HX426C16FB3/8', 26, 2666], ['BL8G32C16U4B.8FE', 26, 3200], ['F5-6000J3038F16G', 34, 6000], ['CMK32GX5M2B5600C36', 34, 5600], ['KF560C36-16', 34, 6000], ['TEAMGROUP-UD4-3200', 26, 3200], ['F5-6000J3038F16G', 26, 0], ['', 26, 0], ['Unknown', 34, 0]].forEach(([p, t, v]) => ok(H.ramRated([p], t) === v, 'vitesse des barrettes ' + p + ' → ' + H.ramRated([p], t)));
+  ok(H.ramSerie(['CT8G4DFS8266', 'CT8G4DFS8266']) && !H.ramSerie(['F4-3200C16']) && !H.ramSerie([]), 'barrettes de série');
+  ok(!H.hybrid('12th Gen Intel(R) Core(TM) i5-12400F', 6, 12) && H.hybrid('13th Gen Intel(R) Core(TM) i5-13600K', 14, 20) && H.hybrid('Intel(R) Core(TM) Ultra 7 265K', 20, 20) && !H.hybrid('Intel(R) Core(TM) i7-9700K CPU', 8, 8) && !H.hybrid('AMD Ryzen 7 7800X3D', 8, 16), 'deux sortes de cœurs');
+  ok(['AMD Ryzen 9 7950X3D 16-Core Processor', 'AMD Ryzen 9 9900X3D', 'AMD Ryzen 9 7945HX3D with Radeon Graphics', 'AMD Ryzen 9 9955HX3D'].every(C.x3dDual) && !['AMD Ryzen 7 7800X3D', 'AMD Ryzen 9 7950X', 'AMD Ryzen 7 9800X3D', 'AMD Ryzen 9 9955HX'].some(C.x3dDual), 'X3D à deux blocs, portables compris');
+  const v = (s, f, sys) => ({ size: s * GB, free: f * GB, sys });
+  ok(!H.space(v(3725, 360, true), true) && H.space(v(465, 40, true)) === 'low' && H.space(v(465, 28), true) === 'games' && !H.space(v(465, 28)) && H.space(v(1863, 25)) === 'low' && H.space(v(100, 4)) === 'low' && !H.space(v(3725, 120), true), 'place libre réelle, pas le seul pourcentage');
+  ok(!H.ramFull(64 * GB, 8 * GB) && !H.ramFull(32 * GB, 4.6 * GB) && H.ramFull(16 * GB, 2.2 * GB) && H.ramFull(8 * GB, GB) && !H.ramFull(8 * GB, 2 * GB), 'mémoire vive presque pleine');
+  ok(H.win11('26100') && !H.win11('19045') && H.win11(''), 'Windows 10 / 11');
+  console.log(bad ? 'matériel : ' + bad + ' échec(s)' : 'reconnaissance du matériel : OK'); if (bad) process.exitCode = 1;
+})();
+
 /* Conseils par jeu : reconnaissance par exe ou par nom, conseils choisis d'après le rapport */
 (() => {
   let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('  ÉCHEC conseils : ' + m); } };

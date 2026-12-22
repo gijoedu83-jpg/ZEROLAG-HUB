@@ -294,4 +294,12 @@
   - Limite d’images reconnue (tranches de 5 s collées à un maximum) et comparée à la fréquence de l’écran : ce n’est plus « le processeur limite ».
   - Jeu réduit exclu ; carte graphique non mesurée ≠ « partie trop courte » ; mémoire vive jugée sur ce qu’il reste (1 Go) et la durée ; mémoire vidéo réelle par `nvidia-smi`, ignorée sur un graphique intégré ; chaleur annoncée seulement si le pilote NVIDIA dit avoir ralenti la carte (ou 87 °C) ; un ping perdu ne suffit plus ; le jeu lui-même n’est plus listé comme application en fond.
   - Conseils par jeu : jamais NVIDIA Reflex sans carte NVIDIA.
-- **À faire ensuite** : aperçu de la page Rapports et ajouts à valider ; analyse intelligente ; profils ; pictogrammes des sous-menus (pas ceux du panneau de gauche).
+- **Analyse intelligente et profils vérifiés sur 12 PC types (22/12)**, reconnaissance du matériel réunie dans `src/shared/hardware.js` (testée dans `run.js`) :
+  - Cartes Intel Arc et Radeon RX 400 / 500 (« Radeon (TM) RX 480 ») prises pour des puces intégrées : corrigé. Portable avec deux puces : l’âge du pilote est celui de la carte dédiée.
+  - Vitesse des barrettes : seulement une vraie vitesse du commerce (une Crucial « CT8G4DFS8266 » donnait « vendue pour 8266 MHz »).
+  - Fréquence de l’écran jugée à la définition actuelle (`modeHz`, liste des modes de Windows) : plus de fausse alerte sur une télé 4K.
+  - Disque presque plein : place réelle et non le seul pourcentage, même règle dans l’analyse, Disques et Infos. Mémoire vive : moins de 1,5 à 3 Go libres, et non 85 %. Redémarrage : une semaine au lieu de 3 jours.
+  - Pilote graphique : GTX 900 / 10, RX 400 / 500 / Vega = correctifs de sécurité seulement (seuil d’un an) ; cartes plus anciennes = plus de rappel. Même règle dans Entretien › Pilotes.
+  - Profils : Ryzen 7945HX3D / 9955HX3D reconnus (mode Équilibré gardé) ; planification GPU seulement si le pilote la propose (pas RX 6000 ni Arc A) ; réglages propres à Windows 11 laissés de côté sous Windows 10.
+- **EN ATTENTE DE L’ACCORD de l’utilisateur (22/12)** : nouvelle page Rapports (`docs/maquettes/rapport/`) et ajouts / retraits proposés pour le rapport, l’analyse et les profils.
+- **À faire ensuite** : pictogrammes des sous-menus (pas ceux du panneau de gauche).

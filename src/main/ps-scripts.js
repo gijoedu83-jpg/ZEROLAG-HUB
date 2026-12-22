@@ -31,6 +31,7 @@ $cpu=Get-CimInstance Win32_Processor | Select-Object -First 1
 $cs=Get-CimInstance Win32_ComputerSystem
 $os=Get-CimInstance Win32_OperatingSystem
 $gpus=@(Get-CimInstance Win32_VideoController | ForEach-Object { $age=-1; if($_.DriverDate){ $age=[int]((Get-Date)-$_.DriverDate).TotalDays }; @{name=[string]$_.Name; driver=[string]$_.DriverVersion; hz=$_.CurrentRefreshRate; maxHz=$_.MaxRefreshRate; drvAge=$age; w=$_.CurrentHorizontalResolution; h=$_.CurrentVerticalResolution} })
+foreach($x in $gpus){ if($x.w){ $mh=[int](Get-CimInstance CIM_VideoControllerResolution -Filter ('HorizontalResolution='+$x.w+' AND VerticalResolution='+$x.h) | Measure-Object -Property RefreshRate -Maximum).Maximum; if($mh -gt 0){ $x.modeHz=$mh } } }
 $vram=@(Get-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}\\0*' | Where-Object { $_.'HardwareInformation.qwMemorySize' } | ForEach-Object { @{name=[string]$_.DriverDesc; bytes=[int64]$_.'HardwareInformation.qwMemorySize'} })
 $disks=@(Get-PhysicalDisk | ForEach-Object { @{name=[string]$_.FriendlyName; media=[string]$_.MediaType; bus=[string]$_.BusType; size=[int64]$_.Size} })
 $c=Get-PSDrive ($env:SystemDrive.Substring(0,1))

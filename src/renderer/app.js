@@ -1,7 +1,7 @@
 /* ZeroLag Hub — interface. Toute action système passe par api() (pont Electron, ou simulation dans un navigateur). */
 (function () {
   'use strict';
-  const C = window.ZL_CATALOG, TIPS = window.ZL_TIPS || { find: () => null, tipsFor: () => [], forReport: () => [] }, DRV = window.ZL_DRIVERS;
+  const C = window.ZL_CATALOG, TIPS = window.ZL_TIPS || { find: () => null, tipsFor: () => [], forReport: () => [] }, DRV = window.ZL_DRIVERS, HW = window.ZL_HW;
   const $ = s => document.querySelector(s);
   const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const api = (m, ...a) => (window.zlBridge ? window.zlBridge.call(m, ...a) : window.zlMock.api[m](...a));
@@ -443,7 +443,7 @@
     if (!S.vols.length) return '<div class="empty">Aucun lecteur interne trouvé.</div>';
     const lock = S.info.admin ? '' : ' locked';
     return '<div class="vols">' + S.vols.map(v => {
-      const used = v.size ? Math.round((v.size - v.free) / v.size * 100) : 0, low = v.size && v.free / v.size < 0.1, k = 'vol' + v.l;
+      const used = v.size ? Math.round((v.size - v.free) / v.size * 100) : 0, low = volLow(v), k = 'vol' + v.l;
       const kind = v.media === 'SSD' ? 'SSD' : v.media === 'HDD' ? 'Disque dur' : 'Disque';
       const health = v.health === 'Healthy' ? '' : '<span class="badge adm" title="État signalé par Windows : ' + esc(v.health || 'inconnu') + '">À vérifier</span>';
       const r = S.results[k], b = S.busy[k];
@@ -625,27 +625,22 @@
   function pcProf() {
     const s = S.sys; if (!s) return null;
     const g = s.gpus || [], ram = s.ram || 0;
-    const dgpu = g.some(x => /nvidia|radeon\s*(rx|pro|r9)|arc\s*[ab]\d/i.test(x.name));
-    const hagsOk = g.some(x => /rtx|gtx\s*1[06]\d\d|rx\s*[5-9]\d{3}|arc\s*[ab]\d/i.test(x.name));
-    const main = g.find(x => /nvidia|radeon|arc/i.test(x.name)) || g[0] || {};
-    const mhz = s.ramMhz || 0, rt = s.ramType || 0;
-    // Vitesse vendue lue dans la référence des barrettes (G.Skill F4-3600…, Corsair …3200C16, Kingston KF432…, Crucial BL…32C…)
-    const rated = Math.max(0, ...(s.ramParts || []).map(pn => { pn = String(pn || '').toUpperCase();
-      let m = pn.match(/^KF(\d)(\d{2})C/) || pn.match(/^BL\d+G(\d{2})C/); if (m) return Number(m[m.length - 1]) * 100;
-      m = pn.match(/(?:^|[^0-9])(2[1-9]\d\d|[3-8]\d{3})(?:[^0-9]|$)/); const v = m ? Number(m[1]) : 0; return v >= 2133 && v <= 8800 ? v : 0; }));
-    const dOut = g.filter(x => /nvidia|radeon\s*(rx|pro|r9)|arc\s*[ab]\d/i.test(x.name)), iOut = g.filter(x => !dOut.includes(x));
+    const dOut = g.filter(x => HW.dedicated(x.name)), iOut = g.filter(x => !dOut.includes(x)), dgpu = dOut.length > 0;
+    const main = dOut[0] || g[0] || {}, hagsOk = dOut.some(x => HW.hags(x.name));
+    const scr = g.find(x => x.w && x.hz) || main, topHz = scr.modeHz || scr.maxHz || 0; // carte qui affiche l'image (portable : souvent la puce intégrée) ; fréquence maximale à la définition actuelle
+    const mhz = s.ramMhz || 0, rt = s.ramType || 0, rated = HW.ramRated(s.ramParts, rt), sup = HW.support(main.name);
     return {
       dgpu, igpu: !dgpu, hagsOk, main,
       lowRam: ram > 0 && ram <= 8.6 * GB, ramPct: ram && s.ramFree ? Math.round((1 - s.ramFree / ram) * 100) : null,
       hdd: /hdd/i.test(s.sysMedia || ''), ssd: /ssd/i.test(s.sysMedia || ''),
-      weakCpu: (s.threads || 8) <= 4, hybrid: /i[3579]-1[2-4]\d{3}|core\(tm\)\s*ultra|core ultra/i.test(s.cpu || ''),
+      weakCpu: (s.threads || 8) <= 4, hybrid: HW.hybrid(s.cpu, s.cores, s.threads), win11: HW.win11(s.build), scr, topHz,
       laptop: !!s.laptop, onBat: !!s.onBattery,
-      hzLow: main.hz && main.maxHz && main.hz <= 75 && main.maxHz >= main.hz + 20 ? main.maxHz : 0,
-      xmp: !s.laptop && mhz > 0 && (rated ? rated >= mhz + 200 : ((rt === 26 || (!rt && mhz < 3000)) ? mhz <= 2400 : (rt === 34 || mhz >= 4000) ? mhz <= 4800 : false)) ? mhz : 0,
+      hzLow: scr.hz && topHz && scr.hz <= 75 && topHz >= scr.hz + 20 ? topHz : 0,
+      xmp: !s.laptop && mhz > 0 && !HW.ramSerie(s.ramParts) && (rated ? rated >= mhz + 200 : ((rt === 26 || (!rt && mhz < 3000)) ? mhz <= 2400 : (rt === 34 || mhz >= 4000) ? mhz <= 4800 : false)) ? mhz : 0,
       ramRated: rated,
       // Écran relié à la carte mère : sur un PC fixe, l'image sort du processeur graphique intégré alors qu'une carte graphique est présente
       igpuOut: !s.laptop && dOut.length && iOut.some(x => x.w > 0) && !dOut.some(x => x.w > 0) ? dOut[0].name : '',
-      drvOld: dgpu && main.drvAge > 180 ? main.drvAge : 0,
+      drvSup: sup, drvOld: dgpu && sup !== 'old' && main.drvAge > (sup === 'sec' ? 365 : 180) ? main.drvAge : 0,
       vbs: s.vbs || 0
     };
   }
@@ -655,7 +650,8 @@
     if (!pr || p.id === 'eco') return { values, notes };
     if (pr.laptop && values.powerPlan === 2) { values.powerPlan = 1; notes.push('portable : Hautes performances au lieu de Performances ultimes'); }
     if (C.x3dDual(S.sys && S.sys.cpu) && values.powerPlan) { values.powerPlan = 0; notes.push('Ryzen X3D : mode Équilibré gardé (le pilote AMD y place le jeu sur les cœurs à cache 3D)'); }
-    if (!pr.hagsOk && 'hags' in values) { delete values.hags; notes.push('planification GPU non utile sur cette carte graphique'); }
+    if (!pr.win11) { delete values.windowedOpt; delete values.widgets; notes.push('Windows 10 : réglages propres à Windows 11 laissés de côté'); }
+    if (!pr.hagsOk && 'hags' in values) { delete values.hags; notes.push('planification GPU non proposée par cette carte graphique'); }
     if ((pr.igpu || pr.weakCpu) && p.id === 'perf') { values.visualFx = true; notes.push('effets visuels allégés (' + (pr.igpu ? 'graphique intégré' : 'processeur ' + S.sys.threads + ' threads') + ')'); }
     if (pr.lowRam && p.id === 'equilibre') { values.bgApps = true; notes.push('applis en arrière-plan coupées (8 Go de RAM)'); }
     return { values, notes };
@@ -665,7 +661,7 @@
   function hwW(t) {
     const pr = pcProf(), W = (f, l, r) => ({ f, l: l === undefined ? f : l, r: r === undefined ? (l === undefined ? f : l) : r });
     if (!pr) return W(1);
-    const s = S.sys || {}, thr = s.threads || 8, ramGo = (s.ram || 0) / GB, hiHz = (pr.main.maxHz || pr.main.hz || 60) >= 120;
+    const s = S.sys || {}, thr = s.threads || 8, ramGo = (s.ram || 0) / GB, hiHz = (pr.topHz || pr.scr.hz || 60) >= 120;
     const roomy = !pr.lowRam && ramGo >= 24 && thr >= 12 && !pr.hdd; // PC large : le fond pèse peu
     const busy = pr.ramPct != null && pr.ramPct >= 80; // mémoire déjà presque pleine
     switch (t.id) {
@@ -731,6 +727,8 @@
     const all = ids.concat(recycle.filter(id => !ids.includes(id))).filter(id => bytes(id) > 0);
     return { ids: all, total: all.reduce((t, id) => t + bytes(id), 0), parts: all.filter(id => bytes(id) >= 100 * MB).sort((x, y) => bytes(y) - bytes(x)).map(id => (CLEAN_LBL[id] || id) + ' ' + fmtB(bytes(id))) };
   }
+  /* Lecteur presque plein : même règle partout (analyse, Disques, Infos). */
+  const volLow = v => !!HW.space(v, (S.games || []).some(g => String(g.exe || '').slice(0, 1).toUpperCase() === String(v.l).toUpperCase()));
   const NO_IGN = /^(clean|admin|av|health|wear|rerr|reboot)/; // sécurité et nettoyage : jamais ignorables
   function checks() {
     const L = [];
@@ -743,15 +741,14 @@
       const vols = (S.vols || []).filter(v => v.size > 0);
       if (vols.length) {
         for (const v of vols) {
-          const pc = v.free / v.size, low = pc < (v.sys ? 0.12 : 0.05), bad = v.health && !/healthy/i.test(v.health);
+          const pc = v.free / v.size, low = HW.space(v) === 'low', bad = v.health && !/healthy/i.test(v.health);
           if (bad) L.push({ id: 'health' + v.l, ok: false, icon: 'disk', t: 'Disque ' + v.l + ': à surveiller', d: 'Windows signale un problème sur ce disque (' + v.health + ') : sauvegardez vos données et lancez une analyse du lecteur', go: 'entretien:disques', w: 12 });
-          if (low) L.push({ id: 'space' + v.l, ok: false, icon: 'disk', t: 'Disque ' + v.l + ': presque plein', d: fmtB(v.free) + ' libres (' + Math.round(pc * 100) + ' %)' + (v.sys ? (/ssd/i.test(v.media || '') ? ' : un SSD presque plein ralentit nettement' : ' : Windows ralentit sous 10 %') : ''), go: 'entretien:nettoyage', w: v.sys ? 10 : 3 });
+          if (low) L.push({ id: 'space' + v.l, ok: false, icon: 'disk', t: 'Disque ' + v.l + ': presque plein', d: fmtB(v.free) + ' libres (' + Math.round(pc * 100) + ' %)' + (v.sys ? (/ssd/i.test(v.media || '') ? ' : un SSD presque plein ralentit nettement' : ' : Windows ralentit quand la place manque') : ''), go: 'entretien:nettoyage', w: v.sys ? 10 : 3 });
         }
         // Disques qui contiennent des jeux : alerte plus tôt (mises à jour de jeux de plusieurs dizaines de Go)
         const gl = new Set((S.games || []).map(g => String(g.exe || '').slice(0, 1).toUpperCase()).filter(x => /[A-Z]/.test(x)));
         for (const v of vols) if (gl.has(String(v.l).toUpperCase()) && !L.some(x => x.id === 'space' + v.l)) {
-          const pc = v.free / v.size;
-          if (v.free < 30 * GB || pc < 0.10) L.push({ id: 'gspace' + v.l, ok: false, icon: 'disk', t: 'Disque des jeux ' + v.l + ': presque plein', d: fmtB(v.free) + ' libres : les mises à jour de jeux (souvent 20 à 50 Go) risquent d’échouer' + (/ssd/i.test(v.media || '') ? ', et un SSD presque plein ralentit les chargements' : ''), go: 'entretien:nettoyage', w: v.free < 10 * GB ? 8 : 4 });
+          if (HW.space(v, true)) L.push({ id: 'gspace' + v.l, ok: false, icon: 'disk', t: 'Disque des jeux ' + v.l + ': presque plein', d: fmtB(v.free) + ' libres : les mises à jour de jeux (souvent 20 à 50 Go) risquent d’échouer' + (/ssd/i.test(v.media || '') ? ', et un SSD presque plein ralentit les chargements' : ''), go: 'entretien:nettoyage', w: v.free < 10 * GB ? 8 : 4 });
         }
         // Jeux installés sur un disque dur : chargements longs et saccades (le SSD est le vrai gain)
         for (const v of vols) if (gl.has(String(v.l).toUpperCase()) && /^hdd$/i.test(v.media || '') && !(v.sys && S.sys && /hdd/i.test(S.sys.sysMedia || ''))) {
@@ -760,20 +757,20 @@
         }
         if (!L.some(x => /^(health|space|gspace)/.test(x.id))) L.push({ id: 'disk', ok: true, icon: 'disk', t: 'Disques', d: vols.length + ' disque' + (vols.length > 1 ? 's' : '') + ' en bon état, espace suffisant' });
       } else {
-        const tot = S.sys.cFree + S.sys.cUsed, pc = tot ? S.sys.cFree / tot : 1;
-        L.push({ id: 'disk', ok: pc >= 0.12, icon: 'disk', t: 'Espace sur C:', d: fmtB(S.sys.cFree) + ' libres (' + Math.round(pc * 100) + ' %)', go: 'entretien:nettoyage', w: pc < 0.12 ? 10 : 0 });
+        const tot = S.sys.cFree + S.sys.cUsed, pc = tot ? S.sys.cFree / tot : 1, low = HW.space({ size: tot, free: S.sys.cFree, sys: true }) === 'low';
+        L.push({ id: 'disk', ok: !low, icon: 'disk', t: 'Espace sur C:', d: fmtB(S.sys.cFree) + ' libres (' + Math.round(pc * 100) + ' %)', go: 'entretien:nettoyage', w: low ? 10 : 0 });
       }
       // Démarrage rapide de Windows : « Arrêter » met Windows en veille prolongée, seul « Redémarrer » repart de zéro
-      L.push({ id: 'uptime', ok: S.sys.uptime <= 4320, icon: 'refresh', t: 'Dernier redémarrage', d: S.sys.uptime > 4320 ? 'Il y a ' + Math.floor(S.sys.uptime / 1440) + ' jours : ' + (S.sys.fastBoot ? 'avec le démarrage rapide de Windows, « Arrêter » ne repart pas de zéro. Choisissez « Redémarrer » de temps en temps pour libérer la mémoire' : 'redémarrez pour libérer la mémoire') : 'Récent', go: 'pc:infos', w: S.sys.uptime > 4320 ? 5 : 0 });
+      L.push({ id: 'uptime', ok: S.sys.uptime <= 10080, icon: 'refresh', t: 'Dernier redémarrage', d: S.sys.uptime > 10080 ? 'Il y a ' + Math.floor(S.sys.uptime / 1440) + ' jours : ' + (S.sys.fastBoot ? 'avec le démarrage rapide de Windows, « Arrêter » ne repart pas de zéro. Choisissez « Redémarrer » de temps en temps pour libérer la mémoire' : 'redémarrez pour libérer la mémoire') : 'Récent', go: 'pc:infos', w: S.sys.uptime > 10080 ? 5 : 0 });
     }
     const pr = pcProf();
     if (pr) {
       const s = S.sys;
-      if (pr.hzLow) L.push({ id: 'hz', ok: false, icon: 'gear', t: 'Fréquence de l’écran', d: 'Réglé à ' + pr.main.hz + ' Hz alors que l’écran semble accepter ' + pr.hzLow + ' Hz : image plus fluide et moins de latence en le changeant', run: 'displaySettings', w: 8 });
-      if (pr.ramPct !== null && pr.ramPct >= 85) L.push({ id: 'ramsat', ok: false, icon: 'chart', t: 'Mémoire saturée', d: 'RAM utilisée à ' + pr.ramPct + ' % au moment de l’analyse : fermez les applications gourmandes (Moniteur) ou utilisez le Boost', go: 'pc:moniteur', w: 6 });
+      if (pr.hzLow) L.push({ id: 'hz', ok: false, icon: 'gear', t: 'Fréquence de l’écran', d: 'Réglé à ' + pr.scr.hz + ' Hz alors que l’écran semble accepter ' + pr.hzLow + ' Hz : image plus fluide et moins de latence en le changeant', run: 'displaySettings', w: 8 });
+      if (HW.ramFull(s.ram, s.ramFree)) L.push({ id: 'ramsat', ok: false, icon: 'chart', t: 'Mémoire saturée', d: fmtB(s.ramFree) + ' libres seulement (' + pr.ramPct + ' % utilisés) au moment de l’analyse : fermez les applications gourmandes (Moniteur) ou utilisez le Boost', go: 'pc:moniteur', w: 6 });
       else if (pr.lowRam) L.push({ id: 'lowram', ok: false, icon: 'chart', t: 'Mémoire limitée', d: Math.round(s.ram / GB) + ' Go de RAM : le Boost (fermeture des applis) et l’arrêt des applis en arrière-plan comptent beaucoup', go: 'jeux:boost', w: 3 });
-      if (pr.hdd) L.push({ id: 'hdd', ok: false, icon: 'disk', t: 'Windows sur disque dur', d: 'Un SSD est le plus gros gain possible (démarrage, chargements). Gardez SysMain actif et défragmentez régulièrement', go: 'entretien:disques', w: 6 });
-      if (pr.igpuOut) L.push({ id: 'igpu', ok: false, icon: 'gear', t: 'Écran branché sur la carte mère ?', d: 'L’image passe par le processeur graphique intégré alors que vous avez une ' + pr.igpuOut.replace(/^(NVIDIA|AMD)\s+/i, '') + ' : branchez le câble de l’écran sur la carte graphique (prises horizontales, plus bas à l’arrière du boîtier). Gros gain de FPS', w: 15 });
+      if (pr.hdd) L.push({ id: 'hdd', ok: false, icon: 'disk', t: 'Windows sur disque dur', d: 'Un SSD est le plus gros gain possible (démarrage, chargements). Windows le défragmente de lui-même chaque semaine : rien d’autre à régler', go: 'entretien:disques', w: 6 });
+      if (pr.igpuOut) L.push({ id: 'igpu', ok: false, icon: 'gear', t: 'Écran branché sur la carte mère ?', d: 'L’image passe par le processeur graphique intégré alors que vous avez une ' + pr.igpuOut.replace(/^(NVIDIA|AMD)\s+/i, '') + ' : branchez le câble de l’écran sur la carte graphique (prises horizontales, plus bas à l’arrière du boîtier). Sinon vos jeux perdent des images, ou tournent sur la puce intégrée', w: 15 });
       if (!pr.laptop && s.modules === 1) L.push({ id: 'chan', ok: false, icon: 'chart', t: 'Une seule barrette de mémoire', d: 'Le processeur n’utilise que la moitié du débit mémoire (simple canal). Une 2e barrette identique (même référence) donne souvent 10 à 25 % d’images par seconde en plus dans les jeux limités par le processeur', go: 'pc:infos', w: 8 });
       if (pr.xmp && !pr.ramRated) L.push({ id: 'xmp', info: true, ok: true, icon: 'chart', t: 'Vitesse de la mémoire à vérifier', d: 'RAM à ' + pr.xmp + ' MHz (vitesse de base) : si vos barrettes sont vendues plus rapides, activez le profil XMP (Intel) ou EXPO (AMD) dans le BIOS', go: 'pc:infos' });
       else if (pr.xmp) L.push({ id: 'xmp', ok: false, icon: 'chart', t: 'Vitesse de la mémoire', d: pr.ramRated ? 'Barrettes vendues pour ' + pr.ramRated + ' MHz mais réglées à ' + pr.xmp + ' MHz : activez le profil XMP (Intel) ou EXPO (AMD) dans le BIOS, souvent 5 à 15 % de FPS en plus' : 'RAM à ' + pr.xmp + ' MHz (vitesse de base) : si vos barrettes sont vendues plus rapides, activez le profil XMP/EXPO dans le BIOS', go: 'pc:infos', w: pr.ramRated ? 8 : 4 });
@@ -784,7 +781,7 @@
         if (none) L.push({ id: 'pf', ok: false, icon: 'chart', t: 'Fichier d’échange désactivé', d: 'Quand la mémoire est pleine, les jeux gourmands plantent au lieu de ralentir : laissez Windows le gérer (réglage d’origine, redémarrage requis)', go: 'optim:fond', w: 6 });
         else if (!sysMan && maxMb < 4096) L.push({ id: 'pf', ok: false, icon: 'chart', t: 'Fichier d’échange trop petit', d: 'Limité à ' + maxMb + ' Mo : plantages possibles dans les jeux gourmands. Laissez Windows le gérer (réglage d’origine, redémarrage requis)', go: 'optim:fond', w: 4 });
       }
-      if (pr.drvOld) L.push({ id: 'drv', ok: false, icon: 'refresh', t: 'Pilote graphique', d: 'Installé il y a ' + Math.round(pr.drvOld / 30) + ' mois : mettez-le à jour (application NVIDIA / AMD Adrenalin) pour les optimisations des jeux récents', go: 'entretien:pilotes', w: pr.drvOld > 365 ? 5 : 3 });
+      if (pr.drvOld) L.push({ id: 'drv', ok: false, icon: 'refresh', t: 'Pilote graphique', d: 'Installé il y a ' + Math.round(pr.drvOld / 30) + ' mois : ' + (pr.drvSup === 'sec' ? 'cette carte ne reçoit plus que des correctifs de sécurité, une mise à jour par an suffit' : 'mettez-le à jour (' + (/nvidia|geforce/i.test(pr.main.name) ? 'application NVIDIA' : /radeon/i.test(pr.main.name) ? 'AMD Adrenalin' : 'Intel Graphics Software') + ') pour les optimisations des jeux récents'), go: 'entretien:pilotes', w: pr.drvSup !== 'sec' && pr.drvOld > 365 ? 5 : 3 });
       if (pr.onBat) L.push({ id: 'bat', ok: false, icon: 'plug', t: 'Sur batterie', d: 'Branchez le secteur pour jouer : sur batterie, Windows bride le processeur et la carte graphique', go: 'optim:alim', w: 0 });
       if (pr.vbs === 2) L.push({ id: 'vbs', info: true, ok: true, icon: 'lock', t: 'Intégrité de la mémoire active', d: 'Protection de Windows (coût de 0 à 5 % en jeu selon les PC). ZeroLag Hub ne la désactive pas : c’est votre choix, dans Sécurité Windows › Isolation du noyau' });
     }
@@ -1129,7 +1126,7 @@
   }
 
   /* Limite d'images conseillée avec un écran à fréquence variable : un peu sous la fréquence (même règle que NVIDIA Reflex : Hz − Hz² / 3600). */
-  function fpsCap() { const pr = pcProf(), hz = pr && (pr.main.hz || (S.sys.gpus.find(g => g.w && g.hz) || {}).hz); return hz >= 75 && hz <= 600 && !pr.hzLow ? { hz, n: Math.floor(hz - hz * hz / 3600) } : null; }
+  function fpsCap() { const pr = pcProf(), hz = pr && pr.scr.hz; return hz >= 75 && hz <= 600 && !pr.hzLow ? { hz, n: Math.floor(hz - hz * hz / 3600) } : null; }
   /* Resizable BAR (GeForce RTX 30 et suivantes) : information seulement, il s'active dans le BIOS. */
   const REBAR_HOW = 'il s’active dans le BIOS (« Resizable BAR » ou « Above 4G Decoding »). Gain variable selon les jeux, jusqu’à 12 % selon NVIDIA.';
   const rebarGpu = () => ((S.sys && S.sys.gpus) || []).some(g => /rtx\s*(pro\s*)?[345]0[5-9]0/i.test(g.name || ''));
@@ -1366,7 +1363,7 @@
     const dk = (s.disks || []).map(d => {
       const vs = (S.vols || []).filter(v => v.disk && v.disk === d.name), sz = vs.reduce((t, v) => t + v.size, 0), fr = vs.reduce((t, v) => t + v.free, 0), pc = sz ? Math.round((sz - fr) / sz * 100) : 0;
       return '<div class="sys-dk"><div class="sys-dk-h"><b>' + esc(d.name) + '</b><span>' + esc(fmtB(d.size) + ' · ' + ({ SSD: 'SSD', HDD: 'Disque dur' }[d.media] || d.media || 'Disque') + (d.bus ? ' ' + d.bus : '')) + '</span></div>' +
-        (vs.length ? '<div class="vol-bar' + (sz && fr / sz < 0.1 ? ' low' : '') + '"><i style="width:' + pc + '%"></i></div><div class="sys-dk-f">' + vs.map(v => '<span><b>' + esc(v.l) + ':</b> ' + fmtB(v.free) + ' libres</span>').join('') + '</div>' : '<div class="sys-dk-f"><span>' + (S.vols ? 'Aucun lecteur' : 'Lecture…') + '</span></div>') + '</div>';
+        (vs.length ? '<div class="vol-bar' + (vs.some(volLow) ? ' low' : '') + '"><i style="width:' + pc + '%"></i></div><div class="sys-dk-f">' + vs.map(v => '<span><b>' + esc(v.l) + ':</b> ' + fmtB(v.free) + ' libres</span>').join('') + '</div>' : '<div class="sys-dk-f"><span>' + (S.vols ? 'Aucun lecteur' : 'Lecture…') + '</span></div>') + '</div>';
     }).join('');
     return '<div class="bar-top"><h1 class="h1">Votre <em>configuration</em></h1><span class="grow"></span><button class="btn" data-act="copySys" title="Copie votre configuration, mise en forme pour Discord et Reddit (gras, citation). Aucune donnée personnelle.">' + icon('copy') + 'Copier ma configuration</button></div><div class="sys-grid">' +
       card('chip', 'Processeur', cpuName(s), [['Cœurs / threads', s.cores + ' / ' + s.threads], ['Fréquence max.', (s.mhz / 1000).toFixed(2).replace('.', ',') + ' GHz']]) +
@@ -1376,7 +1373,7 @@
       card('screen', mons.length > 1 || modes.length > 1 ? 'Écrans' : 'Écran', scrBig, scr) +
       card('win', 'Windows', String(s.os || '').replace(/^Microsoft\s+/, ''), [['Version', s.ver + ' · build ' + s.build], ['Type', s.laptop ? 'Portable' : 'PC fixe'], ['Démarré depuis', up]]) +
       '<div class="card sys-c sys-wide"><div class="sys-h"><span class="ico">' + icon('disk') + '</span><div><div class="sys-t">Stockage</div><div class="big">' + (s.disks || []).length + ' disque' + ((s.disks || []).length > 1 ? 's' : '') + ' · ' + fmtB(tot) + '</div></div></div><div class="sys-dks">' + dk + '</div></div>' +
-      '</div>' + (s.uptime > 4320 ? '<div class="card" style="margin-top:14px;border-left:3px solid var(--warn)"><b>Conseil :</b> votre PC n’a pas redémarré depuis plus de 3 jours. Un redémarrage libère la mémoire et applique les mises à jour en attente.</div>' : '');
+      '</div>' + (s.uptime > 10080 ? '<div class="card" style="margin-top:14px;border-left:3px solid var(--warn)"><b>Conseil :</b> votre PC n’a pas redémarré depuis plus d’une semaine. Un redémarrage libère la mémoire et applique les mises à jour en attente.</div>' : '');
   }
   /* ---------- Pilotes : lecture locale + mises à jour par Windows Update (installées par Windows, jamais la carte graphique) ---------- */
   async function drvLoad(force) {
@@ -1433,8 +1430,8 @@
       if (!G.length) h += '<div class="row"><div class="row-d">Aucune carte graphique avec pilote du fabricant trouvée.</div></div>';
       for (const g of G) {
         const t = DRV.TOOLS[g.vendor];
-        h += '<div class="row' + (g.old ? ' hl' : '') + '"><div><div class="row-t">' + esc(g.n) + (g.old ? ' <span class="badge adm">Plus de 6 mois</span>' : '') + '</div><div class="row-d">Version ' + esc(g.nv ? g.nv + ' (' + g.v + ')' : g.v) + ' · ' + esc(g.date) + (g.age !== null ? ' · il y a ' + (g.age > 60 ? Math.round(g.age / 30) + ' mois' : g.age + ' jours') : '') +
-          (g.old ? '. Les pilotes récents apportent les optimisations des nouveaux jeux : mettez-le à jour avec l’outil du fabricant.' : '. ZeroLag ne met pas à jour la carte graphique : l’outil du fabricant a toujours la version la plus récente.') + '</div></div>' +
+        h += '<div class="row' + (g.old ? ' hl' : '') + '"><div><div class="row-t">' + esc(g.n) + (g.old ? ' <span class="badge adm">' + (g.sup === 'sec' ? 'Plus d’un an' : 'Plus de 6 mois') + '</span>' : '') + '</div><div class="row-d">Version ' + esc(g.nv ? g.nv + ' (' + g.v + ')' : g.v) + ' · ' + esc(g.date) + (g.age !== null ? ' · il y a ' + (g.age > 60 ? Math.round(g.age / 30) + ' mois' : g.age + ' jours') : '') +
+          (g.sup === 'old' ? '. Cette carte ne reçoit plus de nouveaux pilotes : rien à faire.' : g.sup === 'sec' ? '. Cette carte ne reçoit plus que des correctifs de sécurité' + (g.old ? ' : mettez-la à jour avec l’outil du fabricant, une fois par an suffit.' : '.') : g.old ? '. Les pilotes récents apportent les optimisations des nouveaux jeux : mettez-le à jour avec l’outil du fabricant.' : '. ZeroLag ne met pas à jour la carte graphique : l’outil du fabricant a toujours la version la plus récente.') + '</div></div>' +
           (t ? '<button class="btn out sm" data-drvtool="' + g.vendor + '" title="Ouvre l’application du fabricant si elle est installée, sinon sa page officielle">' + icon('globe') + esc(t.name) + '</button>' : '') + '</div>';
       }
       if (o.gpu.length) h += '<div class="row-d" style="padding:0 16px 8px">Windows Update propose aussi un pilote graphique (' + esc(o.gpu[0].date) + ') : laissé de côté, souvent plus ancien que celui du fabricant.</div>';

@@ -13,6 +13,7 @@
   const GROUPS = [['DISPLAY', 'Carte graphique'], ['NET', 'Réseau'], ['MEDIA', 'Son'], ['BLUETOOTH', 'Bluetooth'], ['SYSTEM', 'Carte mère et processeur'], ['USB', 'USB'], ['HIDCLASS', 'Souris, clavier, manettes']];
   const SKIP = /wan miniport|virtual|loopback|teredo|hyper-v|wi-?fi direct|bluetooth device \((personal|rfcomm)|\bvpn\b|tap-windows|kernel debug/i;
   const MS = /^microsoft$/i;
+  const HW = typeof module !== 'undefined' && module.exports ? require('./hardware.js') : root.ZL_HW;
   const age = d => { const t = Date.parse(d); return isNaN(t) ? null : Math.max(0, Math.round((Date.now() - t) / 864e5)); };
   const fmtDate = d => { const t = Date.parse(d); return isNaN(t) ? '–' : new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); };
   /* Numéro NVIDIA habituel : 32.0.15.6094 → 560.94 */
@@ -38,8 +39,8 @@
         if (c !== 'DISPLAY' && (MS.test(d.p || '') || SKIP.test(d.n))) continue;
         // carte mère : un même paquet de pilotes (fabricant + version) couvre des dizaines d'éléments
         const k = (c === 'SYSTEM' || c === 'USB' ? c + '|' + d.p + '|' + d.v : d.n + '|' + d.v).toLowerCase(); if (seen.has(k)) continue; seen.add(k);
-        const a = age(d.d), gpu = c === 'DISPLAY', v = vendor(d.p + ' ' + d.n);
-        L.push({ n: d.n, v: d.v, nv: gpu && v === 'nvidia' ? nvVer(d.v) : '', d: d.d, date: fmtDate(d.d), age: a, p: d.p || '', gpu, vendor: v, old: gpu && v && a !== null && a > 180 });
+        const a = age(d.d), gpu = c === 'DISPLAY', v = vendor(d.p + ' ' + d.n), sup = gpu ? HW.support(d.n) : ''; // même règle que l'analyse de l'accueil
+        L.push({ n: d.n, v: d.v, nv: gpu && v === 'nvidia' ? nvVer(d.v) : '', d: d.d, date: fmtDate(d.d), age: a, p: d.p || '', gpu, vendor: v, sup, old: gpu && v && a !== null && sup !== 'old' && a > (sup === 'sec' ? 365 : 180) });
       }
       if (L.length) out.push({ c, label, list: L.slice(0, 12) });
     }

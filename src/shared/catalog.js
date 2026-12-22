@@ -203,8 +203,8 @@
       powerPlan: 0, visualFx: false, transparency: false, menuDelay: false,
       deliveryOpt: false, bgApps: false, tipsAds: false, widgets: false, startupDelay: false, telemetry: false } },
     { id: 'equilibre', label: 'Équilibré', hint: 'Sans inconvénient', cost: 'À savoir : les widgets (actualités, météo) disparaissent.', values: EQUI },
-    { id: 'perf', label: 'Performances', hint: 'PC de jeu', cost: 'À savoir : consommation en hausse, barre des tâches opaque.', values: PERF },
-    { id: 'compet', label: 'Compétitif', hint: 'Latence minimale', cost: 'À savoir : consommation et chaleur en hausse, effets visuels coupés, souris sans accélération.', values: COMP }
+    { id: 'perf', label: 'Performances', hint: 'PC de jeu', cost: 'À savoir : consommation en hausse, barre des tâches opaque, applications du Store (WhatsApp, Courrier…) sans notification une fois fermées.', values: PERF },
+    { id: 'compet', label: 'Compétitif', hint: 'Latence minimale', cost: 'À savoir : consommation et chaleur en hausse, effets visuels coupés, souris sans accélération, applications du Store sans notification une fois fermées.', values: COMP }
   ];
 
   /* Actions d'entretien. run = commande directe ; ps = script PowerShell (processus principal) ; console = fenêtre visible ; open = lien/outil Windows. */
@@ -308,7 +308,7 @@
     return { id, admin: true, title: 'Priorité haute : ' + base.replace(/\.exe$/i, ''), ops: [{ k: HKLM + '\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options\\' + base + '\\PerfOptions', n: 'CpuPriorityClass', t: 'REG_DWORD', v: 3 }] };
   }
 
-  const x3dDual = n => /ryzen\s*9\s*[79]9[05]0x3d/i.test(String(n || ''));
+  const x3dDual = n => /ryzen\s*9\s*(79[05]0x3d|99[05]0x3d|7945hx3d|9955hx3d)/i.test(String(n || ''));
   const C = { x3dDual, TABS, SECS, TWEAKS, RETIRED, PRESETS, ACTIONS, APPS, exeTweaks, exeRetired, CLEAN_DEF, BROWSER_MODES, SVC_Q,
     POWER: { balanced: '381b4222-f694-41f0-9685-ff5bb260df2e', high: '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c', ultimate: 'e9a42b02-d5df-448d-aa00-03f14749eb61' },
     byId: id => TWEAKS.find(t => t.id === id) };
