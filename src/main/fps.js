@@ -69,7 +69,8 @@ function live(L, now, pts) {
   const g = B.map((m, b) => Bn[b] ? +(m > thr ? m : Bs[b] / Bn[b]).toFixed(1) : 0);
   for (let b = 1; b < pts; b++) if (!g[b] && g[b - 1]) g[b] = g[b - 1]; // tranche sans image reçue (paquet en retard) : valeur précédente
   const mode = Object.keys(md).sort((a, b) => md[b] - md[a])[0] || '';
-  return { fps: n1 ? Math.round(1000 * n1 / s1) : null, ft: n1 ? +(s1 / n1).toFixed(1) : null, low1, lg, g, thr: +thr.toFixed(1), mode, age: Math.max(0, Math.round(now - tl)) };
+  let mnow = ''; for (let j = L.t.length - 1, c = 0; j >= i && c < 12; j--, c++) if (L.md[j]) { mnow = L.md[j]; break; } // mode des toutes dernières images (sortie / retour dans le jeu)
+  return { fps: n1 ? Math.round(1000 * n1 / s1) : null, ft: n1 ? +(s1 / n1).toFixed(1) : null, low1, lg, g, thr: +thr.toFixed(1), mode, mnow, age: Math.max(0, Math.round(now - tl)) };
 }
 
 /* Lecture d'une sortie CSV de PresentMon (--v1_metrics) : colonnes MsBetweenPresents et PresentMode. */

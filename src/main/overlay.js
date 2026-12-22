@@ -103,7 +103,7 @@ function create({ BrowserWindow, screen, globalShortcut, engine, session, notify
      * repasse en image recomposée, ou n'envoie plus d'images. Le compteur se masque alors et revient quand le jeu repasse devant.
      * Aucune lecture de la fenêtre active : seulement la mesure des FPS déjà en cours. */
     if (ph.base === 'direct' && f) {
-      const now = Date.now(), gone = mode === 'composed' || f.age > 2000;
+      const now = Date.now(), gone = (f.mnow || mode) === 'composed' || f.age > 2000;
       if (gone && !ph.gone) { ph.gone = true; ph.flips = now - (ph.backAt || 0) < 4000 ? (ph.flips || 0) + 1 : 0; }
       else if (!gone && ph.gone) { ph.gone = false; ph.backAt = now; }
       // Recomposé à chaque réaffichage (3 fois de suite en moins de 4 s) : c'est le compteur qui dégrade l'affichage → masqué pour la partie
@@ -122,9 +122,12 @@ function create({ BrowserWindow, screen, globalShortcut, engine, session, notify
   /* FPS et courbe de stabilité rafraîchis 2 fois par seconde (calcul en mémoire seulement) ; processeur, GPU, position : 1 s */
   let fast = null;
   function fastTick() {
-    if (!win || win.isDestroyed() || !win.isVisible()) return;
+    if (!win || win.isDestroyed()) return;
     let f = own && own.fps && own.fps.alive() ? own.fps.live() : null;
     if (!f && session && session.live) { const d = session.live(); f = d && d.f; }
+    // Sortie / retour dans le jeu repérés à la demi-seconde : masquage et réaffichage sans attendre le contrôle d'une seconde
+    if (f && ph && ph.base === 'direct' && !ph.blocked && ((f.mnow || f.mode) === 'composed' || f.age > 2000) !== !!ph.gone) return tick();
+    if (!win.isVisible()) return;
     if (f && f.fps) win.webContents.send('ov:data', { fast: true, f });
   }
   return {
