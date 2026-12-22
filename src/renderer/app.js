@@ -738,8 +738,8 @@
       await Promise.all([
         refreshStates(),
         scanAll(),
-        api('startupList').then(r => { S.startup = r; }),
-        (S.apps ? Promise.resolve() : api('detectApps').then(r => { S.apps = r; })),
+        api('startupList').then(r => { S.startup = r; S.startupAt = Date.now(); }),
+        (S.apps && Date.now() - (S.appsAt || 0) < 60000 ? Promise.resolve() : api('detectApps').then(r => { S.apps = r; S.appsAt = Date.now(); })),
         (S.games ? Promise.resolve() : api('games').then(r => { S.games = r; })),
         api('sysinfo').then(r => { S.sys = r; }).catch(() => {}),
         api('volumes').then(r => { S.vols = r; }).catch(() => {}),
@@ -1024,9 +1024,18 @@
       '<button class="mini-go mini-sw" data-set="homeBars" title="' + (bars ? 'Afficher les courbes des 60 dernières secondes' : 'Afficher des jauges') + '">' +
       (bars ? '<svg viewBox="0 0 24 24"><path d="M3 17l4-5 4 3 5-8 5 6"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h13"/></svg>') + '</button>';
   }
-  /* Historique commun Accueil / Moniteur : une valeur (en % de la capacité) par mesure, 60 dernières. */
-  const HIST_N = 60;
-  function histPush(k, v) { if (v == null || !isFinite(v)) return; const h = S.hist || (S.hist = {}), a = h[k] || (h[k] = []); a.push(Math.max(0, Math.min(100, v))); if (a.length > HIST_N) a.splice(0, a.length - HIST_N); }
+  /* Historique commun Accueil / Moniteur : une case par seconde, 60 dernières secondes (Accueil : une mesure par seconde, Moniteur : toutes les 2 s).
+   * Trou court : ligne droite entre les deux mesures. Pause (fenêtre réduite, autre page) : rien n'a été mesuré, la courbe repart de zéro à cet endroit. */
+  const HIST_N = 60, histAt = {};
+  function histPush(k, v) {
+    if (v == null || !isFinite(v)) return; v = Math.max(0, Math.min(100, v));
+    const h = S.hist || (S.hist = {}), a = h[k] || (h[k] = []), t = Math.floor(Date.now() / 1000), d = histAt[k] === undefined ? 1 : t - histAt[k]; histAt[k] = t;
+    if (d <= 0 && a.length) { a[a.length - 1] = v; return; }
+    const p = a.length ? a[a.length - 1] : v; for (let i = 1; i < Math.min(d, HIST_N); i++) a.push(d <= 5 ? p + (v - p) * i / d : 0);
+    a.push(v); if (a.length > HIST_N) a.splice(0, a.length - HIST_N);
+  }
+  /* Une seconde entre deux lectures ; fenêtre cachée ou réduite : plus aucun réveil jusqu'au retour. Rend la durée de la pause (ms). */
+  const beat = () => new Promise(r => setTimeout(() => { if (!document.hidden) return r(0); const t = Date.now(), f = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', f); r(Date.now() - t); }; document.addEventListener('visibilitychange', f); }, 1000));
   /* Réseau : 100 % = plus haut débit déjà mesuré sur cet adaptateur (mémorisé, au moins 1 Mo/s), la vitesse de liaison
    * (1 ou 2,5 Gb/s) dépassant de loin celle de la connexion Internet ; la courbe utilise ainsi toute sa hauteur. */
   function netMax(name, v) {
@@ -1057,7 +1066,7 @@
           }
           n++;
         }
-        await new Promise(r => setTimeout(r, 1000)); // processeur et mémoire : lecture Node sans coût ; carte graphique mesurée en continu (1,5 s)
+        if (await beat()) miniLast = 0; // processeur et mémoire : lecture Node sans coût ; carte graphique mesurée en continu (1,5 s)
       }
     } finally { miniBusy = false; }
   }
@@ -1145,20 +1154,22 @@
   // Survol de « Mon PC » ou du raccourci du moniteur : la mesure démarre déjà, le moniteur s'ouvre avec des valeurs.
   document.addEventListener('mouseover', e => {
     if (!e.target.closest || !e.target.closest('[data-tab="pc"],[data-go^="pc:moniteur"]') || Date.now() - monWarmAt < 10000 || S.boost) return;
-    monWarmAt = Date.now(); api('monitor').then(r => { if (r) S.mon = r; }).catch(() => {});
+    monWarmAt = Date.now(); api('monitor').then(r => { if (r) { S.mon = r; S.monAt = Date.now(); } }).catch(() => {});
   });
   async function monLoop() {
     if (monBusy) return; monBusy = true;
     // Affichage immédiat (processeur / mémoire mesurés par l'app) pendant que Windows prépare ses compteurs
-    if (!S.mon) { try { S.quick = Object.assign({}, S.quick, await api('quickStats', true)); if (!S.mon && S.sub === 'moniteur') render(); } catch (e) {} }
+    const quick = async () => { try { S.quick = Object.assign({}, S.quick, await api('quickStats', true)); if (!S.mon && S.sub === 'moniteur') render(); } catch (e) {} };
+    if (S.mon && Date.now() - (S.monAt || 0) > 30000) S.mon = null; // vieille mesure (page quittée depuis longtemps) : jamais affichée comme actuelle
+    if (!S.mon) await quick();
     if (!S.vols) api('volumes').then(v => { S.vols = v; }).catch(() => {});
     try {
       while (S.sub === 'moniteur' && !S.search) {
         // Lecture chaque seconde de la dernière mesure (prise toutes les 2 s par Windows) : affichage dès qu'elle arrive, sans décalage
         if (!document.hidden) { let m = null; try { m = await api('monitor'); S.boost = await api('boostState'); } catch (e) {}
-          if (m && (!S.mon || m.sample !== S.mon.sample)) { const first = !S.mon; S.mon = m; { const vt = vramTotal(); histPush('cpu', m.cpu); histPush('ram', m.ramTotal ? m.ramUsed / m.ramTotal * 100 : null); histPush('gpu', m.gpu); histPush('vram', vt ? m.vramUsed / vt * 100 : null);
+          if (m && (!S.mon || m.sample !== S.mon.sample)) { const first = !S.mon; S.mon = m; S.monAt = Date.now(); { const vt = vramTotal(); histPush('cpu', m.cpu); histPush('ram', m.ramTotal ? m.ramUsed / m.ramTotal * 100 : null); histPush('gpu', m.gpu); histPush('vram', vt ? m.vramUsed / vt * 100 : null);
             for (const n of m.net || []) { const v = Math.max(n.rx || 0, n.tx || 0), mx = netMax(n.n, v); histPush('net:' + n.n, v / mx * 100); } } /* réseau : % du plus haut débit mesuré */ if (S.sub === 'moniteur') render(false, !first); } }
-        await new Promise(r => setTimeout(r, 1000));
+        if (await beat() > 15000 && S.sub === 'moniteur') { S.mon = null; await quick(); } // retour après une pause : l'ancienne liste d'applications n'est plus vraie
       }
     } finally { monBusy = false; }
   }
@@ -1650,10 +1661,10 @@
     try {
       const jobs = [];
       const old = k => Date.now() - (S[k] || 0) > 60000; // données relues si elles ont plus d'une minute (changements faits hors de l'app)
-      if (S.tab === 'optim' && S.sub === 'demarrage' && (!S.startup || old('startupAt'))) S.startupAt = Date.now(), jobs.push(getStartup().then(() => render()));
+      if (S.tab === 'optim' && S.sub === 'demarrage' && (!S.startup || old('startupAt'))) S.startupAt = Date.now(), jobs.push(getStartup(true).then(() => render()));
       if (S.tab === 'entretien' && S.sub === 'nettoyage' && Date.now() - (S.scanAt || 0) > 60000) jobs.push(scanAll());
       if (S.tab === 'entretien' && S.sub === 'disques' && (!S.vols || Date.now() - (S.volsAt || 0) > 60000)) { S.volsAt = Date.now(); jobs.push(api('volumes').then(r => { S.vols = r; render(); }), api('idxState').then(r => { S.idx = r; render(); })); } // relu après 1 min : espace libre à jour
-      if ((S.tab === 'jeux' || S.sub === 'detectees') && (!S.apps || old('appsAt'))) S.appsAt = Date.now(), jobs.push(getApps().then(() => render()));
+      if ((S.tab === 'jeux' || S.sub === 'detectees') && (!S.apps || old('appsAt'))) S.appsAt = Date.now(), jobs.push(getApps(true).then(() => render()));
       if (S.tab === 'jeux' || S.tab === 'accueil') jobs.push(getGames().then(() => S.tab === 'jeux' && S.sub === 'jeux' && !S.boost && Date.now() - (S.gamesAt || 0) > 300000 ? (render(), gamesAgain()) : null).then(() => render()));
       if (S.tab === 'jeux') jobs.push(api('gameCfgs').then(r => { S.gameCfgs = r || {}; render(false, true); }).catch(() => {}));
       if (S.sub === 'moniteur') monLoop();
@@ -1671,8 +1682,8 @@
   // Une seule lecture à la fois par type de données, même si deux onglets la demandent.
   const once = {};
   const share = (k, f) => once[k] || (once[k] = f().finally(() => { delete once[k]; }));
-  const getStartup = () => (S.startup ? Promise.resolve(S.startup) : share('startup', async () => (S.startup = await api('startupList'))));
-  const getApps = () => (S.apps ? Promise.resolve(S.apps) : share('apps', async () => { await Promise.all([getStartup(), (async () => { S.apps = await api('detectApps'); })()]); }));
+  const getStartup = again => (S.startup && !again ? Promise.resolve(S.startup) : share('startup', async () => (S.startup = await api('startupList'))));
+  const getApps = again => (S.apps && !again ? Promise.resolve(S.apps) : share('apps', async () => { await Promise.all([getStartup(again), (async () => { S.apps = await api('detectApps'); })()]); }));
   const getGames = () => (S.games && S.games.every(g => S.gst[g.exe]) ? Promise.resolve(S.games) : share('games', async () => {
     if (!S.games) { S.gamesAt = Date.now(); S.games = await api('games'); }
     await Promise.all(S.games.filter(g => !S.gst[g.exe]).map(gstLoad));
@@ -1907,7 +1918,7 @@
       if (!(await confirmDlg('Fermer ' + d.kill + ' ?', 'L’application est fermée immédiatement : enregistrez votre travail avant. Elle n’est pas relancée automatiquement.', 'Fermer'))) return;
       const r = await api('killProc', d.kill);
       toast(r.ok ? d.kill + ' fermé' : 'Fermeture impossible', r.msg || '', r.ok ? 'ok' : 'warn');
-      try { S.mon = await api('monitor'); } catch (e) {} return render();
+      try { S.mon = await api('monitor'); S.monAt = Date.now(); } catch (e) {} return render();
     }
     if (d.fpstask !== undefined) {
       const on = d.fpstask === '1', r = await api('fpsTaskSet', on); S.fpsTask = await api('fpsTask');
@@ -2057,7 +2068,14 @@
     else if (innerWidth >= NARROW && box.parentNode !== $('.top')) { document.body.classList.remove('srch'); $('.top').insertBefore(box, $('#topRight')); }
     if (f) $('#search').focus(); } });
   // Fenêtre réaffichée (gardée en mémoire après fermeture) : réglages relus en fond, boucles relancées.
-  if (window.zlBridge) window.zlBridge.onWin(st => { if (st !== 'show' || !S.info) return; S.appsAt = S.startupAt = S.volsAt = 0; loadFor(); refreshStates().then(() => render()).catch(() => {}); /* retour dans l'app : tout ce qui a pu changer dehors est relu */ api('boostState').then(b => { S.boost = b; render(); }).catch(() => {}); });
+  let backAt = 0;
+  const back = async st => {
+    if (st !== 'show' || !S.info || Date.now() - backAt < 1500) return; backAt = Date.now(); // « réaffichée » et « restaurée » peuvent arriver ensemble
+    S.appsAt = S.startupAt = S.volsAt = 0;
+    try { [S.settings, S.boost, S.boostCfg] = await Promise.all([api('settings'), api('boostState'), api('boostConfig')]); render(); } catch (e) {} // changés depuis l'icône près de l'horloge
+    loadFor(); refreshStates().then(() => render()).catch(() => {}); // retour dans l'app : tout ce qui a pu changer dehors est relu
+  };
+  if (window.zlBridge) window.zlBridge.onWin(back);
   const onUpd = u => { S.upd = u || {}; render(false, true); }; // mise à jour en place : pas de page redessinée à chaque pourcentage
   if (window.zlBridge && window.zlBridge.onUpd) window.zlBridge.onUpd(onUpd); else if (window.zlMock && window.zlMock.onUpd) window.zlMock.onUpd(onUpd);
   if (window.zlBridge && window.zlBridge.onRefresh) window.zlBridge.onRefresh(async what => { if (what === 'games') { S.gamesAt = Date.now(); S.games = await api('gamesKnown'); await Promise.all(S.games.filter(g => !S.gst[g.exe]).map(gstLoad)); return render(); } api('fpsTask').then(f => { S.fpsTask = f || null; if (S.tab === 'jeux') render(); }).catch(() => {}); try { S.sessions = await api('sessions'); } catch (e) {} S.boost = await api('boostState'); S.settings = await api('settings'); await refreshStates(); render(); });

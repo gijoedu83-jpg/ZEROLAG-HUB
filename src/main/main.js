@@ -17,8 +17,8 @@ let gotLock = app.requestSingleInstanceLock();
 if (!gotLock && !ELEVATED) { app.quit(); process.exit(0); }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-const HIDE_MS = 5 * 60000;
-let hideTimer = null;
+const HIDE_MS = (!app.isPackaged && +process.env.ZL_HIDE_MS) || 5 * 60000; // ZL_HIDE_MS : essais seulement
+let hideTimer = null, inflight = 0; // inflight : demandes de l'interface en cours (nettoyage, analyse…)
 /* Mémoire de la fenêtre : réouverture instantanée depuis l'icône (quelques Ko, aucun travail en arrière-plan). */
 const uiCache = {};
 let keepBoost = false;
@@ -72,7 +72,7 @@ function winBox() {
   return { width, height, x: Math.max(a.x, Math.min(m.x, a.x + a.width - width)), y: Math.max(a.y, Math.min(m.y, a.y + a.height - height)) };
 }
 function keepBox(w) { // enregistré une fois le déplacement fini ; plein écran : la taille d'avant est gardée
-  let t = null; const put = () => { if (w.isDestroyed() || !backend) return; backend.store.set('winBox', Object.assign({}, w.getNormalBounds(), { max: w.isMaximized() })); }, later = () => { clearTimeout(t); t = setTimeout(put, 600); };
+  let t = null; const put = () => { if (w.isDestroyed() || !backend) return; const o = backend.store.get('winBox') || {}; backend.store.set('winBox', Object.assign({}, w.getNormalBounds(), { max: w.isMinimized() ? !!o.max : w.isMaximized() })); }, later = () => { clearTimeout(t); t = setTimeout(put, 600); };
   for (const e of ['resize', 'move', 'maximize', 'unmaximize']) w.on(e, later);
   w.on('close', () => { clearTimeout(t); put(); });
 }
@@ -107,35 +107,57 @@ function createWindow() {
   win.on('close', e => {
     if (quitting || !engine || !engine.settings().tray) return;
     e.preventDefault();
-    win.hide();
-    clearTimeout(hideTimer);
-    const w = win;
-    hideTimer = setTimeout(() => { if (w && !w.isDestroyed() && !w.isVisible()) w.destroy(); }, HIDE_MS);
+    win.hide(); freeLater(win);
   });
-  win.on('show', () => { clearTimeout(hideTimer); win.webContents.send('zl:win', 'show'); });
+  // Réaffichée (icône près de l'horloge) ou rouverte depuis la barre des tâches : l'interface relit ce qui a pu changer dehors
+  for (const ev of ['show', 'restore']) win.on(ev, () => { clearTimeout(hideTimer); loginItem(); win.webContents.send('zl:win', 'show'); });
+  // Affichage planté : page rechargée une fois (jamais une fenêtre vide), sinon fenêtre fermée jusqu'à la prochaine ouverture
+  win.webContents.on('render-process-gone', (e, d) => {
+    if (quitting || (d && d.reason === 'clean-exit') || !win || win.isDestroyed()) return;
+    const seen = win.isVisible(), again = Date.now() - crashAt > 60000; crashAt = Date.now(); crashing = true; win.destroy(); crashing = false; win = null;
+    if (seen && again) createWindow(); else if (seen) notify('Affichage arrêté', 'Rouvrez ZeroLag Hub depuis son icône près de l’horloge.', 'warn');
+  });
   win.on('show', () => setTimeout(() => updAuto(10 * 60e3), 3000)); win.on('restore', () => setTimeout(() => updAuto(10 * 60e3), 3000)); // réouverture : vérification si la dernière date de plus de 10 min
-  win.on('closed', () => { win = null; });
+  // Zone de notification désactivée : fermer la fenêtre quitte vraiment, même si le compteur FPS ou une notification est encore affiché
+  win.on('closed', () => { win = null; if (!crashing && !quitting && engine && !engine.settings().tray) quit(); });
+}
+let crashAt = 0, crashing = false;
+/* Fenêtre cachée depuis 5 min : mémoire rendue. Repoussé si une demande est en cours : son résultat ne doit pas être perdu. */
+function freeLater(w) { clearTimeout(hideTimer); hideTimer = setTimeout(() => { if (!w || w.isDestroyed() || w.isVisible()) return; if (inflight) return freeLater(w); w.destroy(); }, HIDE_MS); }
+/* « Lancer avec Windows » : écrit seulement si nécessaire. Coupé ou remis depuis le Gestionnaire des tâches ou la page Démarrage : ce choix est repris
+ * (avant : l'entrée était réactivée à chaque changement de réglage et à chaque Boost). */
+function loginItem(force) {
+  if (!app.isPackaged || !engine) return;
+  const args = ['--hidden'], want = !!engine.settings().autostart, g = app.getLoginItemSettings({ args });
+  if (force || (want && !g.openAtLogin)) app.setLoginItemSettings({ openAtLogin: want, args });
+  else if (g.openAtLogin && want !== !!g.executableWillLaunchAtLogin) engine.settings({ autostart: !want });
 }
 function showWindow() {
   clearTimeout(hideTimer);
   if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } else createWindow();
 }
-async function quit() {
+let quitP = null, again = null; // again : app rouverte pendant sa fermeture
+const quit = () => quitP || (quitP = doQuit().finally(() => { quitP = null; }));
+async function doQuit() {
   // Installation de pilotes en cours : fermer l'app l'interromprait (le pilote en cours resterait à refaire).
   if (drivers && drivers.busy()) {
     const r = dialog.showMessageBoxSync(win && !win.isDestroyed() ? win : null, { type: 'warning', buttons: ['Attendre', 'Quitter quand même'], defaultId: 0, cancelId: 0, title: 'ZeroLag Hub', message: 'Installation de pilotes en cours', detail: 'Windows Update installe des pilotes demandés depuis ZeroLag. Attendez la fin (quelques minutes) pour ne pas l’interrompre.' });
     if (r === 0) { showWindow(); return; }
     drivers.stop();
   }
-  quitting = true; if (watcher) watcher.stop(); try { engine.monStop(); } catch (e) {} if (overlay) overlay.stop(); if (sessionRec) sessionRec.stop(); require('./fps').stopAll(); // rapport de la partie en cours enregistré
+  quitting = true; if (win && !win.isDestroyed()) win.hide(); if (tray) { tray.destroy(); tray = null; } // tout disparaît tout de suite, le Boost est rendu derrière
+  gpuLiveStop(); if (watcher) watcher.stop(); try { engine.monStop(); } catch (e) {} if (overlay) overlay.stop(); if (sessionRec) sessionRec.stop(); require('./fps').stopAll(); // rapport de la partie en cours enregistré
   // Quitter pendant un Boost : tout est rétabli avant de fermer (alimentation, services, priorité, applications).
   // Relance en administrateur pendant une partie : le Boost reste en place, la nouvelle instance le reprend.
   try { if (engine && engine.boostState() && !keepBoost) await Promise.race([engine.boost(false), sleep(8000)]); } catch (e) {}
+  if (again) { app.relaunch({ args: (app.isPackaged ? [] : process.argv.slice(1, 2)).concat(again) }); again = null; } // fermée puis rouverte aussitôt : la nouvelle ouverture n'est pas perdue
   app.quit();
 }
 /* Notification de l'app (pas celle de Windows) : petite fenêtre sans cadre en bas à droite, au-dessus du jeu
  * (fenêtré / plein écran sans bordure), sans prendre le focus ; détruite après quelques secondes → rien ne reste en mémoire. */
-let toastWin = null, quickPrev = (() => { const t = require('os').cpus().reduce((a, c) => { const x = c.times; a.idle += x.idle; a.all += x.user + x.nice + x.sys + x.idle + x.irq; return a; }, { idle: 0, all: 0 }); return t; })(); // base dès le démarrage : premier % processeur sans attente
+let toastWin = null;
+const cpuTimes = () => require('os').cpus().reduce((a, c) => { const x = c.times; a.idle += x.idle; a.all += x.user + x.nice + x.sys + x.idle + x.irq; return a; }, { idle: 0, all: 0 });
+let quickPrev = cpuTimes(), quickAt = 0;
 /* Carte graphique pour l'Accueil : un PowerShell continu (priorité basse) tant que l'Accueil la demande, arrêté 20 s après la dernière demande. */
 const gpuLive = { s: null, last: null, idle: null };
 function gpuLiveStop() { clearTimeout(gpuLive.idle); const x = gpuLive.s; gpuLive.s = null; if (x) x.stop(); }
@@ -206,7 +228,7 @@ async function playGame(g) { const err = await startGame(g.exe, g.name); if (err
 /* Clic droit sur l'icône de la zone de notification. */
 async function buildTray() {
   const set = engine.settings();
-  if (!set.tray) { if (tray) { tray.destroy(); tray = null; } return; }
+  if (!set.tray || quitting) { if (tray) { tray.destroy(); tray = null; } return; }
   if (!tray) {
     tray = new Tray(nativeImage.createFromPath(ICON));
     tray.setToolTip('ZeroLag Hub');
@@ -219,12 +241,12 @@ async function buildTray() {
     { type: 'separator' },
     { label: boosting ? 'Arrêter le Boost' : 'Activer le Boost', click: toggleBoost },
     { label: 'Jouer avec Boost', enabled: games.length > 0, submenu: games.slice(0, 15).map(g => ({ label: g.name, click: () => playGame(g) })) },
-    { label: 'Boost automatique au lancement d’un jeu', type: 'checkbox', checked: !!set.autoBoost, click: m => { engine.settings({ autoBoost: m.checked }); applySettings(); } },
+    { label: 'Boost automatique au lancement d’un jeu', type: 'checkbox', checked: !!set.autoBoost, click: m => { engine.settings({ autoBoost: m.checked }); applySettings(); refreshUi(); } },
     { type: 'separator' },
-    { label: 'Nettoyage rapide (temporaires, shaders)', click: quickClean },
+    { label: 'Nettoyage rapide', click: quickClean },
     { label: 'Vider le cache DNS', click: async () => { await engine.action('flushDns'); notify('Cache DNS vidé', ''); } },
     { type: 'separator' },
-    { label: 'Lancer avec Windows', type: 'checkbox', checked: !!set.autostart, click: m => { engine.settings({ autostart: m.checked }); applySettings(); } },
+    { label: 'Lancer avec Windows', type: 'checkbox', checked: !!set.autostart, click: m => { engine.settings({ autostart: m.checked }); loginItem(true); applySettings(); refreshUi(); } },
     { label: 'Quitter', click: quit }
   ]));
 }
@@ -240,7 +262,7 @@ function jumpList() {
 }
 function applySettings() {
   const set = engine.settings();
-  if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: !!set.autostart, args: ['--hidden'] });
+  loginItem();
   const bc = engine.boostConfig() || {};
   if (set.autoBoost || engine.boostState() || bc.ov === true || bc.report === true) watcher.start(); else watcher.stop(); // surveillance seulement si utile (Boost auto, Boost en cours, compteur FPS ou rapport)
   keepAwake(); buildTray();
@@ -253,7 +275,14 @@ function handleArgs(argv) {
   if (!argv.includes('--hidden')) showWindow();
 }
 
-app.on('second-instance', (e, argv) => { if (engine) handleArgs(argv); });
+/* App rouverte (raccourci, menu Démarrer) : pendant le démarrage, la demande attend que tout soit prêt ; pendant la fermeture, l'app repart juste après. */
+let ready = false; const waiting = [];
+app.on('second-instance', (e, argv) => {
+  const a = (argv || []).filter(x => ['--boost', '--clean', '--show', '--hidden'].includes(x));
+  if (quitting) { if (!a.includes('--hidden')) again = a; return; }
+  if (ready) return handleArgs(a);
+  if (a.length) waiting.push(a); else if (engine) showWindow();
+});
 
 app.whenReady().then(async () => {
   for (let i = 0; !gotLock && i < 40; i++) { await sleep(250); gotLock = app.requestSingleInstanceLock(); }
@@ -261,11 +290,11 @@ app.whenReady().then(async () => {
   const store = storeMod.create(app.getPath('userData'));
   backend = backendWin.create({ store, shell });
   if (store.fresh) store.set('settings', { autoBoost: true }); // toute première ouverture : Boost automatique activé ; une installation existante garde son choix
-  await backend.init();
   engine = createEngine(backend);
+  let okReady; const readyP = new Promise(r => { okReady = r; }); // fenêtre affichée tout de suite ; ses demandes attendent la fin de la préparation (droits, Boost à rendre)
   drivers = require('./drivers').create({ backend, engine, log: engine.note });
   backend.wuBusy = () => drivers.busy(); backend.onBattery = () => require('electron').powerMonitor.isOnBatteryPower(); // le Boost ne met pas Windows Update en pause pendant une installation de pilotes
-  const retireP = engine.retireOld().catch(() => {}); // fonctions retirées : valeur d’origine rétablie si une ancienne version les avait appliquées
+  let retireP = Promise.resolve(); // fonctions retirées : valeur d’origine rétablie si une ancienne version les avait appliquées
 
   /* Méthodes autorisées depuis l'interface (liste fermée). */
   /* Mémoire de la fenêtre : réouverture instantanée depuis l'icône (quelques Ko, aucun travail en arrière-plan). */
@@ -300,8 +329,10 @@ app.whenReady().then(async () => {
     /* Mini-moniteur de l'Accueil : processeur et mémoire lus par Node (aucun PowerShell), carte graphique seulement si demandé. */
     async quickStats(withGpu) {
       const os = require('os');
-      const t = os.cpus().reduce((a, c) => { const x = c.times; a.idle += x.idle; a.all += x.user + x.nice + x.sys + x.idle + x.irq; return a; }, { idle: 0, all: 0 });
-      const prev = quickPrev; quickPrev = t;
+      let t = cpuTimes();
+      let prev = quickPrev; quickPrev = t;
+      if (Date.now() - quickAt > 4000) { await sleep(300); prev = t; t = cpuTimes(); quickPrev = t; } // après une pause (fenêtre cachée, autre page) : charge du moment, pas la moyenne de toute la pause
+      quickAt = Date.now();
       const cpu = prev && t.all > prev.all ? Math.round(100 * (1 - (t.idle - prev.idle) / (t.all - prev.all))) : null;
       const r = { cpu, ramTotal: os.totalmem(), ramUsed: os.totalmem() - os.freemem() };
       // Carte graphique : jamais de mesure supplémentaire pendant une partie (le rapport la mesure déjà, toutes les 15 s, valeur reprise)
@@ -315,7 +346,7 @@ app.whenReady().then(async () => {
     boostConfig: cfg => { const r = engine.boostConfig(cfg); if (cfg) applySettings(); return r; }, gameCfg: (exe, cfg) => engine.gameCfg(exe, cfg), gameCfgs: () => engine.gameCfgs(),
     boostState: () => engine.boostState(),
     history: () => engine.history(),
-    settings: p => { const r = engine.settings(p); if (p) applySettings(); return r; },
+    settings: p => { const r = engine.settings(p); if (p) { if ('autostart' in p) loginItem(true); applySettings(); } return r; },
     sysinfo: async () => (uiCache.sys = await engine.sysinfo()),
     closeCandidates: () => engine.closeCandidates(),
     openProcs: () => engine.openProcs(), ovApps: () => engine.ovApps(), addGameProc: exe => engine.addGameProc(exe),
@@ -373,12 +404,15 @@ app.whenReady().then(async () => {
     openRepo: () => shell.openExternal('https://github.com/gijoedu83-jpg/ZEROLAG-HUB'), // adresse fixe : rien n'est transmis
     updInstall: async () => { if (updater.state().status !== 'ready' || (drivers && drivers.busy())) return false; quitting = true; if (watcher) watcher.stop(); if (overlay) overlay.stop(); if (sessionRec) sessionRec.stop(); require('./fps').stopAll();
       try { if (engine.boostState()) await Promise.race([engine.boost(false), sleep(8000)]); } catch (e) {} // Boost rétabli avant l'installation
-      return updater.install(); }
+      gpuLiveStop(); engine.monStop();
+      if (updater.install()) return true;
+      quitting = false; overlay.start(); sessionRec.start(); applySettings(); return false; } // installation impossible : l'app reprend normalement
   };
   ipcMain.handle('zl', async (e, method, ...args) => {
     if (e.senderFrame && !/^file:/.test(e.senderFrame.url)) throw new Error('Origine refusée');
     if (!Object.prototype.hasOwnProperty.call(API, method)) throw new Error('Méthode inconnue');
-    return API[method](...args);
+    if (!(method === 'bootCache' || (method === 'settings' && !args[0]))) await readyP;
+    inflight++; try { return await API[method](...args); } finally { inflight--; }
   });
   ipcMain.on('zl:win', (e, cmd) => {
     if (!win) return;
@@ -386,6 +420,9 @@ app.whenReady().then(async () => {
     else if (cmd === 'max') win.isMaximized() ? win.unmaximize() : win.maximize();
     else if (cmd === 'close') win.close();
   });
+  if (!HIDDEN || !engine.settings().tray) createWindow();
+  await backend.init();
+  retireP = engine.retireOld().catch(() => {});
   // Boost resté actif après un plantage ou un arrêt du PC : on rétablit tout au démarrage.
   if (engine.boostState() && !process.argv.includes('--boost') && !process.argv.includes('--keep-boost')) {
     try { const r = await engine.boost(false); setTimeout(() => notify('Boost interrompu', 'ZeroLag Hub avait été fermé pendant un Boost : réglages rétablis.' + ((r.steps || []).length ? ' ' + r.steps.join(' · ') : '')), 1500); } catch (e) {}
@@ -452,9 +489,11 @@ app.whenReady().then(async () => {
     } catch (e) {} finally { gamesBusy = false; }
   }, 120000);
   const first = process.argv.slice(1);
+  ready = true; okReady();
   if (first.includes('--boost') || first.includes('--clean')) handleArgs(first);
-  if (!HIDDEN || !engine.settings().tray) createWindow();
-  engine.games().then(() => { engine.settings({ gamesScanVer: app.getVersion(), gamesScanAt: Date.now() }); watcher.refreshGames(); buildTray(); }).catch(() => {});
+  waiting.splice(0).forEach(handleArgs);
+  // Lancée avec Windows : la liste gardée suffit (un nouveau jeu est vu par la date des dossiers), le démarrage du PC n'est pas ralenti
+  if (!HIDDEN || !engine.cachedGames().length) engine.games().then(() => { engine.settings({ gamesScanVer: app.getVersion(), gamesScanAt: Date.now() }); watcher.refreshGames(); buildTray(); }).catch(() => {});
 });
 
 // Fenêtre fermée : l'application reste dans la zone de notification si l'option est active.
