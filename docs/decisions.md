@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **22/12** : Moniteur, courbe réseau : 100 % = plus haut débit mesuré (mémorisé), pas la vitesse de l’adaptateur (courbe sinon plate).
 - **22/12** : Impact estimé : pourcentage + jauge en crans (gris / vert / rouge) ; courbes : tracé à 0 par défaut à l’ouverture.
 - **22/12** : Courbes Accueil / Moniteur : seuls les pics se colorent (jaune-orangé > 75 %, rouge > 90 %).
 - **22/12** : Accueil : courbes 60 s façon surcouche par défaut, Moniteur pareil ; jauges en option dans les réglages (`homeBars`, Accueil et Moniteur).

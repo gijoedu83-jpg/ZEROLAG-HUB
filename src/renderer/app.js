@@ -931,6 +931,14 @@
   /* Historique commun Accueil / Moniteur : une valeur (en % de la capacité) par mesure, 60 dernières. */
   const HIST_N = 60;
   function histPush(k, v) { if (v == null || !isFinite(v)) return; const h = S.hist || (S.hist = {}), a = h[k] || (h[k] = []); a.push(Math.max(0, Math.min(100, v))); if (a.length > HIST_N) a.splice(0, a.length - HIST_N); }
+  /* Réseau : 100 % = plus haut débit déjà mesuré sur cet adaptateur (mémorisé, au moins 1 Mo/s), la vitesse de liaison
+   * (1 ou 2,5 Gb/s) dépassant de loin celle de la connexion Internet ; la courbe utilise ainsi toute sa hauteur. */
+  function netMax(name, v) {
+    let M = S.netMax; if (!M) { try { M = JSON.parse(localStorage.getItem('zl.netMax') || '{}'); } catch (e) { M = {}; } S.netMax = M; }
+    const k = String(name || ''), cur = Math.max(M[k] || 0, 1048576);
+    if (v > cur) { M[k] = v; try { localStorage.setItem('zl.netMax', JSON.stringify(M)); } catch (e) {} return v; }
+    return cur;
+  }
   /* Courbe façon surcouche (dégradé bleu → vert, remplissage léger), échelle fixe 0–100 %. */
   function spark(k, cls) {
     // Tracé par défaut à 0 sur toute la largeur : les mesures le remplacent par la droite au fil des secondes (jamais de cadre vide)
@@ -1031,7 +1039,8 @@
     let nets = (m.net || []).filter(n => !virt.test(n.n) || n.rx + n.tx > 0);
     if (!nets.length) nets = (m.net || []).slice(0, 1);
     const net = nets.map(n => { const nm = String(n.n).replace(/\[R\]|\(R\)|\[TM\]/g, '').replace(/\s+/g, ' ').trim(); const kind = /wi-?fi|wireless|802\.11|wlan/i.test(nm) ? 'Wi-Fi' : 'Ethernet';
-      return '<div class="io"><div class="io-h"><b title="' + esc(nm) + '">' + kind + '</b><span>' + (n.bw ? (n.bw >= 1e9 ? (n.bw / 1e9).toFixed(1).replace('.0', '').replace('.', ',') + ' Gb/s' : Math.round(n.bw / 1e6) + ' Mb/s') : '') + '</span></div><div class="io-s big"><span>↓ ' + sp(n.rx) + '</span><span>↑ ' + sp(n.tx) + '</span></div><div class="io-n">' + esc(nm) + '</div></div>'; }).join('');
+      const crv = !(S.settings && S.settings.homeBars), mx = netMax(n.n, 0);
+      return '<div class="io"><div class="io-h"><b title="' + esc(nm) + '">' + kind + '</b><span>' + (crv ? 'max mesuré ' + sp(mx) + ' · ' : '') + (n.bw ? (n.bw >= 1e9 ? (n.bw / 1e9).toFixed(1).replace('.0', '').replace('.', ',') + ' Gb/s' : Math.round(n.bw / 1e6) + ' Mb/s') : '') + '</span></div>' + (crv ? spark('net:' + n.n, 'io-sp') : '') + '<div class="io-s big"><span>↓ ' + sp(n.rx) + '</span><span>↑ ' + sp(n.tx) + '</span></div><div class="io-n">' + esc(nm) + '</div></div>'; }).join('');
     return '<div class="io-g">' + (disks ? '<div class="card"><h3>Disques</h3><div class="io-l">' + disks + '</div></div>' : '') + (net ? '<div class="card"><h3>Réseau</h3><div class="io-l">' + net + '</div></div>' : '') + '</div>';
   }
   /* Surcouches en jeu : mémoire vidéo et saccades. Guide (l'app ne modifie pas les réglages des autres logiciels). */
@@ -1062,7 +1071,8 @@
       while (S.tab === 'systeme' && S.sub === 'moniteur' && !S.search) {
         // Lecture chaque seconde de la dernière mesure (prise toutes les 2 s par Windows) : affichage dès qu'elle arrive, sans décalage
         if (!document.hidden) { let m = null; try { m = await api('monitor'); S.boost = await api('boostState'); } catch (e) {}
-          if (m && (!S.mon || m.sample !== S.mon.sample)) { const first = !S.mon; S.mon = m; { const vt = vramTotal(); histPush('cpu', m.cpu); histPush('ram', m.ramTotal ? m.ramUsed / m.ramTotal * 100 : null); histPush('gpu', m.gpu); histPush('vram', vt ? m.vramUsed / vt * 100 : null); } if (S.tab === 'systeme' && S.sub === 'moniteur') render(false, !first); } }
+          if (m && (!S.mon || m.sample !== S.mon.sample)) { const first = !S.mon; S.mon = m; { const vt = vramTotal(); histPush('cpu', m.cpu); histPush('ram', m.ramTotal ? m.ramUsed / m.ramTotal * 100 : null); histPush('gpu', m.gpu); histPush('vram', vt ? m.vramUsed / vt * 100 : null);
+            for (const n of m.net || []) { const v = Math.max(n.rx || 0, n.tx || 0), mx = netMax(n.n, v); histPush('net:' + n.n, v / mx * 100); } } /* réseau : % du plus haut débit mesuré */ if (S.tab === 'systeme' && S.sub === 'moniteur') render(false, !first); } }
         await new Promise(r => setTimeout(r, 1000));
       }
     } finally { monBusy = false; }

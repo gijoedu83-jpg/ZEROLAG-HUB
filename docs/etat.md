@@ -212,3 +212,4 @@
 - Courbes : couleur selon la hauteur (dégradé vertical `#zlSpkV`) : bleu-vert, seuls les pics > 75 % en jaune-orangé et > 90 % en rouge (plus de changement de couleur de toute la courbe).
 - Courbes : tracé à 0 sur toute la largeur dès l'ouverture, remplacé par la droite au fil des mesures ; Moniteur en courbes aussi pendant le chargement.
 - Impact estimé : retour du pourcentage (valeur après validation, écart +N / −N en vert / rouge) et jauge en 20 crans (gris actuel, vert amélioration, rouge dégradation).
+- Moniteur : courbe réseau par adaptateur ; 100 % = plus haut débit déjà mesuré (sens le plus chargé, mémorisé dans `localStorage zl.netMax`, au moins 1 Mo/s), affiché « max mesuré … ». Option non retenue pour l'instant : deux courbes réception / envoi.
