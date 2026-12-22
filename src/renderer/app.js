@@ -1105,14 +1105,19 @@
   const OV_SCR = [['auto', 'Automatique'], ['main', 'Principal'], ['other', 'Secondaire']];
   const OV_POS = [['tl', 'Haut gauche'], ['tr', 'Haut droite'], ['bl', 'Bas gauche'], ['br', 'Bas droite']];
   const OV_KEYS = ['Alt+Shift+Z', 'Ctrl+Shift+Z', 'Ctrl+Alt+O'];
-  const OV_SIZES = [0.5, 0.75, 1, 1.25, 1.5];
-  function ovPreview(cfg) {
-    let d = ''; for (let i = 0; i < 60; i++) { let v = 7 + Math.sin(i * 1.7) * 0.4 + Math.sin(i * 0.37) * 0.6; if (i === 23) v = 19; if (i === 43) v = 14; d += (i ? 'L' : 'M') + (i * 200 / 59).toFixed(1) + ' ' + (30 - Math.min(29, v / 21 * 29)).toFixed(1); }
-    return '<div class="ovp" style="zoom:' + (cfg.ovScale || 1) + '"><div class="hd"><img src="assets/icon64.png" alt=""><b>ZEROLAG</b><i>BOOST</i></div>' +
-      '<div class="big"><span>142</span><small>FPS</small><em>1 % bas <b>98</b><br>image <b>7,0 ms</b></em></div>' +
+  const OV_SIZES = [0.5, 0.75, 1, 1.25, 1.5], OV_OPAC = [0, 0.25, 0.5, 0.72, 0.9];
+  const ovOp = c => { const v = Number(c && c.ovOpacity); return v >= 0 && v <= 1 && c.ovOpacity !== undefined ? v : 0.72; };
+  function ovPreview(cfg) { // même disposition et même courbe que la vraie surcouche (durées d'image, pics rouges au-dessus du seuil)
+    const top = 46, Y = v => 29.5 - Math.min(29, v / top * 29), yt = Y(30).toFixed(1);
+    let d = ''; for (let i = 0; i < 60; i++) { let v = 7 + Math.sin(i * 1.7) * 0.4 + Math.sin(i * 0.37) * 0.6; if (i === 23) v = 41; if (i === 43) v = 35; d += (i ? 'L' : 'M') + (i * 200 / 59).toFixed(1) + ' ' + Y(v).toFixed(1); }
+    const op = ovOp(cfg);
+    return '<div class="ovp-bg"><div class="ovp' + (op < 0.3 ? ' clear' : '') + '" style="zoom:' + (cfg.ovScale || 1) + ';background:rgba(7,10,14,' + op + ')' + (op < 0.3 ? ';border-color:transparent' : '') + '"><div class="hd"><img src="assets/icon64.png" alt=""><b>ZEROLAG</b><i>BOOST</i></div>' +
+      '<div class="big"><span>142</span><small>FPS</small><em>1% low <b>98</b></em></div>' +
       (cfg.ovSys !== false ? '<div class="row"><span>CPU <b>41 %</b></span><span>GPU <b>96 %</b></span><span><b>71 °C</b></span></div>' : '') +
-      '<div class="gr"><svg viewBox="0 0 200 30" preserveAspectRatio="none"><defs><linearGradient id="ovk" x1="0" x2="1"><stop offset="0" stop-color="#12d2ff"/><stop offset="1" stop-color="#2cff8c"/></linearGradient></defs><path d="' + d + 'L200 30L0 30Z" fill="url(#ovk)" opacity=".12"/><path d="' + d + '" fill="none" stroke="url(#ovk)" stroke-width="1.3" vector-effect="non-scaling-stroke"/></svg></div>' +
-      '<div class="lg"><span>stabilité · 20 s</span><span class="hot">2 saccades</span></div></div>';
+      '<div class="gr"><svg viewBox="0 0 200 30" preserveAspectRatio="none"><defs><linearGradient id="ovk" x1="0" x2="1"><stop offset="0" stop-color="#12d2ff"/><stop offset="1" stop-color="#2cff8c"/></linearGradient><clipPath id="ovhi"><rect x="0" y="0" width="200" height="' + yt + '"/></clipPath></defs>' +
+      '<path d="' + d + 'L200 30L0 30Z" fill="url(#ovk)" opacity=".12"/><path d="' + d + '" fill="none" stroke="url(#ovk)" stroke-width="1.3" vector-effect="non-scaling-stroke"/>' +
+      '<path d="' + d + 'L200 ' + yt + 'L0 ' + yt + 'Z" fill="#ff5d5d" opacity=".3" clip-path="url(#ovhi)"/><path d="' + d + '" fill="none" stroke="#ff5d5d" stroke-width="1.6" vector-effect="non-scaling-stroke" clip-path="url(#ovhi)"/></svg></div>' +
+      '<div class="lg"><span>image <b>7,0 ms</b></span><span class="hot">2 saccades</span></div></div></div>';
   }
   function vOverlay() {
     const cfg = S.boostCfg || {}, on = cfg.ov === true;
@@ -1130,6 +1135,7 @@
     h += '<div class="row' + (on ? '' : ' off') + '"><div><div class="row-t">Écran</div><div class="row-d">Principal par défaut. Automatique : l’écran du jeu (là où reste la souris pendant la partie).</div></div><div class="chips">' + OV_SCR.map(([k, l]) => '<button class="chipt' + ((cfg.ovScreen || 'main') === k ? ' on' : '') + '" data-ovscr="' + k + '"' + (on ? '' : ' disabled') + '>' + l + '</button>').join('') + '</div></div>';
     h += '<div class="row' + (on ? '' : ' off') + '"><div><div class="row-t">Position</div><div class="row-d">Dans un coin de l’écran choisi.</div></div><div class="chips">' + OV_POS.map(([k, l]) => '<button class="chipt' + ((cfg.ovPos || 'tl') === k ? ' on' : '') + '" data-ovpos="' + k + '"' + (on ? '' : ' disabled') + '>' + l + '</button>').join('') + '</div></div>';
     h += '<div class="row' + (on ? '' : ' off') + '"><div><div class="row-t">Taille</div><div class="row-d">De 50 % à 150 % de la taille normale.</div></div><div class="chips">' + OV_SIZES.map(k => '<button class="chipt' + ((cfg.ovScale || 1) === k ? ' on' : '') + '" data-ovsize="' + k + '"' + (on ? '' : ' disabled') + '>' + Math.round(k * 100) + ' %</button>').join('') + '</div></div>';
+    h += '<div class="row' + (on ? '' : ' off') + '"><div><div class="row-t">Opacité du fond</div><div class="row-d">Fond plus ou moins transparent ; les chiffres et la courbe restent nets.</div></div><div class="chips">' + OV_OPAC.map(k => '<button class="chipt' + (ovOp(cfg) === k ? ' on' : '') + '" data-ovop="' + k + '"' + (on ? '' : ' disabled') + '>' + (k ? Math.round(k * 100) + ' %' : 'Aucun') + '</button>').join('') + '</div></div>';
     h += '<div class="row' + (on ? '' : ' off') + '"><div><div class="row-t">Raccourci pour masquer / afficher</div><div class="row-d">Fonctionne pendant la partie, sans quitter le jeu.</div></div><div class="chips">' + OV_KEYS.map(k => '<button class="chipt' + ((cfg.ovKey || OV_KEYS[0]) === k ? ' on' : '') + '" data-ovkey="' + k + '"' + (on ? '' : ' disabled') + '>' + k.replace(/Ctrl/, 'Ctrl') + '</button>').join('') + '</div></div>';
     h += '</div><div class="ov-side"><div class="card ov-prev"><div class="group">Aperçu</div>' + ovPreview(cfg) + '</div></div></div>';
     h += '<div class="card ov-cond"><h3>' + icon('shield') + 'Conditions d’utilisation</h3><ul class="ov-cl">' +
@@ -1722,6 +1728,7 @@
       return render();
     }
     if (d.ovscr) { S.boostCfg = await api('boostConfig', { ovScreen: d.ovscr }); return render(); }
+    if (d.ovop !== undefined) { S.boostCfg = await api('boostConfig', { ovOpacity: Math.min(1, Math.max(0, +d.ovop)) }); return render(); }
     if (d.ovpos || d.ovkey || d.ovsize) { S.boostCfg = await api('boostConfig', d.ovpos ? { ovPos: d.ovpos } : d.ovkey ? { ovKey: d.ovkey } : { ovScale: Math.min(1.5, Math.max(0.5, +d.ovsize || 1)) }); return render(); }
     if (d.bcfg) { const cfg = S.boostCfg || await api('boostConfig'), v = !cfg[d.bcfg], ch = { [d.bcfg]: v };
       if (d.bcfg === 'report' && v) ch.ov = true; // activer le rapport allume aussi la surcouche (désactivable ensuite seule)

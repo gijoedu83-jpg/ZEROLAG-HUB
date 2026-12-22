@@ -1113,3 +1113,9 @@ body[data-tab=accueil] .home-row2 { margin-top: 0; }
 .vols { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
 .card.vol { padding: 12px 14px; gap: 7px; }
 .card.vol .vol-a .btn { padding-left: 10px; padding-right: 10px; flex: 1 1 auto; }
+/* Aperçu de la surcouche : sur un fond façon jeu (l'opacité réglée se voit), même disposition que la vraie */
+.ovp-bg { padding: 10px; border-radius: 12px; background: linear-gradient(160deg, #6f8fa8 0%, #b98a5a 45%, #3d5a3a 75%, #1f2a1d 100%); }
+.ovp .row { justify-content: center; }
+.ovp .big em { align-self: baseline; }
+.ovp .lg span:first-child { color: #8fa0b2; }
+.ovp.clear { text-shadow: 0 1px 2px #000, 0 0 3px rgba(0, 0, 0, .8); }

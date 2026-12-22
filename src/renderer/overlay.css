@@ -40,3 +40,4 @@ body { font-family: 'Exo2', 'Segoe UI', sans-serif; color: #e9f2f9; }
 .big:not(.na) em { justify-content: flex-end; padding-bottom: 1px; }
 .lg #ft { color: #8fa0b2; } .lg #ft b { color: #e9f2f9; }
 .big:not(.na) em { align-self: baseline; display: block; padding: 0; } /* « 1 % bas » sur la ligne de base des FPS */
+.ov.clear { text-shadow: 0 1px 2px #000, 0 0 3px rgba(0, 0, 0, .8); } /* fond transparent : texte lisible sur le jeu */

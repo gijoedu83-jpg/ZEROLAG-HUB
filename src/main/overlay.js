@@ -110,7 +110,7 @@ function create({ BrowserWindow, screen, globalShortcut, engine, session, notify
     const pos = POS.includes(c.ovPos) ? c.ovPos : 'tl';
     const sc = scaleOf(c);
     if (!win) make(pos, sc); else place(pos, sc);
-    win.webContents.send('ov:data', Object.assign({}, d, { sys: c.ovSys !== false, pos, boost: !!engine.boostState() }));
+    win.webContents.send('ov:data', Object.assign({}, d, { sys: c.ovSys !== false, pos, op: c.ovOpacity, boost: !!engine.boostState() }));
     if (!win.isVisible()) { win.setAlwaysOnTop(true, 'screen-saver'); win.showInactive(); }
   }
   /* FPS et courbe de stabilité rafraîchis 2 fois par seconde (calcul en mémoire seulement) ; processeur, GPU, position : 1 s */
