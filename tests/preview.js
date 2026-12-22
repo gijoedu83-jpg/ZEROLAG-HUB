@@ -10,6 +10,33 @@ const URL = 'file://' + path.resolve(__dirname, '..', 'src', 'renderer', 'index.
   const page = await (await br.newContext({ viewport: { width: 1240, height: 860 }, deviceScaleFactor: +(process.env.DPR || 1) })).newPage();
   const errs = [];
   page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  /* Deuxième moitié, en même temps que la première dans une fenêtre à part (données séparées). */
+  const part2 = (async () => {
+    const page = await (await br.newContext({ viewport: { width: 1240, height: 860 }, deviceScaleFactor: +(process.env.DPR || 1) })).newPage();
+    page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+    const shot = async n => { await page.waitForTimeout(450); await page.screenshot({ path: path.join(OUT, n + '.png') }); };
+    await page.goto(URL + '?fast&nointro'); await page.waitForTimeout(1200);
+  // Services déjà à l'arrêt : repliés, puis tous affichés à la demande ; pages Démarrage et Applications allégées ; guide des surcouches sur la page du compteur
+  const go = async (g, ms) => { await page.evaluate(g => { const b = document.createElement('button'); b.dataset.go = g; document.body.append(b); b.click(); b.remove(); }, g); await page.waitForTimeout(ms || 900); };
+  const nb = s => page.evaluate(s => document.querySelectorAll(s).length, s), txt = () => page.evaluate(() => document.querySelector('#view').innerText);
+  await go('optim:services', 1500); { const a = await nb('#view .row[id^=row-svc_]'); await page.click('[data-act=svcAll]'); await page.waitForTimeout(300); const b = await nb('#view .row[id^=row-svc_]'); if (!(a > 0 && b > a + 8)) errs.push('services repliés : ' + a + ' puis ' + b); if (/Xbox/.test(await txt())) errs.push('services Xbox encore affichés'); await page.click('[data-act=svcAll]'); }
+  await go('optim:demarrage'); { const c = await page.$$eval('.st-row .cmd', e => e.map(x => [x.textContent, x.title])); if (c.some(x => /[\\/]/.test(x[0]) || !x[0]) || !c.some(x => /steam\.exe" -silent/.test(x[1]))) errs.push('démarrage : ' + JSON.stringify(c.slice(0, 3))); }
+  await go('optim:detectees', 1500); await page.click('[data-atips]'); await page.waitForTimeout(200); if (!await nb('#modal .tips-l li')) errs.push('conseils des applications vides'); await page.click('#modal [data-i="0"]');
+  await go('jeux:surcouche', 1300); if (!/Autres surcouches/.test(await txt()) || await nb('.ov-oth .badge') < 2) errs.push('guide des surcouches absent'); await go('pc:moniteur', 1500); if (/Autres surcouches|Surcouches en jeu/.test(await txt())) errs.push('guide des surcouches encore dans le Moniteur');
+  await go('pc:infos', 1200); await page.click('[data-act=copySys]'); await page.waitForTimeout(200);
+  { const c = await page.evaluate(() => [window.__copied, window.__copiedHtml]), q = c[0].split('\n').filter(l => l.startsWith('> ')); // Reddit colle tout en un bloc sans les deux espaces de fin de ligne
+    if (q.length < 10 || q.slice(0, -1).some(l => !l.endsWith('  ')) || /-#/.test(c[0]) || !/2 To/.test(c[0]) || (c[1].match(/<br>/g) || []).length !== q.length - 1) errs.push('copier ma configuration : ' + JSON.stringify(c)); }
+  await go('jeux:boost'); if (await page.evaluate(() => [...document.querySelectorAll('.side h3')].some(h => /^(Moniteur|Jouer avec Boost)$/.test(h.textContent)))) errs.push('Boost : cases en double');
+  await go('jeux:jeux', 1500); if (!/GPU dédié/.test(await txt()) || /Priorité haute/.test(await txt())) errs.push('colonnes des jeux (deux cartes graphiques)');
+  await page.evaluate(() => sessionStorage.clear()); await page.goto(URL + '?fast&nointro&1gpu'); await page.waitForTimeout(1500); await go('jeux:jeux', 1500); if (/GPU dédié/.test(await txt())) errs.push('« GPU dédié » affiché avec une seule carte graphique'); await shot('12-jeux-une-carte');
+  // Mise à jour depuis une version qui avait les fonctions retirées : sans droits admin (demande, puis rappel), puis en admin (rétabli, dit une fois)
+  await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); }); await page.goto(URL + '?fast&nointro&old&admin=0'); await page.waitForSelector('#modal .ret-l', { timeout: 9000 }); await shot('13-retires-sans-admin');
+  await page.click('#modal [data-i="0"]'); await go('reglages:historique'); if (!/valeurs d’avant à remettre/.test(await txt())) errs.push('rappel des fonctions retirées absent'); await shot('13b-retires-rappel');
+  await page.goto(URL + '?fast&nointro&old&admin=0'); await page.waitForTimeout(2500); if (await nb('#modal .ret-l')) errs.push('demande répétée à chaque ouverture');
+  await page.goto(URL + '?fast&nointro&old&admin=1'); await page.waitForSelector('#modal .ret-l', { timeout: 9000 }); await shot('13c-retires-admin'); if (await nb('#modal .ret-l li') !== 3) errs.push('fonctions rétablies : ' + await nb('#modal .ret-l li'));
+  await page.click('#modal [data-i="0"]'); await go('reglages:historique'); if (/valeurs d’avant à remettre/.test(await txt()) || !/fonction retirée\s:\svaleur d’origine rétablie/.test(await txt())) errs.push('historique des fonctions retirées');
+  await page.goto(URL + '?fast&nointro&old&admin=1'); await page.waitForTimeout(2500); if (await nb('#modal .ret-l')) errs.push('retour annoncé deux fois');
+  })().catch(e => errs.push('2e moitié : ' + e.message.split('\n')[0]));
   await page.goto(URL + '?fast');
   await page.evaluate(() => localStorage.clear());
   await page.goto(URL + '?fast');
@@ -66,26 +93,7 @@ const URL = 'file://' + path.resolve(__dirname, '..', 'src', 'renderer', 'index.
   { const n = await page.evaluate(() => document.getAnimations().filter(a => a.animationName === 'swWave').map(a => a.effect.getTiming().iterations)); if (n.length !== 1 || n[0] !== 3) errs.push('halo Boost auto : ' + JSON.stringify(n)); }
   await page.waitForTimeout(8000); if (await page.evaluate(() => document.getAnimations().some(a => a.animationName === 'swWave' && a.playState === 'running'))) errs.push('halo Boost auto toujours actif après 8 s');
   await page.click('#searchBox'); await page.waitForTimeout(300); await page.fill('#search', 'souris'); await shot('11-recherche');
-  // Services déjà à l'arrêt : repliés, puis tous affichés à la demande ; pages Démarrage et Applications allégées ; guide des surcouches sur la page du compteur
-  const go = async (g, ms) => { await page.evaluate(g => { const b = document.createElement('button'); b.dataset.go = g; document.body.append(b); b.click(); b.remove(); }, g); await page.waitForTimeout(ms || 900); };
-  const nb = s => page.evaluate(s => document.querySelectorAll(s).length, s), txt = () => page.evaluate(() => document.querySelector('#view').innerText);
-  await go('optim:services', 1500); { const a = await nb('#view .row[id^=row-svc_]'); await page.click('[data-act=svcAll]'); await page.waitForTimeout(300); const b = await nb('#view .row[id^=row-svc_]'); if (!(a > 0 && b > a + 8)) errs.push('services repliés : ' + a + ' puis ' + b); if (/Xbox/.test(await txt())) errs.push('services Xbox encore affichés'); await page.click('[data-act=svcAll]'); }
-  await go('optim:demarrage'); { const c = await page.$$eval('.st-row .cmd', e => e.map(x => [x.textContent, x.title])); if (c.some(x => /[\\/]/.test(x[0]) || !x[0]) || !c.some(x => /steam\.exe" -silent/.test(x[1]))) errs.push('démarrage : ' + JSON.stringify(c.slice(0, 3))); }
-  await go('optim:detectees', 1500); await page.click('[data-atips]'); await page.waitForTimeout(200); if (!await nb('#modal .tips-l li')) errs.push('conseils des applications vides'); await page.click('#modal [data-i="0"]');
-  await go('jeux:surcouche', 1300); if (!/Autres surcouches/.test(await txt()) || await nb('.ov-oth .badge') < 2) errs.push('guide des surcouches absent'); await go('pc:moniteur', 1500); if (/Autres surcouches|Surcouches en jeu/.test(await txt())) errs.push('guide des surcouches encore dans le Moniteur');
-  await go('pc:infos', 1200); await page.click('[data-act=copySys]'); await page.waitForTimeout(200);
-  { const c = await page.evaluate(() => [window.__copied, window.__copiedHtml]), q = c[0].split('\n').filter(l => l.startsWith('> ')); // Reddit colle tout en un bloc sans les deux espaces de fin de ligne
-    if (q.length < 10 || q.slice(0, -1).some(l => !l.endsWith('  ')) || /-#/.test(c[0]) || !/2 To/.test(c[0]) || (c[1].match(/<br>/g) || []).length !== q.length - 1) errs.push('copier ma configuration : ' + JSON.stringify(c)); }
-  await go('jeux:boost'); if (await page.evaluate(() => [...document.querySelectorAll('.side h3')].some(h => /^(Moniteur|Jouer avec Boost)$/.test(h.textContent)))) errs.push('Boost : cases en double');
-  await go('jeux:jeux', 1500); if (!/GPU dédié/.test(await txt()) || /Priorité haute/.test(await txt())) errs.push('colonnes des jeux (deux cartes graphiques)');
-  await page.goto(URL + '?fast&nointro&1gpu'); await page.waitForTimeout(1500); await go('jeux:jeux', 1500); if (/GPU dédié/.test(await txt())) errs.push('« GPU dédié » affiché avec une seule carte graphique'); await shot('12-jeux-une-carte');
-  // Mise à jour depuis une version qui avait les fonctions retirées : sans droits admin (demande, puis rappel), puis en admin (rétabli, dit une fois)
-  await page.evaluate(() => localStorage.clear()); await page.goto(URL + '?fast&nointro&old&admin=0'); await page.waitForSelector('#modal .ret-l', { timeout: 9000 }); await shot('13-retires-sans-admin');
-  await page.click('#modal [data-i="0"]'); await go('reglages:historique'); if (!/valeurs d’avant à remettre/.test(await txt())) errs.push('rappel des fonctions retirées absent'); await shot('13b-retires-rappel');
-  await page.goto(URL + '?fast&nointro&old&admin=0'); await page.waitForTimeout(2500); if (await nb('#modal .ret-l')) errs.push('demande répétée à chaque ouverture');
-  await page.goto(URL + '?fast&nointro&old&admin=1'); await page.waitForSelector('#modal .ret-l', { timeout: 9000 }); await shot('13c-retires-admin'); if (await nb('#modal .ret-l li') !== 3) errs.push('fonctions rétablies : ' + await nb('#modal .ret-l li'));
-  await page.click('#modal [data-i="0"]'); await go('reglages:historique'); if (/valeurs d’avant à remettre/.test(await txt()) || !/fonction retirée : valeur d’origine rétablie/.test(await txt())) errs.push('historique des fonctions retirées');
-  await page.goto(URL + '?fast&nointro&old&admin=1'); await page.waitForTimeout(2500); if (await nb('#modal .ret-l')) errs.push('retour annoncé deux fois');
+  await part2;
   console.log(errs.length ? 'ERREURS : ' + errs.join(' | ') : 'aucune erreur de page');
   await br.close();
 })();
