@@ -1,5 +1,9 @@
 # Décisions (la plus récente en haut)
 
+- **22/12** : Boost : jamais le lanceur du jeu en cours fermé ; fermeture normale d’abord, une application qui attend une réponse reste ouverte.
+- **22/12** : Pendant un Boost, le mode d’alimentation est seulement prêté : affichage et choix portent sur le réglage de l’utilisateur, appliqué à l’arrêt.
+- **22/12** : Nettoyage : fichiers temporaires de moins d’1 h gardés (installations en cours), jonctions jamais suivies.
+- **22/12** : Jeux de magasin lancés par l’adresse du magasin ; applications ouvertes par ZeroLag avec les droits normaux.
 - **22/12** : Compteur FPS visible seulement si le jeu est la fenêtre du dessus : ordre des fenêtres lu 2 fois par seconde par Electron (`desktopCapturer`, taille d’image 0, `front.js`) ; ni script en boucle, ni code natif, aucun titre enregistré.
 - **22/12** : FPS = images réellement affichées à l’écran, images générées comprises (demande utilisateur). Repli sur les images présentées si Windows ne suit pas l’affichage.
 - **22/12** : Une seule mesure PresentMon pour toute l’app (compteur + rapport), jamais deux sessions. Jamais en priorité basse : processeur à 100 %, PresentMon ne rend alors plus rien (vérifié sur un vrai Windows).
