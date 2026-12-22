@@ -232,7 +232,7 @@
     const inSub = C.TWEAKS.filter(t => t.sub === sub);
     const changed = inSub.filter(t => valOk(S.states[t.id]) && isOn(t, S.states[t.id])).length;
     const pr = pcProf();
-    let h = '<div class="card"><h3>Impact estimé</h3><div class="sub">' + (pr ? 'Gris : état actuel. Vert ou rouge : effet des modifications en attente. Jauge pleine : toutes les améliorations possibles pour votre PC (' + esc(hwSum(pr)) + ') sont faites. Estimation, pas une mesure.' : 'Gris : état actuel. Vert ou rouge : effet des modifications en attente. Jauge pleine : toutes les améliorations possibles sont faites. Lancez l’analyse sur l’Accueil pour l’adapter à votre PC.') + '</div>' +
+    let h = '<div class="card"><h3>Impact estimé</h3><div class="sub">' + (pr ? 'Estimation pour votre PC (' + esc(hwSum(pr)) + ') · jauge pleine = tout est optimisé' : 'Estimation générale · jauge pleine = tout est optimisé') + '</div>' +
       meter('Fluidité en jeu', a.g.f, b.g.f, a.max.f) + meter('Temps de réaction', a.g.l, b.g.l, a.max.l) + meter('Réactivité de Windows', a.g.r, b.g.r, a.max.r) +
       (['f', 'l', 'r'].some(k => Math.abs(b.g[k] - a.g[k]) / (a.max[k] || 1) >= 0.005) ? '<div class="st-leg"><span><i class="n"></i>Actuel</span><span><i class="up"></i>Amélioration</span><span><i class="dn"></i>Dégradation</span></div>' : '') + '</div>';
     h += '<div class="card"><h3>Cette section</h3><div class="kv"><span>Optimisations actives</span><b>' + changed + ' / ' + inSub.length + '</b></div>' +
