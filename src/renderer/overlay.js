@@ -26,7 +26,7 @@
   window.zlOv.onData(d => {
     if (d.fast) { if (d.f && d.f.fps) { fpsText(d.f); if (d.f.g) curve(d.f.g, d.f.thr); } return; } // rafraîchissement rapide : FPS et courbe
     document.body.classList.toggle('b', String(d.pos || '')[0] === 'b');
-    { const op = d.op >= 0 && d.op <= 1 ? +d.op : 0.72; ov.style.background = 'rgba(7, 10, 14, ' + op + ')'; ov.style.borderColor = op < 0.3 ? 'transparent' : ''; ov.classList.toggle('clear', op < 0.3); } // opacité du fond (réglage)
+    { const op = d.op >= 0 && d.op <= 1 ? +d.op : 0.75; ov.style.background = 'rgba(7, 10, 14, ' + op + ')'; ov.style.borderColor = op < 0.3 ? 'transparent' : ''; ov.classList.toggle('clear', op < 0.3); } // opacité du fond (réglage)
     const f = d.f, big = $('fps').parentNode;
     if (f && f.fps) fpsText(f);
     else { big.classList.add('na'); $('fps').textContent = d.fpsWhy === 'admin' ? 'FPS : mode admin requis' : d.fpsWhy === 'none' ? 'FPS : aucune image reçue' : 'FPS en attente…';

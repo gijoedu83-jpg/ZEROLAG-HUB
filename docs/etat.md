@@ -222,4 +222,4 @@
 - Surcouche : ligne CPU / GPU / température centrée.
 - Surcouche : « image » sous la courbe à gauche, ligne CPU / GPU / température centrée (taille d'origine), « 1 % bas » sur la ligne de base des FPS.
 - Surcouche : libellé « 1% low » (au lieu de « 1 % bas »).
-- Surcouche : réglage « Opacité du fond » (Boost > Surcouche : Aucun, 25, 50, 72 % par défaut, 90 % ; `ovOpacity`), texte ombré si fond < 30 % ; aperçu de l'app sur fond façon jeu, même disposition que la vraie surcouche.
+- Surcouche : réglage « Opacité du fond » (Boost > Surcouche : 0, 25, 50, 75 % par défaut, 100 % ; `ovOpacity`), texte ombré si fond < 30 % ; aperçu de l'app sur fond façon jeu, même disposition que la vraie surcouche.
