@@ -15,7 +15,7 @@ async function shot(n) { try { const s = await desktopCapturer.getSources({ type
 const start = () => spawn(path.join(D, EXE), ['ZL Jeu', '100', OUT], { stdio: 'ignore' });
 const hot = pid => ps('$w=New-Object -ComObject WScript.Shell; [void]$w.AppActivate(' + pid + ')');
 
-const compteur = (gameNow, got) => require(path.join(R, 'overlay')).create({ BrowserWindow, screen, globalShortcut, engine: { boostConfig: () => ({ ov: true, ovPos: 'tl', ovSys: false }), boostState: () => null }, session: { live: () => null }, notify: (a, b) => console.log('notification', a, b),
+const compteur = (gameNow, got) => require(path.join(R, 'overlay')).create({ metrics: () => app.getAppMetrics(), BrowserWindow, screen, globalShortcut, engine: { boostConfig: () => ({ ov: true, ovPos: 'tl', ovSys: false }), boostState: () => null }, session: { live: () => null }, notify: (a, b) => console.log('notification', a, b),
   gameNow, fpsStart: exe => { const h = F.start(exe, { admin: true }); got(h); return h ? { h } : { why: 'start' }; },
   front: require(path.join(R, 'front')).create({ list, handles: p => BW.ps('gameWin', { n: String(p).replace(/\.exe$/i, '') }), mine: () => BrowserWindow.getAllWindows().map(w => w.getMediaSourceId()), alone: () => screen.getAllDisplays().length === 1 }) });
 
@@ -47,7 +47,7 @@ async function charge() {
   const r = real(); ok(hi && near(lo, r, 0.1) && near(hi, r, 0.1) && mx < 2000, 'processeur à 100 % (' + N + ' cœurs) pendant 20 s : de ' + lo + ' à ' + hi + ' / réels ' + r + ', plus long silence ' + mx + ' ms');
   ok(lag < 1500, 'ZeroLag jamais figé sous charge : ' + lag + ' ms au plus (priorité ' + os.getPriority(0) + ')');
   // le compteur à l'écran continue aussi : aller-retour avec sa fenêtre, processeur saturé
-  { const ov = compteur(() => ({ exe: EXE, name: 'ZL Jeu' }), () => {}); ov.start(); await until(() => ov.state().visible, 15000); const w = BrowserWindow.getAllWindows()[0]; let m = 0; if (w) { for (let i = 0; i < 20; i++) { const t = Date.now(); await w.webContents.executeJavaScript('new Promise(r => requestAnimationFrame(() => r(1)))'); m = Math.max(m, Date.now() - t); await wait(400); } }
+  { const ov = compteur(() => ({ exe: EXE, name: 'ZL Jeu' }), () => {}); ov.start(); await until(() => ov.state().visible, 15000); const w = BrowserWindow.getAllWindows()[0]; let m = 0; await wait(1500); console.log('priorités : ' + app.getAppMetrics().map(p => p.type + ' ' + os.getPriority(p.pid)).join(', ')); if (w) { for (let i = 0; i < 20; i++) { const t = Date.now(); await w.webContents.executeJavaScript('new Promise(r => requestAnimationFrame(() => r(1)))'); m = Math.max(m, Date.now() - t); await wait(400); } }
     ok(w && ov.state().visible && m < 1500, 'compteur à l’écran sous charge : ' + m + ' ms au plus pour redessiner, affiché ' + ov.state().visible); ov.stop(); await wait(300); }
   clearInterval(tick); console.log('retards : boucle ' + lag + ' ms, jeu ' + Math.round(jeu) + ' ms, silences ' + (trous.join(' ') || 'aucun'));
   burn.forEach(x => x.kill()); a.stop(); F.stopAll(); ok(os.getPriority(0) === P.PRIORITY_NORMAL, 'fin de la mesure : priorité normale rendue'); g.kill();

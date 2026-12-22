@@ -14,7 +14,7 @@ const W = 216, H = 166, M = 14; // hauteur : carte de 166 px depuis l'espacement
 const gapFor = sc => M + 2 - 2 * (sc || 1);
 const scaleOf = c => { const v = Number(c && c.ovScale); return v >= 0.5 && v <= 1.5 ? v : 1; }; // taille : 50 % à 150 %
 
-function create({ BrowserWindow, screen, globalShortcut, engine, session, notify, gameNow, fpsStart, gpuRead, gpuTemp, front, every = 1000 }) {
+function create({ BrowserWindow, screen, globalShortcut, engine, session, notify, gameNow, fpsStart, gpuRead, gpuTemp, front, metrics, every = 1000 }) {
   let win = null, timer = null, key = null, userHidden = false, ph = null, disp = null;
   /* Mesure propre (sans rapport de partie) */
   let own = null;
@@ -70,8 +70,16 @@ function create({ BrowserWindow, screen, globalShortcut, engine, session, notify
     zoom = 1; win.webContents.on('did-finish-load', () => { zoom = 0; place(pos, sc); });
     place(pos, sc);
   }
-  function hide() { if (win && !win.isDestroyed() && win.isVisible()) win.hide(); }
-  function destroy() { if (win && !win.isDestroyed()) win.destroy(); win = null; }
+  /* Jeu qui sature le processeur : le dessin du compteur ne doit pas attendre non plus. Sa fenêtre et le processus de dessin de ZeroLag passent
+   * un cran au-dessus, réappliqué chaque seconde (Chromium remet la priorité normale quand une fenêtre s'affiche) ; rendu au masquage. */
+  let gpuPid = 0, gpuWas = 0; const UP = os.constants.priority.PRIORITY_ABOVE_NORMAL;
+  function lift() {
+    try { os.setPriority(win.webContents.getOSProcessId(), UP); } catch (e) {}
+    try { if (!gpuPid && metrics) { const g = metrics().find(p => p.type === 'GPU'); if (g) { gpuPid = g.pid; gpuWas = os.getPriority(g.pid); } } if (gpuPid && gpuWas > UP) os.setPriority(gpuPid, UP); } catch (e) { gpuPid = 0; }
+  }
+  function drop() { if (gpuPid && gpuWas > UP) { try { os.setPriority(gpuPid, gpuWas); } catch (e) {} } gpuPid = 0; }
+  function hide() { if (win && !win.isDestroyed() && win.isVisible()) { win.hide(); drop(); } }
+  function destroy() { drop(); if (win && !win.isDestroyed()) win.destroy(); win = null; }
 
   function tick() {
     const c = cfg(), on = c.ov === true;
@@ -106,7 +114,7 @@ function create({ BrowserWindow, screen, globalShortcut, engine, session, notify
     const sc = scaleOf(c);
     if (!win) make(pos, sc); else place(pos, sc);
     win.webContents.send('ov:data', Object.assign({}, d, { sys: c.ovSys !== false, pos, op: c.ovOpacity, boost: !!engine.boostState() }));
-    if (!win.isVisible()) { win.setAlwaysOnTop(true, 'screen-saver'); win.showInactive(); try { os.setPriority(win.webContents.getOSProcessId(), os.constants.priority.PRIORITY_ABOVE_NORMAL); } catch (e) {} } // le dessin du compteur non plus n'attend pas un jeu qui sature le processeur
+    if (!win.isVisible()) { win.setAlwaysOnTop(true, 'screen-saver'); win.showInactive(); gpuPid = 0; } lift();
   }
   /* Jeu devant ? Lecture de l'ordre des fenêtres, deux fois par seconde, seulement quand le jeu affiche des images. */
   let fr = null, frAt = 0;
