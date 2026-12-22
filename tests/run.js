@@ -431,7 +431,11 @@ function fakeBackend(admin) {
   const w4 = W.create({ engine: eng3, run: async () => ({ code: 0, out: pr3 }), notify: () => {}, onChange: () => {} });
   bst = { at: 1, game: 'launcher.exe', gameAt: Date.now() }; pr3 = '"launcher.exe","5"'; await w4._tick(); pr3 = ''; await w4._tick();
   chk(bst && !bst.game, 'lanceur fermé en moins d’1 min : Boost conservé (manuel)');
-  console.log(f ? 'watcher : ' + f + ' échec(s)' : 'watcher : 11 réussis');
+  // Jeu exclu du Boost automatique : lancé → pas de Boost (repéré quand même pour le rapport / la surcouche)
+  let bx = null; const engX = { settings: () => ({ autoBoost: true, noAuto: ['cs2.exe'] }), cachedGames: () => [{ name: 'CS2', exe: 'C:\\G\\cs2.exe' }], boostState: () => bx, boost: async on => { bx = on ? { at: 1 } : null; return { ok: true }; }, boostGame: async () => ({}) };
+  const wX = W.create({ engine: engX, run: async () => ({ code: 0, out: '"cs2.exe","9"' }), notify: () => {}, onChange: () => {}, minRunMs: 0 });
+  await wX._tick(); chk(!bx && wX.playing() && wX.playing().name === 'CS2', 'jeu exclu du Boost auto : pas de Boost, jeu repéré');
+  console.log(f ? 'watcher : ' + f + ' échec(s)' : 'watcher : 12 réussis');
   if (f) process.exitCode = 1;
 })();
 

@@ -48,7 +48,7 @@ function create({ engine, run, notify, onChange, onBoost, intervalMs, minRunMs }
       const r = await run('tasklist.exe', ['/fo', 'csv', '/nh']);
       const running = parseTasklist(r.out);
       { const p = list.find(g => running.has(base(g.exe))); playing = p ? { exe: base(p.exe), name: p.name } : null; }
-      const found = (linked && running.has(linked) ? list.find(g => base(g.exe) === linked) : null) || (engine.settings().autoBoost ? list.find(g => running.has(base(g.exe))) : null);
+      const found = (linked && running.has(linked) ? list.find(g => base(g.exe) === linked) : null) || (engine.settings().autoBoost ? list.find(g => running.has(base(g.exe)) && !(engine.settings().noAuto || []).includes(base(g.exe))) : null);
       // Jeu lancé par « Jouer » qui ne démarre jamais (lanceur fermé, erreur) : on ne bloque pas le Boost, il reste manuel après 3 min
       if (!found && !current && linked && Date.now() - (bs.gameAt || 0) > 180000) engine.clearGame();
       if (found && !current) {
