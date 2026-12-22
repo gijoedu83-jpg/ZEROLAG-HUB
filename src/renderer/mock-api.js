@@ -75,6 +75,17 @@
   const GB = 1024 ** 3, MB = 1024 ** 2;
   /* Courbe de FPS de démonstration (tirage fixe : images identiques d’un essai à l’autre). */
   const demoCurve = (seed, base, amp, n, d, st) => { let z = seed; const R = () => (z = (z * 16807) % 2147483647) / 2147483647, f = [], s = []; let v = base; for (let i = 0; i < n; i++) { v += (base - v) * 0.25 + (R() - 0.5) * amp; f.push(Math.round(i < 2 ? v * 0.6 : v)); s.push(st.includes(i) ? 1 + Math.floor(R() * 4) : 0); } return { f, s, d }; };
+  // Lecteurs d'exemple ; ?disks : tous les cas (USB, FAT32, ReFS, RAID, verrouillé, en panne)
+  const CARE = { task: !/[?&]nocare/.test(location.search), trim: true, ss: false }, VOLS = [
+    { l: 'C', label: 'Windows', size: 999 * GB, free: 412 * GB, media: 'SSD', bus: 'NVMe', disk: 'Samsung SSD 990 PRO 2TB', sys: true, wear: 3, temp: 41 },
+    { l: 'D', label: 'Jeux', size: 1863 * GB, free: 214 * GB, media: 'HDD', bus: 'SATA', disk: 'ST2000DM008', wear: 0, temp: 34 },
+    { l: 'E', label: 'Données', size: 931 * GB, free: 37 * GB, health: 'Warning', op: 'Spot Fix Needed', media: 'SSD', bus: 'SATA', disk: 'Samsung SSD 870 EVO 1TB', wear: 12, temp: 36 }].concat(!/[?&]disks/.test(location.search) ? [] : [
+    { l: 'F', label: 'Sauvegarde', size: 3725 * GB, free: 1900 * GB, media: 'HDD', bus: 'USB', disk: 'WD Elements 25A3', wear: null, temp: null },
+    { l: 'G', label: 'SSD PORTABLE', fs: 'exFAT', size: 931 * GB, free: 500 * GB, media: 'SSD', bus: 'USB', disk: 'Samsung PSSD T7', wear: null, temp: null },
+    { l: 'H', label: '', fs: 'exFAT', size: 465 * GB, free: 100 * GB, media: 'Unspecified', bus: 'USB', disk: 'Generic USB', wear: null, temp: null },
+    { l: 'I', label: 'Grappe', size: 7450 * GB, free: 4000 * GB, media: 'Unspecified', bus: 'RAID', disk: 'Intel Raid 1 Volume', wear: null, temp: null },
+    { l: 'J', label: 'Dev', fs: 'ReFS', size: 200 * GB, free: 150 * GB, media: 'SSD', bus: 'NVMe', disk: 'WD_BLACK SN850X', ph: 'Warning', wear: 92, temp: 66 },
+    { l: 'K', label: '', fs: '', size: 0, free: 0, health: 'Unknown', media: 'SSD', bus: 'NVMe', disk: 'WD_BLACK SN850X' }]);
   const DEMO_T = Math.floor(Date.now() / 3600e3) * 3600e3; // rapports d'exemple : dates fixes
   const sizes = store.get('_sizes') || { tempScan: 3.4 * GB, shaderScan: 1.9 * GB, recycleScan: 640 * MB, wuScan: 2.7 * GB };
   for (const [k, v] of Object.entries({ b0: 820 * MB, b1: 460 * MB, b2: 310 * MB, pkgScan: 1.3 * GB, werScan: 540 * MB })) if (!(k in sizes)) sizes[k] = v;
@@ -144,18 +155,16 @@
       if (p.go) L.forEach((b, i) => { if (!b.open) { b.freed = b.bytes; b.bytes = 0; sizes['b' + i] = 0; } }); store.set('_sizes', sizes);
       return { ok: true, list: L, bytes: L.reduce((t, b) => t + b.bytes, 0), freed: L.reduce((t, b) => t + b.freed, 0) }; },
     pkgScan: () => ({ bytes: sizes.pkgScan }), werScan: () => ({ bytes: sizes.werScan }), pkgClean: clean('pkgScan'), werClean: clean('werScan'),
-    volumes: () => [{ l: 'C', label: 'Windows', fs: 'NTFS', size: 999 * GB, free: 412 * GB, health: 'Healthy', media: 'SSD', bus: 'NVMe', disk: 'Samsung SSD 990 PRO 2TB', sys: true },
-      { l: 'D', label: 'Jeux', fs: 'NTFS', size: 1863 * GB, free: 214 * GB, health: 'Healthy', media: 'HDD', bus: 'SATA', disk: 'ST2000DM008', sys: false },
-      { l: 'E', label: 'Données', fs: 'NTFS', size: 931 * GB, free: 37 * GB, health: 'Warning', media: 'SSD', bus: 'SATA', disk: 'Samsung SSD 870 EVO 1TB', sys: false }],
+    volumes: () => VOLS.map(v => Object.assign({ fs: 'NTFS', health: 'Healthy', op: 'OK', ph: 'Healthy', sys: false }, v)),
     volTrim: () => ({ ok: true }),
-    trimOn: () => ({ ok: true, msg: 'TRIM réactivé' }),
+    trimOn: () => { CARE.task = CARE.trim = true; return { ok: true, msg: 'Entretien automatique des disques réactivé' }; }, volCare: () => Object.assign({ ok: true }, CARE),
     hlDisks: () => ({ ok: true, list: [{ n: 'Samsung SSD 980 PRO 1TB', m: 'SSD', h: 'Healthy', wear: 12, temp: 44, tmax: 70, rerr: 0 }, { n: 'ST2000DM008', m: 'HDD', h: 'Healthy', wear: 0, temp: 38, tmax: 0, rerr: 0 }, { n: 'Crucial MX500', m: 'SSD', h: 'Warning', wear: 91, temp: 62, tmax: 70, rerr: 3 }] }),
     hlEvents: () => ({ ok: true, bsod: 2, power: 1 }),
     hlSys: () => ({ ok: true, pnp: [{ n: 'Intel(R) Wi-Fi 6 AX201', c: 10 }], reboot: true, av: { mode: 'Normal', rt: true, age: 9 }, rp: { n: 0, days: null }, bat: null, trimOff: false, admin: true }),
     hlNet: () => ({ ok: true, list: [{ n: 'Realtek PCIe GbE Family Controller', sp: 100000000, wifi: false }], signal: null, pg: { n: 20, ok: 20, t: [1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 2, 1, 1] } }),
     idxState: () => ({ ok: true, svc: 'Running', start: 'Automatic', inc: ['C:\\Users\\', 'C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\', 'D:\\'], exc: ['D:\\SteamLibrary\\steamapps\\temp\\'] }),
     svcHw: () => ({ bluetooth: 2, biometric: 0, smartcard: 0, scanner: 0, sensor: 0, printer: 1 }),
-    restorePoint: () => ({ ok: true, code: 'CREATED' }), restartExplorer: () => ({ ok: true }), iconsReset: () => ({ ok: true, was: 14, left: 0, msg: 'Icônes et miniatures recréées par Windows.' }), ipRenew: () => ({ ok: true }), optimizeC: () => ({ ok: true })
+    restorePoint: () => ({ ok: true, code: 'CREATED' }), restartExplorer: () => ({ ok: true }), iconsReset: () => ({ ok: true, was: 14, left: 0, msg: 'Icônes et miniatures recréées par Windows.' }), ipRenew: () => ({ ok: true })
   };
 
   const eng = E.createEngine(backend);
@@ -181,7 +190,7 @@
     retired: async seen => { await retireP; return eng.retired(seen); }, rebar: async () => (/[?&]rebar/.test(location.search) ? { fb: 12282, bar: 256, on: false } : { fb: 12282, bar: 16384, on: true }), ovApps: async () => ['Discord', 'gameoverlayui64'],
     openProcs: () => eng.openProcs(), addGameProc: exe => eng.addGameProc(exe),
     health: () => eng.health(),
-    uninstallApp: id => eng.uninstallApp(id), idxState: () => eng.idxState(), consoles: () => [], fpsDiag: async () => ({ at: Date.now() - 60000, app: 'jeu-win64-shipping.exe', disp: true, shown: 141, gen: 0, top: [{ app: 'jeu-win64-shipping.exe', ips: 141 }, { app: 'discord.exe', ips: 12 }] }), copyText: (t, h) => { window.__copied = t; window.__copiedHtml = h; try { navigator.clipboard.writeText(t).catch(() => {}); } catch (e) {} return true; }, volumes: () => eng.volumes(), volAction: (l, k, m) => eng.volAction(l, k, m),
+    uninstallApp: id => eng.uninstallApp(id), idxState: () => eng.idxState(), volCare: () => eng.volCare(), consoles: () => [], fpsDiag: async () => ({ at: Date.now() - 60000, app: 'jeu-win64-shipping.exe', disp: true, shown: 141, gen: 0, top: [{ app: 'jeu-win64-shipping.exe', ips: 141 }, { app: 'discord.exe', ips: 12 }] }), copyText: (t, h) => { window.__copied = t; window.__copiedHtml = h; try { navigator.clipboard.writeText(t).catch(() => {}); } catch (e) {} return true; }, volumes: () => eng.volumes(), volAction: (l, k, m) => eng.volAction(l, k, m),
     svcList: () => eng.svcList(), svcHw: () => eng.svcHw(), startupList: () => eng.startupList(), startupSet: (i, o) => eng.startupSet(i, o),
     detectApps: () => eng.detectApps(), closeApp: id => eng.closeApp(id), games: () => eng.games(),
     removeGame: e => eng.removeGame(e), exeStates: e => eng.exeStates(e),

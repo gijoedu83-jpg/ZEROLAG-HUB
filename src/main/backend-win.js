@@ -106,6 +106,7 @@ function create({ store, shell }) {
       if (target === 'srchadmin') { spawn(sys32('control.exe'), ['srchadmin.dll'], { detached: true, stdio: 'ignore' }).unref(); return; }
       if (target === 'devmgmt') { spawn(sys32('mmc.exe'), ['devmgmt.msc'], { detached: true, stdio: 'ignore' }).unref(); return; }
       if (target === 'sysprotect') { spawn(sys32('SystemPropertiesProtection.exe'), [], { detached: true, stdio: 'ignore' }).unref(); return; }
+      if (target === 'dfrgui') { spawn(sys32('dfrgui.exe'), [], { detached: true, stdio: 'ignore' }).unref(); return; }
       if (target === 'cleanmgr') { spawn(sys32('cleanmgr.exe'), [], { detached: true, stdio: 'ignore' }).unref(); return; }
       const err = await openApp(target);
       if (err) throw new Error(err);

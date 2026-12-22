@@ -33,6 +33,8 @@ const t = async (name, fn, check) => {
   for (const s of ['tempScan', 'shaderScan', 'recycleScan', 'wuScan', 'pkgScan', 'werScan']) await t(s, () => B.ps(s), r => r && typeof r.bytes === 'number');
   await t('browsers', () => B.ps('browsers', { go: false }), r => r && typeof r.bytes === 'number' && Array.isArray(r.list));
   await t('paramètres ZL_P', () => B.ps('fpsTaskInstall', { src: 'C:\\Windows\\System32\\é absent.exe' }), r => r && r.ok === false && /Intel/.test(r.msg)); // paramètre reçu, rien n'est installé
+  await t('volCare', () => B.ps('volCare'), r => r && r.ok && typeof r.trim === 'boolean' && typeof r.ss === 'boolean' && (r.task === null || typeof r.task === 'boolean'));
+  await t('volumes : type, format, état', () => B.ps('volumes'), r => r.every(v => v.fs && v.op && v.health && 'media' in v && 'ph' in v && 'temp' in v));
   await t('volumes', () => B.ps('volumes'), r => Array.isArray(r) && r.length > 0 && r.some(v => v.sys) && r.every(v => /^[A-Z]$/.test(v.l) && v.size > 0));
   await t('procCpu (alertes en jeu, priorité basse)', () => B.ps('procCpu', undefined, { low: true }), r => Array.isArray(r) || (r && typeof r.n === 'string') || r === null);
   await t('moniteur continu : 1re mesure puis 2e sans nouveau PowerShell', () => new Promise(res => {

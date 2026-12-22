@@ -448,7 +448,7 @@
     if (S.sub === 'disques') h += volsHtml() + '<h3 class="sec-t">Outils Windows</h3>';
     // Disques : outils Windows présentés comme les lecteurs (même carte)
     if (S.sub === 'disques') return h + '<div class="vols">' + list.map(a => '<div class="card vol"><div class="vol-h"><span class="vol-l ico">' + icon(a.icon) + '</span><div class="vol-t"><b>' + esc(a.title) + '</b><small>Outil Windows</small></div></div>' +
-      '<p class="vol-note">' + esc(a.desc) + '</p>' + (a.id === 'indexOptions' ? idxHtml() : '') + (S.results[a.id] ? '<div class="res' + (S.results[a.id].ok === false ? ' bad' : '') + '">' + esc(S.results[a.id].msg) + '</div>' : '') + '<div class="vol-a"><button class="btn" data-run="' + a.id + '">Ouvrir</button></div></div>').join('') + '</div>';
+      '<p class="vol-note">' + esc(a.desc) + '</p>' + (a.id === 'indexOptions' ? idxHtml() : careHtml(a.id)) + (S.results[a.id] ? '<div class="res' + (S.results[a.id].ok === false ? ' bad' : '') + '">' + esc(S.results[a.id].msg) + '</div>' : '') + '<div class="vol-a">' + (a.id === 'diskAuto' && S.care && S.care.ok && (!S.care.trim || S.care.task === false) ? '<button class="btn pri' + (S.info.admin ? '' : ' locked') + '" data-run="trimOn">Réactiver</button>' : '') + '<button class="btn" data-run="' + a.id + '">Ouvrir</button></div></div>').join('') + '</div>';
     const isNet = a => /^(flushDns|netReset|ipRenew)$/.test(a.id), sets = S.sub === 'reparation' ? [['Windows', list.filter(a => !isNet(a))], ['Réseau', list.filter(isNet)]] : [['', list]];
     h += sets.map(([ti, L]) => (ti ? '<h3 class="sec-t">' + ti + '</h3>' : '') + '<div class="grid even' + (S.sub === 'nettoyage' ? '' : ' noinc') + '">' + L.map(a => {
       const sc = S.scans[a.id], r = S.results[a.id], busy = S.busy[a.id], lock = a.admin && !S.info.admin;
@@ -467,25 +467,41 @@
     return h;
   }
 
-  /* Lecteurs : tous les disques internes, avec optimisation (TRIM / défragmentation), analyse et ouverture */
+  /* Lecteurs : chacun ne propose que ce qui sert à son type et à son format (HW.diskOps, aussi appliqué par le moteur) */
+  function volNote(v, o) {
+    if (o.locked) return 'Lecteur verrouillé (BitLocker) ou illisible : ouvrez-le dans l’Explorateur pour le déverrouiller.';
+    if (o.bad) return '!<b>Windows signale ce disque comme défaillant</b> : sauvegardez vos fichiers dès maintenant et prévoyez son remplacement.';
+    if (o.fix) return '!<b>Erreurs trouvées sur ce lecteur</b> : lancez la réparation. ' + (v.sys ? 'Elle se fait au prochain démarrage du PC : répondez O dans la fenêtre.' : 'Fermez d’abord les jeux et fichiers ouverts depuis ce lecteur.');
+    if (volLow(v)) return '!<b>Presque plein</b> : ' + (v.sys ? 'Windows et les mises à jour manquent de place.' : o.ssd ? 'un SSD plein écrit moins vite.' : 'il reste peu de place pour les mises à jour des jeux.');
+    if (o.ssd) return '<b>TRIM</b> : garde le SSD rapide en écriture, sans l’user. Windows le fait aussi tout seul.';
+    if (o.hdd) return (o.opt ? '<b>Défragmenter</b> : regroupe les morceaux des fichiers. Utile après de grosses installations, peut durer des heures.' : 'Format ' + esc(v.fs) + ' : Windows ne le défragmente pas.') + (v.sys ? ' Windows sur un SSD serait bien plus rapide.' : '');
+    return o.opt ? 'Type non précisé par Windows : il choisit lui-même entre TRIM et défragmentation.' : 'Rien à optimiser sur ce disque externe.';
+  }
   function volsHtml() {
     if (!S.vols) return '<div class="empty">Lecture des lecteurs…</div>';
     if (!S.vols.length) return '<div class="empty">Aucun lecteur interne trouvé.</div>';
     const lock = S.info.admin ? '' : ' locked';
     return '<div class="vols">' + S.vols.map(v => {
-      const used = v.size ? Math.round((v.size - v.free) / v.size * 100) : 0, low = volLow(v), k = 'vol' + v.l;
-      const kind = v.media === 'SSD' ? 'SSD' : v.media === 'HDD' ? 'Disque dur' : 'Disque';
-      const health = v.health === 'Healthy' ? '' : '<span class="badge adm" title="État signalé par Windows : ' + esc(v.health || 'inconnu') + '">À vérifier</span>';
-      const r = S.results[k], b = S.busy[k];
-      return '<div class="card vol"><div class="vol-h"><span class="vol-l">' + esc(v.l) + ':</span><div class="vol-t"><b>' + esc(v.label || 'Disque local') + '</b><small>' + kind + (v.bus ? ' ' + esc(v.bus) : '') + (v.sys ? ' · Windows' : '') + '</small></div>' + health + '<button class="btn ghost vol-open" data-vol="' + v.l + '" data-vk="open" title="Ouvrir dans l’Explorateur">' + icon('folder') + '</button></div>' +
-        '<div class="vol-bar' + (low ? ' low' : '') + '"><i style="width:' + used + '%"></i></div><div class="vol-s"><span>' + fmtB(v.free) + ' libres</span><span>sur ' + fmtB(v.size) + '</span></div>' +
-        (v.media === 'SSD' ? '<p class="vol-note"><b>TRIM</b> : indique au SSD les espaces libérés pour qu’il garde sa vitesse d’écriture. Rapide et sans usure ; Windows le fait aussi chaque semaine.</p>' : v.media === 'HDD' ? '<p class="vol-note"><b>Défragmenter</b> : regroupe les morceaux des fichiers pour accélérer la lecture d’un disque dur. Peut durer longtemps.</p>' : '') +
+      const o = HW.diskOps(v), used = v.size ? Math.round((v.size - v.free) / v.size * 100) : 0, low = !o.locked && volLow(v), k = 'vol' + v.l, r = S.results[k], b = S.busy[k];
+      const tag = o.bad ? 'En panne ?' : o.fix ? 'À réparer' : !o.locked && v.health && v.health !== 'Healthy' && v.health !== 'Unknown' ? 'À vérifier' : '';
+      const btn = (kd, label, tip, pri) => '<button class="btn' + (pri ? ' pri' : '') + lock + (b && kd === 'optimize' ? ' busy' : '') + '" data-vol="' + v.l + '" data-vk="' + kd + '" title="' + tip + '">' + (b && kd === 'optimize' ? 'En cours' : label) + '</button>';
+      const n = volNote(v, o), warn = n[0] === '!', sant = [v.temp > 0 ? v.temp + ' °C' : '', o.ssd && (v.wear > 0 || (v.wear === 0 && v.temp > 0)) ? 'usé à ' + v.wear + ' %' : ''].filter(Boolean).join(' · ');
+      return '<div class="card vol"><div class="vol-h"><span class="vol-l">' + esc(v.l) + ':</span><div class="vol-t"><b>' + esc(v.label || 'Disque local') + '</b><small title="' + esc([v.disk, v.fs].filter(Boolean).join(' · ')) + '">' + o.kind + (o.ext ? ' externe' : '') + (v.bus && !o.locked && v.bus !== 'Unknown' ? ' ' + esc(v.bus) : '') + (v.sys ? ' · Windows' : '') + '</small></div>' + (tag ? '<span class="badge adm">' + tag + '</span>' : '') + '<button class="btn ghost vol-open" data-vol="' + v.l + '" data-vk="open" title="Ouvrir dans l’Explorateur">' + icon('folder') + '</button></div>' +
+        (o.locked ? '' : '<div class="vol-bar' + (low ? ' low' : '') + '"><i style="width:' + used + '%"></i></div><div class="vol-s"><span>' + fmtB(v.free) + ' libres</span>' + (sant ? '<span title="Température et usure lues dans le disque">' + sant + '</span>' : '') + '<span>sur ' + fmtB(v.size) + '</span></div>') +
+        '<p class="vol-note' + (warn ? ' warn' : '') + '">' + (warn ? n.slice(1) : n) + '</p>' +
         (r ? '<div class="res' + (r.ok === false ? ' bad' : '') + '">' + esc(r.msg) + '</div>' : '') +
-        '<div class="vol-a"><button class="btn' + lock + (b ? ' busy' : '') + '" data-vol="' + v.l + '" data-vk="optimize" title="' + (v.media === 'SSD' ? 'TRIM : rapide, garde le SSD performant' : (v.media === 'HDD' ? 'Défragmentation (longue sur un disque dur), dans une fenêtre séparée' : 'Type de disque inconnu : Windows choisit (TRIM pour un SSD, défragmentation pour un disque dur), dans une fenêtre séparée')) + '">' + (b ? 'En cours' : v.media === 'SSD' ? 'TRIM' : v.media === 'HDD' ? 'Défragmenter' : 'Optimiser') + '</button>' +
-        (v.media === 'SSD' ? '<button class="btn' + lock + '" data-vol="' + v.l + '" data-vk="defrag" title="Non recommandé sur un SSD : inutile et l’use un peu">Défragmenter</button>' : '') +
-        '<button class="btn' + lock + '" data-vol="' + v.l + '" data-vk="check" title="CHKDSK en ligne : recherche les erreurs sans redémarrer">Analyser</button>' +
-        '</div></div>';
+        (o.locked ? '' : '<div class="vol-a">' +
+          (o.fix ? btn('fix', 'Réparer', 'Corrige les erreurs trouvées (CHKDSK), dans une fenêtre séparée', true) : low && v.sys ? '<button class="btn" data-go="entretien:nettoyage">Nettoyer</button>' : '') +
+          (o.opt ? btn('optimize', o.opt === 'trim' ? 'TRIM' : o.opt === 'defrag' ? 'Défragmenter' : 'Optimiser', o.opt === 'trim' ? 'Rapide, garde le SSD performant' : o.opt === 'defrag' ? 'Longue sur un disque dur, dans une fenêtre séparée' : 'Windows choisit : TRIM ou défragmentation, dans une fenêtre séparée') : '') +
+          (o.check && !o.fix ? btn('check', 'Chercher les erreurs', 'CHKDSK, sans redémarrer ni rien modifier') : '') + (!o.opt && !o.check ? '<span></span>' : '') + '</div>') + '</div>';
     }).join('') + '</div>';
+  }
+  /* Entretien automatique de Windows : état lu, bouton pour le remettre en marche */
+  function careHtml(id) {
+    const c = S.care; if (c === undefined) return '<div class="idx">Vérification…</div>'; if (!c || !c.ok) return '';
+    const line = (ok, t) => '<div class="idx ' + (ok ? 'ok' : 'warn') + '">' + icon(ok ? 'ok' : 'alert') + '<span>' + t + '</span></div>';
+    if (id === 'storageSense') return c.ss ? line(true, 'Activé.') : '<div class="idx">Coupé. À activer si votre disque Windows se remplit souvent.</div>';
+    return c.trim && c.task !== false ? line(true, c.task ? 'Active, rien à faire.' : 'TRIM actif.') : line(false, '<b>' + (c.trim ? 'Coupée' : 'TRIM coupé') + '</b> : vos disques ralentissent avec le temps.');
   }
   /* Indexation : ce qui est indexé en plus des dossiers personnels (lecture seule) */
   function idxHtml() {
@@ -501,13 +517,13 @@
     const show = extra.map(p => p.length === 2 ? p.toUpperCase() + '\\ (disque entier)' : p.replace(/^[a-z]:/, m => m.toUpperCase()));
     return '<div class="idx warn">' + icon('alert') + '<span><b>Indexé en plus de vos dossiers</b> : ' + esc(show.slice(0, 4).join(', ')) + (show.length > 4 ? '…' : '') + '.<br>Si c’est un disque de jeux : bouton ci-dessous, puis « Classique », ou ajoutez-le dans « Exclure des dossiers ».</span></div>';
   }
+  const getCare = () => api('volCare').then(r => { S.care = r; render(); }).catch(() => { S.care = null; });
   async function volRun(l, k) {
     const v = (S.vols || []).find(x => x.l === l); if (!v) return;
     if (k !== 'open' && !S.info.admin) return needAdmin();
-    if (k === 'defrag' && !(await confirmDlg('Défragmenter un SSD ?', 'Non recommandé : un SSD lit toutes ses données à la même vitesse, la défragmentation ne le rend pas plus rapide et l’use un peu (écritures inutiles). Le TRIM suffit à garder ses performances.', 'Défragmenter quand même'))) return;
     const key = 'vol' + l;
-    if (k === 'optimize' && v.media === 'SSD') { S.busy[key] = true; render(); }
-    try { const r = await api('volAction', l, k, v.media); if (k !== 'open') { S.results[key] = { ok: r.ok !== false, msg: r.ok === false ? (r.msg || 'Échec') : r.msg, con: r.con }; conWatch(); } }
+    if (k === 'optimize' && HW.diskOps(v).opt === 'trim') { S.busy[key] = true; render(); }
+    try { const r = await api('volAction', l, k, { media: v.media, bus: v.bus, fs: v.fs, op: v.op, ph: v.ph, size: v.size }); if (k !== 'open') { S.results[key] = { ok: r.ok !== false, msg: r.ok === false ? (r.msg || 'Échec') : r.msg, con: r.con }; conWatch(); } }
     catch (e) { S.results[key] = { ok: false, msg: e.message }; }
     S.busy[key] = false; render();
   }
@@ -881,7 +897,7 @@
         L.push({ id: 'batw', ok: pc >= 70, icon: 'battery', t: 'Batterie', d: pc + ' % de sa capacité d’origine' + (pc < 70 ? ' : autonomie réduite, remplacement à envisager' : ''), w: pc < 70 ? 3 : 0 });
       }
       const ssds = (S.vols || []).some(v => /ssd/i.test(v.media || '')) || (H.disks || []).some(d => /ssd/i.test(d.m || ''));
-      if (ssds && Y.trimOff) L.push({ id: 'trim', ok: false, icon: 'disk', t: 'TRIM désactivé', d: 'Les SSD ne sont plus informés des données effacées : ils ralentissent avec le temps', run: 'trimOn', w: 6 });
+      if ((ssds && Y.trimOff) || Y.careOff) L.push({ id: 'trim', ok: false, icon: 'disk', t: ssds && Y.trimOff ? 'TRIM désactivé' : 'Entretien automatique des disques coupé', d: ssds && Y.trimOff ? 'Les SSD ne sont plus informés des données effacées : ils ralentissent avec le temps' : 'Windows ne fait plus le TRIM des SSD ni la défragmentation des disques durs', run: 'trimOn', w: 6 });
     }
     if (H.net && H.net.list.length) {
       const eth = H.net.list.filter(a => !a.wifi), wifi = H.net.list.filter(a => a.wifi);
@@ -1670,7 +1686,7 @@
       const old = k => Date.now() - (S[k] || 0) > 60000; // données relues si elles ont plus d'une minute (changements faits hors de l'app)
       if (S.tab === 'optim' && S.sub === 'demarrage' && (!S.startup || old('startupAt'))) S.startupAt = Date.now(), jobs.push(getStartup(true).then(() => render()));
       if (S.tab === 'entretien' && S.sub === 'nettoyage' && Date.now() - (S.scanAt || 0) > 60000) jobs.push(scanAll());
-      if (S.tab === 'entretien' && S.sub === 'disques' && (!S.vols || Date.now() - (S.volsAt || 0) > 60000)) { S.volsAt = Date.now(); jobs.push(api('volumes').then(r => { S.vols = r; render(); }), api('idxState').then(r => { S.idx = r; render(); })); } // relu après 1 min : espace libre à jour
+      if (S.tab === 'entretien' && S.sub === 'disques' && (!S.vols || Date.now() - (S.volsAt || 0) > 60000)) { S.volsAt = Date.now(); jobs.push(api('volumes').then(r => { S.vols = r; render(); }), api('idxState').then(r => { S.idx = r; render(); }), getCare()); } // relu après 1 min : espace libre à jour
       if ((S.tab === 'jeux' || S.sub === 'detectees') && (!S.apps || old('appsAt'))) S.appsAt = Date.now(), jobs.push(getApps(true).then(() => render()));
       if (S.tab === 'jeux' || S.tab === 'accueil') jobs.push(getGames().then(() => S.tab === 'jeux' && S.sub === 'jeux' && !S.boost && Date.now() - (S.gamesAt || 0) > 300000 ? (render(), gamesAgain()) : null).then(() => render()));
       if (S.tab === 'jeux') jobs.push(api('gameCfgs').then(r => { S.gameCfgs = r || {}; render(false, true); }).catch(() => {}));
@@ -1805,6 +1821,7 @@
       else if (r.tmp) flashRes(id, { ok: true, msg }, 8000);
       else if (r.ok !== false && r.code !== 'ADMIN' && !r.con && !a.reboot) flashRes(id, { ok: true, msg }, 20000); // succès : affiché 20 s, l'état de la carte prend le relais
       else { S.results[id] = { ok: r.ok !== false, msg, con: r.con }; conWatch(); }
+      if (id === 'trimOn') { getCare(); if (S.health && S.health.sys && r.ok !== false) S.health.sys.trimOff = S.health.sys.careOff = false; }
       if (a.reboot && r.ok !== false) toast(a.title + ' : terminé', 'Redémarrez le PC pour finir.', 'warn');
     } catch (e) { S.results[id] = { ok: false, msg: e.message }; }
     S.busy[id] = false; render();

@@ -300,6 +300,18 @@ function fakeBackend(admin) {
   E.setClose('proc:stremio', false); E.setClose('proc:claude', false);
   ok(!(await E.closeCandidates()).some(c => c.id === 'proc:stremio') && E.boostConfig().close.length === 0, 'décocher retire l’application ajoutée');
 
+  { // disques : seulement ce qui sert au type et au format
+    console.log('Disques'); const HW = require('../src/shared/hardware.js'), v = o => Object.assign({ size: 1e12, fs: 'NTFS', ph: 'Healthy', op: 'OK', bus: 'SATA' }, o), k = o => { const r = HW.diskOps(v(o)); return [r.opt, r.check, r.fix].join('/'); };
+    eq([k({ media: 'SSD' }), k({ media: 'HDD' }), k({ media: 'Unspecified', bus: 'RAID' }), k({ media: 'HDD', fs: 'exFAT' }), k({ media: 'SSD', fs: 'ReFS' }), k({ media: 'SSD', fs: 'exFAT', bus: 'USB' }), k({ media: 'HDD', fs: 'FAT32' })],
+      ['trim/scan/false', 'defrag/scan/false', 'auto/scan/false', '/read/false', 'trim//false', 'trim/read/false', 'defrag/read/false'], 'actions selon SSD, disque dur, RAID, exFAT, ReFS, USB, FAT32');
+    eq([k({ media: 'HDD', op: 'Spot Fix Needed' }), k({ media: 'HDD', ph: 'Warning' }), k({ media: 'SSD', size: 0 }), k({ media: 'SSD', fs: 'RAW' })], ['/scan/true', '/scan/false', '//false', '//false'], 'à réparer, en panne, verrouillé : pas d’optimisation');
+    const b = fakeBackend(true), cons = []; let tr = { ok: true }; b.console = async c => { cons.push(c); }; const ps0 = b.ps; b.ps = async (n, p) => (n === 'volTrim' ? tr : ps0 ? ps0(n, p) : null); const e = createEngine(b);
+    await e.volAction('D', 'optimize', v({ media: 'HDD' })); await e.volAction('D', 'check', v({ media: 'HDD' })); await e.volAction('G', 'check', v({ media: 'SSD', fs: 'exFAT' })); await e.volAction('E', 'fix', v({ media: 'SSD', op: 'Spot Fix Needed' })); await e.volAction('I', 'optimize', v({ media: '' }));
+    eq(cons, ['defrag D: /O /U /V', 'chkdsk D: /scan', 'chkdsk G:', 'chkdsk E: /spotfix', 'defrag I: /O /U /V'], 'commandes');
+    eq((await e.volAction('C', 'optimize', v({ media: 'SSD' }))).msg, 'TRIM effectué.', 'TRIM'); tr = { ok: false, no: true, msg: 'x' }; ok(/USB ne transmet pas/.test((await e.volAction('G', 'optimize', v({ media: 'SSD', bus: 'USB' }))).msg), 'TRIM impossible en USB : dit clairement');
+    for (const [kd, o] of [['defrag', { media: 'SSD' }], ['fix', { media: 'SSD' }], ['optimize', { media: 'HDD', ph: 'Unhealthy' }], ['check', { media: 'SSD', fs: 'ReFS' }]]) { let err = ''; try { await e.volAction('D', kd, v(o)); } catch (x) { err = x.message; } ok(/impossible/.test(err), 'refusé : ' + kd + ' ' + JSON.stringify(o)); }
+    let er = ''; try { await e.volAction('D: & calc', 'check', v({ media: 'HDD' })); } catch (x) { er = x.message; } ok(/invalide/.test(er), 'lettre de lecteur vérifiée');
+  }
   console.log('Profil d’origine et valeurs Windows');
   const b3 = fakeBackend(true), E3 = createEngine(b3);
   b3.R['HKCU\\Control Panel\\Desktop|MenuShowDelay'] = { type: 'REG_SZ', data: '200' };

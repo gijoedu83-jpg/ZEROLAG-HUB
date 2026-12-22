@@ -39,9 +39,19 @@
     if (v.sys ? f < 15 * GB || (pc < 0.12 && f < 60 * GB) : f < 5 * GB || (pc < 0.05 && f < 40 * GB)) return 'low';
     return games && (f < 30 * GB || (pc < 0.1 && f < 60 * GB)) ? 'games' : '';
   }
+  /* Ce qui sert à un lecteur selon son type et son format (interface et moteur).
+   * opt : trim (SSD), defrag (disque dur), auto (type inconnu : RAID, disque virtuel ; Windows choisit), vide si le format ne le permet pas.
+   * check : scan (NTFS, sans l'arrêter), read (FAT32 / exFAT, lecture seule), vide (ReFS se vérifie seul). fix : Windows a trouvé une erreur à réparer. */
+  function diskOps(v) {
+    const fs = String(v.fs || '').toUpperCase(), op = String(v.op || ''), fat = /^(EX)?FAT/.test(fs), ntfs = fs === 'NTFS';
+    if (!v.size || !fs || fs === 'RAW') return { locked: true, kind: 'Lecteur', opt: '', check: '', fix: false };
+    const ssd = v.media === 'SSD', hdd = v.media === 'HDD', bad = !!v.ph && v.ph !== 'Healthy' && v.ph !== 'Unknown', fix = (ntfs || fat) && /fix|repair/i.test(op); // disque en panne ou à réparer : pas d'optimisation
+    return { locked: false, bad, ssd, hdd, ext: v.bus === 'USB', kind: ssd ? 'SSD' : hdd ? 'Disque dur' : 'Disque', // defrag.exe ne traite pas exFAT
+      opt: bad || fix ? '' : ssd ? 'trim' : fs === 'EXFAT' ? '' : hdd ? 'defrag' : 'auto', check: ntfs ? 'scan' : fat ? 'read' : '', fix };
+  }
   /* Mémoire vive presque pleine au moment de l'analyse. */
   const ramFull = (ram, free) => !!ram && !!free && (free < 1.5 * GB || (free < 3 * GB && free < ram * 0.15));
   const win11 = build => !Number(build) || Number(build) >= 22000;
-  const api = { norm, dedicated, hags, support, ramRated, ramSerie, hybrid, space, ramFull, win11 };
+  const api = { norm, dedicated, hags, support, ramRated, ramSerie, hybrid, space, diskOps, ramFull, win11 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ZL_HW = api;
 })(typeof window !== 'undefined' ? window : this);

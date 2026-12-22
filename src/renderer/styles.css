@@ -1486,3 +1486,5 @@ body[data-tab=accueil] #view { padding-top: 20px; }
 .game .path.gone, .game .path.gone b { color: #ffc04d; }
 .legend.l4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .pdiff .pd-cost { color: #ffc04d; } .pdiff .pdiff-h small { line-height: 1.4; } body[data-tab=accueil] .pdiff { padding-top: 14px; padding-bottom: 14px; }
+.vol-note.warn { color: #ffc04d; } .vol-note.warn b { color: inherit; }
+.vol-s { gap: 8px; } .vol-s span { white-space: nowrap; }

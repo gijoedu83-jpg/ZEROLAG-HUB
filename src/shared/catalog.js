@@ -253,8 +253,7 @@
     { id: 'netReset', sub: 'reparation', title: 'Réinitialiser la connexion', desc: 'Winsock et TCP/IP remis à zéro, quand Internet ne marche plus. Redémarrage requis.', runs: [['netsh.exe', ['winsock', 'reset']], ['netsh.exe', ['int', 'ip', 'reset']]], done: 'Connexion réinitialisée. Redémarrez le PC pour finir.', confirm: 'La connexion revient à ses réglages d’origine (une adresse IP fixe est effacée). Le PC devra redémarrer. Continuer ?', admin: true, reboot: true, icon: 'plug' },
     { id: 'ipRenew', sub: 'reparation', title: 'Renouveler l’adresse IP', desc: 'Coupe la connexion quelques secondes et redemande une adresse au routeur.', ps: 'ipRenew', icon: 'swap', confirm: 'La connexion sera coupée quelques secondes. Continuer ?' },
 
-    { id: 'optimizeC', sub: 'disques', hidden: true, title: 'Optimiser le disque système', desc: 'TRIM pour un SSD, défragmentation pour un disque dur (choisi automatiquement).', ps: 'optimizeC', admin: true, icon: 'disk' },
-    { id: 'chkdsk', sub: 'disques', hidden: true, title: 'Analyser le disque système', desc: 'CHKDSK en ligne : recherche les erreurs sans redémarrer.', console: 'chkdsk C: /scan', admin: true, icon: 'search' },
+    { id: 'diskAuto', sub: 'disques', title: 'Optimisation automatique', desc: 'Windows entretient seul vos disques, en général une fois par semaine : TRIM pour les SSD, défragmentation pour les disques durs.', open: 'dfrgui', icon: 'disk', ext: true },
     { id: 'gpuSettings', sub: 'boost', hidden: true, title: 'Réglages graphiques Windows', desc: 'Préférence de carte graphique par application.', open: 'ms-settings:display-advancedgraphics', icon: 'gear', ext: true },
     { id: 'indexOptions', sub: 'disques', title: 'Indexation de la recherche', desc: 'Windows tient un sommaire de vos fichiers pour la recherche. S’il inclut un disque de jeux, il peut le relire pendant que vous jouez.', open: 'ms-settings:cortana-windowssearch', icon: 'search', ext: true },
     { id: 'displaySettings', sub: 'boost', hidden: true, title: 'Fréquence de l’écran', desc: 'Paramètres d’affichage avancés de Windows.', open: 'ms-settings:display-advanced', icon: 'gear', ext: true },
@@ -263,9 +262,9 @@
     { id: 'winUpdate', sub: 'reparation', hidden: true, title: 'Windows Update', desc: 'Mises à jour et redémarrage.', open: 'ms-settings:windowsupdate', icon: 'gear', ext: true },
     { id: 'winSecurity', sub: 'reparation', hidden: true, title: 'Sécurité Windows', desc: 'Antivirus et menaces.', open: 'ms-settings:windowsdefender', icon: 'gear', ext: true },
     { id: 'netStatus', sub: 'reparation', hidden: true, title: 'État du réseau', desc: 'Cartes réseau de Windows.', open: 'ms-settings:network-status', icon: 'gear', ext: true },
-    { id: 'trimOn', sub: 'disques', hidden: true, admin: true, title: 'Réactiver le TRIM', desc: 'Windows informe de nouveau les SSD des données effacées.', ps: 'trimOn', icon: 'disk' },
+    { id: 'trimOn', sub: 'disques', hidden: true, admin: true, title: 'Réactiver l’entretien automatique des disques', desc: 'TRIM et optimisation hebdomadaire de Windows de nouveau actifs.', ps: 'trimOn', icon: 'disk' },
     { id: 'gamebarSettings', sub: 'boost', hidden: true, title: 'Xbox Game Bar', desc: 'Réglages de la Game Bar.', open: 'ms-settings:gaming-gamebar', icon: 'gear', ext: true },
-    { id: 'storageSense', sub: 'disques', title: 'Assistant de stockage', desc: 'Nettoyage automatique de Windows : fichiers temporaires et corbeille vidés régulièrement.', open: 'ms-settings:storagesense', icon: 'spark', ext: true }
+    { id: 'storageSense', sub: 'disques', title: 'Assistant de stockage', desc: 'Windows vide seul les fichiers temporaires et la corbeille quand la place manque.', open: 'ms-settings:storagesense', icon: 'spark', ext: true }
   ];
 
   /* Applications tierces connues : détection (nom installé, processus) et conseils. */

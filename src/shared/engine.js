@@ -9,6 +9,7 @@
 (function (root) {
   'use strict';
   const C = typeof module !== 'undefined' && module.exports ? require('./catalog.js') : root.ZL_CATALOG;
+  const HW = typeof module !== 'undefined' && module.exports ? require('./hardware.js') : root.ZL_HW;
   const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
   function norm(t, v) {
@@ -556,19 +557,22 @@
     }
     /* ---- lecteurs (tous les disques internes) ---- */
     async function volumes() { try { const r = await b.ps('volumes'); return Array.isArray(r) ? r : r ? [r] : []; } catch (e) { return []; } }
-    async function volAction(l, kind, media) {
+    async function volCare() { try { return await b.ps('volCare'); } catch (e) { return null; } }
+    /* v : ce que « volumes » a lu pour ce lecteur (type, format) ; les actions permises viennent de ZL_HW.diskOps, jamais de l'interface. */
+    async function volAction(l, kind, v) {
       if (!/^[A-Z]$/.test(String(l))) throw new Error('Lecteur invalide');
       if (kind === 'open') { await b.open(l + ':\\'); return { ok: true }; }
       if (!b.isAdmin()) return { ok: false, code: 'ADMIN', msg: 'Droits administrateur requis' };
-      if (kind === 'optimize') {
-        // SSD : TRIM rapide, résultat dans l'app ; disque dur (ou inconnu) : défragmentation longue, dans une fenêtre avec sa progression
-        if (media === 'SSD') { const r = await b.ps('volTrim', { l }); if (r && r.ok) log('vol' + l, 'TRIM du lecteur ' + l + ':', 'exécuté'); return r && r.ok ? { ok: true, msg: 'TRIM effectué.' } : r; }
-        await b.console('defrag ' + l + ': /O /U /V', 'vol' + l); log('vol' + l, 'Optimisation du lecteur ' + l + ':', 'lancée');
-        return { ok: true, msg: 'Optimisation en cours dans une fenêtre séparée.', con: 'vol' + l };
+      const o = HW.diskOps(v || {}), con = async (cmd, what, how) => { await b.console(cmd, 'vol' + l); log('vol' + l, what + ' du lecteur ' + l + ':', 'lancée'); return { ok: true, msg: how + ' en cours dans une fenêtre séparée.', con: 'vol' + l }; };
+      if (kind === 'optimize' && o.opt === 'trim') { // rapide, résultat dans l'app
+        const r = await b.ps('volTrim', { l });
+        if (r && r.ok) { log('vol' + l, 'TRIM du lecteur ' + l + ':', 'exécuté'); return { ok: true, msg: 'TRIM effectué.' }; }
+        return r && r.no ? { ok: true, msg: o.ext ? 'Ce boîtier USB ne transmet pas le TRIM : rien à faire.' : 'Ce disque ne gère pas le TRIM : rien à faire.' } : r;
       }
-      if (kind === 'defrag') { await b.console('defrag ' + l + ': /D /U /V', 'vol' + l); log('vol' + l, 'Défragmentation du lecteur ' + l + ':', 'lancée'); return { ok: true, msg: 'Défragmentation en cours dans une fenêtre séparée.', con: 'vol' + l }; }
-      if (kind === 'check') { await b.console('chkdsk ' + l + ': /scan', 'vol' + l); log('vol' + l, 'Analyse du lecteur ' + l + ':', 'lancée'); return { ok: true, msg: 'Analyse en cours dans une fenêtre séparée.', con: 'vol' + l }; }
-      throw new Error('Action inconnue');
+      if (kind === 'optimize' && o.opt) return con('defrag ' + l + ': /O /U /V', o.hdd ? 'Défragmentation' : 'Optimisation', o.hdd ? 'Défragmentation' : 'Optimisation');
+      if (kind === 'check' && o.check) return con('chkdsk ' + l + ':' + (o.check === 'scan' ? ' /scan' : ''), 'Recherche d’erreurs', 'Recherche');
+      if (kind === 'fix' && o.fix) return con('chkdsk ' + l + ':' + (o.check === 'scan' ? ' /spotfix' : ' /f'), 'Réparation', 'Réparation');
+      throw new Error('Action impossible sur ce lecteur');
     }
     /* Test de débit : historique des 2 derniers résultats (comparaison avant / après un réglage). */
     /* Bilan de santé : 4 lectures en parallèle, chacune facultative (null si indisponible). */
@@ -770,7 +774,7 @@
     function addSession(r) { const l = S.get('sessions') || []; l.unshift(r); S.set('sessions', l.slice(0, 20)); log('session', 'Rapport de partie', (r.verdicts[0] || {}).t || ''); return true; }
     const sessions = () => (S.get('sessions') || []).filter(r => ((r.verdicts || [])[0] || {}).id !== 'short'); // anciens rapports de moins de 2 minutes : plus affichés
 
-    return { retireOld: serial(retireOld), retired, addSession, sessions, health, openProcs, ovApps, addGameProc, svcList, svcHw, volumes, volAction, idxState, uninstallApp, snapshot, restoreOriginal: serial(restoreOriginal), windowsDefaults: serial(windowsDefaults), original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, mine: () => Object.keys(backups()).filter(id => !id.startsWith('exe:')), states, apply: serial(apply), action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame: serial(removeGame), exeStates,
+    return { retireOld: serial(retireOld), retired, addSession, sessions, health, openProcs, ovApps, addGameProc, svcList, svcHw, volumes, volAction, volCare, idxState, uninstallApp, snapshot, restoreOriginal: serial(restoreOriginal), windowsDefaults: serial(windowsDefaults), original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, mine: () => Object.keys(backups()).filter(id => !id.startsWith('exe:')), states, apply: serial(apply), action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame: serial(removeGame), exeStates,
       cachedGames: () => S.get('gamesCache') || [], boost, gameCfg, gameCfgs, effConfig, markGame, clearGame, boostConfig, closeCandidates, setClose, addCloseExe, monitor, monStop, procCpu, killProc, isSysProc, boostState: () => S.get('boostState') || null,
       history: () => S.get('history') || [], note: log, backups,
       settings(p) { if (p) S.set('settings', Object.assign({}, S.get('settings'), p)); return Object.assign({ intro: true, restoreFirst: true, tray: true, autoBoost: false, autostart: false, bgAlert: true, boostNotify: true, updCheck: true, homeBars: false }, S.get('settings')); },

@@ -239,15 +239,27 @@ try {
   /* Icônes et miniatures : l'Explorateur tient ces fichiers ouverts, ils ne se suppriment qu'une fois fermé. Windows les recrée. */
   iconsReset: "function ic(){ @(Get-ChildItem -LiteralPath (Join-Path $env:LOCALAPPDATA 'Microsoft\\Windows\\Explorer') -Force | Where-Object { $_.Name -match '^(icon|thumb)cache_.*\\.db$' }) }; $was=(ic).Count; Stop-Process -Name explorer -Force; for($i=0; $i -lt 10; $i++){ ic | Remove-Item -Force; if(-not (ic).Count){ break }; Start-Sleep -Milliseconds 120 }; $left=(ic).Count; Start-Sleep -Milliseconds 1200; if(-not (Get-Process -Name explorer)){ Start-Process explorer.exe }; ie4uinit.exe -show; J @{ok=$true; was=$was; left=$left; msg='Icônes et miniatures recréées par Windows.'}",
   ipRenew: 'ipconfig /release | Out-Null; ipconfig /renew | Out-Null; J @{ok=$true}',
-  volumes: String.raw`$Vols=New-Object System.Collections.ArrayList; $sd=$env:SystemDrive.Substring(0,1)
+  /* Lecteurs internes et disques externes. Type « non précisé » : NVMe ou vitesse de rotation. Usure et température : administrateur seulement. */
+  volumes: String.raw`$Vols=New-Object System.Collections.ArrayList; $sd=$env:SystemDrive.Substring(0,1); $Pds=@(Get-PhysicalDisk); $Rc=@{}
 foreach($v in (Get-Volume | Where-Object { $_.DriveLetter -and $_.DriveType -eq 'Fixed' } | Sort-Object DriveLetter)){
-  $m=''; $bus=''; $dn=''; $part=Get-Partition -DriveLetter $v.DriveLetter
-  if($part){ $pd=Get-PhysicalDisk | Where-Object { $_.DeviceId -eq [string]$part.DiskNumber } | Select-Object -First 1; if($pd){ $m=[string]$pd.MediaType; $bus=[string]$pd.BusType; $dn=[string]$pd.FriendlyName } }
-  [void]$Vols.Add(@{l=[string]$v.DriveLetter; label=[string]$v.FileSystemLabel; fs=[string]$v.FileSystem; size=[int64]$v.Size; free=[int64]$v.SizeRemaining; health=[string]$v.HealthStatus; media=$m; bus=$bus; disk=$dn; sys=([string]$v.DriveLetter -eq $sd)}) }
+  $m=''; $bus=''; $dn=''; $ph=''; $w=$null; $tc=$null; $part=Get-Partition -DriveLetter $v.DriveLetter
+  if($part){ $n=[string]$part.DiskNumber; $pd=$Pds | Where-Object { $_.DeviceId -eq $n } | Select-Object -First 1
+    if($pd){ $m=[string]$pd.MediaType; $bus=[string]$pd.BusType; $dn=[string]$pd.FriendlyName; $ph=[string]$pd.HealthStatus
+      if($m -ne 'SSD' -and $m -ne 'HDD'){ $sp=[int64]$pd.SpindleSpeed; if($bus -eq 'NVMe'){ $m='SSD' } elseif($sp -gt 0 -and $sp -lt 4294967295 -and $bus -ne 'USB'){ $m='HDD' } }
+      if(-not $Rc.ContainsKey($n)){ $Rc[$n]=$pd | Get-StorageReliabilityCounter }
+      $r=$Rc[$n]; if($r){ $w=$r.Wear; $tc=$r.Temperature } } }
+  [void]$Vols.Add(@{l=[string]$v.DriveLetter; label=[string]$v.FileSystemLabel; fs=[string]$v.FileSystem; size=[int64]$v.Size; free=[int64]$v.SizeRemaining; health=[string]$v.HealthStatus; op=[string]$v.OperationalStatus; media=$m; bus=$bus; disk=$dn; ph=$ph; wear=$w; temp=$tc; sys=([string]$v.DriveLetter -eq $sd)}) }
 J @($Vols)`,
+  /* Entretien automatique de Windows : tâche d'optimisation des disques, TRIM, Assistant de stockage (lecture seule) */
+  volCare: String.raw`$t=$null; $x=Get-ScheduledTask -TaskPath '\Microsoft\Windows\Defrag\' -TaskName 'ScheduledDefrag'; if($x){ $t=([string]$x.State -ne 'Disabled') }
+$tr=(Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem').DisableDeleteNotification
+$ss=(Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy').'01'
+J @{ok=$true; task=$t; trim=([int]$tr -ne 1); ss=([int]$ss -eq 1)}`,
   /* Indexation Windows : emplacements inclus / exclus (lecture seule) */
   /* Bilan de santé (lecture seule) : disques (fiabilité), plantages, périphériques, système, réseau local. */
-  trimOn: "fsutil behavior set DisableDeleteNotify 0 | Out-Null; J @{ok=$true; msg='TRIM réactivé'}",
+  trimOn: String.raw`fsutil behavior set DisableDeleteNotify 0 | Out-Null; $n=@{TaskPath='\Microsoft\Windows\Defrag\'; TaskName='ScheduledDefrag'}
+if(Get-ScheduledTask @n){ Enable-ScheduledTask @n | Out-Null }; $x=Get-ScheduledTask @n
+if($x -and [string]$x.State -eq 'Disabled'){ J @{ok=$false; msg='Windows a refusé la réactivation'} } else { J @{ok=$true; msg='Entretien automatique des disques réactivé'} }`,
   hlDisks: String.raw`$Out=New-Object System.Collections.ArrayList
 foreach($d in Get-PhysicalDisk){ $rc=$d | Get-StorageReliabilityCounter
   [void]$Out.Add(@{n=[string]$d.FriendlyName; m=[string]$d.MediaType; h=[string]$d.HealthStatus; wear=$(if($rc){$rc.Wear}else{$null}); temp=$(if($rc){$rc.Temperature}else{$null}); tmax=$(if($rc){$rc.TemperatureMax}else{$null}); rerr=$(if($rc){$rc.ReadErrorsUncorrected}else{$null})}) }
@@ -267,7 +279,8 @@ $bd=Get-CimInstance -Namespace root/wmi -ClassName BatteryStaticData | Select-Ob
 $bf=Get-CimInstance -Namespace root/wmi -ClassName BatteryFullChargedCapacity | Select-Object -First 1
 $bat=$null; if($bd -and $bf -and $bd.DesignedCapacity){ $bat=@{design=[int64]$bd.DesignedCapacity; full=[int64]$bf.FullChargedCapacity} }
 $tr=(Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem').DisableDeleteNotification
-J @{ok=$true; pnp=$pnp; reboot=[bool]$rb; av=$av; rp=$rp; bat=$bat; trimOff=([int]$tr -eq 1); admin=[bool]$adm}`,
+$sdf=Get-ScheduledTask -TaskPath '\Microsoft\Windows\Defrag\' -TaskName 'ScheduledDefrag'
+J @{ok=$true; pnp=$pnp; reboot=[bool]$rb; av=$av; rp=$rp; bat=$bat; trimOff=([int]$tr -eq 1); careOff=([bool]$sdf -and [string]$sdf.State -eq 'Disabled'); admin=[bool]$adm}`,
   hlNet: String.raw`$Ad=New-Object System.Collections.ArrayList
 foreach($a in Get-NetAdapter -Physical | Where-Object { $_.Status -eq 'Up' }){ [void]$Ad.Add(@{n=[string]$a.InterfaceDescription; sp=[int64]$a.ReceiveLinkSpeed; wifi=[bool](([string]$a.PhysicalMediaType + ' ' + [string]$a.InterfaceDescription) -match '802\.11|Wireless|Wi-Fi|WLAN')}) }
 $sig=$null; foreach($ln in (netsh wlan show interfaces)){ if($ln -match '^\s*Signal\s*:\s*(\d+)\s*%'){ $sig=[int]$Matches[1] } }
@@ -282,8 +295,7 @@ foreach($k in @('DefaultRules','WorkingSetRules')){ foreach($r in Get-ChildItem 
   if($u -like 'file:///*'){ $x=$u.Substring(8); if([int]$pr.Include -eq 1){ [void]$inc.Add($x) } else { [void]$exc.Add($x) } } } }
 $s=Get-Service -Name WSearch
 J @{ok=($inc.Count -gt 0 -or $s); svc=[string]$s.Status; start=[string]$s.StartType; inc=@($inc); exc=@($exc)}`,
-  volTrim: "try { Optimize-Volume -DriveLetter ([string]$P.l) -ReTrim -ErrorAction Stop; J @{ok=$true} } catch { J @{ok=$false; msg=$_.Exception.Message} }",
-  optimizeC: "try { Optimize-Volume -DriveLetter $env:SystemDrive.Substring(0,1) -ErrorAction Stop; J @{ok=$true} } catch { J @{ok=$false; msg=$_.Exception.Message} }",
+  volTrim: "try { Optimize-Volume -DriveLetter ([string]$P.l) -ReTrim -ErrorAction Stop; J @{ok=$true} } catch { J @{ok=$false; no=[bool]([string]$_.FullyQualifiedErrorId -match '43022'); msg=$_.Exception.Message} }",
   restorePoint: `
 $before=(Get-ComputerRestorePoint | Sort-Object SequenceNumber | Select-Object -Last 1).SequenceNumber
 Enable-ComputerRestore -Drive ($env:SystemDrive+'\\')

@@ -315,7 +315,7 @@ app.whenReady().then(async () => {
     svcHw: () => engine.svcHw(),
     health: () => engine.health(),
     // Seule connexion en ligne de l'app, à la demande (cœur de l'app ; l'interface reste sans accès extérieur).
-    uninstallApp: id => engine.uninstallApp(id), idxState: () => engine.idxState(), volumes: () => engine.volumes(), volAction: (l, k, m) => engine.volAction(l, k, m), consoles: () => backend.consoles(), fpsDiag: () => require('./fps').diag(),
+    uninstallApp: id => engine.uninstallApp(id), idxState: () => engine.idxState(), volumes: () => engine.volumes(), volAction: (l, k, v) => engine.volAction(l, k, v), volCare: () => engine.volCare(), consoles: () => backend.consoles(), fpsDiag: () => require('./fps').diag(),
     apply: changes => engine.apply(changes),
     action: (id, phase, params) => engine.action(id, phase, params),
     startupList: () => engine.startupList(),
