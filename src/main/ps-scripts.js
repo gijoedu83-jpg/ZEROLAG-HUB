@@ -351,6 +351,10 @@ $pg=$null; if($png){ $ok=0; $t=@(); for($i=0;$i -lt 10;$i++){ try { $r=$png.Send
   const g = S.gpuLite.replace(/\nJ @\{gpu=(.*)\}$/s, (m, x) => '\n' + LOOP_EXTRA + '\n' + LOOP_PROC + '\n[Console]::Out.WriteLine((J @{lim=$lim; pg=$pg; top=$top; gpu=' + x + '})); [Console]::Out.Flush()');
   if (g === S.gpuLite) throw new Error('gpuLoop : script inattendu');
   S.gpuLoop = LOOP_HEAD + '\n$t0=Get-Date\nwhile($true){\n' + g + '\nif(-not (Get-Process -Id $P.pp)){ break }; if(((Get-Date)-$t0).TotalHours -gt 6){ break }; Start-Sleep -Seconds 15 }';
+  /* Accueil : carte graphique (utilisation 3D + mémoire vidéo) en continu par un seul PowerShell, au lieu d'un nouveau toutes les 4 s. */
+  const gq = S.gpuQuick.replace(/\nJ @\{gpu=(.*)\}$/s, (m, x) => '\n[Console]::Out.WriteLine((J @{gpu=' + x + '})); [Console]::Out.Flush()');
+  if (gq === S.gpuQuick) throw new Error('gpuQuickLoop : script inattendu');
+  S.gpuQuickLoop = '$t0=Get-Date\nwhile($true){\n' + gq + '\nif(-not (Get-Process -Id $P.pp)){ break }; if(((Get-Date)-$t0).TotalMinutes -gt 30){ break }; Start-Sleep -Milliseconds 1500 }';
   S.monitorLoop = '$t0=Get-Date\nwhile($true){\n' + body + '\nif(-not (Get-Process -Id $P.pp)){ break }; if(((Get-Date)-$t0).TotalMinutes -gt 15){ break }; Start-Sleep -Milliseconds 2000 }';
 }
 

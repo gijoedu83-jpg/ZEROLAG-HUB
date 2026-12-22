@@ -114,7 +114,16 @@ async function quit() {
 }
 /* Notification de l'app (pas celle de Windows) : petite fenêtre sans cadre en bas à droite, au-dessus du jeu
  * (fenêtré / plein écran sans bordure), sans prendre le focus ; détruite après quelques secondes → rien ne reste en mémoire. */
-let toastWin = null, quickPrev = null;
+let toastWin = null, quickPrev = (() => { const t = require('os').cpus().reduce((a, c) => { const x = c.times; a.idle += x.idle; a.all += x.user + x.nice + x.sys + x.idle + x.irq; return a; }, { idle: 0, all: 0 }); return t; })(); // base dès le démarrage : premier % processeur sans attente
+/* Carte graphique pour l'Accueil : un PowerShell continu (priorité basse) tant que l'Accueil la demande, arrêté 20 s après la dernière demande. */
+const gpuLive = { s: null, last: null, idle: null };
+function gpuLiveTouch() {
+  if (!gpuLive.s && backendWin.psStream) {
+    const me = gpuLive.s = backendWin.psStream('gpuQuickLoop', { pp: process.pid }, r => { gpuLive.last = r; }, () => { if (gpuLive.s === me) gpuLive.s = null; }, { low: true });
+  }
+  clearTimeout(gpuLive.idle); gpuLive.idle = setTimeout(() => { const x = gpuLive.s; gpuLive.s = null; if (x) x.stop(); }, 20000);
+  return gpuLive.last;
+}
 function notify(title, body, kind) {
   try {
     if (toastWin && !toastWin.isDestroyed()) toastWin.destroy();
@@ -258,7 +267,7 @@ app.whenReady().then(async () => {
       const prev = quickPrev; quickPrev = t;
       const cpu = prev && t.all > prev.all ? Math.round(100 * (1 - (t.idle - prev.idle) / (t.all - prev.all))) : null;
       const r = { cpu, ramTotal: os.totalmem(), ramUsed: os.totalmem() - os.freemem() };
-      if (withGpu) { try { const g = await backendWin.ps('gpuQuick'); if (g) { r.gpu = g.gpu; r.vram = g.vram; } } catch (e) {} }
+      if (withGpu) { try { const g = gpuLiveTouch(); if (g) { r.gpu = g.gpu; r.vram = g.vram; } } catch (e) {} } // jamais d'attente : dernière mesure connue
       return r;
     },
     killProc: name => engine.killProc(name),

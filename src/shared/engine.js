@@ -362,7 +362,7 @@
           r => { monLast = { r, at: Date.now() }; monWait.splice(0).forEach(f => f()); },
           () => { if (monS === me) { monS = null; monLast = null; } monWait.splice(0).forEach(f => f()); });
       }
-      clearTimeout(monIdle); monIdle = setTimeout(monStop, 12000);
+      clearTimeout(monIdle); monIdle = setTimeout(monStop, 60000); // gardé 1 min : retour au moniteur sans nouvelle attente
       if (!monLast || Date.now() - monLast.at > 8000) await new Promise(res => { monWait.push(res); setTimeout(res, 20000); });
       return monLast ? monLast.r : null;
     }

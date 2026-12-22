@@ -901,11 +901,11 @@
     try {
       while (S.tab === 'accueil' && !S.search) {
         if (!document.hidden) {
-          try { const r = await api('quickStats', n % 4 === 0); S.quick = Object.assign({}, S.quick, r); if (r.cpu == null) { await new Promise(x => setTimeout(x, 500)); Object.assign(S.quick, await api('quickStats', false)); } } catch (e) {}
+          try { const r = await api('quickStats', true); S.quick = Object.assign({}, S.quick, r); } catch (e) {} // instantané : carte graphique = dernière mesure du PowerShell continu
           const el = document.getElementById('mini'); if (el) morph(el, miniHtml());
           n++;
         }
-        await new Promise(r => setTimeout(r, 1000)); // processeur et mémoire : lecture Node sans coût ; carte graphique toutes les 4 s
+        await new Promise(r => setTimeout(r, 1000)); // processeur et mémoire : lecture Node sans coût ; carte graphique mesurée en continu (1,5 s)
       }
     } finally { miniBusy = false; }
   }
@@ -1008,7 +1008,7 @@
   async function monLoop() {
     if (monBusy) return; monBusy = true;
     // Affichage immédiat (processeur / mémoire mesurés par l'app) pendant que Windows prépare ses compteurs
-    if (!S.mon) { try { await api('quickStats'); await new Promise(r => setTimeout(r, 400)); S.quick = Object.assign({}, S.quick, await api('quickStats')); if (!S.mon && S.sub === 'moniteur') render(); } catch (e) {} }
+    if (!S.mon) { try { S.quick = Object.assign({}, S.quick, await api('quickStats', true)); if (!S.mon && S.sub === 'moniteur') render(); } catch (e) {} }
     if (!S.vols) api('volumes').then(v => { S.vols = v; }).catch(() => {});
     try {
       while (S.tab === 'systeme' && S.sub === 'moniteur' && !S.search) {
@@ -1809,6 +1809,7 @@
     }
     // Réouverture sans données gardées (fenêtre libérée) : logo + barre de chargement plutôt qu'une page vide.
     if (nointro) { intro.style.transition = ''; intro.classList.remove('out'); }
+    api('quickStats', true).catch(() => {}); // carte graphique : mesure lancée pendant le chargement, prête pour l'Accueil
     step(15, 'Connexion à Windows…');
     S.info = await api('info'); api('updState').then(u => { S.upd = u || {}; }).catch(() => {}); api('fpsTask').then(f => { S.fpsTask = f || null; }).catch(() => {});
     // Lectures en parallèle (chacune lance Windows PowerShell) ; aucune analyse : elle se lance à la main.
