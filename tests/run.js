@@ -435,7 +435,11 @@ function fakeBackend(admin) {
   let bx = null; const engX = { settings: () => ({ autoBoost: true, noAuto: ['cs2.exe'] }), cachedGames: () => [{ name: 'CS2', exe: 'C:\\G\\cs2.exe' }], boostState: () => bx, boost: async on => { bx = on ? { at: 1 } : null; return { ok: true }; }, boostGame: async () => ({}) };
   const wX = W.create({ engine: engX, run: async () => ({ code: 0, out: '"cs2.exe","9"' }), notify: () => {}, onChange: () => {}, minRunMs: 0 });
   await wX._tick(); chk(!bx && wX.playing() && wX.playing().name === 'CS2', 'jeu exclu du Boost auto : pas de Boost, jeu repéré');
-  console.log(f ? 'watcher : ' + f + ' échec(s)' : 'watcher : 12 réussis');
+  // Magasin qui déclare un lanceur (Epic) : le vrai programme du jeu (alt) est reconnu, Boost et priorité sur lui
+  let ba = null; const pa = []; const engA = { settings: () => ({ autoBoost: true }), cachedGames: () => [{ name: 'Fortnite', exe: 'D:\\Epic\\Fortnite\\FortniteGame\\Binaries\\Win64\\FortniteLauncher.exe', alt: ['FortniteClient-Win64-Shipping.exe'] }], boostState: () => ba, boost: async on => { ba = on ? { at: 1 } : null; return { ok: true }; }, boostGame: async e => { pa.push(e); return {}; } };
+  const wA = W.create({ engine: engA, run: async () => ({ code: 0, out: '"FortniteClient-Win64-Shipping.exe","9"' }), notify: () => {}, onChange: () => {}, minRunMs: 0 });
+  await wA._tick(); chk(ba && wA.playing() && wA.playing().exe === 'fortniteclient-win64-shipping.exe' && /fortniteclient-win64-shipping\.exe$/.test(pa[0] || ''), 'lanceur Epic : vrai programme du jeu reconnu (' + JSON.stringify(wA.playing()) + ' ' + pa[0] + ')');
+  console.log(f ? 'watcher : ' + f + ' échec(s)' : 'watcher : 13 réussis');
   if (f) process.exitCode = 1;
 })();
 

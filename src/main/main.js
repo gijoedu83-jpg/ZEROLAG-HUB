@@ -215,7 +215,8 @@ function jumpList() {
 function applySettings() {
   const set = engine.settings();
   if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: !!set.autostart, args: ['--hidden'] });
-  if (set.autoBoost || engine.boostState()) watcher.start(); else watcher.stop(); // surveillance seulement si utile
+  const bc = engine.boostConfig() || {};
+  if (set.autoBoost || engine.boostState() || bc.ov === true || bc.report === true) watcher.start(); else watcher.stop(); // surveillance seulement si utile (Boost auto, Boost en cours, compteur FPS ou rapport)
   buildTray();
 }
 function handleArgs(argv) {
@@ -280,7 +281,7 @@ app.whenReady().then(async () => {
       return r;
     },
     killProc: name => engine.killProc(name),
-    boostConfig: cfg => engine.boostConfig(cfg), gameCfg: (exe, cfg) => engine.gameCfg(exe, cfg), gameCfgs: () => engine.gameCfgs(),
+    boostConfig: cfg => { const r = engine.boostConfig(cfg); if (cfg) applySettings(); return r; }, gameCfg: (exe, cfg) => engine.gameCfg(exe, cfg), gameCfgs: () => engine.gameCfgs(),
     boostState: () => engine.boostState(),
     history: () => engine.history(),
     settings: p => { const r = engine.settings(p); if (p) applySettings(); return r; },
