@@ -1786,7 +1786,7 @@
     const skipIntro = !S.settings.intro || reload || /[?&]nointro/.test(location.search);
     if (skipIntro && !reload) intro.classList.add('out');
     const step = (p, m) => { bar.style.width = p + '%'; if (m) msg.textContent = m; };
-    intro.addEventListener('click', () => intro.classList.add('out'));
+    // Pas de clic pour passer l'intro : elle disparaît une fois l'app prête (sinon page vide pendant le chargement)
     // Réouverture depuis l'icône : affichage immédiat avec les données gardées par le processus principal, mise à jour en fond.
     const cache = skipIntro && !reload ? await api('bootCache').catch(() => null) : null;
     if (cache) {

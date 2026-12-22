@@ -68,7 +68,7 @@ function parser(onFrame, app, now) {
       const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
       if (!l) continue;
       const c = l.split(',');
-      if (col < 0) { col = c.indexOf('MsBetweenPresents'); mcol = c.indexOf('PresentMode'); acol = c.indexOf('Application'); continue; } // ligne d'en-tête
+      if (col < 0) { const h = c.map(x => x.trim().toLowerCase()); col = ['msbetweenpresents', 'frametime', 'msbetweenappstart'].map(k => h.indexOf(k)).find(k => k >= 0); if (col === undefined) col = -2; mcol = h.indexOf('presentmode'); acol = h.indexOf('application'); continue; } // ligne d'en-tête (colonnes v1 ou v2)
       if (app && acol >= 0) {
         const a = String(c[acol]).toLowerCase();
         if (a === app) { mine++; if (use !== app) { use = app; f.app = app; } } // le jeu attendu affiche des images : toujours lui
@@ -77,7 +77,8 @@ function parser(onFrame, app, now) {
           if (a !== use) continue;
         }
       }
-      onFrame(parseFloat(c[col]), mcol >= 0 ? modeOf(c[mcol]) : '');
+      const ms = col >= 0 ? parseFloat(c[col]) : NaN; if (!(ms > 0)) continue; f.n = (f.n || 0) + 1;
+      onFrame(ms, mcol >= 0 ? modeOf(c[mcol]) : '');
     }
     if (buf.length > 1 << 20) buf = '';
   };
