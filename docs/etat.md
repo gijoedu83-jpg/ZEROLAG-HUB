@@ -234,3 +234,4 @@
 - Compteur FPS : sortie / retour dans le jeu repérés toutes les 0,5 s sur le mode des toutes dernières images (`mnow`) au lieu de la dernière seconde ; délai attendu ≈ 1 à 1,5 s (dont ≈ 1 s de la mesure Windows, incompressible). Non testé en jeu.
 - **1.1.10 publiée** (run 51126778574, Latest : https://github.com/gijoedu83-jpg/ZEROLAG-HUB/releases/tag/v1.1.10).
 - Vos jeux (validé) : ligne d'en-tête des fonctions (GPU dédié, Plein écran classique, Priorité haute, Boost auto, Compteur FPS), interrupteurs seuls en colonnes ; nouvel interrupteur Compteur FPS par jeu (`noOv`, actif par défaut ; watcher donne `key` = exe déclaré, gameNow l'écarte). Non publié.
+- **1.1.11 publiée** (run 51129013794, Latest : https://github.com/gijoedu83-jpg/ZEROLAG-HUB/releases/tag/v1.1.11) : Vos jeux en colonnes + Compteur FPS par jeu. Rien en attente.
