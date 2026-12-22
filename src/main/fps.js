@@ -31,35 +31,45 @@ function summary(st) {
 /* Moyenne depuis la dernière lecture (courbe de la partie, une valeur par mesure de 5 s). */
 function window_(st) { const w = st.win; const r = w.n >= 10 ? Math.round(1000 * w.n / w.sum) : null; st.lastLg = w.lg || 0; st.win = { n: 0, sum: 0, lg: 0 }; return r; }
 
-/* Mesures en direct (surcouche) : les 20 dernières secondes d'images, avec le mode d'affichage du jeu
+/* Mesures en direct (surcouche) : la dernière minute d'images, avec le mode d'affichage du jeu
  * (« direct » = flip indépendant, sans le compositeur de Windows ; « composé » = une image de latence en plus). */
-const LIVE = 20000;
+const LIVE = 60000; // une minute d'images (1 % bas)
 function liveBuf() { return { t: [], m: [], md: [], i0: 0 }; }
 /* Horodatage : les images arrivent par paquets (lecture du fichier toutes les 0,3 s, sortie écrite par blocs) ; chaque image est datée
  * par son propre temps d'image à la suite de la précédente (pas l'heure de lecture), jamais plus de 2,5 s de retard : courbe régulière. */
-function liveAdd(L, ms, mode, now) { if (!(ms > 0) || ms >= MAXMS) return; const t = Math.min(now, Math.max((L.vt || 0) + ms, now - 2500)); L.vt = t; L.t.push(t); L.m.push(ms); L.md.push(mode); if (L.t.length > 20000) { const k = L.t.length - 15000; L.t.splice(0, k); L.m.splice(0, k); L.md.splice(0, k); L.i0 = 0; } }
+function liveAdd(L, ms, mode, now) { if (!(ms > 0) || ms >= MAXMS) return; const t = Math.min(now, Math.max((L.vt || 0) + ms, now - 2500)); L.vt = t; L.t.push(t); L.m.push(ms); L.md.push(mode); if (L.t.length > 40000) { const k = L.t.length - 30000; L.t.splice(0, k); L.m.splice(0, k); L.md.splice(0, k); L.i0 = 0; } }
 function modeOf(s) { s = String(s || ''); return /independent flip/i.test(s) ? 'direct' : /composed/i.test(s) ? 'composed' : /legacy flip|fullscreen/i.test(s) ? 'exclusive' : ''; }
+/* Surcouche, même méthode qu'un overlay en jeu de référence :
+ * - FPS et durée d'image : images de la dernière seconde ;
+ * - 1 % bas : moyenne du 1 % d'images les plus lentes de la dernière minute ;
+ * - courbe : 12 dernières secondes de durées d'image, tranches de 0,2 s = moyenne de la tranche, sauf si une image dépasse
+ *   le seuil de saccade (1,5 × la médiane, 30 ms au moins) : la tranche montre alors cette image (pic). */
+const GRAPH = 12000, LOWS = 60000;
 function live(L, now, pts) {
-  pts = pts || 80; now = now || Date.now();
+  pts = pts || 60; now = now || Date.now();
   let i = L.i0; while (i < L.t.length && L.t[i] < now - LIVE) i++; L.i0 = i;
   if (L.i0 > 5000) { L.t.splice(0, L.i0); L.m.splice(0, L.i0); L.md.splice(0, L.i0); L.i0 = 0; i = 0; }
   const n = L.t.length - i; if (n < 10) return null;
   const tl = L.t[L.t.length - 1];
-  let s1 = 0, n1 = 0, lg = 0; const md = {}, B = new Array(pts).fill(0), Bs = new Array(pts).fill(0), Bn = new Array(pts).fill(0), step = LIVE / pts, sorted = [];
+  let s1 = 0, n1 = 0; const md = {}, low = [], gr = [];
   for (let j = i; j < L.t.length; j++) {
-    const t = L.t[j], ms = L.m[j]; sorted.push(ms); if (ms >= 50) lg++;
-    if (t >= tl - 500) { s1 += ms; n1++; } // FPS : la dernière demi-seconde d'images reçues (affichage 4 fois par seconde, réactif)
+    const t = L.t[j], ms = L.m[j]; low.push(ms);
+    if (t >= tl - 1000) { s1 += ms; n1++; }
     if (t >= tl - 2000 && L.md[j]) md[L.md[j]] = (md[L.md[j]] || 0) + 1;
-    const b = Math.min(pts - 1, Math.max(0, Math.floor((t - (now - LIVE)) / step))); if (ms > B[b]) B[b] = ms; Bs[b] += ms; Bn[b]++;
+    if (t >= now - GRAPH) gr.push(j);
   }
-  // Stabilité (courbe de la surcouche) : écart entre l'image la plus longue de la tranche et la moyenne de la tranche.
-  // Images régulières = 0, quel que soit le nombre de FPS ; une saccade = un pic. Tranche vide = 0.
-  const jit = B.map((m, b) => Bn[b] ? +Math.max(0, m - Bs[b] / Bn[b]).toFixed(1) : 0);
-  // Tranche sans image reçue (paquet arrivé en retard) : on garde la valeur précédente au lieu de 0 (un vrai blocage apparaît, lui, comme une image longue)
-  for (let b = 1; b < pts; b++) if (!B[b] && B[b - 1]) B[b] = B[b - 1];
-  sorted.sort((a, b) => a - b); const p99 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.99))];
+  // 1 % bas (dernière minute) : moyenne des images les plus lentes
+  let low1 = null;
+  if (low.length >= 100) { low.sort((a, b) => b - a); const k = Math.ceil(low.length / 100); let s = 0; for (let q = 0; q < k; q++) s += low[q]; low1 = Math.round(1000 / (s / k)); }
+  // courbe
+  const gm = gr.map(j => L.m[j]).sort((a, b) => a - b), gn = gm.length;
+  const med = gn ? (gm[gn >> 1] + gm[(gn - 1) >> 1]) / 2 : 16, thr = Math.max(30, 1.5 * med);
+  const B = new Array(pts).fill(0), Bs = new Array(pts).fill(0), Bn = new Array(pts).fill(0), step = GRAPH / pts; let lg = 0;
+  for (const j of gr) { const ms = L.m[j], b = Math.min(pts - 1, Math.max(0, Math.floor((L.t[j] - (now - GRAPH)) / step))); if (ms > B[b]) B[b] = ms; Bs[b] += ms; Bn[b]++; if (ms > thr) lg++; }
+  const g = B.map((m, b) => Bn[b] ? +(m > thr ? m : Bs[b] / Bn[b]).toFixed(1) : 0);
+  for (let b = 1; b < pts; b++) if (!g[b] && g[b - 1]) g[b] = g[b - 1]; // tranche sans image reçue (paquet en retard) : valeur précédente
   const mode = Object.keys(md).sort((a, b) => md[b] - md[a])[0] || '';
-  return { fps: n1 ? Math.round(1000 * n1 / s1) : null, ft: n1 ? +(s1 / n1).toFixed(1) : null, low1: Math.round(1000 / p99), lg, pts: B.map(x => +x.toFixed(1)), jit, mode };
+  return { fps: n1 ? Math.round(1000 * n1 / s1) : null, ft: n1 ? +(s1 / n1).toFixed(1) : null, low1, lg, g, thr: +thr.toFixed(1), mode };
 }
 
 /* Lecture d'une sortie CSV de PresentMon (--v1_metrics) : colonnes MsBetweenPresents et PresentMode. */
