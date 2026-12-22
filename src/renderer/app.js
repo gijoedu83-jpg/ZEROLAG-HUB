@@ -93,6 +93,10 @@
     ve.className = 'ver' + (cl ? ' upd-' + cl : ''); ve.title = tip; ve.disabled = us === 'checking' || us === 'downloading';
     ve.innerHTML = '<span class="ver-t"><small>' + esc(lab) + '</small><b>v' + esc(vv) + (S.info.mock ? '<em class="ver-tag">Aperçu</em>' : beta ? '<em class="ver-tag">Bêta</em>' : '') + '</b></span>' +
       (us === 'available' || us === 'ready' ? '<span class="ver-up">' + icon(us === 'ready' ? 'restart' : 'dl') + '</span>' : '') + (us === 'downloading' ? '<i class="ver-prog" style="width:' + (u.percent || 0) + '%"></i>' : '');
+    { // Flèche jaune animée au-dessus du bouton de version quand une mise à jour attend (disponible ou prête à installer)
+      const ar = $('#verArrow'), on = us === 'available' || us === 'ready';
+      if (ar) { ar.hidden = !on; if (on) ar.style.left = (ve.offsetLeft + ve.offsetWidth / 2) + 'px'; }
+    }
     const profName = () => { const a = presetActive(); return a === 'custom' ? 'Personnalisé' : (C.PRESETS.find(p => p.id === a) || {}).label || 'Personnalisé'; };
     const cta = $('#cta');
     cta.className = 'cta' + (n ? ' apply' : S.burning ? ' burn' : S.boost ? ' live' : ' idle');
