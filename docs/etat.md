@@ -198,5 +198,6 @@
 - `hwW()` donne un poids par jauge (fluidité / réaction / réactivité) selon le matériel : carte graphique (HAGS 0 si inutile), graphique intégré, processeur (threads, hybride, X3D → mode d'alimentation 0), RAM (8 Go ou mémoire presque pleine), disque dur, portable/batterie, écran rapide (≥ 120 Hz). Un réglage inutile sur ce PC ne compte ni dans l'optimal ni dans le gain.
 - Toujours en attente : disposition de la surcouche (non commitée), publication 1.1.7.
 
-## 22/12 — Publication 1.1.7
+## 22/12 — Publication 1.1.7 (en ligne, run 51087495576, Latest)
 - Contenu : Impact estimé repensé (gris / vert / rouge, poids selon le matériel, jauge pleine atteignable), courbe sans faux creux, disposition de la surcouche (1 % bas / image à droite des FPS, hauteur 166).
+- Écart 80 / 40 FPS signalé : génération d'images (le compteur du jeu ne la compte pas) ; ZeroLag compte les images affichées, rien à corriger.
