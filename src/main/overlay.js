@@ -40,7 +40,7 @@ function create({ BrowserWindow, screen, globalShortcut, engine, session, notify
   function cursorDisp() { try { return screen.getDisplayNearestPoint(screen.getCursorScreenPoint()); } catch (e) { return null; } }
   function pickDisp(c) {
     let prim = null; try { prim = screen.getPrimaryDisplay(); } catch (e) {}
-    if (c.ovScreen === 'main' && prim) return prim;
+    if ((c.ovScreen || 'main') === 'main' && prim) return prim;
     if (c.ovScreen === 'other') { try { const o = screen.getAllDisplays().find(d => !prim || d.id !== prim.id); if (o) return o; } catch (e) {} return prim; }
     return cursorDisp() || prim;
   }
@@ -84,10 +84,10 @@ function create({ BrowserWindow, screen, globalShortcut, engine, session, notify
     const k = d.exe || d.game;
     if (!ph || ph.k !== k) { // nouvelle partie : écran du jeu = celui où se trouve la souris (le jeu la garde au centre)
       ph = { k, f0: 0, base: null, bm: '', bad: 0, blocked: false, told: false };
-      disp = pickDisp(c); ph.scr = c.ovScreen || 'auto';
+      disp = pickDisp(c); ph.scr = c.ovScreen || 'main';
       destroy();
-    } else if (ph.scr !== (c.ovScreen || 'auto')) { ph.scr = c.ovScreen || 'auto'; disp = pickDisp(c); ph.away = 0; if (win) place(POS.includes(c.ovPos) ? c.ovPos : 'tl', scaleOf(c)); }
-    else if ((c.ovScreen || 'auto') === 'auto') { // automatique : suit l'écran où reste la souris (le jeu la garde chez lui) ; 8 s de suite ailleurs pour changer
+    } else if (ph.scr !== (c.ovScreen || 'main')) { ph.scr = c.ovScreen || 'main'; disp = pickDisp(c); ph.away = 0; if (win) place(POS.includes(c.ovPos) ? c.ovPos : 'tl', scaleOf(c)); }
+    else if ((c.ovScreen || 'main') === 'auto') { // automatique : suit l'écran où reste la souris (le jeu la garde chez lui) ; 8 s de suite ailleurs pour changer
       const cur = cursorDisp();
       ph.away = cur && disp && cur.id !== disp.id ? (ph.away || 0) + 1 : 0;
       if (ph.away >= 8) { disp = cur; ph.away = 0; if (win) place(POS.includes(c.ovPos) ? c.ovPos : 'tl', scaleOf(c)); }
