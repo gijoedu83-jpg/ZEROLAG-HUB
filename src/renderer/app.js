@@ -1038,6 +1038,7 @@
   const fpsOk = () => !!(S.info && S.info.admin) || !!(S.fpsTask && S.fpsTask.ok);
   const ONCE = 'Une seule fois : ZeroLag installe alors la mesure des FPS sans mode administrateur, et les prochains lancements n’auront plus besoin de ce mode.';
   /* Boost › Surcouche : réglages et conditions d'utilisation (la surcouche va avec le rapport de partie). */
+  const OV_SCR = [['auto', 'Automatique'], ['main', 'Principal'], ['other', 'Secondaire']];
   const OV_POS = [['tl', 'Haut gauche'], ['tr', 'Haut droite'], ['bl', 'Bas gauche'], ['br', 'Bas droite']];
   const OV_KEYS = ['Alt+Shift+Z', 'Ctrl+Shift+Z', 'Ctrl+Alt+O'];
   const OV_SIZES = [0.5, 0.75, 1, 1.25, 1.5];
@@ -1062,7 +1063,8 @@
       h += '<div class="row"><div><div class="row-t">Mesure des FPS sans mode administrateur' + (ok ? ' <span class="badge ok">Autorisée</span>' : '') + '</div><div class="row-d">' +
         (ok ? 'Installée : les FPS sont mesurés même quand ZeroLag n’est pas en admin. Désactiver retire l’autorisation (Windows demande votre accord).' : 'Recommandé. Windows demande votre accord une seule fois (relance en admin), puis plus jamais pour les FPS. Seul l’outil de mesure (PresentMon, signé Intel, copié dans un dossier protégé) reçoit les droits, uniquement pendant vos parties.') +
         '</div></div><button class="sw' + (want ? ' on' : '') + '" data-fpstask="' + (want ? 0 : 1) + '"></button></div>'; }
-    h += '<div class="row' + (on ? '' : ' off') + '"><div><div class="row-t">Position</div><div class="row-d">Sur l’écran du jeu.</div></div><div class="chips">' + OV_POS.map(([k, l]) => '<button class="chipt' + ((cfg.ovPos || 'tl') === k ? ' on' : '') + '" data-ovpos="' + k + '"' + (on ? '' : ' disabled') + '>' + l + '</button>').join('') + '</div></div>';
+    h += '<div class="row' + (on ? '' : ' off') + '"><div><div class="row-t">Écran</div><div class="row-d">Automatique : l’écran du jeu (là où reste la souris pendant la partie). Sinon, toujours l’écran choisi.</div></div><div class="chips">' + OV_SCR.map(([k, l]) => '<button class="chipt' + ((cfg.ovScreen || 'auto') === k ? ' on' : '') + '" data-ovscr="' + k + '"' + (on ? '' : ' disabled') + '>' + l + '</button>').join('') + '</div></div>';
+    h += '<div class="row' + (on ? '' : ' off') + '"><div><div class="row-t">Position</div><div class="row-d">Dans un coin de l’écran choisi.</div></div><div class="chips">' + OV_POS.map(([k, l]) => '<button class="chipt' + ((cfg.ovPos || 'tl') === k ? ' on' : '') + '" data-ovpos="' + k + '"' + (on ? '' : ' disabled') + '>' + l + '</button>').join('') + '</div></div>';
     h += '<div class="row' + (on ? '' : ' off') + '"><div><div class="row-t">Taille</div><div class="row-d">De 50 % à 150 % de la taille normale.</div></div><div class="chips">' + OV_SIZES.map(k => '<button class="chipt' + ((cfg.ovScale || 1) === k ? ' on' : '') + '" data-ovsize="' + k + '"' + (on ? '' : ' disabled') + '>' + Math.round(k * 100) + ' %</button>').join('') + '</div></div>';
     h += '<div class="row' + (on ? '' : ' off') + '"><div><div class="row-t">Raccourci pour masquer / afficher</div><div class="row-d">Fonctionne pendant la partie, sans quitter le jeu.</div></div><div class="chips">' + OV_KEYS.map(k => '<button class="chipt' + ((cfg.ovKey || OV_KEYS[0]) === k ? ' on' : '') + '" data-ovkey="' + k + '"' + (on ? '' : ' disabled') + '>' + k.replace(/Ctrl/, 'Ctrl') + '</button>').join('') + '</div></div>';
     h += '</div><div class="ov-side"><div class="card ov-prev"><div class="group">Aperçu</div>' + ovPreview(cfg) + '</div></div></div>';
@@ -1654,6 +1656,7 @@
       } else if (r && r.ok === false && r.msg) toast('Mesure des FPS', r.msg, 'warn');
       return render();
     }
+    if (d.ovscr) { S.boostCfg = await api('boostConfig', { ovScreen: d.ovscr }); return render(); }
     if (d.ovpos || d.ovkey || d.ovsize) { S.boostCfg = await api('boostConfig', d.ovpos ? { ovPos: d.ovpos } : d.ovkey ? { ovKey: d.ovkey } : { ovScale: Math.min(1.5, Math.max(0.5, +d.ovsize || 1)) }); return render(); }
     if (d.bcfg) { const cfg = S.boostCfg || await api('boostConfig'), v = !cfg[d.bcfg], ch = { [d.bcfg]: v };
       if (d.bcfg === 'report' && v) ch.ov = true; // activer le rapport allume aussi la surcouche (désactivable ensuite seule)

@@ -186,3 +186,4 @@
 - **22/12** : retour 1.1.4 : surcouche toujours « FPS en attente » (CPU/GPU/temp OK). Hypothèse : sortie redirigée en UTF-16 → lecture auto UTF-8/UTF-16 (decoder() dans fps.js, octets bruts lus, admin et tâche) + diagnostic sous « FPS en attente » (fichier non créé / aucune donnée / format illisible / jeu non vu) ; test encodages. Non publié (1.1.5).
 - **22/12** : 1.1.5 en cours de publication (FPS UTF-16 + diagnostic surcouche).
 - **22/12** : UTF-16 avec BOM CONFIRMÉ chez l'utilisateur (255 254 …). 1.1.5 PUBLIÉE (run 51070992592, Latest).
+- **22/12** : 1.1.5 : FPS OK chez l'utilisateur (40 FPS) mais surcouche sur l'écran secondaire → réglage « Écran » (Automatique / Principal / Secondaire, ovScreen) ; automatique suit l'écran où reste la souris (8 s de suite pour changer). Graphique en dents de scie : images datées à la lecture (paquets) → datées par leur temps d'image (horloge virtuelle, retard ≤ 1 s), FPS sur la dernière seconde reçue. Non publié.

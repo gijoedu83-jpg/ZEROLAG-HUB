@@ -35,17 +35,20 @@ function window_(st) { const w = st.win; const r = w.n >= 10 ? Math.round(1000 *
  * (« direct » = flip indépendant, sans le compositeur de Windows ; « composé » = une image de latence en plus). */
 const LIVE = 20000;
 function liveBuf() { return { t: [], m: [], md: [], i0: 0 }; }
-function liveAdd(L, ms, mode, now) { if (!(ms > 0) || ms >= MAXMS) return; L.t.push(now); L.m.push(ms); L.md.push(mode); if (L.t.length > 20000) { const k = L.t.length - 15000; L.t.splice(0, k); L.m.splice(0, k); L.md.splice(0, k); L.i0 = 0; } }
+/* Horodatage : les images arrivent par paquets (lecture du fichier toutes les 0,3 s, sortie écrite par blocs) ; chaque image est datée
+ * par son propre temps d'image à la suite de la précédente (pas l'heure de lecture), jamais plus d'1 s de retard : courbe régulière. */
+function liveAdd(L, ms, mode, now) { if (!(ms > 0) || ms >= MAXMS) return; const t = Math.min(now, Math.max((L.vt || 0) + ms, now - 1000)); L.vt = t; L.t.push(t); L.m.push(ms); L.md.push(mode); if (L.t.length > 20000) { const k = L.t.length - 15000; L.t.splice(0, k); L.m.splice(0, k); L.md.splice(0, k); L.i0 = 0; } }
 function modeOf(s) { s = String(s || ''); return /independent flip/i.test(s) ? 'direct' : /composed/i.test(s) ? 'composed' : /legacy flip|fullscreen/i.test(s) ? 'exclusive' : ''; }
 function live(L, now, pts) {
   pts = pts || 60; now = now || Date.now();
   let i = L.i0; while (i < L.t.length && L.t[i] < now - LIVE) i++; L.i0 = i;
   if (L.i0 > 5000) { L.t.splice(0, L.i0); L.m.splice(0, L.i0); L.md.splice(0, L.i0); L.i0 = 0; i = 0; }
   const n = L.t.length - i; if (n < 10) return null;
+  const tl = L.t[L.t.length - 1];
   let s1 = 0, n1 = 0, lg = 0; const md = {}, B = new Array(pts).fill(0), step = LIVE / pts, sorted = [];
   for (let j = i; j < L.t.length; j++) {
     const t = L.t[j], ms = L.m[j]; sorted.push(ms); if (ms >= 50) lg++;
-    if (t >= now - 1000) { s1 += ms; n1++; }
+    if (t >= tl - 1000) { s1 += ms; n1++; } // FPS : la dernière seconde d'images reçues
     if (t >= now - 2000 && L.md[j]) md[L.md[j]] = (md[L.md[j]] || 0) + 1;
     const b = Math.min(pts - 1, Math.max(0, Math.floor((t - (now - LIVE)) / step))); if (ms > B[b]) B[b] = ms;
   }
