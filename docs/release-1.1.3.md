@@ -14,7 +14,7 @@ Déjà installé : cliquez sur le bouton de version en bas à gauche pour mettre
 - **Jeu lancé par un lanceur** : si l'exe enregistré n'affiche aucune image, la mesure se cale sur le programme du jeu qui en affiche (jamais un navigateur, un lanceur ou Discord).
 - Si la mesure échoue, la surcouche l'indique (« FPS : aucune image reçue ») au lieu d'attendre indéfiniment.
 
-À la première ouverture après la mise à jour, ZeroLag propose une relance en administrateur pour remplacer l'ancienne tâche de mesure : accord de Windows demandé une seule fois.
+Après la mise à jour, ZeroLag propose une fois de se relancer en administrateur (au lancement d'un jeu avec la surcouche ou les rapports) pour remplacer l'ancienne tâche de mesure : accord de Windows demandé une seule fois.
 
 ### Engagements
 - Rien n'est envoyé en ligne ; aucune donnée personnelle.
