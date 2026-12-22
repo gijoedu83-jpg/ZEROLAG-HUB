@@ -8,7 +8,7 @@ function parseTasklist(out) {
   return names;
 }
 
-function create({ engine, run, notify, onChange, onBoost, intervalMs, minRunMs }) {
+function create({ engine, run, notify, onChange, onBoost, onTick, intervalMs, minRunMs }) {
   const MIN_RUN = minRunMs === undefined ? 60000 : minRunMs;
   let timer = null, games = [], gamesAt = 0, current = null, playing = null, busy = false, n = 0;
   let hot = {}, told = {}; // alertes : application gourmande sur 2 mesures de suite, une seule notification par Boost
@@ -25,6 +25,7 @@ function create({ engine, run, notify, onChange, onBoost, intervalMs, minRunMs }
       if (set.bgAlert !== false && engine.boostState() && n % ALERT_EVERY === 0) await alerts();
       else if (!engine.boostState()) { hot = {}; told = {}; }
     } catch (e) { /* silencieux : on réessaie au prochain passage */ }
+    if (timer && onTick) onTick(playing);
     busy = false;
   }
   async function alerts() {
@@ -58,11 +59,8 @@ function create({ engine, run, notify, onChange, onBoost, intervalMs, minRunMs }
         const st = engine.boostState();
         current = { exe: live(found) || base(found.exe), name: found.name, key: base(found.exe), at: Date.now(), auto: !st || (!!linked && base(found.exe) === linked) };
         if (!st) { const r = await engine.boost(true, found.exe); if (onBoost) onBoost(found.name, r); else notify('Boost activé', found.name + ' détecté : PC en configuration jeu.'); onChange(); }
-        if (engine.boostState()) await engine.boostGame(String(found.exe).replace(/[^\\]+$/, live(found) || base(found.exe))); // priorité Élevée sur le jeu (Boost auto ou manuel)
       } else if (found && current && base(found.exe) === current.key && live(found) && live(found) !== current.exe) {
-        // Le lanceur était seul au départ, le vrai jeu vient de démarrer : mesure et priorité passent sur lui
-        current.exe = live(found);
-        if (engine.boostState()) await engine.boostGame(String(found.exe).replace(/[^\\]+$/, current.exe));
+        current.exe = live(found); // le lanceur était seul au départ, le vrai jeu vient de démarrer : la mesure passe sur lui
       } else if (!found && current) {
         const was = current; current = null;
         // Disparu en moins d'une minute = simple lanceur (le vrai jeu tourne sous un autre nom) : le Boost reste actif, en manuel.
@@ -72,7 +70,7 @@ function create({ engine, run, notify, onChange, onBoost, intervalMs, minRunMs }
   }
   return {
     start() { if (!timer) { timer = setInterval(tick, intervalMs || 8000); tick(); } },
-    stop() { clearInterval(timer); timer = null; },
+    stop() { clearInterval(timer); timer = null; playing = null; if (onTick) onTick(null); },
     refreshGames() { gamesAt = 0; },
     current: () => current,
     playing: () => playing,

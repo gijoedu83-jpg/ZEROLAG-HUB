@@ -1,5 +1,7 @@
 # Décisions (la plus récente en haut)
 
+- **22/12** : Boost : jamais de changement de priorité du jeu (anti-triche, son, enregistrement) ni de l’enregistrement en continu (choix de l’utilisateur). Boost auto activé par défaut pour les nouvelles installations seulement (remplace la décision du 21/12). Rapport de partie : un seul interrupteur, tout est mesuré.
+- **22/12** : Compteur FPS : style de la refonte, taille et informations inchangées.
 - **22/12** : Fonctions sans effet en jeu retirées (bridage d’énergie, services Xbox, cache ARP, réparation du registre, « Priorité haute » par jeu). Toute fonction retirée remet la valeur d’avant chez ceux qui mettent à jour ; les anciennes copies .reg ne sont pas réimportées (entrées mortes).
 - **22/12** : Touches rémanentes et fréquence variable : au choix, hors profils. Resizable BAR et limite d’images : information seulement.
 - **22/12** : Barre du bas : seulement ce qui change ou ce qui va se passer, jamais une information fixe déjà visible ailleurs.

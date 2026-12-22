@@ -29,6 +29,10 @@ const URL = 'file://' + path.resolve(__dirname, '..', 'src', 'renderer', 'index.
   await go('pc:infos', 1200); await page.click('[data-act=copySys]'); await page.waitForTimeout(200);
   { const c = await page.evaluate(() => [window.__copied, window.__copiedHtml]), q = c[0].split('\n').filter(l => l.startsWith('> ')); // Reddit colle tout en un bloc sans les deux espaces de fin de ligne
     if (q.length < 10 || q.slice(0, -1).some(l => !l.endsWith('  ')) || /-#/.test(c[0]) || !/2 To/.test(c[0]) || (c[1].match(/<br>/g) || []).length !== q.length - 1) errs.push('copier ma configuration : ' + JSON.stringify(c)); }
+  await go('jeux:boost', 1500); { const rows = () => page.evaluate(() => [...document.querySelectorAll('#view .pan [data-bcfg]')].map(b => b.dataset.bcfg + (b.classList.contains('on') ? '+' : '-')).join(' ')), a = await rows(); // options du Boost, valeurs par défaut
+    if (a !== 'plan+ pauseUpdate+ sync+ awake+ memCheck+ report- relaunch+') errs.push('options du Boost : ' + a);
+    await page.click('#view [data-act=pickHeavy]'); await page.waitForTimeout(500); const on = await page.evaluate(() => [[...document.querySelectorAll('#view .chipt.on')].map(b => b.dataset.bclose).join(), !!document.querySelector('[data-act=pickHeavy]')]);
+    if (on[0] !== 'chrome,wallpaper' || on[1]) errs.push('gourmandes ouvertes : ' + on); for (const id of ['chrome', 'wallpaper']) { await page.click('#view [data-bclose=' + id + ']'); await page.waitForTimeout(200); } }
   await go('jeux:boost'); if (await page.evaluate(() => [...document.querySelectorAll('.side h3')].some(h => /^(Moniteur|Jouer avec Boost)$/.test(h.textContent)))) errs.push('Boost : cases en double');
   await go('jeux:jeux', 1500); if (!/GPU dédié/.test(await txt()) || /Priorité haute/.test(await txt())) errs.push('colonnes des jeux (deux cartes graphiques)');
   await page.evaluate(() => sessionStorage.clear()); await page.goto(URL + '?fast&nointro&1gpu'); await page.waitForTimeout(1500); await go('jeux:jeux', 1500); if (/GPU dédié/.test(await txt())) errs.push('« GPU dédié » affiché avec une seule carte graphique'); await shot('12-jeux-une-carte');

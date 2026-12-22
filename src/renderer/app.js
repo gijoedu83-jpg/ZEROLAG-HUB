@@ -537,7 +537,7 @@
   const noOv = () => (S.settings && S.settings.noOv) || []; // jeux sans compteur FPS // jeux exclus du Boost automatique (« Jouer » boost toujours)
   const gcfgOf = exe => (S.gameCfgs || {})[gkey(exe)] || null;
   const gameLabel = k => { const g = (S.games || []).find(x => gkey(x.exe) === k); return g ? g.name : String(k).replace(/\.exe$/i, ''); };
-  const GC_OPTS = [['plan', 'Passer en Performances ultimes'], ['priority', 'Donner la priorité au jeu'], ['pauseSearch', 'Mettre l’indexation en pause'], ['pauseUpdate', 'Mettre Windows Update en pause'], ['sync', 'Suspendre la synchronisation cloud'], ['dvr', 'Mettre en pause l’enregistrement en continu']];
+  const GC_OPTS = [['plan', 'Passer en Performances ultimes'], ['pauseUpdate', 'Mettre Windows en pause (mises à jour, indexation)'], ['sync', 'Suspendre la synchronisation cloud']];
   function gcfgBody() {
     const exe = S.gcfgExe, c = gcfgOf(exe), gen = S.boostCfg || {};
     let h = '<div class="row hl gc-main"><div><div class="row-t">Réglages propres à ce jeu</div><div class="row-d">' + (c ? 'Activé : ces réglages remplacent ceux de la page Boost quand ce jeu lance le Boost (bouton Jouer ou Boost automatique).' : 'Désactivé : le jeu suit les réglages généraux de la page Boost.') + '</div></div><button class="sw' + (c ? ' on' : '') + '" data-gcfg="on"></button></div>';
@@ -907,7 +907,7 @@
       '</div></div></div>';
     const live = !!S.boost;
     h += '<div class="card home-boost' + (live ? ' live' : '') + '"><div class="boost-top"><div class="boost-state"><i></i>' + (live ? 'Boost actif' : 'Boost inactif') + '</div></div>' +
-      '<h3>Boost</h3><p>' + (live ? 'Votre PC est en configuration jeu : tout sera rétabli à l’arrêt.' : 'Applis fermées, jeu prioritaire, mises à jour en pause. Tout est rétabli après.') + '</p>' +
+      '<h3>Boost</h3><p>' + (live ? 'Votre PC est en configuration jeu : tout sera rétabli à l’arrêt.' : 'Processeur à fond, applis fermées, mises à jour en pause. Tout est rétabli après.') + '</p>' +
       '<div class="hb-opts"><label class="hb-auto" title="Boost automatique : un jeu de votre liste démarre → Boost ; il se ferme → tout est rétabli."><button class="sw sm' + (S.settings.autoBoost ? ' on' : '') + '" data-set="autoBoost" role="switch" aria-checked="' + !!S.settings.autoBoost + '"></button><span>Boost auto</span></label>' +
       '<label class="hb-auto hb-rep" title="Rapports de partie : après chaque partie avec le Boost (jeu de votre liste détecté), indique ce qui a limité votre PC : processeur, carte graphique, mémoire. Mesures légères, rien n’est envoyé en ligne."><button class="sw sm' + ((S.boostCfg || {}).report ? ' on' : '') + '" data-bcfg="report" role="switch" aria-checked="' + !!(S.boostCfg || {}).report + '"></button><span>Rapports</span></label>' +
         '<label class="hb-auto hb-rep" title="Compteur FPS en jeu : images par seconde, 1% low, durée d’image, processeur et carte graphique par-dessus le jeu. Réglages dans Jeux › Compteur FPS."><button class="sw sm' + ((S.boostCfg || {}).ov === true ? ' on' : '') + '" data-bcfg="ov" role="switch" aria-checked="' + ((S.boostCfg || {}).ov === true) + '"></button><span>FPS en jeu</span></label></div>' +
@@ -1169,12 +1169,12 @@
     const top = 46, Y = v => 29.5 - Math.min(29, v / top * 29), yt = Y(30).toFixed(1);
     let d = ''; for (let i = 0; i < 60; i++) { let v = 7 + Math.sin(i * 1.7) * 0.4 + Math.sin(i * 0.37) * 0.6; if (i === 23) v = 41; if (i === 43) v = 35; d += (i ? 'L' : 'M') + (i * 200 / 59).toFixed(1) + ' ' + Y(v).toFixed(1); }
     const op = ovOp(cfg);
-    return '<div class="ovp-bg"><div class="ovp' + (op < 0.3 ? ' clear' : '') + '" style="zoom:' + (cfg.ovScale || 1) + ';background:rgba(7,10,14,' + op + ')' + (op < 0.3 ? ';border-color:transparent' : '') + '"><div class="hd"><img src="assets/icon64.png" alt=""><b>ZEROLAG</b><i>BOOST</i></div>' +
+    return '<div class="ovp-bg"><div class="ovp' + (op < 0.3 ? ' clear' : '') + '" style="zoom:' + (cfg.ovScale || 1) + ';background:' + (op ? 'linear-gradient(170deg,rgba(20,29,40,' + op + '),rgba(8,12,18,' + op + '))' : 'transparent') + '"><div class="hd"><img src="assets/icon64.png" alt=""><b>ZERO<em>LAG</em></b><i class="on">BOOST</i></div>' +
       '<div class="big"><span>142</span><small>FPS</small><em>1% low <b>98</b></em></div>' +
       (cfg.ovSys !== false ? '<div class="row"><span>CPU <b>41 %</b></span><span>GPU <b>96 %</b></span><span><b>71 °C</b></span></div>' : '') +
       '<div class="gr"><svg viewBox="0 0 200 30" preserveAspectRatio="none"><defs><linearGradient id="ovk" x1="0" x2="1"><stop offset="0" stop-color="#12d2ff"/><stop offset="1" stop-color="#2cff8c"/></linearGradient><clipPath id="ovhi"><rect x="0" y="0" width="200" height="' + yt + '"/></clipPath></defs>' +
-      '<path d="' + d + 'L200 30L0 30Z" fill="url(#ovk)" opacity=".12"/><path d="' + d + '" fill="none" stroke="url(#ovk)" stroke-width="1.3" vector-effect="non-scaling-stroke"/>' +
-      '<path d="' + d + 'L200 ' + yt + 'L0 ' + yt + 'Z" fill="#ff5d5d" opacity=".3" clip-path="url(#ovhi)"/><path d="' + d + '" fill="none" stroke="#ff5d5d" stroke-width="1.6" vector-effect="non-scaling-stroke" clip-path="url(#ovhi)"/></svg></div>' +
+      '<path d="' + d + 'L200 30L0 30Z" fill="url(#ovk)" stroke="none" opacity=".12"/><path d="' + d + '" fill="none" stroke="url(#ovk)" stroke-width="1.3" vector-effect="non-scaling-stroke"/>' +
+      '<path d="' + d + 'L200 ' + yt + 'L0 ' + yt + 'Z" fill="#ff5d5d" stroke="none" opacity=".3" clip-path="url(#ovhi)"/><path d="' + d + '" fill="none" stroke="#ff5d5d" stroke-width="1.6" vector-effect="non-scaling-stroke" clip-path="url(#ovhi)"/></svg></div>' +
       '<div class="lg"><span>image <b>7,0 ms</b></span><span class="hot">2 saccades</span></div></div></div>';
   }
   /* Surcouches en jeu : mémoire vidéo et saccades. Guide (l'app ne modifie pas les réglages des autres logiciels). */
@@ -1258,16 +1258,18 @@
         (tips.length ? '<div class="vd tip"><span class="ri">' + icon('bolt') + '</span><div><b>Conseils pour ce jeu</b>' + tips.map(t => '<span>' + esc(t) + '</span>').join('') + '</div></div>' : '') + '</div></article>';
     }).join('') + '</div><div class="foot-n">Indicatif : moyennes sur toute la partie ; la comparaison se fait avec la partie précédente du même jeu.</div>';
   }
+  /* Applications gourmandes ouvertes et pas encore choisies. Jamais proposées : discussion (vocal en cours), périphériques (profils de la souris), capture, lanceurs ; le cloud a son réglage. */
+  const heavyOpen = cfg => (S.cands || []).filter(x => x.running && !(cfg.close || []).includes(x.id)).map(x => C.APPS.find(p => p.id === x.id)).filter(p => p && p.heavy && ['Navigateur', 'Personnalisation', 'Création', 'Musique'].includes(p.cat));
   function vBoost() {
     if (S.sub === 'rapports') { sessSeen(); return vReports(); }
     if (S.sub === 'surcouche') return vOverlay();
-    const cfg = S.boostCfg || { plan: true, priority: true, memCheck: true, pauseSearch: true, pauseUpdate: true, dvr: true, sync: true, report: false, repFps: true, repPing: true, repProc: true, repTemp: true, relaunch: true, close: [] };
+    const cfg = S.boostCfg || { plan: true, memCheck: true, pauseUpdate: true, sync: true, awake: true, report: false, relaunch: true, close: [] };
     const live = !!S.boost;
     let h = '<div class="boost-hero' + (live ? ' live' : '') + '"><i class="bg"></i><div><div class="boost-top"><div class="boost-state"><i></i>' + (live ? 'Boost actif' : 'Boost inactif') + '</div>' + (S.settings.autoBoost ? '<span class="auto-chip on">' + icon('bolt') + 'Automatique</span>' : '<span class="auto-chip">Manuel</span>') + '</div><h2>BOOST</h2><p>' +
-      (live ? 'Votre PC est en configuration jeu. Arrêtez le Boost après la partie pour tout remettre comme avant.' : 'Coup de pouce pendant la partie : applications gourmandes fermées, jeu prioritaire, mises à jour en pause. Tout est rétabli à l’arrêt. (Le profil, lui, règle Windows une fois pour toutes.)') +
-      '</p></div><div class="bh-k">' + [['bolt', 'Alimentation', cfg.plan ? 'Performances ultimes' : 'Inchangée'], ['x', 'Applications fermées', (cfg.close || []).length], ['play', 'Priorité du jeu', cfg.priority ? 'Élevée' : 'Inchangée'], ['refresh', 'Rétablissement', 'À l’arrêt du Boost']].map(x => '<div>' + icon(x[0]) + '<span>' + x[1] + '</span><b>' + x[2] + '</b></div>').join('') + '</div></div>';
+      (live ? 'Votre PC est en configuration jeu. Arrêtez le Boost après la partie pour tout remettre comme avant.' : 'Coup de pouce pendant la partie : processeur à pleine vitesse, applications fermées, mises à jour en pause. Tout est rétabli à l’arrêt. (Le profil, lui, règle Windows une fois pour toutes.)') +
+      '</p></div><div class="bh-k">' + [['bolt', 'Alimentation', cfg.plan ? 'Performances ultimes' : 'Inchangée'], ['x', 'Applications fermées', (cfg.close || []).length], ['update', 'Windows Update', !cfg.pauseUpdate ? 'Inchangé' : S.info.admin ? 'En pause' : 'Admin requis'], ['refresh', 'Rétablissement', 'À l’arrêt du Boost']].map(x => '<div>' + icon(x[0]) + '<span>' + x[1] + '</span><b>' + x[2] + '</b></div>').join('') + '</div></div>';
     const x3d = C.x3dDual(S.sys && S.sys.cpu), prof = { plan: !x3d && S.states.powerPlan === 2 };
-    const OI = { plan: 'bolt', priority: 'play', memCheck: 'ram', pauseSearch: 'search', pauseUpdate: 'update', report: 'chart', sync: 'globe', dvr: 'image', relaunch: 'refresh' };
+    const OI = { plan: 'bolt', memCheck: 'ram', pauseUpdate: 'update', report: 'chart', sync: 'globe', awake: 'screen', relaunch: 'refresh' };
     const opt = (k, t, d, full) => '<div class="row ric' + (OI[k] ? '' : ' subo') + (cfg[k] ? ' is-on' : '') + '"><span class="ri">' + (OI[k] ? icon(OI[k]) : '') + '</span><div><div class="row-t">' + t + (prof[k] ? '<span class="badge prof">Déjà réglé par votre profil</span>' : '') + '</div><div class="row-d"' + (full && !prof[k] ? ' title="' + esc(full) + '"' : '') + '>' + (prof[k] ? 'Le Boost n’y change rien.' : d) + '</div></div><button class="sw' + (cfg[k] ? ' on' : '') + '" data-bcfg="' + k + '"></button></div>';
     const nGames = watchedGames().length, nOut = (S.games || []).length - nGames;
     let b = '<div class="group">Déclenchement</div>' +
@@ -1277,24 +1279,20 @@
       '<div class="group" style="margin-top:24px">Pendant le Boost</div>' +
       // Une ligne par fonction ; le détail est dans l'info-bulle
       opt('plan', 'Passer en Performances ultimes', x3d ? 'Sans effet sur votre Ryzen X3D : il doit rester en Équilibré.' : 'Processeur à pleine vitesse, images plus régulières.', x3d ? 'En Équilibré, le pilote AMD place le jeu sur les cœurs à cache 3D.' : 'Le processeur ne descend plus en fréquence ni ne met de cœurs en veille. Le mode précédent est rétabli à l’arrêt. Sur un portable sur batterie, le mode reste inchangé.') +
-      opt('priority', 'Donner la priorité au jeu', 'Utile surtout avec 4 à 6 cœurs.', 'Priorité « Élevée » sur le jeu lancé (jamais « Temps réel »), quand Discord, un navigateur ou un logiciel de streaming tournent en même temps.') +
-      opt('memCheck', 'Surveiller la mémoire vive', 'Prévient sous 15 % de mémoire libre.', 'Pour fermer des applications avant de jouer.') +
-      opt('pauseSearch', 'Mettre l’indexation en pause' + (S.info.admin ? '' : ' <span class="badge adm">Admin</span>'), 'Évite les pics de disque et de processeur.', 'Arrête la recherche Windows (indexation) pendant le jeu, relancée à l’arrêt.') +
-      opt('pauseUpdate', 'Mettre Windows Update en pause' + (S.info.admin ? '' : ' <span class="badge adm">Admin</span>'), 'Aucun téléchargement pendant la partie.', 'Ni installation, sauf si elle est déjà en cours. Relancé à l’arrêt.') +
-      opt('report', 'Rapport de partie', 'À la fin : ce qui a limité votre PC.', 'Mesure légère du processeur, de la carte graphique et de la mémoire pendant la partie (toutes les 5 à 15 s, priorité basse). Reste sur le PC.') +
-      (cfg.report ? opt('repFps', '— Mesurer les images par seconde' + (S.info.admin ? '' : ' <span class="badge adm">Admin</span>'), 'FPS moyen, 1% low et saccades.', 'Lus par PresentMon (outil Intel signé, fourni avec ZeroLag) sans toucher au jeu : moins de 1 % d’un cœur. Mode administrateur requis.') +
-        opt('repProc', '— Repérer les applications en cause', 'Celles qui tournaient pendant les saccades.', 'Toutes les 15 s, temps processeur et lectures / écritures des applications en fond (antivirus, Windows Update, synchronisation…). Lecture seule, priorité basse.') +
-        opt('repTemp', '— Température de la carte graphique', 'Cartes NVIDIA seulement.', 'Température et fréquence toutes les 15 s, lues par l’outil fourni avec le pilote NVIDIA. Pas de lecture fiable sur les cartes AMD et Intel.') +
-        opt('repPing', '— Mesurer la latence vers la box', 'Repère un Wi-Fi ou un câble instable.', 'Ping de votre box (réseau local uniquement) toutes les 15 s pendant la partie. Quelques octets, aucun effet sur le jeu.') : '') +
+      opt('pauseUpdate', 'Mettre Windows en pause' + (S.info.admin ? '' : ' <span class="badge adm">Admin</span>'), 'Ni mise à jour ni indexation pendant la partie.', 'Windows Update (téléchargement et installation, sauf si elle est déjà en cours) et la recherche Windows sont arrêtés, puis relancés à l’arrêt.') +
       opt('sync', 'Suspendre la synchronisation cloud', 'OneDrive, Dropbox, Google Drive relancés après.', 'Fermés pendant la partie s’ils tournent : plus d’envoi ni de téléchargement de fichiers.') +
-      opt('dvr', 'Mettre en pause l’enregistrement en continu', 'Capture de la Xbox Game Bar coupée.', 'Si l’option « Enregistrer ce qui s’est passé » est active, elle est coupée pendant la partie (quelques % de carte graphique), puis rétablie. Agit sur les jeux lancés après le Boost.') +
-      opt('relaunch', 'Relancer les applications fermées à l’arrêt', 'Discord, Spotify… reviennent après la partie.');
-    b += '<div class="group">Applications à fermer<span class="pan-n' + ((cfg.close || []).length ? ' on' : '') + '">' + (cfg.close || []).length + ' choisie' + ((cfg.close || []).length > 1 ? 's' : '') + '</span></div><div class="row-d pan-p">Fermées au lancement du Boost. Une application absente de la liste s’ajoute avec « Ajouter ».</div><div class="chips pan-c">';
+      opt('awake', 'Garder l’écran allumé', 'À la manette, Windows peut croire le PC inactif.', 'Seulement quand un jeu de votre liste tourne pendant le Boost. La mise en veille redevient normale dès qu’il se ferme.') +
+      opt('memCheck', 'Surveiller la mémoire vive', 'Prévient sous 15 % de mémoire libre.', 'Pour fermer des applications avant de jouer.') +
+      opt('report', 'Rapport de partie', 'À la fin : FPS, saccades et ce qui a limité votre PC.', 'Images par seconde, applications en fond, température (NVIDIA) et latence vers la box. Mesures légères toutes les 5 à 15 s, en priorité basse. Reste sur le PC.');
+    b += '<div class="group">Applications à fermer<span class="pan-n' + ((cfg.close || []).length ? ' on' : '') + '">' + (cfg.close || []).length + ' choisie' + ((cfg.close || []).length > 1 ? 's' : '') + '</span></div>';
+    const hv = heavyOpen(cfg);
+    if (hv.length) b += '<div class="row hl"><div><div class="row-t">' + hv.length + (hv.length > 1 ? ' applications gourmandes ouvertes' : ' application gourmande ouverte') + '</div><div class="row-d">' + esc(hv.map(x => x.name).join(', ')) + '. Souvent le plus gros gain pendant une partie.' + (hv.some(x => x.cat === 'Navigateur') ? ' Pour retrouver vos onglets, activez leur réouverture dans le navigateur.' : '') + '</div></div><button class="btn out sm" data-act="pickHeavy">' + icon('plus') + (hv.length > 1 ? 'Les choisir' : 'La choisir') + '</button></div>';
+    b += '<div class="row-d pan-p">Fermées au lancement du Boost. Une application absente de la liste s’ajoute avec « Ajouter ».</div><div class="chips pan-c">';
     const apps = S.cands || [];
     const chip = a => '<button class="chipt' + ((cfg.close || []).indexOf(a.id) >= 0 ? ' on' : '') + '" data-bclose="' + esc(a.id) + '">' + esc(a.name) + (a.running ? ' <small>● ouvert</small>' : '') + '</button>';
     b += S.cands ? apps.filter(a => !a.other).map(chip).join('') + (apps.some(a => a.other) ? '<span class="chips-sep">Autres applications</span>' + apps.filter(a => a.other).map(chip).join('') : '') +
       '<button class="chipt add" data-act="addClose">' + icon('plus') + 'Ajouter…</button><button class="chipt add" data-act="reloadCands" title="Actualiser la liste">' + icon('refresh') + '</button>' : '<span class="row-d">Détection des applications…</span>';
-    b += '</div>';
+    b += '</div>' + opt('relaunch', 'Relancer ces applications à l’arrêt', 'Elles reviennent après la partie.');
     h += '<div class="cols"><div>' + pans(b) + '</div><aside class="side">' +
       gpuGuide() + '</aside></div>';
     return h;
@@ -1546,7 +1544,7 @@
   }
   const SEARCH_PAGES = [
     { go: 'jeux:jeux', t: 'Mes jeux', k: 'jeux steam epic ea ubisoft gog battle.net xbox boost auto gpu dédié plein écran ajouter lancer jouer conseils', d: 'Liste des jeux, réglages par jeu et Boost automatique.' },
-    { go: 'jeux:boost', t: 'Boost', k: 'boost jeu automatique priorité fermer applications performances ultimes nvidia amd indexation limite images fps gsync freesync vsync resizable bar', d: 'Ce que le Boost fait pendant vos parties.' },
+    { go: 'jeux:boost', t: 'Boost', k: 'boost jeu automatique fermer applications performances ultimes nvidia amd mise à jour pause écran veille manette indexation limite images fps gsync freesync vsync resizable bar', d: 'Ce que le Boost fait pendant vos parties.' },
     { go: 'jeux:rapports', t: 'Rapports de partie', k: 'rapport jeu partie fps historique comparaison avant après saccade lag rame ralentit ping température goulot limite', d: 'Bilan de chaque partie : ce qui a limité votre PC, FPS, saccades, température, ping de la box.' },
     { go: 'jeux:surcouche', t: 'Compteur FPS', k: 'fps surcouche température images par seconde overlay superposition 1% low saccades frame time durée d’image opacité afficher discord steam game bar', d: 'FPS, 1% low et courbe des durées d’image par-dessus le jeu ; position, taille, opacité.' },
     { go: 'optim:windows', t: 'Réglages Windows', k: 'optimiser optimisation performances latence souris clavier touches rémanentes alimentation énergie visuel affichage réseau dns arrière-plan', d: 'Les ' + C.TWEAKS.filter(t => isSec(t.sub)).length + ' réglages de Windows utiles au jeu, en ' + C.SECS.length + ' sections.' },
@@ -1911,6 +1909,7 @@
       }
       case 'reloadStartup': S.startup = null; render(); return loadFor();
       case 'copySys': { try { await api('copyText', sysText(), sysHtml()); toast('Configuration copiée', 'Collez-la dans Discord ou Reddit (Ctrl+V) : elle s’affiche mise en forme.'); } catch (e) { toast('Copie impossible', e.message, 'bad'); } return; }
+      case 'pickHeavy': { const cfg = await api('boostConfig'), l = heavyOpen(cfg); if (!l.length) return render(); S.boostCfg = await api('boostConfig', { close: (cfg.close || []).concat(l.map(x => x.id)) }); render(); toast(l.length > 1 ? 'Applications choisies' : 'Application choisie', l.map(x => x.name).join(', ') + ' : fermée' + (l.length > 1 ? 's' : '') + ' au prochain Boost.'); return; }
       case 'addClose': { const r = await api('addCloseApp'); if (r && r.close) { S.boostCfg = r; S.cands = await api('closeCandidates'); render(); } return; }
       case 'reloadCands': S.cands = null; render(); S.cands = await api('closeCandidates'); return render();
       case 'reloadApps': S.apps = null; S.startup = null; render(); return loadFor();

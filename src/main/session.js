@@ -9,10 +9,9 @@ const R = require('../shared/session-report.js');
 function create({ engine, ps, stream, gameName, gameExe, fpsStart, gpuTemp, onReport, every = 5000, gpuEvery = 15000 }) {
   let lastT = null, tAt = 0, tBusy = false;
   let timer = null, sess = null, prev = null, gpuAt = 0, gpuBusy = false, lastGpu = null, gpuS = null, fps = null;
-  const cfg = () => engine.boostConfig() || {};
   /* Images par seconde (PresentMon) : lancé quand le jeu est détecté, arrêté avec la partie. */
   function fpsOn(exe) {
-    if (!fpsStart || cfg().repFps === false || !exe) return;
+    if (!fpsStart || !exe) return;
     if (fps && fps.exe === exe && fps.alive()) return;
     if (sess.fpsTried === exe) return; // déjà essayé pour ce jeu : pas de relance en boucle
     fpsOff(); sess.fpsTried = exe;
@@ -31,7 +30,7 @@ function create({ engine, ps, stream, gameName, gameExe, fpsStart, gpuTemp, onRe
   function gpuStop() { if (gpuS) { const x = gpuS; gpuS = null; try { x.stop(); } catch (e) {} } }
   function gpuStart() {
     if (stream) { // lecture continue : PowerShell lancé une seule fois pour la partie
-      if (!gpuS) { const me = gpuS = stream('gpuLoop', { pp: process.pid, ping: cfg().repPing !== false, proc: cfg().repProc !== false, game: (sess && sess.exe) || '' }, r => { lastGpu = r; }, () => { if (gpuS === me) gpuS = null; }); }
+      if (!gpuS) { const me = gpuS = stream('gpuLoop', { pp: process.pid, ping: true, proc: true, game: (sess && sess.exe) || '' }, r => { lastGpu = r; }, () => { if (gpuS === me) gpuS = null; }); }
       return;
     }
     if (Date.now() - gpuAt >= gpuEvery) { gpuAt = Date.now(); readGpu(); }
@@ -45,7 +44,7 @@ function create({ engine, ps, stream, gameName, gameExe, fpsStart, gpuTemp, onRe
     fpsOff();
     const s = sess; sess = null; prev = null; lastGpu = null; gpuStop();
     if (!s || s.samples.length < 2) return; // aucun jeu détecté pendant le Boost : pas de rapport plutôt qu'un rapport trompeur
-    const r = R.report(s.samples, { game: s.game, exe: s.exe, fps: s.fpsRes || null, fpsWhy: s.fpsRes ? '' : s.fpsWhy || (cfg().repFps === false ? 'off' : '') });
+    const r = R.report(s.samples, { game: s.game, exe: s.exe, fps: s.fpsRes || null, fpsWhy: s.fpsRes ? '' : s.fpsWhy || '' });
     if (onReport) onReport(r);
   }
   function tick() {
@@ -58,7 +57,7 @@ function create({ engine, ps, stream, gameName, gameExe, fpsStart, gpuTemp, onRe
     sess.game = g; const exe = gameExe && gameExe(); if (exe) sess.exe = exe;
     gpuStart(); fpsOn(sess.exe);
     // Température NVIDIA : une lecture toutes les 15 s (nvidia-smi, priorité basse)
-    if (gpuTemp && cfg().repTemp !== false && !tBusy && Date.now() - tAt >= gpuEvery) { tAt = Date.now(); tBusy = true; gpuTemp.read().then(r => { lastT = r; }).catch(() => {}).then(() => { tBusy = false; }); }
+    if (gpuTemp && !tBusy && Date.now() - tAt >= gpuEvery) { tAt = Date.now(); tBusy = true; gpuTemp.read().then(r => { lastT = r; }).catch(() => {}).then(() => { tBusy = false; }); }
     if (!c) return;
     const smp = { t: Date.now(), cpu: Math.round(c.cpu), core: Math.round(c.core), ram: Math.round((1 - os.freemem() / os.totalmem()) * 100) };
     if (lastGpu && typeof lastGpu.gpu === 'number') { smp.gpu = lastGpu.gpu; if (lastGpu.vt > 0) smp.vram = Math.round(lastGpu.vu / lastGpu.vt * 100);
@@ -75,7 +74,7 @@ function create({ engine, ps, stream, gameName, gameExe, fpsStart, gpuTemp, onRe
     live() {
       if (!sess || !sess.game || !gameName || !gameName()) return null;
       const S = sess.samples, l = sess.last || {}, back = k => { for (let i = S.length - 1; i >= Math.max(0, S.length - 8); i--) if (typeof S[i][k] === 'number') return S[i][k]; return undefined; };
-      return { game: sess.game, exe: sess.exe || '', f: fps && fps.live ? fps.live() : null, fpsWhy: fps ? '' : (sess.fpsWhy || (cfg().repFps === false ? 'off' : '')), fpsDiag: fps && fps.why ? fps.why() : '', cpu: l.cpu, gpu: back('gpu'), gt: back('gt') };
+      return { game: sess.game, exe: sess.exe || '', f: fps && fps.live ? fps.live() : null, fpsWhy: fps ? '' : (sess.fpsWhy || ''), fpsDiag: fps && fps.why ? fps.why() : '', cpu: l.cpu, gpu: back('gpu'), gt: back('gt') };
     },
     _tick: tick, _sess: () => sess, _gpu: () => gpuS, _fps: () => fps
   };

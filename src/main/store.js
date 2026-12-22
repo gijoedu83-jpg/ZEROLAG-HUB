@@ -7,6 +7,7 @@ function create(dir) {
   const file = path.join(dir, 'zerolag.json'), bak = file + '.bak';
   const read = f => { try { const d = JSON.parse(fs.readFileSync(f, 'utf8')); return d && typeof d === 'object' && !Array.isArray(d) ? d : null; } catch (e) { return null; } };
   // Fichier abîmé (coupure de courant pendant l'écriture) : copie précédente reprise, pour ne jamais perdre les sauvegardes des réglages
+  const fresh = !fs.existsSync(file) && !fs.existsSync(bak); // jamais ouvert sur ce PC
   let data = read(file), good = !!data;
   if (!data) {
     data = read(bak) || {};
@@ -30,7 +31,7 @@ function create(dir) {
   return {
     get: k => (data[k] === undefined ? null : JSON.parse(JSON.stringify(data[k]))),
     set: (k, v) => { if (v === null || v === undefined) delete data[k]; else data[k] = v; save(); },
-    file
+    file, fresh
   };
 }
 module.exports = { create };

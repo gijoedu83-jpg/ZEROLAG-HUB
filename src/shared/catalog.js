@@ -301,7 +301,7 @@
         ops: [{ k: HKCU + '\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers', n: exe, t: 'REG_SZ', part: 'flag', v: 'DISABLEDXMAXIMIZEDWINDOWEDMODE' }] }
     ];
   }
-  /* « Priorité haute » permanente par jeu : retirée en 1.1.15 (le Boost la donne pendant la partie). Gardée pour remettre la valeur d'origine. */
+  /* « Priorité haute » permanente par jeu : retirée en 1.1.15. Gardée pour remettre la valeur d'origine. */
   function exeRetired(id) {
     const m = String(id).match(/^exe:prio:(.+)$/); if (!m) return null;
     const base = m[1].split('\\').pop();

@@ -101,7 +101,6 @@ const CS = { name: 'CS', exe: 'D:\\J\\cs2.exe', store: 'Steam' };
 
   console.log('Boost : un seul à la fois');
   { const w = pc(); const r = await Promise.all([w.E.boost(true), w.E.boost(true)]); eq(r.map(x => !!x.already), [false, true], 'double clic : une seule activation'); await Promise.all([w.E.boost(false), w.E.boost(false)]); eq(w.plan, C.POWER.balanced, 'double arrêt sans effet de bord'); }
-  { const w = pc(); await w.E.boost(true); let stop; w.onPs = async n => { if (n === 'setPriority' && !stop) { stop = w.E.boost(false); await stop; } }; await w.E.boostGame('D:\\J\\cs2.exe'); eq(w.E.boostState(), null, 'Boost arrêté pendant le changement de priorité : il ne réapparaît pas'); }
 
   console.log('Réglages qui partagent une même entrée du registre');
   { const w = pc(), k = 'HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences', key = k + '|DirectXUserGlobalSettings';
@@ -125,6 +124,7 @@ const CS = { name: 'CS', exe: 'D:\\J\\cs2.exe', store: 'Steam' };
   console.log('Registre et stockage');
   eq(reg.parseQuery('\r\nHKEY_CURRENT_USER\\X\r\n    D:\\Jeux\\\x82p\x82e.exe    REG_SZ    GpuPreference=2;\r\n', 'D:\\Jeux\\épée.exe'), { type: 'REG_SZ', data: 'GpuPreference=2;' }, 'chemin de jeu avec accents : valeur lue');
   eq(reg.parseQuery('    Autre    REG_SZ    x\r\n', 'Nom'), null, 'autre nom sans accent : ignoré');
+  { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zl-')), s = storeMod.create(dir); eq([s.fresh, (s.set('x', 1), storeMod.create(dir).fresh)], [true, false], 'première ouverture reconnue une seule fois (Boost auto activé pour les nouveaux seulement)'); }
   { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zl-')), f = path.join(dir, 'zerolag.json'); const s = storeMod.create(dir); s.set('backups', { a: 1 }); s.set('x', 2); fs.writeFileSync(f, '{"backups": {"a"'); const s2 = storeMod.create(dir);
     eq(s2.get('backups'), { a: 1 }, 'fichier abîmé : copie précédente reprise, sauvegardes gardées'); s2.set('y', 1); eq(storeMod.create(dir).get('y'), 1, 'écriture normale ensuite'); fs.rmSync(dir, { recursive: true }); }
   { const M = fs.readFileSync(path.join(__dirname, '../src/main/main.js'), 'utf8'), re = eval((M.match(/const LAUNCH_URI = (\/.*\/);/) || [])[1]);

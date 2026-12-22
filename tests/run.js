@@ -179,11 +179,16 @@ function fakeBackend(admin) {
     procsExtra = [{ n: 'OneDrive', path: 'C:\\OD\\OneDrive.exe', mem: 1 }, { n: 'explorer', path: 'C:\\Windows\\explorer.exe', mem: 1 }];
     psLog.length = 0;
     const r = await e.boost(true); const st = e.boostState();
-    eq(Number(b.R[DK].data), 0, 'enregistrement en continu en pause pendant le Boost');
+    eq(Number(b.R[DK].data), 1, 'enregistrement en continu : choix de l’utilisateur, le Boost n’y touche pas');
     ok(st.closed.some(c => c.id === 'onedrive'), 'OneDrive fermé pendant le Boost (synchronisation cloud)');
     await e.boost(false);
-    eq(b.R[DK], { type: 'REG_DWORD', data: 1 }, 'enregistrement en continu rétabli');
-    b.R[DK] = { type: 'REG_DWORD', data: 0 }; await e.boost(true); ok(!e.boostState().dvr, 'enregistrement déjà coupé : rien n’est touché'); await e.boost(false);
+    // Boost lancé par la 1.1.14 puis arrêté par la nouvelle version : enregistrement et priorité rendus
+    b.R[DK] = { type: 'REG_DWORD', data: 0 }; b.store.set('boostState', { at: 1, plan: null, closed: [], paused: [], dvr: { type: 'REG_DWORD', data: 1 }, prio: [{ n: 'cs2', prev: 'AboveNormal' }] }); psLog.length = 0; await e.boost(false);
+    ok(b.R[DK].data === 1 && psLog.some(x => x[0] === 'setPriority' && x[1].n === 'cs2' && x[1].c === 'AboveNormal'), 'Boost de l’ancienne version arrêté : tout est rendu');
+    b.store.set('boost', { priority: true, dvr: true, pauseSearch: true, repFps: false, repPing: false, pauseUpdate: false, plan: false }); const cg = e.boostConfig();
+    ok(!['priority', 'dvr', 'pauseSearch', 'repFps', 'repPing', 'repProc', 'repTemp'].some(k => k in cg) && cg.pauseUpdate === false && cg.plan === false && cg.awake === true, 'anciennes options ignorées, choix gardés');
+    psLog.length = 0; const ru = await e.boost(true); ok(!ru.state.paused.length && !psLog.some(x => x[0] === 'setPriority'), 'Windows pas mis en pause si l’option est coupée ; priorité du jeu jamais touchée'); await e.boost(false);
+    b.store.set('boost', null);
     const b2 = fakeBackend(false), e2 = createEngine(b2); psLog.length = 0; await e2.boost(true);
     ok(!psLog.some(([n]) => n === 'wlanScan'), 'aucune commande Wi-Fi (netsh) : bloquait le téléchargement dans Chrome'); await e2.boost(false);
     procsExtra = [];
@@ -238,16 +243,9 @@ function fakeBackend(admin) {
   eq(b.getPlan(), '11111111-2222-3333-4444-555555555555', 'boost : plan ultime');
   ok(!('flushDns' in E.boostConfig()), 'vidage DNS absent du Boost');
   ok(!r.state.lowMem, 'mémoire suffisante : pas d’alerte');
-  ok((await E.boostGame(exe)).ok, 'priorité élevée sur le jeu');
-  ok(psLog.some(x => x[0] === 'setPriority' && x[1].n === 'cs2' && x[1].c === 'High'), 'setPriority cs2 High');
-  ok((await E.boostGame(exe)).already, 'priorité appliquée une seule fois');
-  psLog.length = 0;
   await E.boost(false);
-  ok(psLog.some(x => x[0] === 'setPriority' && x[1].c === 'Normal'), 'priorité d’origine rétablie');
-  ok(!(await E.boostGame(exe)).ok, 'pas de priorité hors Boost');
   memFree = 1; r = await E.boost(true); ok(r.state.lowMem && r.steps.some(s => /Mémoire faible/.test(s)), 'mémoire faible : alerte');
   await E.boost(false); memFree = 8;
-  E.boostConfig({ priority: false }); await E.boost(true); ok(!(await E.boostGame(exe)).ok, 'priorité désactivée respectée'); await E.boost(false); E.boostConfig({ priority: true });
   eq(b.getPlan(), C.POWER.balanced, 'boost arrêté : plan rétabli');
   ok(E.history().length > 5, 'historique rempli');
 
@@ -454,18 +452,21 @@ function fakeBackend(admin) {
   chk(W.parseTasklist('"cs2.exe","1","Console","1","10 Ko"\r\n"explorer.exe","2"').has('cs2.exe'), 'lecture tasklist');
   let boost = null, procs = '', notes = [];
   const engine = { settings: () => ({ autoBoost: true }), cachedGames: () => [{ name: 'CS2', exe: 'C:\\G\\cs2.exe' }],
-    boostState: () => boost, boost: async on => { boost = on ? { at: 1 } : null; return { ok: true }; }, boostGame: async e => { prio.push(e); return { ok: true }; } };
-  const prio = [];
+    boostState: () => boost, boost: async on => { boost = on ? { at: 1 } : null; return { ok: true }; } };
+  const plays = [];
   const w = W.create({ engine, run: async () => ({ code: 0, out: procs }), notify: t => notes.push(t), onChange: () => {}, minRunMs: 0 });
+  { const wo = W.create({ engine: { settings: () => ({ autoBoost: false }), cachedGames: engine.cachedGames, boostState: () => ({ at: 1 }) }, run: async () => ({ code: 0, out: '"cs2.exe","9"' }), notify: () => {}, onChange: () => {}, onTick: p => plays.push(p && p.name), intervalMs: 1e6 });
+    wo.start(); await new Promise(r => setTimeout(r, 20)); wo.stop(); chk(plays.join() === 'CS2,' && !wo.playing(), 'jeu en cours signalé à chaque passage, oublié à l’arrêt (' + plays.join() + ')');
+    const log = [], A = require('../src/main/awake').create({ start: k => { log.push(k); return 7; }, stop: i => log.push(i) }); A.set(true); A.set(true); chk(A.on(), 'écran gardé allumé'); A.set(false); A.set(false); chk(!A.on() && log.join() === 'prevent-display-sleep,7', 'écran : une demande, rendue une fois ' + log.join()); }
   await w._tick(); chk(!boost, 'pas de jeu → pas de Boost');
-  procs = '"cs2.exe","9"'; await w._tick(); chk(boost, 'jeu lancé → Boost auto'); chk(prio[0] === 'C:\\G\\cs2.exe', 'priorité demandée pour le jeu');
+  procs = '"cs2.exe","9"'; await w._tick(); chk(boost, 'jeu lancé → Boost auto');
   procs = ''; await w._tick(); chk(!boost, 'jeu fermé → Boost arrêté');
   boost = { at: 2 }; procs = '"cs2.exe","9"'; await w._tick(); procs = ''; await w._tick();
   chk(boost, 'Boost manuel jamais arrêté automatiquement');
   // alertes : application > 10 % sur 2 mesures de suite → une seule notification ; jamais pour le jeu ni Windows
   let mon = { apps: [{ name: 'OneDrive', cpu: 14 }, { name: 'svchost', cpu: 30, sys: true }, { name: 'cs2', cpu: 60 }] };
   const notes2 = [];
-  const eng2 = { settings: () => ({ autoBoost: true, bgAlert: true }), cachedGames: () => [{ name: 'CS2', exe: 'C:\\G\\cs2.exe' }], boostState: () => ({ at: 1 }), boost: async () => ({ ok: true }), boostGame: async () => ({ ok: true }), monitor: async () => mon };
+  const eng2 = { settings: () => ({ autoBoost: true, bgAlert: true }), cachedGames: () => [{ name: 'CS2', exe: 'C:\\G\\cs2.exe' }], boostState: () => ({ at: 1 }), boost: async () => ({ ok: true }), monitor: async () => mon };
   const w2 = W.create({ engine: eng2, run: async () => ({ code: 0, out: '"cs2.exe","9"' }), notify: (t, x) => notes2.push(x), onChange: () => {} });
   for (let i = 0; i < 12; i++) await w2._tick();
   chk(notes2.length === 1 && /OneDrive/.test(notes2[0]), 'alerte unique pour l’application gourmande (' + notes2.length + ')');
@@ -475,14 +476,14 @@ function fakeBackend(admin) {
   for (let i = 0; i < 12; i++) await wL._tick();
   chk(notes4.length === 1 && monCalls === 0, 'alertes par lecture légère, jamais le moniteur complet');
   let bsP = { at: 9 }, outP = '"cs2.exe","9"'; const boostCalls = [];
-  const engP = { settings: () => ({ autoBoost: false, bgAlert: false }), cachedGames: () => [{ name: 'CS2', exe: 'C:\\G\\cs2.exe' }], boostState: () => bsP, boost: async on => { boostCalls.push(on); return { ok: true }; }, boostGame: async () => ({}), clearGame: () => {} };
+  const engP = { settings: () => ({ autoBoost: false, bgAlert: false }), cachedGames: () => [{ name: 'CS2', exe: 'C:\\G\\cs2.exe' }], boostState: () => bsP, boost: async on => { boostCalls.push(on); return { ok: true }; }, clearGame: () => {} };
   const wP = W.create({ engine: engP, run: async () => ({ code: 0, out: outP }), notify: () => {}, onChange: () => {} });
   await wP._tick(); const pl = wP.playing();
   outP = ''; await wP._tick();
   chk(pl && pl.name === 'CS2' && !wP.playing() && !boostCalls.length && !wP.current(), 'Boost manuel : jeu en cours repéré pour le rapport, sans toucher au Boost');
   // « Jouer » : Boost lié au jeu → arrêté à sa fermeture, même sans Boost automatique ; un simple lanceur (< 1 min) ne l'arrête pas
   let bst = null, pr3 = '';
-  const eng3 = { settings: () => ({ autoBoost: false }), cachedGames: () => [], boostState: () => bst, boost: async on => { bst = on ? { at: 1 } : null; return { ok: true }; }, boostGame: async () => ({}), clearGame: () => { if (bst) delete bst.game; }, monitor: async () => null };
+  const eng3 = { settings: () => ({ autoBoost: false }), cachedGames: () => [], boostState: () => bst, boost: async on => { bst = on ? { at: 1 } : null; return { ok: true }; }, clearGame: () => { if (bst) delete bst.game; }, monitor: async () => null };
   const w3 = W.create({ engine: eng3, run: async () => ({ code: 0, out: pr3 }), notify: () => {}, onChange: () => {}, minRunMs: 0 });
   bst = { at: 1, game: 'rl.exe', gameAt: Date.now() }; await w3._tick(); pr3 = '"rl.exe","5"'; await w3._tick(); pr3 = ''; await w3._tick();
   chk(!bst, 'Jouer : Boost arrêté à la fermeture du jeu');
@@ -490,18 +491,18 @@ function fakeBackend(admin) {
   bst = { at: 1, game: 'launcher.exe', gameAt: Date.now() }; pr3 = '"launcher.exe","5"'; await w4._tick(); pr3 = ''; await w4._tick();
   chk(bst && !bst.game, 'lanceur fermé en moins d’1 min : Boost conservé (manuel)');
   // Jeu exclu du Boost automatique : lancé → pas de Boost (repéré quand même pour le rapport / la surcouche)
-  let bx = null; const engX = { settings: () => ({ autoBoost: true, noAuto: ['cs2.exe'] }), cachedGames: () => [{ name: 'CS2', exe: 'C:\\G\\cs2.exe' }], boostState: () => bx, boost: async on => { bx = on ? { at: 1 } : null; return { ok: true }; }, boostGame: async () => ({}) };
+  let bx = null; const engX = { settings: () => ({ autoBoost: true, noAuto: ['cs2.exe'] }), cachedGames: () => [{ name: 'CS2', exe: 'C:\\G\\cs2.exe' }], boostState: () => bx, boost: async on => { bx = on ? { at: 1 } : null; return { ok: true }; } };
   const wX = W.create({ engine: engX, run: async () => ({ code: 0, out: '"cs2.exe","9"' }), notify: () => {}, onChange: () => {}, minRunMs: 0 });
   await wX._tick(); chk(!bx && wX.playing() && wX.playing().name === 'CS2', 'jeu exclu du Boost auto : pas de Boost, jeu repéré');
-  // Magasin qui déclare un lanceur (Epic) : le vrai programme du jeu (alt) est reconnu, Boost et priorité sur lui
-  let ba = null; const pa = []; const engA = { settings: () => ({ autoBoost: true }), cachedGames: () => [{ name: 'Fortnite', exe: 'D:\\Epic\\Fortnite\\FortniteGame\\Binaries\\Win64\\FortniteLauncher.exe', alt: ['FortniteClient-Win64-Shipping.exe'] }], boostState: () => ba, boost: async on => { ba = on ? { at: 1 } : null; return { ok: true }; }, boostGame: async e => { pa.push(e); return {}; } };
+  // Magasin qui déclare un lanceur (Epic) : le vrai programme du jeu (alt) est reconnu, Boost lancé
+  let ba = null; const engA = { settings: () => ({ autoBoost: true }), cachedGames: () => [{ name: 'Fortnite', exe: 'D:\\Epic\\Fortnite\\FortniteGame\\Binaries\\Win64\\FortniteLauncher.exe', alt: ['FortniteClient-Win64-Shipping.exe'] }], boostState: () => ba, boost: async on => { ba = on ? { at: 1 } : null; return { ok: true }; } };
   const wA = W.create({ engine: engA, run: async () => ({ code: 0, out: '"FortniteClient-Win64-Shipping.exe","9"' }), notify: () => {}, onChange: () => {}, minRunMs: 0 });
-  await wA._tick(); chk(ba && wA.playing() && wA.playing().exe === 'fortniteclient-win64-shipping.exe' && /fortniteclient-win64-shipping\.exe$/.test(pa[0] || ''), 'lanceur Epic : vrai programme du jeu reconnu (' + JSON.stringify(wA.playing()) + ' ' + pa[0] + ')');
+  await wA._tick(); chk(ba && wA.playing() && wA.playing().exe === 'fortniteclient-win64-shipping.exe', 'lanceur Epic : vrai programme du jeu reconnu (' + JSON.stringify(wA.playing()) + ')');
   // Le lanceur démarre seul, puis le vrai jeu à côté : on passe sur le jeu
-  ba = null; pa.length = 0; let outB = '"FortniteLauncher.exe","8"';
+  ba = null; let outB = '"FortniteLauncher.exe","8"';
   const wB = W.create({ engine: engA, run: async () => ({ code: 0, out: outB }), notify: () => {}, onChange: () => {}, minRunMs: 0 });
   await wB._tick(); outB += '\n"FortniteClient-Win64-Shipping.exe","9"'; await wB._tick();
-  chk(wB.current() && wB.current().exe === 'fortniteclient-win64-shipping.exe' && /shipping\.exe$/.test(pa[pa.length - 1] || ''), 'lanceur puis jeu : le jeu prend le relais (' + JSON.stringify(wB.current()) + ')');
+  chk(wB.current() && wB.current().exe === 'fortniteclient-win64-shipping.exe', 'lanceur puis jeu : le jeu prend le relais (' + JSON.stringify(wB.current()) + ')');
   console.log(f ? 'watcher : ' + f + ' échec(s)' : 'watcher : 14 réussis');
   if (f) process.exitCode = 1;
 })();

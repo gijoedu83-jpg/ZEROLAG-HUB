@@ -622,17 +622,18 @@
     }
 
     /* ---- Boost (réglages temporaires pendant la partie) ---- */
-    const BOOST_DEF = { plan: true, close: [], priority: true, memCheck: true, pauseSearch: true, pauseUpdate: true, dvr: true, sync: true, report: false, repFps: true, repPing: true, repProc: true, repTemp: true, relaunch: true, ov: false, ovPos: 'tl', ovKey: 'Alt+Shift+Z', ovLag: false, ovSys: true, ovScale: 1 };
+    const BOOST_DEF = { plan: true, close: [], memCheck: true, pauseUpdate: true, sync: true, awake: true, report: false, relaunch: true, ov: false, ovPos: 'tl', ovKey: 'Alt+Shift+Z', ovLag: false, ovSys: true, ovScale: 1 };
     const DVR = ['HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR', 'HistoricalCaptureEnabled'];
+    /* Options retirées du Boost : les valeurs enregistrées par les anciennes versions sont ignorées. « pauseUpdate » couvre Windows Update et l'indexation. */
+    const BOOST_OLD = ['flushDns', 'gameMode', 'wifi', 'dnd', 'priority', 'dvr', 'pauseSearch', 'repFps', 'repPing', 'repProc', 'repTemp'];
     const LOW_MEM = 0.15; // alerte si moins de 15 % de mémoire libre
     function boostConfig(cfg) {
-      const saved = Object.assign({}, S.get('boost')); delete saved.flushDns; // vidage DNS retiré du Boost (reste dans Entretien)
-      const out = Object.assign({}, BOOST_DEF, saved, cfg || {}); delete out.flushDns; delete out.gameMode; delete out.wifi; delete out.dnd; // mode jeu : actif par défaut dans Windows, réglé dans Optimisation
+      const out = Object.assign({}, BOOST_DEF, S.get('boost'), cfg || {}); for (const k of BOOST_OLD) delete out[k];
       if (cfg) S.set('boost', out);
       return out;
     }
     /* Réglages du Boost propres à un jeu (clé : nom du .exe) : remplacent les réglages généraux pour ces options. */
-    const GAME_KEYS = ['close', 'plan', 'priority', 'pauseSearch', 'pauseUpdate', 'sync', 'dvr'];
+    const GAME_KEYS = ['close', 'plan', 'pauseUpdate', 'sync'];
     const gameKey = exe => String(exe || '').split('\\').pop().toLowerCase();
     function gameCfgs() { return S.get('boostGames') || {}; }
     function gameCfg(exe, cfg) {
@@ -645,30 +646,17 @@
     const pick = c => { const o = {}; for (const x of GAME_KEYS) o[x] = x === 'close' ? [].concat(c.close || []) : !!c[x]; return o; };
     /* Réglages appliqués : généraux, remplacés par ceux du jeu s'il en a. */
     function effConfig(exe) { const g = exe ? gameCfgs()[gameKey(exe)] : null; return g ? Object.assign({}, boostConfig(), pick(g)) : boostConfig(); }
-    /* Priorité « Élevée » (jamais Temps réel) sur le jeu en cours ; la priorité d'origine est rétablie à l'arrêt. */
     /* Boost lancé par « Jouer » : lié à ce jeu → arrêté automatiquement à sa fermeture. */
     function markGame(exe) { const st = S.get('boostState'); if (!st || !exe) return; st.game = String(exe).split('\\').pop().toLowerCase(); st.gameAt = Date.now(); S.set('boostState', st); }
     function clearGame() { const st = S.get('boostState'); if (st && st.game) { delete st.game; S.set('boostState', st); } }
-    async function boostGame(exe) {
-      const st = S.get('boostState'); if (!st || !exe || !effConfig(st.cfgGame).priority) return { ok: false };
-      const n = String(exe).split('\\').pop().replace(/\.exe$/i, '');
-      if ((st.prio || []).some(x => x.n.toLowerCase() === n.toLowerCase())) return { ok: true, already: true };
-      const r = await b.ps('setPriority', { n, c: 'High' });
-      if (r && r.ok) {
-        const prev = (r.prev || [])[0] || 'Normal', now = S.get('boostState'); // relu : le Boost a pu être arrêté pendant l'appel à Windows
-        if (!now || now.at !== st.at) { await b.ps('setPriority', { n, c: prev }); return { ok: false }; }
-        now.prio = (now.prio || []).concat([{ n, prev }]); S.set('boostState', now);
-      }
-      return r || { ok: false };
-    }
     async function boostRun(on, exe) {
       const st = S.get('boostState'), gk = exe && gameCfgs()[gameKey(exe)] ? gameKey(exe) : null, cfg = effConfig(gk);
       const steps = [];
       if (on) {
         if (st) return { ok: true, already: true, state: st };
-        const ns = { at: Date.now(), plan: null, closed: [], prio: [], paused: [] };
+        const ns = { at: Date.now(), plan: null, closed: [], paused: [] };
         if (gk) ns.cfgGame = gk; // réglages propres à ce jeu
-        const keep = () => { const c = S.get('boostState'); if (c && c.at === ns.at) for (const k of ['game', 'gameAt', 'prio']) if (c[k] !== undefined) ns[k] = c[k]; S.set('boostState', ns); }; // enregistré à chaque étape : un arrêt brutal pendant l'activation reste réparable au démarrage
+        const keep = () => { const c = S.get('boostState'); if (c && c.at === ns.at) for (const k of ['game', 'gameAt']) if (c[k] !== undefined) ns[k] = c[k]; S.set('boostState', ns); }; // enregistré à chaque étape : un arrêt brutal pendant l'activation reste réparable au démarrage
         const monOn = !!monS;
         let pre = null;
         try { pre = await monitor(); ns.before = sumUp(pre); } catch (e) {} // mesure avant Boost (comparaison dans le moniteur)
@@ -709,19 +697,14 @@
             ns.freed = pre.apps.filter(a => names.has(a.name.toLowerCase())).reduce((t, a) => ({ ram: t.ram + a.ram, vram: t.vram + a.vram, cpu: t.cpu + a.cpu }), { ram: 0, vram: 0, cpu: 0 });
           }
         }
-        if (cfg.pauseSearch || cfg.pauseUpdate) {
-          if (!b.isAdmin()) steps.push('Indexation et Windows Update : droits administrateur requis pour la pause');
+        if (cfg.pauseUpdate) { // Windows Update et indexation
+          if (!b.isAdmin()) steps.push('Windows Update et indexation : droits administrateur requis pour la pause');
           else {
-            if (cfg.pauseSearch) { const p = await svcPause(['WSearch']); ns.paused.push(...p); keep(); if (p.length) steps.push('Indexation en pause'); }
-            if (cfg.pauseUpdate) {
-              if (b.wuBusy && b.wuBusy()) steps.push('Pilotes en cours d’installation par Windows Update : pas de pause');
-              else if (await svcState('TrustedInstaller') === 'RUNNING') steps.push('Mise à jour Windows en cours d’installation : pas de pause');
-              else { const p = await svcPause(['wuauserv', 'UsoSvc', 'DoSvc']); ns.paused.push(...p); keep(); if (p.length) steps.push('Windows Update en pause'); }
-            }
+            const p = await svcPause(['WSearch']); ns.paused.push(...p); keep(); if (p.length) steps.push('Indexation en pause');
+            if (b.wuBusy && b.wuBusy()) steps.push('Pilotes en cours d’installation par Windows Update : pas de pause');
+            else if (await svcState('TrustedInstaller') === 'RUNNING') steps.push('Mise à jour Windows en cours d’installation : pas de pause');
+            else { const q = await svcPause(['wuauserv', 'UsoSvc', 'DoSvc']); ns.paused.push(...q); keep(); if (q.length) steps.push('Windows Update en pause'); }
           }
-        }
-        if (cfg.dvr) { // enregistrement en continu de la Game Bar : en pause seulement s'il était actif
-          try { const cur = await b.regGet(DVR[0], DVR[1]); if (cur && Number(cur.data) === 1) { ns.dvr = cur; keep(); await b.regSet(DVR[0], DVR[1], 'REG_DWORD', 0); steps.push('Enregistrement en arrière-plan en pause'); } } catch (e) {}
         }
         if (cfg.memCheck) {
           try { const m = await b.ps('memFree'); if (m && m.total && m.free / m.total < LOW_MEM) { ns.lowMem = m; steps.push('Mémoire faible : ' + (m.free / 1073741824).toFixed(1) + ' Go libres, fermez des applications lourdes'); } } catch (e) {}
@@ -736,6 +719,7 @@
       }
       for (const n of st.paused || []) { try { await b.run('sc.exe', ['start', n]); } catch (e) {} }
       if ((st.paused || []).length) steps.push('Indexation / Windows Update relancés');
+      // Boost lancé par une version d'avant la 1.1.15 (enregistrement en pause, priorité du jeu) : rendu aussi
       if (st.dvr) { try { await b.regSet(DVR[0], DVR[1], st.dvr.type, st.dvr.data); steps.push('Enregistrement en arrière-plan rétabli'); } catch (e) {} }
       for (const p of st.prio || []) { try { await b.ps('setPriority', { n: p.n, c: p.prev || 'Normal' }); } catch (e) {} }
       S.set('boostState', null);
@@ -753,7 +737,7 @@
     const sessions = () => S.get('sessions') || [];
 
     return { retireOld: serial(retireOld), retired, addSession, sessions, health, openProcs, ovApps, addGameProc, svcList, svcHw, volumes, volAction, idxState, uninstallApp, snapshot, restoreOriginal: serial(restoreOriginal), windowsDefaults: serial(windowsDefaults), original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, states, apply: serial(apply), action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame, exeStates,
-      cachedGames: () => S.get('gamesCache') || [], boost, gameCfg, gameCfgs, effConfig, boostGame, markGame, clearGame, boostConfig, closeCandidates, setClose, addCloseExe, monitor, monStop, procCpu, killProc, isSysProc, boostState: () => S.get('boostState') || null,
+      cachedGames: () => S.get('gamesCache') || [], boost, gameCfg, gameCfgs, effConfig, markGame, clearGame, boostConfig, closeCandidates, setClose, addCloseExe, monitor, monStop, procCpu, killProc, isSysProc, boostState: () => S.get('boostState') || null,
       history: () => S.get('history') || [], note: log, backups,
       settings(p) { if (p) S.set('settings', Object.assign({}, S.get('settings'), p)); return Object.assign({ intro: true, restoreFirst: true, tray: true, autoBoost: false, autostart: false, bgAlert: true, boostNotify: true, updCheck: true, homeBars: false }, S.get('settings')); },
       sysinfo: () => b.ps('sysinfo'), isAdmin: () => b.isAdmin(), _H: H };

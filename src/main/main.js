@@ -61,7 +61,7 @@ function fpsStartFor(exe) {
 /* Vérification automatique des mises à jour : jamais quand la fenêtre est réduite, cachée dans la zone de notification
  * ou pendant un jeu (l'utilisateur fait autre chose) ; au plus une fois par « gap » (1 h par défaut). */
 function updAuto(gap) { if (!updater || !engine || engine.settings().updCheck === false || !win || win.isDestroyed() || !win.isVisible() || win.isMinimized() || (watcher && (watcher.current() || watcher.playing()))) return; updater.check(true, gap).catch(() => {}); }
-let updater = null, drivers = null, sessionRec = null, overlay = null, win = null, engine = null, backend = null, tray = null, watcher = null, quitting = false, opened = 0;
+let updater = null, drivers = null, sessionRec = null, overlay = null, awake = null, win = null, engine = null, backend = null, tray = null, watcher = null, quitting = false, opened = 0;
 
 /* Fenêtre : 1240 × 860 au premier lancement (réduite si l'écran est plus petit), puis taille et place laissées par l'utilisateur.
  * Écran débranché ou résolution changée : ramenée dans la zone visible. */
@@ -185,7 +185,6 @@ async function quickClean() {
   notify('Nettoyage rapide', (freed / 1048576 >= 1024 ? (freed / 1073741824).toFixed(1).replace('.', ',') + ' Go' : Math.round(freed / 1048576) + ' Mo') + ' libérés.');
   refreshUi();
 }
-function prioLater(exe) { for (const d of [6000, 20000, 45000]) setTimeout(() => engine.boostGame(exe).catch(() => {}), d); } // le jeu met un moment à démarrer
 /* Jeux Xbox (Microsoft Store) : lancés par Windows avec leur identifiant d'application (sinon le jeu refuse de démarrer). */
 async function openGame(exe) {
   const g = (backend.store.get('gamesCache') || []).find(x => x.exe && x.exe.toLowerCase() === String(exe).toLowerCase());
@@ -199,7 +198,7 @@ const LAUNCH_URI = /^(steam:\/\/rungameid\/\d{1,20}|com\.epicgames\.launcher:\/\
 async function startGame(exe, name) {
   const r = await engine.boost(true, exe); if (!r.already) engine.markGame(exe);
   const err = await openGame(exe);
-  if (err) { if (!r.already) await engine.boost(false); } else { boostNote(name, r); prioLater(exe); }
+  if (err) { if (!r.already) await engine.boost(false); } else { boostNote(name, r); }
   applySettings(); return err;
 }
 async function playGame(g) { const err = await startGame(g.exe, g.name); if (err) notify(g.name + ' : lancement impossible', err, 'warn'); refreshUi(); }
@@ -244,8 +243,10 @@ function applySettings() {
   if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: !!set.autostart, args: ['--hidden'] });
   const bc = engine.boostConfig() || {};
   if (set.autoBoost || engine.boostState() || bc.ov === true || bc.report === true) watcher.start(); else watcher.stop(); // surveillance seulement si utile (Boost auto, Boost en cours, compteur FPS ou rapport)
-  buildTray();
+  keepAwake(); buildTray();
 }
+/* Seulement un jeu de la liste en cours pendant un Boost : un Boost oublié ne garde pas l'écran allumé toute la nuit. */
+function keepAwake() { if (awake) awake.set(!!(engine.boostState() && watcher && watcher.playing() && engine.boostConfig().awake !== false)); }
 function handleArgs(argv) {
   if (argv.includes('--boost')) return toggleBoost();
   if (argv.includes('--clean')) return quickClean();
@@ -259,6 +260,7 @@ app.whenReady().then(async () => {
   if (!gotLock) { app.quit(); return; }
   const store = storeMod.create(app.getPath('userData'));
   backend = backendWin.create({ store, shell });
+  if (store.fresh) store.set('settings', { autoBoost: true }); // toute première ouverture : Boost automatique activé ; une installation existante garde son choix
   await backend.init();
   engine = createEngine(backend);
   drivers = require('./drivers').create({ backend, engine, log: engine.note });
@@ -398,7 +400,8 @@ app.whenReady().then(async () => {
   // Relance en administrateur depuis « Jouer » : le jeu demandé est lancé avec le Boost dès que tout est prêt
   const playArg = process.argv.find(a => a.startsWith('--play='));
   if (playArg) setTimeout(() => { try { const exe = decodeURIComponent(playArg.slice(7)), g = (engine.cachedGames() || []).find(x => x.exe === exe); if (g) playGame(g); } catch (e) {} }, 2500);
-  watcher = watcherMod.create({ engine, run: backendWin.run, notify, onBoost: boostNote, onChange: () => { applySettings(); refreshUi(); } });
+  awake = require('./awake').create(require('electron').powerSaveBlocker);
+  watcher = watcherMod.create({ engine, run: backendWin.run, notify, onTick: keepAwake, onBoost: boostNote, onChange: () => { applySettings(); refreshUi(); } });
   // Rapport de partie : mesures légères pendant le Boost, verdict à la fin (rien n'est envoyé en ligne)
   sessionRec = require('./session').create({ engine, gpuTemp: require('./gputemp').create(), ps: backend.ps, stream: (n, p, d, e) => backend.psStream(n, p, d, e, { low: true }),
     gameName: () => { const c = watcher && (watcher.current() || watcher.playing()); return c ? c.name : ''; }, // seulement un jeu en cours

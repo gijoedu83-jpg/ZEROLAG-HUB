@@ -18,6 +18,9 @@ require('../../src/main/main.js');
   await wait(1500); const a = screen.getPrimaryDisplay(), k = a.scaleFactor, wa = a.workArea, b0 = w.getBounds(); console.log('écran ' + JSON.stringify(a.bounds) + ' utile ' + JSON.stringify(wa) + ' échelle ' + k + ' fenêtre ' + JSON.stringify(b0));
   const pt = async s => { const r = await js('(r => [r.left + r.width / 2, r.top + r.height / 2])(document.querySelector(' + JSON.stringify(s) + ').getBoundingClientRect())'), b = w.getContentBounds(); return [Math.round((b.x + r[0]) * k), Math.round((b.y + r[1]) * k)]; };
   if (P === '1') {
+    { const s = JSON.parse(fs.readFileSync(path.join(D, 'donnees', 'zerolag.json'), 'utf8')).settings || {}; ok(s.autoBoost === true, 'toute première ouverture : Boost automatique activé'); }
+    { const { powerSaveBlocker } = require('electron'), A = require('../../src/main/awake').create(powerSaveBlocker), req = () => new Promise(r => execFile('powercfg.exe', ['/requests'], { encoding: 'utf8' }, (e, o) => r(/DISPLAY:\s*\r?\n\[PROCESS\][^\n]*electron\.exe/i.test(String(o))))); // demande vue par Windows lui-même
+      const r0 = await req(); A.set(true); await wait(400); const r1 = await req(); A.set(false); await wait(400); const r2 = await req(); ok(!r0 && r1 && !r2, 'écran gardé allumé pendant la partie, puis rendu à Windows ' + [r0, r1, r2]); }
     ok(b0.width <= wa.width && b0.height <= wa.height && b0.x >= wa.x && b0.y >= wa.y, 'premier lancement : la fenêtre tient dans l’écran');
     w.setBounds({ x: wa.x + 4, y: wa.y + 4, width: 1000, height: 600 }); await wait(500); w.focus();
     const g = async (n, s, dx, dy) => { const p0 = w.getBounds(), q = typeof s === 'string' ? await pt(s) : [Math.round((p0.x + s[0]) * k), Math.round((p0.y + s[1]) * k)]; await drag(q[0], q[1], dx, dy); await wait(400); const p = w.getBounds(); return [n, Math.round((p.x - p0.x) * k), Math.round((p.y - p0.y) * k)]; };

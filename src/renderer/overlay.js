@@ -26,7 +26,7 @@
   window.zlOv.onData(d => {
     if (d.fast) { if (d.f && d.f.fps) { fpsText(d.f); if (d.f.g) curve(d.f.g, d.f.thr); } return; } // rafraîchissement rapide : FPS et courbe
     document.body.classList.toggle('b', String(d.pos || '')[0] === 'b');
-    { const op = d.op >= 0 && d.op <= 1 ? +d.op : 0.75; ov.style.background = 'rgba(7, 10, 14, ' + op + ')'; ov.style.borderColor = op < 0.3 ? 'transparent' : ''; ov.classList.toggle('clear', op < 0.3); } // opacité du fond (réglage)
+    { const op = d.op >= 0 && d.op <= 1 ? +d.op : 0.75; ov.style.background = op < 0.01 ? 'transparent' : 'linear-gradient(170deg, rgba(20, 29, 40, ' + op + '), rgba(8, 12, 18, ' + op + '))';  ov.classList.toggle('clear', op < 0.3); } // opacité du fond (réglage)
     const f = d.f, big = $('fps').parentNode;
     if (f && f.fps) fpsText(f);
     else { big.classList.add('na'); $('fps').textContent = d.fpsWhy === 'admin' ? 'FPS : mode admin requis' : d.fpsWhy === 'none' ? 'FPS : aucune image reçue' : 'FPS en attente…';
@@ -34,7 +34,7 @@
     const sys = $('sys'); sys.textContent = '';
     const cell = (l, v) => { const s = document.createElement('span'); txt(s, l ? [l + ' ', ['b', v]] : [['b', v]]); sys.appendChild(s); };
     if (d.sys) { if (typeof d.cpu === 'number') cell('CPU', d.cpu + ' %'); if (typeof d.gpu === 'number') cell('GPU', d.gpu + ' %'); if (typeof d.gt === 'number') cell('', d.gt + ' °C'); }
-    $('st').textContent = d.boost ? 'BOOST' : 'EN DIRECT';
+    $('st').textContent = d.boost ? 'BOOST' : 'EN DIRECT'; $('st').className = d.boost ? 'on' : '';
     ov.classList.toggle('nog', !(f && f.g));
     if (f && f.g) { curve(f.g, f.thr); const lg = $('lg'); lg.textContent = f.lg ? f.lg + ' saccade' + (f.lg > 1 ? 's' : '') : 'stable'; lg.className = f.lg ? 'hot' : ''; }
   });
