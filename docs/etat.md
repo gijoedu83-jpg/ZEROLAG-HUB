@@ -190,3 +190,4 @@
 - **22/12** : bouton de version « proposition B compacte » appliqué : 178 px fixes, version à gauche, trait, action à droite (picto au-dessus du texte : Vérifier / Recherche / Vérifié vert / Télécharger et Installer en bouton bleu intérieur / % / Réessayer jaune) ; flèche jaune au-dessus du bouton d'action ; badge Aperçu/Bêta masqué.
 - **22/12** : surcouche : écran Principal par défaut (validé). 1.1.6 en cours de publication (écran, courbe, bouton de version B).
 - **22/12** : 1.1.6 PUBLIÉE (run 51076064209, Latest). À tester : surcouche sur l'écran principal, courbe régulière, bouton de version.
+- **22/12** : temp. CPU testée (ThermalZoneInformation) : valeur fixe 27,9 °C en jeu → abandonnée. Surcouche : disposition « 1 % bas / image » centrée sur le nombre, image sur la ligne de base, en attente d'accord (non commitée).
