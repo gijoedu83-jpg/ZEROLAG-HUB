@@ -13,19 +13,17 @@
   const ADV = HKCU + '\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced';
   const CDM = HKCU + '\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager';
 
+  /* Rangement par intention : jouer, optimiser, entretenir, voir son PC. Réglages de l'app et retour en arrière : roue dentée (gear). */
   const TABS = [
     { id: 'accueil', label: 'Accueil', subs: [{ id: 'accueil', label: 'Accueil' }] },
-    { id: 'optim', label: 'Optimisation', subs: [
-      { id: 'jeu', label: 'Jeu' }, { id: 'alim', label: 'Alimentation' }, { id: 'visuel', label: 'Visuel' },
-      { id: 'reseau', label: 'Réseau' }, { id: 'fond', label: 'Arrière-plan' }, { id: 'services', label: 'Services' }, { id: 'demarrage', label: 'Démarrage' }] },
-    { id: 'entretien', label: 'Entretien', subs: [
-      { id: 'nettoyage', label: 'Nettoyage' }, { id: 'disques', label: 'Disques' }, { id: 'reparation', label: 'Réparation' }] },
-    { id: 'apps', label: 'Applications', subs: [
-      { id: 'jeux', label: 'Jeux' }, { id: 'detectees', label: 'Détectées' }] },
-    { id: 'boost', label: 'Boost', subs: [{ id: 'boost', label: 'Boost' }, { id: 'rapports', label: 'Rapports de partie' }, { id: 'surcouche', label: 'Compteur FPS' }] },
-    { id: 'systeme', label: 'Système', subs: [
-      { id: 'infos', label: 'Infos' }, { id: 'pilotes', label: 'Pilotes' }, { id: 'moniteur', label: 'Moniteur' }, { id: 'historique', label: 'Historique' }, { id: 'reglages', label: 'Réglages' }] }
+    { id: 'jeux', label: 'Jeux', subs: [{ id: 'jeux', label: 'Mes jeux' }, { id: 'boost', label: 'Boost' }, { id: 'surcouche', label: 'Compteur FPS' }, { id: 'rapports', label: 'Rapports de partie' }] },
+    { id: 'optim', label: 'Optimisation', subs: [{ id: 'windows', label: 'Réglages Windows' }, { id: 'demarrage', label: 'Démarrage' }, { id: 'detectees', label: 'Applications' }, { id: 'services', label: 'Services' }] },
+    { id: 'entretien', label: 'Entretien', subs: [{ id: 'nettoyage', label: 'Nettoyage' }, { id: 'disques', label: 'Disques' }, { id: 'reparation', label: 'Réparation' }, { id: 'pilotes', label: 'Pilotes' }] },
+    { id: 'pc', label: 'Mon PC', subs: [{ id: 'moniteur', label: 'Moniteur' }, { id: 'infos', label: 'Configuration' }] },
+    { id: 'reglages', label: 'Réglages', gear: true, subs: [{ id: 'reglages', label: 'Réglages de l’app' }, { id: 'historique', label: 'Historique et restauration' }] }
   ];
+  /* Sections de la page « Réglages Windows » (sub des optimisations). */
+  const SECS = [{ id: 'jeu', label: 'Jeu et souris', icon: 'play' }, { id: 'alim', label: 'Alimentation', icon: 'bolt' }, { id: 'visuel', label: 'Affichage de Windows', icon: 'screen' }, { id: 'reseau', label: 'Réseau', icon: 'globe' }, { id: 'fond', label: 'Arrière-plan', icon: 'win' }];
 
   const TWEAKS = [
     /* ---------- Jeu ---------- */
@@ -297,7 +295,7 @@
   }
 
   const x3dDual = n => /ryzen\s*9\s*[79]9[05]0x3d/i.test(String(n || ''));
-  const C = { x3dDual, TABS, TWEAKS, RETIRED, PRESETS, ACTIONS, APPS, exeTweaks, CLEAN_DEF, BROWSER_MODES, SVC_Q,
+  const C = { x3dDual, TABS, SECS, TWEAKS, RETIRED, PRESETS, ACTIONS, APPS, exeTweaks, CLEAN_DEF, BROWSER_MODES, SVC_Q,
     POWER: { balanced: '381b4222-f694-41f0-9685-ff5bb260df2e', high: '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c', ultimate: 'e9a42b02-d5df-448d-aa00-03f14749eb61' },
     byId: id => TWEAKS.find(t => t.id === id) };
   if (typeof module !== 'undefined' && module.exports) module.exports = C; else root.ZL_CATALOG = C;

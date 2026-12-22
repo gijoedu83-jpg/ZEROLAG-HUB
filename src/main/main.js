@@ -63,9 +63,23 @@ function fpsStartFor(exe) {
 function updAuto(gap) { if (!updater || !engine || engine.settings().updCheck === false || !win || win.isDestroyed() || !win.isVisible() || win.isMinimized() || (watcher && (watcher.current() || watcher.playing()))) return; updater.check(true, gap).catch(() => {}); }
 let updater = null, drivers = null, sessionRec = null, overlay = null, win = null, engine = null, backend = null, tray = null, watcher = null, quitting = false, opened = 0;
 
+/* Fenêtre : 1240 × 860 au premier lancement (réduite si l'écran est plus petit), puis taille et place laissées par l'utilisateur.
+ * Écran débranché ou résolution changée : ramenée dans la zone visible. */
+function winBox() {
+  const { screen } = require('electron'), m = backend && backend.store.get('winBox'), d = m && [m.x, m.y, m.width, m.height].every(Number.isFinite) ? screen.getDisplayMatching(m) : screen.getPrimaryDisplay(), a = d.workArea;
+  const width = Math.min(m && m.width >= 1000 ? m.width : 1240, a.width), height = Math.min(m && m.height >= 600 ? m.height : 860, a.height);
+  if (!m || !Number.isFinite(m.x) || !Number.isFinite(m.y)) return { width, height };
+  return { width, height, x: Math.max(a.x, Math.min(m.x, a.x + a.width - width)), y: Math.max(a.y, Math.min(m.y, a.y + a.height - height)) };
+}
+function keepBox(w) { // enregistré une fois le déplacement fini ; plein écran : la taille d'avant est gardée
+  let t = null; const put = () => { if (w.isDestroyed() || !backend) return; backend.store.set('winBox', Object.assign({}, w.getNormalBounds(), { max: w.isMaximized() })); }, later = () => { clearTimeout(t); t = setTimeout(put, 600); };
+  for (const e of ['resize', 'move', 'maximize', 'unmaximize']) w.on(e, later);
+  w.on('close', () => { clearTimeout(t); put(); });
+}
 function createWindow() {
+  const box = winBox();
   win = new BrowserWindow({
-    width: 1240, height: 860, minWidth: 1040, minHeight: 700,
+    ...box, minWidth: 1000, minHeight: 600,
     frame: false, backgroundColor: '#06080c', show: false, title: 'ZeroLag Hub',
     icon: ICON,
     webPreferences: {
@@ -80,7 +94,9 @@ function createWindow() {
   const q = ELEVATED || (opened && uiCache.states) ? { nointro: '1' } : opened ? { reload: '1' } : undefined;
   opened++;
   win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'), q ? { query: q } : undefined);
-  win.once('ready-to-show', () => win.show());
+  if (box.x !== undefined) win.setBounds(box); // écrans à échelles différentes (100 % / 150 %) : taille recalculée pour le bon écran
+  keepBox(win);
+  win.once('ready-to-show', () => { const m = backend && backend.store.get('winBox'); if (m && m.max) win.maximize(); win.show(); });
   // Aucune navigation ni fenêtre externe depuis l'interface.
   win.webContents.on('will-navigate', e => e.preventDefault());
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -386,7 +402,7 @@ app.whenReady().then(async () => {
     gameName: () => { const c = watcher && (watcher.current() || watcher.playing()); return c ? c.name : ''; }, // seulement un jeu en cours
     gameExe: () => { const c = watcher && (watcher.current() || watcher.playing()); return c ? c.exe : ''; },
     fpsStart: fpsStartFor,
-    onReport: r => { engine.addSession(r); const v = r.verdicts[0]; if (v && v.id !== 'short') notify('Rapport de partie' + (r.game ? ' : ' + r.game : ''), v.t + '. Détail dans l’onglet Boost.'); refreshUi(); } });
+    onReport: r => { engine.addSession(r); const v = r.verdicts[0]; if (v && v.id !== 'short') notify('Rapport de partie' + (r.game ? ' : ' + r.game : ''), v.t + '. Détail dans la page Boost.'); refreshUi(); } });
   sessionRec.start();
   // Surcouche en jeu (va avec le rapport de partie) : fenêtre transparente sur l'écran du jeu, rien d'injecté
   overlay = require('./overlay').create({ BrowserWindow, screen: require('electron').screen, globalShortcut: require('electron').globalShortcut, engine, session: sessionRec, notify,

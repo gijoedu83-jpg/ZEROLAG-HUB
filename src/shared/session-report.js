@@ -16,7 +16,7 @@
     [/^(searchindexer|searchprotocolhost|searchfilterhost)$/, 'Indexation Windows', 'Activez « Mettre l’indexation en pause » dans le Boost.'],
     [/^(tiworker|trustedinstaller|wuauclt|mousocoreworker|usoclient|wudfhost)$/, 'Windows Update', 'Activez « Mettre Windows Update en pause » dans le Boost (mode administrateur).'],
     [/^(onedrive|dropbox|googledrivefs|icloudservices|idrive)$/, 'Synchronisation cloud', 'Activez « Suspendre la synchronisation cloud » dans le Boost.'],
-    [/^(chrome|msedge|firefox|opera|brave|vivaldi|msedgewebview2)$/, 'Navigateur', 'Fermez le navigateur pendant la partie (Boost › Applications à fermer).'],
+    [/^(chrome|msedge|firefox|opera|brave|vivaldi|msedgewebview2)$/, 'Navigateur', 'Fermez le navigateur pendant la partie (Jeux › Boost › Applications à fermer).'],
     [/^discord$/, 'Discord', 'Dans Discord, désactivez l’accélération matérielle et l’overlay si vous ne vous en servez pas.'],
     [/^(obs64|obs32)$/, 'OBS', 'Normal si vous enregistrez ou diffusez ; sinon fermez-le.'],
     [/^steamwebhelper$/, 'Steam (pages web)', 'Fermez la fenêtre de Steam (laissez-le dans la barre des tâches) et désactivez l’overlay Steam si inutile.'],
@@ -24,7 +24,7 @@
     [/^compattelrunner$/, 'Télémétrie Windows', 'Tâche de Windows ponctuelle : rien à faire si elle reste rare.'],
     [/^memory compression$/, 'Compression mémoire de Windows', 'La mémoire vive était presque pleine : fermez des applications avant de jouer.'],
     [/^(spotify)$/, 'Spotify', 'Dans Spotify, désactivez l’accélération matérielle.'],
-    [/^system$/, 'Windows (pilotes et disque)', 'Activité des pilotes ou du disque : vérifiez l’onglet Système › Pilotes.']
+    [/^system$/, 'Windows (pilotes et disque)', 'Activité des pilotes ou du disque : vérifiez l’onglet Entretien › Pilotes.']
   ];
   function procLabel(n) { const k = String(n || '').toLowerCase().replace(/\.exe$/, ''); const m = PROCS.find(p => p[0].test(k)); return m ? { l: m[1], a: m[2] } : { l: String(n || '') + '.exe', a: '' }; }
   /* Moyenne par programme sur une liste de relevés (absent = 0). */

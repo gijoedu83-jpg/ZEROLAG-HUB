@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **22/12** : Refonte poussée choisie : barre latérale à gauche, sous-pages en pastilles, surfaces sans contours, couleur de chaque jeu ; seul BOOST garde la forme penchée. Transitions dans le sens des menus, score animé une fois. Halo de « Boost auto » : trois vagues à l’ouverture de l’accueil, plus jamais en continu. Accueil : crayon à côté du bouton de lecture, jamais flottant dans l’angle.
 - 22/12/2026 : 1240 × 860 reste la taille de référence de la fenêtre ; les proportions sont pensées pour une fenêtre de travail (pas pour le plein écran), avec adaptation au plein écran et aux petites fenêtres. Rangement en 5 onglets + roue dentée : nombre d’onglets et de sous-onglets jugé bon, ne pas réduire davantage.
 - **22/12** : Boost : jamais le lanceur du jeu en cours fermé ; fermeture normale d’abord, une application qui attend une réponse reste ouverte.
 - **22/12** : Pendant un Boost, le mode d’alimentation est seulement prêté : affichage et choix portent sur le réglage de l’utilisateur, appliqué à l’arrêt.

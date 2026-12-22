@@ -28,13 +28,16 @@ const URL = 'file://' + path.resolve(__dirname, '..', 'src', 'renderer', 'index.
     if (n !== 1) errs.push('double clic Appliquer : ' + n + ' notifications « appliquées » au lieu de 1'); }
   await page.click('[data-tab=optim]'); await shot('01-optimisation');
   // « Rétablir Windows pour cette section » agit (clic autrefois pris pour un changement d'onglet) ; ouvrir un réglage depuis la recherche ne décale pas la fenêtre
-  { await page.evaluate(() => { document.querySelector('#toasts').innerHTML = ''; }); await page.click('[data-act=resetSub]'); await page.waitForTimeout(300);
+  { const navTop = () => page.evaluate(() => Math.round(document.querySelector('#mainNav button').getBoundingClientRect().top)), y0 = await navTop();
+    await page.evaluate(() => { document.querySelector('#toasts').innerHTML = ''; }); await page.click('[data-act=resetSub]'); await page.waitForTimeout(300);
     if (!/Réglages Windows prêts/.test(await page.textContent('#toasts'))) errs.push('« Rétablir Windows pour cette section » sans effet');
     await page.evaluate(() => { const b = document.querySelector('[data-act=cancelPending]'); if (b) b.click(); });
     await page.click('#searchBox'); await page.fill('#search', 'télémétrie'); await page.waitForTimeout(200); await page.click('#view .row[data-go$=":telemetry"] .row-t'); await page.waitForTimeout(500);
-    const y = await page.evaluate(() => Math.round(document.querySelector('.top').getBoundingClientRect().top)); if (y) errs.push('fenêtre décalée de ' + y + ' px par la recherche');
-    await page.click('[data-tab=optim]'); }
-  await page.click('[data-sub=alim]'); await shot('03-alimentation');
+    const y1 = await navTop(); if (y1 !== y0) errs.push('fenêtre décalée de ' + (y1 - y0) + ' px par la recherche');
+    if (!await page.evaluate(() => { const e = document.querySelector('#view .row[data-tid=telemetry], #view [data-tw=telemetry]'), v = document.querySelector('#view').getBoundingClientRect(), b = e && e.getBoundingClientRect(); return b && b.top >= v.top && b.bottom <= v.bottom; })) errs.push('réglage ouvert par la recherche hors de vue');
+    await page.click('[data-tab=optim]'); await page.waitForTimeout(700);
+    // sommaire : la section arrive en haut de la page, même pendant l'actualisation des mesures
+    await page.click('.toc [data-go="optim:visuel"]'); await page.waitForTimeout(700); const d = await page.evaluate(() => Math.round(document.querySelector('#sec-visuel').getBoundingClientRect().top - document.querySelector('#view').getBoundingClientRect().top)); if (Math.abs(d - 14) > 2) errs.push('sommaire : section à ' + d + ' px du haut'); await shot('02-reglages-visuel'); }
   await page.click('[data-sub=services]'); await page.waitForSelector('[data-act=svcWizard]:not([disabled])', { timeout: 15000 }); await shot('03b-services');
   await page.click('[data-act=svcWizard]'); await page.waitForSelector('#modal .wz-q', { timeout: 8000 }); await shot('03c-services-question');
   await page.click('#modal [data-i="2"]'); await page.waitForTimeout(250); await page.click('#modal [data-i="3"]'); await page.waitForTimeout(250);
@@ -48,10 +51,14 @@ const URL = 'file://' + path.resolve(__dirname, '..', 'src', 'renderer', 'index.
     await page.waitForTimeout(4500); const t2 = await f();
     if (!/libérés/.test(t1) || /libérés/.test(t2) || !/\d/.test(t2)) errs.push('nettoyage : taille non actualisée (' + t1.replace(/\n/g, ' ') + ' → ' + t2.replace(/\n/g, ' ') + ')'); }
   await page.click('[data-sub=reparation]'); await shot('06-reparation');
-  await page.click('[data-tab=apps]'); await page.waitForTimeout(1200); await shot('07-applications');
-  await page.click('[data-sub=jeux]'); await page.waitForTimeout(1500); await shot('08-jeux');
-  await page.click('[data-tab=boost]'); await page.waitForTimeout(600); await shot('09-boost');
-  await page.click('[data-tab=systeme]'); await shot('10-systeme');
+  await page.click('[data-tab=optim]'); await page.click('[data-sub=detectees]'); await page.waitForTimeout(1200); await shot('07-applications');
+  await page.click('[data-tab=jeux]'); await page.waitForTimeout(1500); await shot('08-jeux');
+  await page.click('[data-sub=boost]'); await page.waitForTimeout(600); await shot('09-boost');
+  await page.click('[data-tab=pc]'); await shot('10-moniteur'); await page.click('[data-tab=reglages]'); await page.click('[data-sub=historique]'); await shot('10b-historique');
+  // Accueil : halo de « Boost auto » limité à trois vagues, et l'actualisation ne le relance pas
+  await page.click('[data-tab=accueil]'); await page.waitForTimeout(300);
+  { const n = await page.evaluate(() => document.getAnimations().filter(a => a.animationName === 'swWave').map(a => a.effect.getTiming().iterations)); if (n.length !== 1 || n[0] !== 3) errs.push('halo Boost auto : ' + JSON.stringify(n)); }
+  await page.waitForTimeout(8000); if (await page.evaluate(() => document.getAnimations().some(a => a.animationName === 'swWave' && a.playState === 'running'))) errs.push('halo Boost auto toujours actif après 8 s');
   await page.click('#searchBox'); await page.waitForTimeout(300); await page.fill('#search', 'souris'); await shot('11-recherche');
   console.log(errs.length ? 'ERREURS : ' + errs.join(' | ') : 'aucune erreur de page');
   await br.close();

@@ -326,7 +326,7 @@ $a=New-ScheduledTaskAction -Execute $cmd -Argument ('/d /c '+$q+$q+$exe+$q+' '+$
 $a2=New-ScheduledTaskAction -Execute $exe -Argument '--session_name ZeroLagHubTask --terminate_existing_session'
 $pr=New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType S4U -RunLevel Highest
 $st=New-ScheduledTaskSettingsSet -Priority 2 -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 7) -MultipleInstances IgnoreNew
-Register-ScheduledTask -TaskName $P.name -Action $a -Principal $pr -Settings $st -Description 'ZeroLag Hub : mesure des images par seconde (PresentMon, Intel) pendant les parties. Lancée seulement par ZeroLag ; retrait depuis ZeroLag (Boost › Compteur FPS).' -Force | Out-Null
+Register-ScheduledTask -TaskName $P.name -Action $a -Principal $pr -Settings $st -Description 'ZeroLag Hub : mesure des images par seconde (PresentMon, Intel) pendant les parties. Lancée seulement par ZeroLag ; retrait depuis ZeroLag (Jeux › Compteur FPS).' -Force | Out-Null
 $a3=New-ScheduledTaskAction -Execute $cmd -Argument ('/d /c '+$q+$q+$exe+$q+' '+$pm.Replace('--track_frame_type','--no_track_display')+' > '+$q+$out+$q+$q)
 Register-ScheduledTask -TaskName ($P.name+' - simple') -Action $a3 -Principal $pr -Settings $st -Description 'ZeroLag Hub : même mesure en version simple (utilisée si Windows ne le permet pas).' -Force | Out-Null
 Register-ScheduledTask -TaskName ($P.name+' - fin') -Action $a2 -Principal $pr -Settings $st -Description 'ZeroLag Hub : arrête la mesure des images par seconde à la fin de la partie.' -Force | Out-Null

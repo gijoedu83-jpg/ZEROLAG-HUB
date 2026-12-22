@@ -60,12 +60,17 @@ function fakeBackend(admin) {
   const ids = new Set();
   for (const t of C.TWEAKS) {
     ok(!ids.has(t.id), 'id unique ' + t.id); ids.add(t.id);
-    ok(C.TABS.find(x => x.id === 'optim').subs.some(s => s.id === t.sub), 'sous-onglet connu pour ' + t.id);
+    ok(C.SECS.some(s => s.id === t.sub) || C.TABS.find(x => x.id === 'optim').subs.some(s => s.id === t.sub), 'section ou page connue pour ' + t.id);
     ok(t.title && t.desc && t.gain, 'titre/desc/gain ' + t.id);
     if (!t.handler && t.kind === 'toggle') for (const o of t.ops) ok(/^HK(CU|LM)\\/.test(o.k) && o.n && /^REG_/.test(o.t) && o.v !== undefined, 'op valide ' + t.id + ' ' + o.n);
     if (t.kind === 'choice') ok(t.options.length === t.gain.length, 'gains par option ' + t.id);
     if (t.ops && t.ops.some(o => /^HKLM/.test(o.k))) ok(t.admin, 'HKLM => admin ' + t.id);
   }
+  { const pages = C.TABS.flatMap(t => t.subs.map(s => s.id)), all = pages.concat(C.SECS.map(x => x.id)); // une page se retrouve par son nom seul : jamais deux fois le même
+    ok(new Set(all).size === all.length, 'pages et sections : noms uniques'); ok(C.TABS.every(t => t.subs.length <= 4), '4 sous-menus au plus'); ok(C.SECS.every(x => C.TWEAKS.some(t => t.sub === x.id)), 'aucune section vide');
+    const ui = require('fs').readFileSync(__dirname + '/../src/renderer/app.js', 'utf8'); // chaque lien interne mène à une page, une section ou un réglage qui existe
+    const bad = [...ui.matchAll(/data-go="([a-z]+):([a-z]+)/g)].map(m => [m[1], m[2]]).concat([...ui.matchAll(/\bgo\('([a-z]+)'(?:, '([a-z]+)')?\)/g)].map(m => [m[1], m[2] || m[1]])).filter(([t, x]) => !(C.TABS.some(y => y.id === t) && (all.includes(x) || t === x))).map(x => x.join(':'));
+    ok(!bad.length, 'liens internes valides ' + bad.join(' ')); }
   for (const p of C.PRESETS) for (const id in p.values) ok(C.byId(id), 'profil ' + p.id + ' : ' + id + ' existe');
   for (const a of C.ACTIONS) { ok(a.hidden || C.TABS.find(x => x.id === 'entretien').subs.some(s => s.id === a.sub), 'action sous-onglet ' + a.id); if (a.ps) ok(PS.names.includes(a.ps) || NATIVE.includes(a.ps), 'script ' + a.ps + ' existe'); if (a.scan) ok(PS.names.includes(a.scan) || NATIVE.includes(a.scan), 'script ' + a.scan); if (a.fix) ok(PS.names.includes(a.fix), 'script ' + a.fix); }
   for (const a of C.APPS) ok(a.m instanceof RegExp && a.procs.length && a.tips.length, 'appli ' + a.id);

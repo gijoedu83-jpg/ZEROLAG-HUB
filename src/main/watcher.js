@@ -35,7 +35,7 @@ function create({ engine, run, notify, onChange, onBoost, intervalMs, minRunMs }
       const k = a.name.toLowerCase();
       if (a.sys || a.self || k === game || a.cpu < ALERT_CPU) continue;
       now[k] = 1;
-      if (hot[k] && !told[k]) { told[k] = 1; notify('Application gourmande', a.name + ' utilise ' + Math.round(a.cpu) + ' % du processeur pendant le jeu. Système › Moniteur pour la fermer.', 'warn'); }
+      if (hot[k] && !told[k]) { told[k] = 1; notify('Application gourmande', a.name + ' utilise ' + Math.round(a.cpu) + ' % du processeur pendant le jeu. Mon PC › Moniteur pour la fermer.', 'warn'); }
     }
     hot = now;
   }

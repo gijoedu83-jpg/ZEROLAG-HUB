@@ -88,3 +88,5 @@ body[data-tab=accueil] #view { padding-top: 20px; }
 @media (prefers-reduced-motion: reduce) { .main-nav::before, .sub-nav::before { transition: none !important; } #view.fade > * { animation: none; } }
 .sp-g .game-ic { background-color: hsl(var(--h) 55% 38% / .42); }
 .ring-fg { transition: none; }
+/* halo de « Boost auto » : trois vagues à l'ouverture de l'accueil (avant : sans fin, il concurrençait le bouton BOOST) ; une actualisation ne le relance pas */
+.hb-auto:not(.hb-rep) .sw::before { animation: swWave 2.6s ease-out 3; animation-delay: var(--t, 0ms); }

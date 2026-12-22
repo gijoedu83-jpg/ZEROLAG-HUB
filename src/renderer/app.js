@@ -30,6 +30,13 @@
     left: '<path d="M15 5l-7 7 7 7"/>', right: '<path d="M9 5l7 7-7 7"/>', lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', ok: '<path d="M5 12.5l4.5 4.5L19 7"/>',
     play: '<path d="M7 4l13 8-13 8z"/>', bolt: '<path d="M13.5 2L5 13.5h6L9.5 22 19 9.5h-6.2z"/>', chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', plus: '<path d="M12 5v14M5 12h14"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', folder: '<path d="M3 6h6l2 2h10v11H3z"/>'
   };
+  Object.assign(IC, {
+    n_accueil: '<path d="M4 11.2 12 4.5l8 6.7"/><path d="M6 9.8V19h4.2v-4.6h3.6V19H18V9.8"/>',
+    n_jeux: '<path d="M7.6 7.5h8.8c2.5 0 3.9 1.9 4.3 4.6l.5 3.4c.3 2-2 3-3.300 1.5L16 14.800H8L6.100 17c-1.300 1.500-3.600.500-3.300-1.500l.500-3.400c.400-2.700 1.800-4.600 4.300-4.600z"/><path d="M8.200 9.800v2.800M6.800 11.200h2.800M15.300 10.300h.01M17.300 12.100h.01"/>',
+    n_optim: '<path d="M4 7h7M15.500 7H20M4 12h2.500M11 12h9M4 17h9M17.500 17H20"/><circle cx="13.200" cy="7" r="2.200"/><circle cx="8.700" cy="12" r="2.200"/><circle cx="15.200" cy="17" r="2.200"/>',
+    n_entretien: '<path d="M14.700 6.300a4.300 4.300 0 0 0-5.600 5.500L4 16.900 7.100 20l5.100-5.100a4.300 4.300 0 0 0 5.500-5.600l-2.700 2.700-2.700-.700-.700-2.700z"/>',
+    n_pc: '<rect x="3.500" y="4.500" width="17" height="11.500" rx="2"/><path d="M9 20h6M12 16v4M7 11.500l2.500-2.600 2.200 2 3-3.300"/>'
+  });
   const icon = n => '<svg viewBox="0 0 24 24">' + (IC[n] || IC.gear) + '</svg>';
 
   const S = { upd: {}, tab: 'accueil', sub: 'accueil', info: {}, states: {}, pending: {}, svc: null, hw: null, sys: null, startup: null, apps: null, games: null, gst: {},
@@ -74,16 +81,17 @@
 
   /* ---------- en-tête et navigation ---------- */
   function renderChrome() {
-    $('#mainNav').innerHTML = C.TABS.map(t => '<button data-tab="' + t.id + '" class="' + (S.tab === t.id && !S.search ? 'on' : '') + '">' + esc(t.label) + '</button>').join('');
+    $('#mainNav').innerHTML = C.TABS.filter(t => !t.gear).map(t => '<button data-tab="' + t.id + '" class="' + (S.tab === t.id && !S.search ? 'on' : '') + '">' + icon('n_' + t.id) + '<span>' + esc(t.label) + '</span></button>').join('');
     const tab = C.TABS.find(t => t.id === S.tab);
     document.body.dataset.tab = S.tab;
     $('#subNav').innerHTML = S.search ? '<button class="on">Résultats</button>' : tab.subs.length < 2 ? '' : tab.subs.map(s => {
       let n = '';
       // Compteur = réglages conseillés qui restent à faire (rien quand tout est fait).
-      if (S.tab === 'optim') { const c = recoList().filter(x => x.t.sub === s.id).length + (s.id === 'services' && svcReco() ? 1 : 0); if (c) n = '<span class="count reco" title="' + c + ' réglage' + (c > 1 ? 's' : '') + ' conseillé' + (c > 1 ? 's' : '') + ' à faire">' + c + '</span>'; }
-      if (S.tab === 'boost' && s.id === 'rapports' && sessNew()) n = '<span class="count" title="Nouveau rapport">' + sessNew() + '</span>';
+      if (S.tab === 'optim') { const c = recoList().filter(x => pageOf(x.t.sub) === s.id).length + (s.id === 'services' && svcReco() ? 1 : 0); if (c) n = '<span class="count reco" title="' + c + ' réglage' + (c > 1 ? 's' : '') + ' conseillé' + (c > 1 ? 's' : '') + ' à faire">' + c + '</span>'; }
+      if (s.id === 'rapports' && sessNew()) n = '<span class="count" title="Nouveau rapport">' + sessNew() + '</span>';
       return '<button data-sub="' + s.id + '" class="' + (S.sub === s.id ? 'on' : '') + '">' + esc(s.label) + n + '</button>';
     }).join('');
+    const g = C.TABS.find(t => t.gear); $('#topRight').innerHTML = '<button class="gear' + (S.tab === g.id && !S.search ? ' on' : '') + '" data-tab="' + g.id + '" title="Réglages de l’app, historique et restauration" aria-label="Réglages de l’app, historique et restauration">' + icon('gear') + '<span>Réglages</span></button>';
     document.body.classList.toggle('nosub', !$('#subNav').innerHTML);
     const tr = [];
     tr.push(S.info.admin ? '<span class="chip-admin ok">' + icon('shield') + 'Administrateur</span>' : '<button class="chip-admin no" data-act="relaunch">' + icon('lock') + 'Relancer en admin</button>');
@@ -117,8 +125,14 @@
 
   /* Fait défiler la page seulement : scrollIntoView décale aussi toute la fenêtre (en-tête coupé). */
   function intoView(e) { const v = $('#view'), r = e.getBoundingClientRect(), b = v.getBoundingClientRect(); v.scrollTop += r.top - b.top - Math.max(14, (b.height - r.height) / 2); }
+  const isSec = id => C.SECS.some(x => x.id === id), pageOf = id => (isSec(id) ? 'windows' : id), tabOf = id => (C.TABS.find(t => t.subs.some(x => x.id === pageOf(id))) || C.TABS[0]).id;
+  const toSec = (id, slide) => { // position recalculée à chaque image : une actualisation des mesures n'arrête pas le défilement
+    const v = $('#view'); v.classList.remove('fade'); const y0 = v.scrollTop, t0 = performance.now(), ms = slide && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 260 : 0;
+    const step = () => { const e = document.getElementById('sec-' + id); if (!e || S.sub !== 'windows') return; const k = ms ? Math.min(1, (performance.now() - t0) / ms) : 1, y = v.scrollTop + e.getBoundingClientRect().top - v.getBoundingClientRect().top - 14; v.scrollTop = y0 + (y - y0) * (1 - Math.pow(1 - k, 3)); if (k < 1) return requestAnimationFrame(step); e.classList.add('flash'); setTimeout(() => e.classList.remove('flash'), 1200); };
+    step(); };
   function go(tab, sub) {
-    S.tab = tab; S.sub = sub || C.TABS.find(t => t.id === tab).subs[0].id; S.search = ''; $('#search').value = ''; closeSearch();
+    if (sub && isSec(sub)) { if (S.sub === 'windows' && !S.search) return toSec(sub, true); setTimeout(() => toSec(sub), 60); }
+    const T = C.TABS.find(t => t.id === tab); S.sub = pageOf(sub || (T ? T.subs[0].id : tab)); S.tab = tabOf(S.sub); S.search = ''; $('#search').value = ''; closeSearch();
     render(true); loadFor();
   }
 
@@ -144,20 +158,18 @@
     const v = $('#view');
     let h;
     if (S.search) h = vSearch();
-    else if (S.tab === 'accueil') h = vHome();
-    else if (S.tab === 'optim') h = S.sub === 'demarrage' ? vStartup() : S.sub === 'services' ? vServices() : vOptim();
-    else if (S.tab === 'entretien') h = vMaint();
-    else if (S.tab === 'apps') h = S.sub === 'jeux' ? vGames() : vApps();
-    else if (S.tab === 'boost') h = vBoost();
-    else h = S.sub === 'moniteur' ? vMonitor() : S.sub === 'historique' ? vHistory() : S.sub === 'pilotes' ? vDrivers() : S.sub === 'reglages' ? vSettings() : vSys();
+    else h = ({ accueil: vHome, windows: vOptim, demarrage: vStartup, services: vServices, detectees: vApps, jeux: vGames, boost: vBoost, surcouche: vBoost, rapports: vBoost,
+      nettoyage: vMaint, disques: vMaint, reparation: vMaint, pilotes: vDrivers, moniteur: vMonitor, infos: vSys, historique: vHistory, reglages: vSettings })[S.sub]();
     if (S.tab === 'accueil') S.fromAn = false;
     else if (S.fromAn && !S.search) h = '<button class="an-back" data-act="backAn">' + icon('left') + 'Retour à l’analyse</button>' + h;
     h = nb(h);
     const y = v.scrollTop;
     if (soft) { morph(v, h); return; } // mise à jour en place (mesures en direct) : barres animées, survol et défilement conservés
     v.innerHTML = h;
-    if (anim) { v.classList.remove('fade'); void v.offsetWidth; v.classList.add('fade'); v.scrollTop = 0; } else v.scrollTop = y;
-    if ((S.tab === 'apps' && S.sub === 'jeux') || S.tab === 'accueil') loadIcons();
+    v.style.setProperty('--t', anim ? '0ms' : '-' + Math.round(performance.now() - (S.inAt || 0)) + 'ms');
+    if (anim) { const o = C.TABS.flatMap(t => t.subs.map(x => x.id)), a = o.indexOf(S.inSub), b = o.indexOf(S.sub), g = a < 0 || a === b ? 0 : b > a ? 1 : -1, sm = S.inTab === S.tab; v.style.setProperty('--dx', (sm ? g * 28 : 0) + 'px'); v.style.setProperty('--dy', (sm && g ? 0 : g ? g * 18 : 12) + 'px'); S.inSub = S.sub; S.inTab = S.tab; }
+    if (anim) { S.inAt = performance.now(); v.classList.remove('fade'); void v.offsetWidth; v.classList.add('fade'); v.scrollTop = 0; clearTimeout(S.inT); S.inT = setTimeout(() => v.classList.remove('fade'), 520); } else v.scrollTop = y;
+    if (S.sub === 'jeux' || S.tab === 'accueil') loadIcons();
   }
 
   function presetActive() {
@@ -183,6 +195,17 @@
     const on = t.sub === 'services' ? !v : !!v;
     return '<button class="sw' + (on ? ' on' : '') + (lock ? ' locked' : '') + '" data-tw="' + t.id + '" role="switch" aria-checked="' + on + '"' + (t.sub === 'services' ? ' title="' + (on ? 'Service actif : cliquer pour le désactiver' : 'Service désactivé : cliquer pour le réactiver') + '"' : '') + '></button>';
   }
+  /* Panneaux : chaque titre « .group » d'une page ouvre un cadre qui contient ses réglages, jusqu'au titre suivant. */
+  const PAN_IC = { 'Windows': 'win', 'Carte graphique': 'gpu', 'Souris': 'gear', 'Impression': 'save', 'Bluetooth': 'plug', 'Connexion': 'lock', 'Accès à distance': 'screen', 'Xbox': 'play', 'Confidentialité': 'shield', 'Réseau': 'globe', 'Capteurs': 'chip', 'Déclenchement': 'bolt', 'Pendant le Boost': 'gear', 'Applications à fermer': 'x', 'Général': 'gear', 'Arrière-plan': 'win', 'Mises à jour': 'update', 'Restauration': 'refresh', 'Sécurité': 'shield', 'Périphériques': 'plug', 'Mises à jour par Windows Update': 'update', 'Pilotes installés': 'chip', 'Ouverture de session': 'win', 'Affichage': 'screen', 'Apparence': 'image', 'Raccourci': 'gear' };
+  function pans(h) {
+    return h.split(/(?=<div class="group")/).map(p => {
+      const m = p.match(/^<div class="group"[^>]*>([\s\S]*?)<\/div>/);
+      if (!m) return p.trim() ? '<section class="pan bare">' + p + '</section>' : '';
+      return '<section class="pan"><header class="pan-h">' + icon(PAN_IC[m[1].replace(/<[\s\S]*$/, '').trim()] || (/programme/.test(m[1]) ? 'win' : 'gear')) + '<h2>' + m[1] + '</h2></header>' + p.slice(m[0].length) + '</section>';
+    }).join('');
+  }
+  /* Droits administrateur : déjà accordés = simple écusson (inutile de le répéter en toutes lettres) ; absents = cadenas bien visible. */
+  const admB = () => S.info.admin ? '<i class="adm-i" title="Réglage administrateur : droits déjà accordés">' + icon('shield') + '</i>' : '<span class="badge adm">🔒 Admin</span>';
   function rowHtml(t) {
     const v = eff(t.id), pend = t.id in S.pending;
     const b = [];
@@ -190,7 +213,7 @@
     if (recoIds().has(t.id)) b.push('<span class="badge reco" title="Le profil ' + esc(homePreset().label) + ' modifierait ce réglage">Conseillé</span>');
     if (t.sub === 'services' && S.svc && S.svc[t.id] && S.svc[t.id].start) b.push(svcBadge(S.svc[t.id]));
     if (t.comfort) b.push('<span class="badge comf" title="Confort de Windows : aucun effet sur les performances en jeu">Confort</span>');
-    if (t.admin) b.push('<span class="badge adm">' + (S.info.admin ? 'Admin' : '🔒 Admin') + '</span>');
+    if (t.admin && t.sub !== 'services') b.push(admB());
     if (t.reboot) b.push('<span class="badge rb">Redémarrage</span>');
     if (t.session) b.push('<span class="badge rb">Reconnexion</span>');
     if (pend) b.push('<span class="badge pend">En attente</span>');
@@ -230,25 +253,18 @@
     if (pr.laptop) a.push('portable'); if (pr.hdd) a.push('disque dur'); if (pr.weakCpu) a.push(s.threads + ' threads');
     return a.join(', ');
   }
-  function sidePanel(sub) {
-    if (sub === 'services') return svcSide();
-    return sidePanelBody(sub);
-  }
-  function sidePanelBody(sub) {
+  function sidePanelBody() {
     const a = gains(false), b = gains(true);
     const n = Object.keys(S.pending).length;
-    const inSub = C.TWEAKS.filter(t => t.sub === sub);
-    const changed = inSub.filter(t => valOk(S.states[t.id]) && isOn(t, S.states[t.id])).length;
     const pr = pcProf();
-    let h = '<div class="card"><h3>Impact estimé</h3><div class="sub">' + (pr ? 'Estimation pour votre PC (' + esc(hwSum(pr)) + ') · jauge pleine = tout est optimisé' : 'Estimation générale · jauge pleine = tout est optimisé') + '</div>' +
+    const ri = recoIds(); // sommaire : saut direct à une section, avec ce qui reste conseillé
+    let h = '<div class="card toc"><h3>Sommaire</h3>' + C.SECS.map(x => { const c = C.TWEAKS.filter(t => t.sub === x.id && ri.has(t.id)).length; return '<button data-go="optim:' + x.id + '">' + icon(x.icon) + '<span>' + esc(x.label) + '</span>' + (c ? '<i class="count reco" title="' + c + ' conseillé' + (c > 1 ? 's' : '') + ' à faire">' + c + '</i>' : '') + '</button>'; }).join('') + '<div class="sub">Chaque valeur est sauvegardée avant d’être modifiée.' + (S.sys ? ' ' + esc(S.sys.cores + ' cœurs / ' + S.sys.threads + ' threads · écran ' + (((S.sys.gpus || [])[0] || {}).hz || '?') + ' Hz') + '.' : '') + '</div></div>';
+    h += '<div class="card"><h3>Impact estimé</h3><div class="sub">' + (pr ? 'Estimation pour votre PC (' + esc(hwSum(pr)) + ') · jauge pleine = tout est optimisé' : 'Estimation générale · jauge pleine = tout est optimisé') + '</div>' +
       meter('Fluidité en jeu', a.g.f, b.g.f, a.max.f) + meter('Temps de réaction', a.g.l, b.g.l, a.max.l) + meter('Réactivité de Windows', a.g.r, b.g.r, a.max.r) +
       (['f', 'l', 'r'].some(k => Math.abs(b.g[k] - a.g[k]) / (a.max[k] || 1) >= 0.005) ? '<div class="st-leg"><span><i class="n"></i>Actuel</span><span><i class="up"></i>Amélioration</span><span><i class="dn"></i>Dégradation</span></div>' : '') + '</div>';
-    h += '<div class="card"><h3>Cette section</h3><div class="kv"><span>Optimisations actives</span><b>' + changed + ' / ' + inSub.length + '</b></div>' +
-      '<div class="kv"><span>Sauvegarde avant modification</span><b>Automatique</b></div>' + (S.sys ? '<div class="kv"><span>Processeur</span><b>' + esc(S.sys.cores + ' cœurs / ' + S.sys.threads + ' threads') + '</b></div><div class="kv"><span>Écran</span><b>' + esc(((S.sys.gpus || [])[0] || {}).hz || '?') + ' Hz</b></div>' : '') + '</div>';
     h += '<div class="side-btns">';
     h += '<button class="btn" data-act="diff"' + (n ? '' : ' disabled') + '>Voir les modifications <span class="n">(' + n + ')</span></button>';
-    h += '<button class="btn out" data-act="resetSub" data-sub="' + sub + '">' + icon('refresh') + 'Rétablir Windows pour cette section</button>';
-    h += '<button class="btn out" data-go="systeme:reglages">' + icon('save') + 'Restaurer mon PC d’origine…</button>';
+    h += '<button class="btn out" data-go="reglages:historique">' + icon('save') + 'Restaurer mon PC d’origine…</button>';
     if (n) h += '<button class="btn out warn" data-act="cancelPending">' + icon('x') + 'Annuler les modifications en attente</button>';
     return h + '</div>';
   }
@@ -260,24 +276,21 @@
     const x = recoList().find(y => y.t.id === t.id);
     return x ? rowHtml(t).replace('</div></div>', ' <span class="pd-v">' + esc(x.from) + ' → <i>' + esc(x.to) + '</i></span></div></div>') : rowHtml(t);
   }
-  function applyRecoSub() {
+  function applyRecoSub(sec) {
     const pv = adapt(homePreset()).values;
-    for (const x of recoList()) if (x.t.sub === S.sub && !x.lock) S.pending[x.t.id] = pv[x.t.id];
+    for (const x of recoList()) if ((sec ? x.t.sub === sec : isSec(x.t.sub)) && !x.lock) S.pending[x.t.id] = pv[x.t.id];
     render();
   }
   function vOptim() {
-    const all = C.TWEAKS.filter(t => t.sub === S.sub), ri = recoIds();
-    const list = S.recoOnly ? all.filter(t => ri.has(t.id)) : all;
-    const groups = [...new Set(list.map(t => t.group))];
-    const act = presetActive(), pl = act === 'custom' ? 'Personnalisé' : (C.PRESETS.find(p => p.id === act) || {}).label;
-    const nr = list.filter(t => recoIds().has(t.id)).length, hp = homePreset().label;
+    const ri = recoIds(), all = C.TWEAKS.filter(t => isSec(t.sub)), act = presetActive(), pl = act === 'custom' ? 'Personnalisé' : (C.PRESETS.find(p => p.id === act) || {}).label;
+    const nr = all.filter(t => ri.has(t.id)).length, hp = homePreset().label, ok = recoList().filter(x => isSec(x.t.sub) && !x.lock);
     const bar = '<div class="hint-bar">' + icon('gear') + '<span>Profil actuel : <b>' + esc(pl) + '</b>. ' + (nr ? '<b class="c-reco">' + nr + ' réglage' + (nr > 1 ? 's' : '') + ' conseillé' + (nr > 1 ? 's' : '') + '</b> ici pour le profil ' + esc(hp) + '.' : 'Rien de conseillé ici pour le profil ' + esc(hp) + '.') +
       ' <span class="legend-i"><span class="badge bact">Actif</span> optimisé sur ce PC · <span class="badge reco">Conseillé</span> le profil le modifierait</span></span>' + '<button class="btn out sm" data-go="accueil">Changer de profil</button></div>';
-    const head = '<div class="bar-top"><h1 class="h1">' + (S.sub === 'jeu' ? recoTitle() : esc(C.TABS.find(t => t.id === 'optim').subs.find(s => s.id === S.sub).label)) + '</h1><span class="grow"></span>' + recoFilter(nr) + '</div>' + bar;
-    const nok = recoList().filter(x => x.t.sub === S.sub && !x.lock).length;
-    const empty = S.recoOnly && !list.length ? '<div class="empty">Rien de conseillé dans cette section pour le profil ' + esc(hp) + '.</div>' : '';
-    return head + '<div class="cols"><div>' + (S.recoOnly && nok ? '<div class="reco-apply"><button class="btn pri" data-act="applyRecoSub">' + icon('ok') + 'Appliquer ' + (nok > 1 ? 'ces ' + nok + ' réglages' : 'ce réglage') + '</button></div>' : '') + empty + groups.map(g => '<div class="group">' + esc(g) + '</div>' + list.filter(t => t.group === g).map(t => S.recoOnly ? recoRow(t) : rowHtml(t)).join('')).join('') +
-      (S.sub === 'demarrage' ? '' : '') + '</div><aside class="side">' + sidePanel(S.sub) + '</aside></div>';
+    const secs = C.SECS.map(x => { const l = all.filter(t => t.sub === x.id), v = S.recoOnly ? l.filter(t => ri.has(t.id)) : l, n = l.filter(t => valOk(S.states[t.id]) && isOn(t, S.states[t.id])).length, k = ok.filter(y => y.t.sub === x.id).length; if (!v.length) return '';
+      return '<section class="pan" id="sec-' + x.id + '"><header class="pan-h">' + icon(x.icon) + '<h2>' + esc(x.label) + '<span class="pan-n' + (n ? ' on' : '') + '">' + n + ' / ' + l.length + ' actif' + (n > 1 ? 's' : '') + '</span></h2>' +
+        (S.recoOnly ? (k ? '<button class="btn sm pan-b1" data-act="applyRecoSub" data-sub="' + x.id + '">' + icon('ok') + 'Appliquer (' + k + ')</button>' : '') : '') + '<button class="pan-r" data-act="resetSub" data-sub="' + x.id + '" title="Rétablir Windows pour cette section : ' + esc(x.label) + '" aria-label="Rétablir Windows pour cette section">' + icon('refresh') + '</button></header>' + v.map(t => S.recoOnly ? recoRow(t) : rowHtml(t)).join('') + '</section>'; }).join('');
+    return '<div class="bar-top"><h1 class="h1">' + recoTitle() + '</h1><span class="grow"></span>' + recoFilter(nr) + '</div>' + bar + '<div class="cols"><div>' + (S.recoOnly && ok.length ? '<div class="reco-apply"><button class="btn pri" data-act="applyRecoSub">' + icon('ok') + 'Appliquer ' + (ok.length > 1 ? 'ces ' + ok.length + ' réglages' : 'ce réglage') + '</button></div>' : '') +
+      (secs || '<div class="empty">Rien de conseillé pour le profil ' + esc(hp) + '.</div>') + '</div><aside class="side long">' + sidePanelBody() + '</aside></div>';
   }
   /* ---------- Optimisation › Services ---------- */
   const SVC_ST = { auto: 'Automatique', 'delayed-auto': 'Automatique (différé)', demand: 'Manuel', disabled: 'Désactivé', boot: 'Démarrage', system: 'Système' };
@@ -297,12 +310,13 @@
   const svcPresent = () => C.TWEAKS.filter(t => t.sub === 'services' && S.svc && S.svc[t.id] && S.svc[t.id].start !== null);
   function vServices() {
     let h = '<div class="bar-top"><h1 class="h1">Services <em>Windows</em></h1><span class="grow"></span>' + recoFilter(0) + '</div><p class="lead">Chaque service est expliqué. Interrupteur allumé = service actif ; éteint = service désactivé : il ne démarre plus et ne consomme plus rien. Son réglage d’avant est enregistré et rétabli à l’identique quand vous le rallumez. Les services essentiels ou sensibles de Windows ne sont jamais proposés.</p>';
+    if (!S.info.admin) h += '<div class="row ov-need"><div><div class="row-t">' + icon('lock') + 'Services en lecture seule</div><div class="row-d">Windows demande les droits administrateur pour activer ou désactiver un service.</div></div><button class="btn pri" data-act="relaunch">' + icon('shield') + 'Relancer en admin</button></div>';
     if (!S.svc) { ensureSvc(); return h + '<div class="cols"><div><div class="card"><div class="sub" style="margin:0">Lecture des services de ce PC…</div></div></div><aside class="side">' + svcSide() + '</aside></div>'; }
     if (S.recoOnly) return h + '<div class="cols"><div><div class="empty">Les services ne font partie d’aucun profil : chacun dépend de votre usage. Utilisez l’optimisation guidée à droite.</div></div><aside class="side">' + svcSide() + '</aside></div>';
     const list = svcPresent(), groups = [...new Set(list.map(t => t.group))];
     const absent = C.TWEAKS.filter(t => t.sub === 'services').length - list.length;
-    return h + '<div class="cols"><div>' + groups.map(g => '<div class="group">' + esc(g) + '</div>' + list.filter(t => t.group === g).map(rowHtml).join('')).join('') +
-      (absent ? '<div class="sub" style="margin-top:12px">' + absent + ' service' + (absent > 1 ? 's' : '') + ' absent' + (absent > 1 ? 's' : '') + ' de ce PC (non affiché' + (absent > 1 ? 's' : '') + ').</div>' : '') +
+    return h + '<div class="cols"><div><div class="pans2">' + pans(groups.map(g => { const l = list.filter(t => t.group === g), n = l.filter(t => !eff(t.id)).length; return '<div class="group">' + esc(g) + '<span class="pan-n">' + n + ' / ' + l.length + ' actif' + (n > 1 ? 's' : '') + '</span></div>' + l.map(rowHtml).join(''); }).join('')) + '</div>' +
+      (absent ? '<div class="foot-n">' + absent + ' service' + (absent > 1 ? 's' : '') + ' absent' + (absent > 1 ? 's' : '') + ' de ce PC (non affiché' + (absent > 1 ? 's' : '') + ').</div>' : '') +
       '</div><aside class="side">' + svcSide() + '</aside></div>';
   }
   /* Optimisation guidée des services : conseillée avec tout profil sauf Windows (réglages d'origine), tant qu'elle n'a pas été menée au bout. */
@@ -317,7 +331,7 @@
     h += '<div class="side-btns">';
     h += '<button class="btn" data-act="diff"' + (n ? '' : ' disabled') + '>Voir les modifications <span class="n">(' + n + ')</span></button>';
     h += '<button class="btn out" data-act="resetSub" data-sub="services">' + icon('refresh') + 'Réactiver tous ces services</button>';
-    h += '<button class="btn out" data-go="systeme:reglages">' + icon('save') + 'Restaurer mon PC d’origine…</button>';
+    h += '<button class="btn out" data-go="reglages:historique">' + icon('save') + 'Restaurer mon PC d’origine…</button>';
     if (n) h += '<button class="btn out warn" data-act="cancelPending">' + icon('x') + 'Annuler les modifications en attente</button>';
     return h + '</div>';
   }
@@ -362,23 +376,23 @@
     const t = C.byId('startupDelay');
     let h = '<div class="bar-top"><h1 class="h1">Applications au <em>démarrage</em></h1><span class="grow"></span><button class="btn" data-act="reloadStartup">' + icon('refresh') + 'Actualiser</button></div>';
     h += '<p class="lead">Moins de programmes au démarrage = Windows prêt plus vite et plus de mémoire libre pour vos jeux. Rien n’est supprimé : un programme désactivé peut être réactivé à tout moment.</p>';
-    h += '<div class="cols"><div>';
-    if (!S.startup) h += '<div class="empty">Lecture des programmes de démarrage…</div>';
-    else if (!S.startup.length) h += '<div class="empty">Aucun programme au démarrage.</div>';
+    let b = '';
+    if (!S.startup) b += '<div class="empty">Lecture des programmes de démarrage…</div>';
+    else if (!S.startup.length) b += '<div class="empty">Aucun programme au démarrage.</div>';
     else {
       const on = S.startup.filter(s => s.enabled).length;
-      h += '<div class="group">' + on + ' programme' + (on > 1 ? 's' : '') + ' sur ' + S.startup.length + ' lancé' + (on > 1 ? 's' : '') + ' avec Windows</div>';
-      h += S.startup.map((s, i) => {
+      b += '<div class="group">' + on + ' programme' + (on > 1 ? 's' : '') + ' sur ' + S.startup.length + ' lancé' + (on > 1 ? 's' : '') + ' avec Windows</div>';
+      b += S.startup.map((s, i) => {
         const app = C.APPS.find(a => a.run.test(s.name) || a.procs.some(p => s.cmd.toLowerCase().indexOf(p.toLowerCase()) >= 0));
         const lock = s.hive === 'HKLM' && !S.info.admin;
         const sys = /securityhealth|rtk|realtek|igfx|nvidia|amd|synaptics|ctfmon/i.test(s.name + s.cmd);
-        return '<div class="row st-row"><div><div class="row-t">' + esc(app ? app.name : stName(s)) + (s.enabled ? '<i class="dot"></i>' : '') +
+        const nm = app ? app.name : stName(s); return '<div class="row st-row' + (s.enabled ? '' : ' is-off') + '"><span class="app-logo">' + esc((nm || '?')[0].toUpperCase()) + '</span><div><div class="row-t">' + esc(nm) + (s.enabled ? '<i class="dot"></i>' : '') +
           (app && app.heavy ? '<span class="badge adm">Gourmand</span>' : '') + (sys ? '<span class="badge rb">Système / pilote</span>' : '') + (s.hive === 'HKLM' ? '<span class="badge">Tous les utilisateurs</span>' : '') +
           '</div><div class="cmd" title="' + esc(s.cmd) + '">' + esc(s.cmd) + '</div></div><button class="sw' + (s.enabled ? ' on' : '') + (lock ? ' locked' : '') + '" data-st="' + i + '"></button></div>';
       }).join('');
     }
-    h += '<div class="group" style="margin-top:26px">Ouverture de session</div>' + rowHtml(t);
-    return h + '</div><aside class="side"><div class="card"><h3>Conseil</h3><div class="sub" style="margin:0">Gardez actifs l’antivirus, les pilotes audio et graphiques (« Système / pilote »). Les lanceurs de jeux, Discord ou Spotify peuvent être ouverts à la demande.</div></div></aside></div>';
+    b += '<div class="group">Ouverture de session</div>' + rowHtml(t);
+    return h + '<div class="cols"><div>' + pans(b) + '</div><aside class="side"><div class="card"><h3>Conseil</h3><div class="sub" style="margin:0">Gardez actifs l’antivirus, les pilotes audio et graphiques (« Système / pilote »). Les lanceurs de jeux, Discord ou Spotify peuvent être ouverts à la demande.</div></div></aside></div>';
   }
 
   /* Nettoyages cochés pour « Tout nettoyer » / « Tout optimiser » (choix conservés). */
@@ -397,9 +411,11 @@
     // Disques : outils Windows présentés comme les lecteurs (même carte)
     if (S.sub === 'disques') return h + '<div class="vols">' + list.map(a => '<div class="card vol"><div class="vol-h"><span class="vol-l ico">' + icon(a.icon) + '</span><div class="vol-t"><b>' + esc(a.title) + '</b><small>Outil Windows</small></div></div>' +
       '<p class="vol-note">' + esc(a.desc) + '</p>' + (a.id === 'indexOptions' ? idxHtml() : '') + (S.results[a.id] ? '<div class="res' + (S.results[a.id].ok === false ? ' bad' : '') + '">' + esc(S.results[a.id].msg) + '</div>' : '') + '<div class="vol-a"><button class="btn" data-run="' + a.id + '">Ouvrir</button></div></div>').join('') + '</div>';
-    h += '<div class="grid even' + (S.sub === 'nettoyage' ? '' : ' noinc') + '">' + list.map(a => {
+    const NETR = /dns|winsock|tcp|ip|arp/i, isNet = a => NETR.test(a.id) && !/clip/i.test(a.id), sets = S.sub === 'reparation' ? [['Windows', list.filter(a => !isNet(a))], ['Réseau', list.filter(isNet)]] : [['', list]];
+    h += sets.map(([ti, L]) => (ti ? '<h3 class="sec-t">' + ti + '</h3>' : '') + '<div class="grid even' + (S.sub === 'nettoyage' ? '' : ' noinc') + '">' + L.map(a => {
       const sc = S.scans[a.id], r = S.results[a.id], busy = S.busy[a.id], lock = a.admin && !S.info.admin;
       let left = '';
+      const big = Math.max(1, ...list.map(x => (S.scans[x.id] && S.scans[x.id].bytes) || 0)), share = a.scan && sc ? '<i class="sz-b' + (cleanSel().includes(a.id) ? ' on' : '') + '"><i style="width:' + Math.round(100 * (sc.bytes || 0) / big) + '%"></i></i>' : '';
       if (a.scan) left = sc ? '<div class="size' + (sc.bytes ? '' : ' zero') + '">' + fmtB(sc.bytes) + '</div>' : '<div class="size zero">…</div>';
       if (r) left = '<div class="res' + (r.ok === false ? ' bad' : '') + '">' + esc(r.msg) + '</div>';
       const lbl = a.fix ? 'Analyser' : a.console ? 'Lancer' : a.open ? 'Ouvrir' : a.scan ? 'Nettoyer' : 'Exécuter';
@@ -407,8 +423,8 @@
       return '<div class="card act">' + inc + '<div class="act-h"><span class="ico">' + icon(a.icon) + '</span><div><h4>' + esc(a.title) + '</h4>' + (a.desc ? '<p>' + esc(a.desc) + '</p>' : '') + (a.hint ? '<p class="hint">' + esc(a.hint) + '</p>' : '') + (a.note ? '<p class="note">' + esc(a.note) + '</p>' : '') + '</div></div>' + (a.modes ? browserBox(sc) : '') +
         // Vignettes (Admin, Redémarrage, Fenêtre séparée…) toujours au même endroit : en bas à gauche, à côté du bouton (ou juste au-dessus quand une taille y est affichée)
         ((tg => left && tg ? '<div class="act-tags">' + tg + '</div>' : '')(actTags(a))) +
-        '<div class="act-f">' + (left || (actTags(a) ? '<div class="act-tags in">' + actTags(a) + '</div>' : '<span></span>')) + '<button class="btn' + (busy ? ' busy' : '') + (lock ? ' locked' : '') + '" data-run="' + a.id + '">' + (busy ? 'En cours' : lbl) + '</button></div></div>';
-    }).join('') + '</div>';
+        '<div class="act-f">' + (left || (actTags(a) ? '<div class="act-tags in">' + actTags(a) + '</div>' : '<span></span>')) + '<button class="btn' + (busy ? ' busy' : '') + (lock ? ' locked' : '') + '" data-run="' + a.id + '">' + (busy ? 'En cours' : lbl) + '</button></div>' + share + '</div>';
+    }).join('') + '</div>').join('');
     return h;
   }
 
@@ -504,7 +520,7 @@
     }).join('') + '</div>';
   }
 
-  /* ---------- Réglages du Boost propres à un jeu (fenêtre ouverte depuis Applications › Jeux) ---------- */
+  /* ---------- Réglages du Boost propres à un jeu (fenêtre ouverte depuis Jeux › Mes jeux) ---------- */
   const gkey = exe => String(exe || '').split('\\').pop().toLowerCase();
   const gbase = p => String(p || '').split('\\').pop().toLowerCase();
   const noAuto = () => (S.settings && S.settings.noAuto) || [];
@@ -514,7 +530,7 @@
   const GC_OPTS = [['plan', 'Passer en Performances ultimes'], ['priority', 'Donner la priorité au jeu'], ['pauseSearch', 'Mettre l’indexation en pause'], ['pauseUpdate', 'Mettre Windows Update en pause'], ['sync', 'Suspendre la synchronisation cloud'], ['dvr', 'Mettre en pause l’enregistrement en continu']];
   function gcfgBody() {
     const exe = S.gcfgExe, c = gcfgOf(exe), gen = S.boostCfg || {};
-    let h = '<div class="row hl gc-main"><div><div class="row-t">Réglages propres à ce jeu</div><div class="row-d">' + (c ? 'Activé : ces réglages remplacent ceux de l’onglet Boost quand ce jeu lance le Boost (bouton Jouer ou Boost automatique).' : 'Désactivé : le jeu suit les réglages généraux de l’onglet Boost.') + '</div></div><button class="sw' + (c ? ' on' : '') + '" data-gcfg="on"></button></div>';
+    let h = '<div class="row hl gc-main"><div><div class="row-t">Réglages propres à ce jeu</div><div class="row-d">' + (c ? 'Activé : ces réglages remplacent ceux de la page Boost quand ce jeu lance le Boost (bouton Jouer ou Boost automatique).' : 'Désactivé : le jeu suit les réglages généraux de la page Boost.') + '</div></div><button class="sw' + (c ? ' on' : '') + '" data-gcfg="on"></button></div>';
     if (!c) return h;
     h += '<div class="gc-opts">' + GC_OPTS.map(([k, t]) => '<div class="row"><div><div class="row-t">' + t + (c[k] !== !!gen[k] ? ' <span class="badge prof">Différent du général</span>' : '') + '</div></div><button class="sw sm' + (c[k] ? ' on' : '') + '" data-gcfg="' + k + '"></button></div>').join('') + '</div>';
     const sel = new Set(c.close || []), apps = S.cands || [];
@@ -541,28 +557,40 @@
     const l = new Set(c.close || []); if (l.has(id)) l.delete(id); else l.add(id);
     await api('gameCfg', exe, { close: [...l] }); S.gameCfgs = await api('gameCfgs'); gcfgPaint();
   }
+  const hues = {};
+  function hue(g) {
+    const ic = S.icons[g.exe], k = g.exe + (ic ? '+' : ''); if (hues[k] !== undefined) return hues[k];
+    if (ic) { hues[k] = hueName(g.name); const im = new Image(); im.onload = () => { const h = hueOf(im); if (h !== null && h !== hues[k]) { hues[k] = h; if (S.sub === 'jeux' || S.sub === 'accueil') render(); } }; im.src = ic; return hues[k]; }
+    return hues[k] = hueName(g.name);
+  }
+  const hueName = n => { let x = 7; for (const c of n) x = (x * 33 + c.charCodeAt(0)) >>> 0; return x % 360; };
+  function hueOf(im) { // moyenne des pixels vifs, en cercle (rouge = 0 et 360)
+    const c = document.createElement('canvas'); c.width = c.height = 24; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, 24, 24); let a = 0, b = 0;
+    const d = x.getImageData(0, 0, 24, 24).data; for (let i = 0; i < d.length; i += 4) { const R = d[i], G = d[i + 1], B = d[i + 2], M = Math.max(R, G, B), m = Math.min(R, G, B), w = (M - m) * d[i + 3] / 65025; if (w < .15) continue; const h = (M === R ? ((G - B) / (M - m) + 6) % 6 : M === G ? (B - R) / (M - m) + 2 : (R - G) / (M - m) + 4) * Math.PI / 3; a += Math.cos(h) * w; b += Math.sin(h) * w; }
+    return Math.hypot(a, b) < 1 ? null : Math.round((Math.atan2(b, a) * 180 / Math.PI + 360) % 360);
+  }
   function vGames() {
     let h = '<div class="bar-top"><h1 class="h1">Vos <em>jeux</em></h1><span class="grow"></span><button class="btn" data-act="addGameProc" title="Lancez le jeu, puis choisissez-le parmi les applications ouvertes">' + icon('plus') + 'Jeu ouvert</button><button class="btn out" data-act="addGame" title="Choisir le fichier .exe du jeu">' + icon('plus') + 'Fichier du jeu…</button></div>';
-    h += '<p class="lead">Jeux Steam, Epic, EA, Ubisoft, GOG, Battle.net et Xbox trouvés automatiquement, sur tous les disques. Réglages appliqués au programme du jeu, annulables à tout moment.</p>';
-    h += '<div class="legend">' +
+    h += '<p class="lead">Jeux Steam, Epic, EA, Ubisoft, GOG, Battle.net et Xbox trouvés automatiquement, sur tous les disques. Réglages appliqués au programme du jeu, annulables à tout moment. <button class="lk" data-act="gHelp" aria-expanded="' + !!S.gHelp + '">' + (S.gHelp ? 'Masquer l’aide' : 'À quoi servent ces réglages ?') + '</button></p>';
+    if (S.gHelp) h += '<div class="legend">' +
       '<div><b>' + icon('chip') + 'GPU dédié</b><span>Windows lance le jeu sur la carte graphique la plus puissante (utile surtout sur portable avec deux cartes graphiques).</span></div>' +
       '<div><b>' + icon('image') + 'Plein écran classique</b><span>Désactive les « optimisations plein écran » de Windows pour ce jeu : à essayer si l’image saccade ou si le jeu se fige en Alt+Tab.</span></div>' +
-      '<div><b>' + icon('bolt') + 'Priorité haute permanente' + ' <span class="badge adm">' + (S.info.admin ? 'Admin' : '🔒 Admin') + '</span>' + '</b><span>Le jeu démarre toujours en priorité haute, même sans Boost. Admin requis. Différent du Boost, qui ne la donne que pendant la partie.</span></div></div>';
+      '<div><b>' + icon('bolt') + 'Priorité haute permanente' + (S.info.admin ? '' : ' <span class="badge adm">🔒 Admin</span>') + '</b><span>Le jeu démarre toujours en priorité haute, même sans Boost. Admin requis. Différent du Boost, qui ne la donne que pendant la partie.</span></div></div>';
     if (!S.games) return h + '<div class="empty">Recherche des jeux installés…</div>';
     if (!S.games.length) return h + '<div class="empty">Aucun jeu trouvé. Ajoutez le .exe de votre jeu.</div>';
     const anyTips = S.games.some(g => TIPS.find(g.exe, g.name));
     const anyAdded = S.games.some(g => g.store === 'Ajouté'); // emplacement réservé à la croix : Boost et Conseils restent alignés
-    const hd = '<div class="games-h"><span></span><span></span><span>GPU dédié</span><span>Plein écran classique</span><span>Priorité haute ' + '<i class="badge adm">' + (S.info.admin ? 'Admin' : '🔒 Admin') + '</i></span><span>Boost auto</span><span>Compteur FPS</span><span></span></div>';
+    const hd = '<div class="games-h"><span></span><span></span><span>GPU dédié</span><span>Plein écran classique</span><span>Priorité haute ' + (S.info.admin ? '' : '<i class="badge adm">🔒 Admin</i>') + '</span><span>Boost auto</span><span>Compteur FPS</span><span></span></div>';
     return h + '<div class="games">' + hd + S.games.map((g, i) => {
       const st = S.gst[g.exe] || {}, ic = S.icons[g.exe];
       const opt = (k, l, adm, tip) => { const id = 'exe:' + k + ':' + g.exe, lock = adm && !S.info.admin; if (lock) tip = 'Droits administrateur requis : cliquez sur « Relancer en admin » en bas, à côté de la version. ' + (tip || ''); return '<label' + (lock ? ' class="locked"' : '') + ' title="' + esc(l + ' : ' + (tip || '')) + '"><button class="sw sm' + (st[id] ? ' on' : '') + '" data-exe="' + i + '" data-k="' + k + '"></button></label>'; };
       // interrupteurs « par jeu » enregistrés dans les réglages de l'app (liste des jeux exclus, clé = nom du programme)
       const ex = (lst, attr, l, tOn, tOff) => (k => { const on = !lst.includes(k); return '<label title="' + esc(l + ' : ' + (on ? tOn : tOff)) + '"><button class="sw sm' + (on ? ' on' : '') + '" ' + attr + '="' + esc(k) + '"></button></label>'; })(gbase(g.exe));
-      return '<div class="card game"><span class="game-ic"' + (ic ? ' style="background-image:url(' + ic + ')"' : '') + '>' + (ic ? '' : esc(g.name[0])) + '</span><div style="min-width:0"><h4>' + esc(g.name) + ' <span class="badge">' + esc(g.store) + '</span></h4><div class="path" title="' + esc(g.exe) + '">' + esc(g.exe) + '</div></div>' +
+      return '<div class="card game" style="--h:' + hue(g) + '"><span class="game-ic"' + (ic ? ' style="background-image:url(' + ic + ')"' : '') + '>' + (ic ? '' : esc(g.name[0])) + '</span><div style="min-width:0"><h4 title="' + esc(g.name) + '"><span>' + esc(g.name) + '</span></h4><div class="path" title="' + esc(g.exe) + '"><b>' + esc(g.store) + '</b> ' + esc(g.exe) + '</div></div>' +
         '<div class="game-opts">' + opt('gpu', 'GPU dédié', false, 'Windows lance ce jeu sur la carte graphique la plus puissante.') + opt('fso', 'Plein écran classique', false, 'Désactive les « optimisations plein écran » de Windows pour ce jeu : utile si l’image saccade ou si le jeu se fige en Alt+Tab.') + opt('prio', 'Priorité haute permanente', true, 'Le jeu démarre toujours en priorité haute, même sans Boost (réglage enregistré dans Windows, annulable).') +
           // Boost auto et Compteur FPS : actifs par défaut, désactivables jeu par jeu (choix gardé si le jeu est détecté de nouveau). « Jouer » lance toujours le Boost.
           ex(noAuto(), 'data-noauto', 'Boost auto', 'le lancement de ce jeu déclenche le Boost automatique. Cliquer pour l’exclure.', 'exclu. Le bouton « Jouer » lance toujours le Boost.') +
-          ex(noOv(), 'data-noov', 'Compteur FPS', 'affiché pendant ce jeu (si le compteur est activé dans Boost › Compteur FPS). Cliquer pour le masquer pour ce jeu.', 'jamais affiché pendant ce jeu.') + '</div>' +
+          ex(noOv(), 'data-noov', 'Compteur FPS', 'affiché pendant ce jeu (si le compteur est activé dans Jeux › Compteur FPS). Cliquer pour le masquer pour ce jeu.', 'jamais affiché pendant ce jeu.') + '</div>' +
         '<div class="game-btns">' + '<button class="btn ghost gcfg-b' + (gcfgOf(g.exe) ? ' on' : '') + '" data-gcfgopen="' + i + '" title="Réglages du Boost pour ce jeu">' + icon('bolt') + '<span class="tips-lbl">Boost' + (gcfgOf(g.exe) ? ' perso' : '') + '</span></button>' + (TIPS.find(g.exe, g.name) ? '<button class="btn ghost" data-tips="' + i + '" title="Réglages conseillés dans ce jeu">' + icon('search') + '<span class="tips-lbl">Conseils</span></button>' : anyTips ? '<button class="btn ghost ph" tabindex="-1" aria-hidden="true">' + icon('search') + '<span class="tips-lbl">Conseils</span></button>' : '') + (g.store === 'Ajouté' ? '<button class="btn ghost" data-rmgame="' + i + '" title="Retirer">' + icon('x') + '</button>' : anyAdded ? '<button class="btn ghost ph" tabindex="-1" aria-hidden="true">' + icon('x') + '</button>' : '') + '<button class="btn pri" data-play="' + i + '">' + icon('play') + 'Jouer</button></div></div>';
     }).join('') + '</div>';
   }
@@ -674,7 +702,7 @@
       ]);
       S.analysis = Date.now();
     } catch (e) { toast('Analyse incomplète', e.message, 'warn'); }
-    S.analyzing = false; if (S.tab === 'accueil') render();
+    S.analyzing = false; if (S.tab === 'accueil') { scPlay(); render(); }
   }
   /* Analyse = bilan de santé du PC (entretien, composants). Elle ne parle jamais des réglages : c'est le rôle des profils. */
   const CLEAN_LBL = { tempClean: 'Fichiers temporaires', recycleClean: 'Corbeille', browserClean: 'Navigateurs', wuClean: 'Windows Update', doClean: 'Distribution Windows', werClean: 'Rapports d’erreurs', thumbClean: 'Miniatures', shaderClean: 'Shaders' };
@@ -714,7 +742,7 @@
         // Jeux installés sur un disque dur : chargements longs et saccades (le SSD est le vrai gain)
         for (const v of vols) if (gl.has(String(v.l).toUpperCase()) && /^hdd$/i.test(v.media || '') && !(v.sys && S.sys && /hdd/i.test(S.sys.sysMedia || ''))) {
           const n = (S.games || []).filter(g => String(g.exe || '').slice(0, 1).toUpperCase() === String(v.l).toUpperCase()).length;
-          L.push({ id: 'ghdd' + v.l, ok: false, icon: 'disk', t: 'Jeux sur disque dur (' + v.l + ':)', d: n + ' jeu' + (n > 1 ? 'x' : '') + ' sur un disque dur : chargements longs et saccades dans les grands jeux. Déplacez-' + (n > 1 ? 'les' : 'le') + ' sur un SSD (Steam, Epic : « Déplacer le dossier d’installation »)', go: 'apps:jeux', w: 5 });
+          L.push({ id: 'ghdd' + v.l, ok: false, icon: 'disk', t: 'Jeux sur disque dur (' + v.l + ':)', d: n + ' jeu' + (n > 1 ? 'x' : '') + ' sur un disque dur : chargements longs et saccades dans les grands jeux. Déplacez-' + (n > 1 ? 'les' : 'le') + ' sur un SSD (Steam, Epic : « Déplacer le dossier d’installation »)', go: 'jeux:jeux', w: 5 });
         }
         if (!L.some(x => /^(health|space|gspace)/.test(x.id))) L.push({ id: 'disk', ok: true, icon: 'disk', t: 'Disques', d: vols.length + ' disque' + (vols.length > 1 ? 's' : '') + ' en bon état, espace suffisant' });
       } else {
@@ -722,26 +750,26 @@
         L.push({ id: 'disk', ok: pc >= 0.12, icon: 'disk', t: 'Espace sur C:', d: fmtB(S.sys.cFree) + ' libres (' + Math.round(pc * 100) + ' %)', go: 'entretien:nettoyage', w: pc < 0.12 ? 10 : 0 });
       }
       // Démarrage rapide de Windows : « Arrêter » met Windows en veille prolongée, seul « Redémarrer » repart de zéro
-      L.push({ id: 'uptime', ok: S.sys.uptime <= 4320, icon: 'refresh', t: 'Dernier redémarrage', d: S.sys.uptime > 4320 ? 'Il y a ' + Math.floor(S.sys.uptime / 1440) + ' jours : ' + (S.sys.fastBoot ? 'avec le démarrage rapide de Windows, « Arrêter » ne repart pas de zéro. Choisissez « Redémarrer » de temps en temps pour libérer la mémoire' : 'redémarrez pour libérer la mémoire') : 'Récent', go: 'systeme:infos', w: S.sys.uptime > 4320 ? 5 : 0 });
+      L.push({ id: 'uptime', ok: S.sys.uptime <= 4320, icon: 'refresh', t: 'Dernier redémarrage', d: S.sys.uptime > 4320 ? 'Il y a ' + Math.floor(S.sys.uptime / 1440) + ' jours : ' + (S.sys.fastBoot ? 'avec le démarrage rapide de Windows, « Arrêter » ne repart pas de zéro. Choisissez « Redémarrer » de temps en temps pour libérer la mémoire' : 'redémarrez pour libérer la mémoire') : 'Récent', go: 'pc:infos', w: S.sys.uptime > 4320 ? 5 : 0 });
     }
     const pr = pcProf();
     if (pr) {
       const s = S.sys;
       if (pr.hzLow) L.push({ id: 'hz', ok: false, icon: 'gear', t: 'Fréquence de l’écran', d: 'Réglé à ' + pr.main.hz + ' Hz alors que l’écran semble accepter ' + pr.hzLow + ' Hz : image plus fluide et moins de latence en le changeant', run: 'displaySettings', w: 8 });
-      if (pr.ramPct !== null && pr.ramPct >= 85) L.push({ id: 'ramsat', ok: false, icon: 'chart', t: 'Mémoire saturée', d: 'RAM utilisée à ' + pr.ramPct + ' % au moment de l’analyse : fermez les applications gourmandes (Moniteur) ou utilisez le Boost', go: 'systeme:moniteur', w: 6 });
-      else if (pr.lowRam) L.push({ id: 'lowram', ok: false, icon: 'chart', t: 'Mémoire limitée', d: Math.round(s.ram / GB) + ' Go de RAM : le Boost (fermeture des applis) et l’arrêt des applis en arrière-plan comptent beaucoup', go: 'boost', w: 3 });
+      if (pr.ramPct !== null && pr.ramPct >= 85) L.push({ id: 'ramsat', ok: false, icon: 'chart', t: 'Mémoire saturée', d: 'RAM utilisée à ' + pr.ramPct + ' % au moment de l’analyse : fermez les applications gourmandes (Moniteur) ou utilisez le Boost', go: 'pc:moniteur', w: 6 });
+      else if (pr.lowRam) L.push({ id: 'lowram', ok: false, icon: 'chart', t: 'Mémoire limitée', d: Math.round(s.ram / GB) + ' Go de RAM : le Boost (fermeture des applis) et l’arrêt des applis en arrière-plan comptent beaucoup', go: 'jeux:boost', w: 3 });
       if (pr.hdd) L.push({ id: 'hdd', ok: false, icon: 'disk', t: 'Windows sur disque dur', d: 'Un SSD est le plus gros gain possible (démarrage, chargements). Gardez SysMain actif et défragmentez régulièrement', go: 'entretien:disques', w: 6 });
       if (pr.igpuOut) L.push({ id: 'igpu', ok: false, icon: 'gear', t: 'Écran branché sur la carte mère ?', d: 'L’image passe par le processeur graphique intégré alors que vous avez une ' + pr.igpuOut.replace(/^(NVIDIA|AMD)\s+/i, '') + ' : branchez le câble de l’écran sur la carte graphique (prises horizontales, plus bas à l’arrière du boîtier). Gros gain de FPS', w: 15 });
-      if (!pr.laptop && s.modules === 1) L.push({ id: 'chan', ok: false, icon: 'chart', t: 'Une seule barrette de mémoire', d: 'Le processeur n’utilise que la moitié du débit mémoire (simple canal). Une 2e barrette identique (même référence) donne souvent 10 à 25 % d’images par seconde en plus dans les jeux limités par le processeur', go: 'systeme:infos', w: 8 });
-      if (pr.xmp && !pr.ramRated) L.push({ id: 'xmp', info: true, ok: true, icon: 'chart', t: 'Vitesse de la mémoire à vérifier', d: 'RAM à ' + pr.xmp + ' MHz (vitesse de base) : si vos barrettes sont vendues plus rapides, activez le profil XMP (Intel) ou EXPO (AMD) dans le BIOS', go: 'systeme:infos' });
-      else if (pr.xmp) L.push({ id: 'xmp', ok: false, icon: 'chart', t: 'Vitesse de la mémoire', d: pr.ramRated ? 'Barrettes vendues pour ' + pr.ramRated + ' MHz mais réglées à ' + pr.xmp + ' MHz : activez le profil XMP (Intel) ou EXPO (AMD) dans le BIOS, souvent 5 à 15 % de FPS en plus' : 'RAM à ' + pr.xmp + ' MHz (vitesse de base) : si vos barrettes sont vendues plus rapides, activez le profil XMP/EXPO dans le BIOS', go: 'systeme:infos', w: pr.ramRated ? 8 : 4 });
+      if (!pr.laptop && s.modules === 1) L.push({ id: 'chan', ok: false, icon: 'chart', t: 'Une seule barrette de mémoire', d: 'Le processeur n’utilise que la moitié du débit mémoire (simple canal). Une 2e barrette identique (même référence) donne souvent 10 à 25 % d’images par seconde en plus dans les jeux limités par le processeur', go: 'pc:infos', w: 8 });
+      if (pr.xmp && !pr.ramRated) L.push({ id: 'xmp', info: true, ok: true, icon: 'chart', t: 'Vitesse de la mémoire à vérifier', d: 'RAM à ' + pr.xmp + ' MHz (vitesse de base) : si vos barrettes sont vendues plus rapides, activez le profil XMP (Intel) ou EXPO (AMD) dans le BIOS', go: 'pc:infos' });
+      else if (pr.xmp) L.push({ id: 'xmp', ok: false, icon: 'chart', t: 'Vitesse de la mémoire', d: pr.ramRated ? 'Barrettes vendues pour ' + pr.ramRated + ' MHz mais réglées à ' + pr.xmp + ' MHz : activez le profil XMP (Intel) ou EXPO (AMD) dans le BIOS, souvent 5 à 15 % de FPS en plus' : 'RAM à ' + pr.xmp + ' MHz (vitesse de base) : si vos barrettes sont vendues plus rapides, activez le profil XMP/EXPO dans le BIOS', go: 'pc:infos', w: pr.ramRated ? 8 : 4 });
       const pf = s.pf;
       if (pf && !pf.auto) {
         const none = !(pf.use || []).length, sysMan = (pf.set || []).some(x => !x.m), maxMb = (pf.set || []).reduce((t, x) => t + (x.m || 0), 0);
         if (none) L.push({ id: 'pf', ok: false, icon: 'chart', t: 'Fichier d’échange désactivé', d: 'Quand la mémoire est pleine, les jeux gourmands plantent au lieu de ralentir : laissez Windows le gérer (réglage d’origine, redémarrage requis)', go: 'optim:fond', w: 6 });
         else if (!sysMan && maxMb < 4096) L.push({ id: 'pf', ok: false, icon: 'chart', t: 'Fichier d’échange trop petit', d: 'Limité à ' + maxMb + ' Mo : plantages possibles dans les jeux gourmands. Laissez Windows le gérer (réglage d’origine, redémarrage requis)', go: 'optim:fond', w: 4 });
       }
-      if (pr.drvOld) L.push({ id: 'drv', ok: false, icon: 'refresh', t: 'Pilote graphique', d: 'Installé il y a ' + Math.round(pr.drvOld / 30) + ' mois : mettez-le à jour (application NVIDIA / AMD Adrenalin) pour les optimisations des jeux récents', go: 'systeme:pilotes', w: pr.drvOld > 365 ? 5 : 3 });
+      if (pr.drvOld) L.push({ id: 'drv', ok: false, icon: 'refresh', t: 'Pilote graphique', d: 'Installé il y a ' + Math.round(pr.drvOld / 30) + ' mois : mettez-le à jour (application NVIDIA / AMD Adrenalin) pour les optimisations des jeux récents', go: 'entretien:pilotes', w: pr.drvOld > 365 ? 5 : 3 });
       if (pr.onBat) L.push({ id: 'bat', ok: false, icon: 'plug', t: 'Sur batterie', d: 'Branchez le secteur pour jouer : sur batterie, Windows bride le processeur et la carte graphique', go: 'optim:alim', w: 0 });
       if (pr.vbs === 2) L.push({ id: 'vbs', info: true, ok: true, icon: 'lock', t: 'Intégrité de la mémoire active', d: 'Protection de Windows (coût de 0 à 5 % en jeu selon les PC). ZeroLag Hub ne la désactive pas : c’est votre choix, dans Sécurité Windows › Isolation du noyau' });
     }
@@ -776,10 +804,10 @@
     }
     const Y = H.sys;
     if (Y) {
-      if (Y.pnp.length) L.push({ id: 'pnp', ok: false, icon: 'gear', t: Y.pnp.length + ' périphérique' + (Y.pnp.length > 1 ? 's' : '') + ' en erreur', d: Y.pnp.slice(0, 2).map(x => x.n + ' (' + ((DRV && DRV.CODES[x.c]) || 'code ' + x.c).toLowerCase() + ')').join(', ') + (Y.pnp.length > 2 ? '…' : '') + ' : voir Système › Pilotes', go: 'systeme:pilotes', w: Math.min(9, Y.pnp.length * 3) });
-      else L.push({ id: 'pnp', ok: true, icon: 'gear', t: 'Périphériques', d: 'Aucun en erreur', go: 'systeme:pilotes' });
+      if (Y.pnp.length) L.push({ id: 'pnp', ok: false, icon: 'gear', t: Y.pnp.length + ' périphérique' + (Y.pnp.length > 1 ? 's' : '') + ' en erreur', d: Y.pnp.slice(0, 2).map(x => x.n + ' (' + ((DRV && DRV.CODES[x.c]) || 'code ' + x.c).toLowerCase() + ')').join(', ') + (Y.pnp.length > 2 ? '…' : '') + ' : voir Entretien › Pilotes', go: 'entretien:pilotes', w: Math.min(9, Y.pnp.length * 3) });
+      else L.push({ id: 'pnp', ok: true, icon: 'gear', t: 'Périphériques', d: 'Aucun en erreur', go: 'entretien:pilotes' });
       const wo = S.drvWu && S.drvWu.ok && DRV ? DRV.offers(S.drvWu, S.drv).list.filter(u => u.def) : [];
-      if (wo.length) L.push({ id: 'wudrv', info: true, ok: true, icon: 'update', t: wo.length + ' pilote' + (wo.length > 1 ? 's' : '') + ' proposé' + (wo.length > 1 ? 's' : '') + ' par Windows Update', d: 'Installation depuis Système › Pilotes, par Windows Update lui-même', go: 'systeme:pilotes' });
+      if (wo.length) L.push({ id: 'wudrv', info: true, ok: true, icon: 'update', t: wo.length + ' pilote' + (wo.length > 1 ? 's' : '') + ' proposé' + (wo.length > 1 ? 's' : '') + ' par Windows Update', d: 'Installation depuis Entretien › Pilotes, par Windows Update lui-même', go: 'entretien:pilotes' });
       if (Y.reboot) L.push({ id: 'reboot', ok: false, icon: 'refresh', t: 'Redémarrage en attente', d: 'Redémarrez pour terminer l’installation des mises à jour', run: 'winUpdate', w: 4 });
       const av = Y.av;
       if (av && /normal|edr/i.test(av.mode || '')) {
@@ -839,13 +867,19 @@
     return '<svg class="ring" viewBox="0 0 128 128"><defs><linearGradient id="zlg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#19d3f0"/><stop offset="1" stop-color="#39f08a"/></linearGradient></defs>' +
       '<circle cx="64" cy="64" r="' + r + '" class="ring-bg"/><circle cx="64" cy="64" r="' + r + '" class="ring-fg" stroke="' + col + '" stroke-dasharray="' + (c * sc / 100).toFixed(1) + ' ' + c.toFixed(1) + '"/></svg>';
   }
+  const scK = () => { const k = Math.min(1, (performance.now() - (S.scAt || -9e9)) / 900); return 1 - Math.pow(1 - k, 3); };
+  function scPlay() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; S.scAt = performance.now();
+    const f = () => { const b = $('.sc-n b'), c = $('.home-score .ring-fg'); if (b && c && b.dataset.v) { const v = +b.dataset.v * scK(); b.textContent = Math.round(v); c.setAttribute('stroke-dasharray', (2 * Math.PI * 52 * v / 100).toFixed(1) + ' 326.7'); } if (scK() < 1) requestAnimationFrame(f); };
+    requestAnimationFrame(f);
+  }
   function vHome() {
     const done = !!S.analysis, L = done ? checks() : [];
     const sc = done ? Math.round(100 * Math.exp(-L.reduce((t, x) => t + (x.w || 0), 0) / 70)) : null; // décroissance douce : plus de vérifications sans score écrasé
     const todo = L.filter(x => !x.ok && !x.info && x.id !== 'admin').length, cb = S.busy.cleanAll, cr = S.cleanRes && Date.now() - S.cleanRes.at < 15 * 60e3 ? S.cleanRes : null;
     const clean = L.find(x => x.id === 'clean');
     let h = '<div class="home-top"><div class="card home-an">' +
-      '<div class="home-score">' + (done ? scoreRing(sc) + '<div class="sc-n"><b>' + sc + '</b><small>/ 100</small></div>' : '<div class="sc-wait' + (S.analyzing ? ' spin' : '') + '">' + icon(S.analyzing ? 'refresh' : 'search') + '</div>') + '</div>' +
+      '<div class="home-score">' + (done ? scoreRing(sc * scK()) + '<div class="sc-n"><b data-v="' + sc + '">' + Math.round(sc * scK()) + '</b><small>/ 100</small></div>' : '<div class="sc-wait' + (S.analyzing ? ' spin' : '') + '">' + icon(S.analyzing ? 'refresh' : 'search') + '</div>') + '</div>' +
       '<div class="home-an-t"><div class="g-t">Santé du PC</div><h2>' + (cb ? 'Nettoyage en cours…' : S.analyzing ? 'Analyse en cours…' : !done ? 'Analysez votre PC' : !todo ? 'PC en bonne santé' : todo + ' point' + (todo > 1 ? 's' : '') + ' à améliorer') + '</h2>' +
       '<p>' + (cb ? esc(CLEAN_LBL[S.cleanCur] || 'Préparation') + '…' : cr && !S.analyzing ? '<b class="an-res">' + icon('ok') + fmtB(cr.freed) + ' libérés</b>' + (cr.left >= 50 * MB ? ' · <span title="Fichiers utilisés par Windows ou une application ouverte : ils ne sont plus comptés comme à nettoyer">' + fmtB(cr.left) + ' en cours d’utilisation</span>' : '') : S.analyzing ? 'Fichiers inutiles, disques, démarrage, mémoire, pilote graphique…' : !done ? 'Fichiers inutiles, disques, démarrage, mémoire, pilote graphique. Rien n’est modifié.' : !todo ? 'Rien à entretenir pour le moment.' : 'Score indicatif. « Tout entretenir » fait le nettoyage recommandé.') + '</p>' +
       // Points de l'analyse : repliés sur une ligne (le plus important + « +N ▾ ») pour garder la case à la hauteur de celle du Boost ; dépliables
@@ -861,8 +895,8 @@
       '<h3>Boost</h3><p>' + (live ? 'Votre PC est en configuration jeu : tout sera rétabli à l’arrêt.' : 'Applis fermées, jeu prioritaire, mises à jour en pause. Tout est rétabli après.') + '</p>' +
       '<div class="hb-opts"><label class="hb-auto" title="Boost automatique : un jeu de votre liste démarre → Boost ; il se ferme → tout est rétabli."><button class="sw sm' + (S.settings.autoBoost ? ' on' : '') + '" data-set="autoBoost" role="switch" aria-checked="' + !!S.settings.autoBoost + '"></button><span>Boost auto</span></label>' +
       '<label class="hb-auto hb-rep" title="Rapports de partie : après chaque partie avec le Boost (jeu de votre liste détecté), indique ce qui a limité votre PC : processeur, carte graphique, mémoire. Mesures légères, rien n’est envoyé en ligne."><button class="sw sm' + ((S.boostCfg || {}).report ? ' on' : '') + '" data-bcfg="report" role="switch" aria-checked="' + !!(S.boostCfg || {}).report + '"></button><span>Rapports</span></label>' +
-        '<label class="hb-auto hb-rep" title="Compteur FPS en jeu : images par seconde, 1% low, durée d’image, processeur et carte graphique par-dessus le jeu. Réglages dans Boost › Compteur FPS."><button class="sw sm' + ((S.boostCfg || {}).ov === true ? ' on' : '') + '" data-bcfg="ov" role="switch" aria-checked="' + ((S.boostCfg || {}).ov === true) + '"></button><span>FPS en jeu</span></label></div>' +
-      '<div class="home-btns"><button class="btn out" data-act="boost">' + icon('bolt') + (live ? 'Arrêter le Boost' : 'Activer maintenant') + '</button><button class="btn out ico" data-go="boost" title="Réglages du Boost" aria-label="Réglages du Boost">' + icon('gear') + '</button>' + ((S.sessions || []).length ? '<button class="btn out rp-btn" data-go="boost:rapports" title="' + (sessNew() ? sessNew() + ' rapport' + (sessNew() > 1 ? 's' : '') + ' de partie non lu' + (sessNew() > 1 ? 's' : '') : 'Ce qui a limité votre PC pendant les dernières parties') + '"><span class="bell">' + icon('bell') + (sessNew() ? '<i class="unread">' + (sessNew() > 9 ? '9+' : sessNew()) + '</i>' : '') + '</span><em class="rp-l">Rapports</em></button>' : '') + '</div></div></div>';
+        '<label class="hb-auto hb-rep" title="Compteur FPS en jeu : images par seconde, 1% low, durée d’image, processeur et carte graphique par-dessus le jeu. Réglages dans Jeux › Compteur FPS."><button class="sw sm' + ((S.boostCfg || {}).ov === true ? ' on' : '') + '" data-bcfg="ov" role="switch" aria-checked="' + ((S.boostCfg || {}).ov === true) + '"></button><span>FPS en jeu</span></label></div>' +
+      '<div class="home-btns"><button class="btn out" data-act="boost">' + icon('bolt') + (live ? 'Arrêter le Boost' : 'Activer maintenant') + '</button><button class="btn out ico" data-go="jeux:boost" title="Réglages du Boost" aria-label="Réglages du Boost">' + icon('gear') + '</button>' + ((S.sessions || []).length ? '<button class="btn out rp-btn" data-go="jeux:rapports" title="' + (sessNew() ? sessNew() + ' rapport' + (sessNew() > 1 ? 's' : '') + ' de partie non lu' + (sessNew() > 1 ? 's' : '') : 'Ce qui a limité votre PC pendant les dernières parties') + '"><span class="bell">' + icon('bell') + (sessNew() ? '<i class="unread">' + (sessNew() > 9 ? '9+' : sessNew()) + '</i>' : '') + '</span><em class="rp-l">Rapports</em></button>' : '') + '</div></div></div>';
     { const sel = cleanSel(), names = sel.map(id => (C.ACTIONS.find(a => a.id === id) || {}).title).filter(Boolean), known = sel.filter(id => S.scans[id]), tot = known.reduce((t, id) => t + (S.scans[id].bytes || 0), 0);
       // Épuré : total à libérer + nombre de catégories ; leur liste au survol
       // Titres des deux cadres sur une même ligne, au-dessus (même style que « Profil d'optimisation »)
@@ -870,14 +904,14 @@
       h += '<div class="home-row2"><div class="card home-clean"><div class="hc-t"><b>' + (!names.length ? 'Aucun nettoyage coché' : known.length ? '<em class="hc-v">' + fmtB(tot) + '</em> à libérer' : 'Fichiers à nettoyer') + '</b><span title="' + esc(names.join(' · ')) + '">' + (names.length ? names.length + ' catégorie' + (names.length > 1 ? 's' : '') : 'Choisissez quoi nettoyer (roue dentée)') + '</span></div>' +
         '<button class="btn out ico" data-go="entretien:nettoyage" title="Modifier la sélection" aria-label="Modifier la sélection">' + icon('gear') + '</button><button class="btn out" data-act="homeClean"' + (S.busy.cleanAll || !names.length ? ' disabled' : '') + '>' + icon('trash') + (S.busy.cleanAll ? 'Nettoyage…' : 'Nettoyer') + '</button></div>'; }
     // Performances : un seul bloc de mesures, distinct de la carte d'action du nettoyage (même ligne, même hauteur)
-    h += '<div class="card home-perf" data-go="systeme:moniteur" title="Ouvrir le moniteur détaillé" role="link" tabindex="0"><div class="mini" id="mini">' + miniHtml() + '</div></div></div>';
+    h += '<div class="card home-perf" data-go="pc:moniteur" title="Ouvrir le moniteur détaillé" role="link" tabindex="0"><div class="mini" id="mini">' + miniHtml() + '</div></div></div>';
     h += homeProfiles();
     const games = (S.games || []).map((g, i) => ({ g, i, at: ((S.settings.played || {})[g.exe]) || 0 })).sort((a, b) => b.at - a.at || a.g.name.localeCompare(b.g.name, 'fr'));
-    h += '<div class="bar-top hsec"><div class="group" style="margin:0;padding:0">Jouer avec Boost<span class="slots-n">' + homeSlots(games).filter(Boolean).length + ' / 4 emplacements</span></div><span class="grow"></span><button class="btn out sm" data-go="apps:jeux">' + icon('plus') + 'Gérer les jeux</button></div>';
+    h += '<div class="bar-top hsec"><div class="group" style="margin:0;padding:0">Jouer avec Boost<span class="slots-n">' + homeSlots(games).filter(Boolean).length + ' / 4 emplacements</span></div><span class="grow"></span><button class="btn out sm" data-go="jeux:jeux">' + icon('plus') + 'Gérer les jeux</button></div>';
     const slots = homeSlots(games);
-    h += !S.games ? '<div class="empty">Recherche de vos jeux…</div>' : !games.length ? '<div class="empty">Aucun jeu trouvé. Ajoutez-en dans Applications › Jeux.</div>' :
+    h += !S.games ? '<div class="empty">Recherche de vos jeux…</div>' : !games.length ? '<div class="empty">Aucun jeu trouvé. Ajoutez-en dans Jeux › Mes jeux.</div>' :
       '<div class="home-games slots">' + slots.map((o, k) => !o ? '<button class="slot-e" data-hgslot="' + k + '" title="Choisir un jeu pour cet emplacement">' + icon('plus') + 'Choisir un jeu</button>' :
-        '<div class="hg-slot">' + (({ g, i, at }) => { const ic = S.icons[g.exe]; return '<button class="card hg" data-play="' + i + '" title="Lancer ' + esc(g.name) + ' avec le Boost"><span class="game-ic"' + (ic ? ' style="background-image:url(' + ic + ')"' : '') + '>' + (ic ? '' : esc(g.name[0])) + '</span><span class="hg-t"><b>' + esc(g.name) + '</b><small>' + esc(g.store) + (at ? ' · joué le ' + new Date(at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '') + '</small></span><span class="hg-play">' + icon('play') + '</span></button>'; })(o) + '<button class="hg-ed" data-hgslot="' + k + '" title="Changer de jeu" aria-label="Changer de jeu">' + icon('pen') + '</button></div>').join('') + '</div>';
+        '<div class="hg-slot" style="--h:' + hue(o.g) + '">' + (({ g, i, at }) => { const ic = S.icons[g.exe]; return '<button class="card hg" data-play="' + i + '" title="Lancer ' + esc(g.name) + ' avec le Boost"><span class="game-ic"' + (ic ? ' style="background-image:url(' + ic + ')"' : '') + '>' + (ic ? '' : esc(g.name[0])) + '</span><span class="hg-t"><b>' + esc(g.name) + '</b><small>' + esc(g.store) + (at ? ' · joué le ' + new Date(at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '') + '</small></span><span class="hg-play">' + icon('play') + '</span></button>'; })(o) + '<button class="hg-ed" data-hgslot="' + k + '" title="Changer de jeu" aria-label="Changer de jeu">' + icon('pen') + '</button></div>').join('') + '</div>';
     return h;
   }
   /* Accueil : 4 emplacements de jeux choisis ; par défaut, le dernier jeu lancé seul (les autres montrent qu'on peut les remplir) */
@@ -888,7 +922,7 @@
   }
   async function pickSlot(k) {
     const games = (S.games || []).map((g, i) => ({ g, i })), cur = homeSlots((S.games || []).map((g, i) => ({ g, i, at: ((S.settings.played || {})[g.exe]) || 0 })).sort((a, b) => b.at - a.at || a.g.name.localeCompare(b.g.name, 'fr')));
-    const body = '<div class="slot-pick">' + games.map(({ g, i }) => '<button class="sp-g' + (cur[k] && cur[k].g.exe === g.exe ? ' on' : '') + '" data-mv="' + i + '"><span class="game-ic"' + (S.icons[g.exe] ? ' style="background-image:url(' + S.icons[g.exe] + ')"' : '') + '>' + (S.icons[g.exe] ? '' : esc(g.name[0])) + '</span><span><b>' + esc(g.name) + '</b><small>' + esc(g.store || '') + '</small></span></button>').join('') + '</div>';
+    const body = '<div class="slot-pick">' + games.map(({ g, i }) => '<button class="sp-g' + (cur[k] && cur[k].g.exe === g.exe ? ' on' : '') + '" style="--h:' + hue(g) + '" data-mv="' + i + '"><span class="game-ic"' + (S.icons[g.exe] ? ' style="background-image:url(' + S.icons[g.exe] + ')"' : '') + '>' + (S.icons[g.exe] ? '' : esc(g.name[0])) + '</span><span><b>' + esc(g.name) + '</b><small>' + esc(g.store || '') + '</small></span></button>').join('') + '</div>';
     const v = await modal('Emplacement ' + (k + 1) + ' : choisir un jeu', body, [{ label: 'Vider l’emplacement', value: 'clear', cls: 'ghost' }, { label: 'Annuler', value: null, cls: 'ghost' }], 'slotdlg');
     if (v === null || v === undefined) return;
     const pick = v === 'clear' ? -1 : +v;
@@ -903,7 +937,7 @@
       const t = C.byId(id), st = S.states[id]; if (!t || !valOk(st)) continue;
       const want = pv[id], same = t.kind === 'choice' ? st === want : !!st === want; if (same) continue;
       const lab = v => t.kind === 'choice' ? (t.options[v] || '?') : v ? 'Optimisé' : 'Réglage Windows';
-      out.push({ t, from: lab(st), to: lab(want), lock: t.admin && !S.info.admin, sub: (C.TABS.find(x => x.id === 'optim').subs.find(x => x.id === t.sub) || {}).label });
+      out.push({ t, from: lab(st), to: lab(want), lock: t.admin && !S.info.admin, sub: (C.SECS.find(x => x.id === t.sub) || {}).label });
     }
     return out;
   }
@@ -1059,19 +1093,19 @@
   function overlayGuide(m) {
     const run = n => m && m.apps.some(a => n.test(a.name));
     const L = [
-      ['Xbox Game Bar', /^gamebar/i, 'Paramètres Windows › Jeux › Game Bar : désactiver l’ouverture par la manette. La capture en arrière-plan se coupe dans Optimisation › Jeu.', '<button class="btn out sm" data-run="gamebarSettings">' + icon('gear') + 'Ouvrir</button>'],
+      ['Xbox Game Bar', /^gamebar/i, 'Paramètres Windows › Jeux › Game Bar : désactiver l’ouverture par la manette. La capture en arrière-plan se coupe dans Optimisation › Réglages Windows.', '<button class="btn out sm" data-run="gamebarSettings">' + icon('gear') + 'Ouvrir</button>'],
       ['Steam', /^gameoverlayui/i, 'Steam › Paramètres › En jeu : décocher « Activer la surcouche Steam en jeu ».', ''],
       ['Discord', /^discord/i, 'Discord › Paramètres › Surcouche de jeu : désactiver.', ''],
       ['NVIDIA', /^nvidia overlay|^nvcontainer/i, 'Application NVIDIA › Paramètres : désactiver la surcouche en jeu (sauf si vous enregistrez vos parties).', ''],
       ['AMD', /^radeonsoftware|^amdrsserv/i, 'AMD Adrenalin › Paramètres › Préférences : désactiver la surcouche en jeu.', '']
     ];
-    return '<div class="card"><h3>Surcouches en jeu</h3><div class="sub">Chaque surcouche garde de la mémoire vidéo et peut causer des saccades. Gardez seulement celles que vous utilisez.</div>' +
-      L.map(x => '<div class="row"><div><div class="row-t">' + x[0] + (run(x[1]) ? ' <span class="badge">● ouvert</span>' : '') + '</div><div class="row-d">' + x[2] + '</div></div>' + x[3] + '</div>').join('') + '</div>';
+    return '<div class="card"><h3>Surcouches en jeu</h3><div class="sub">Chaque surcouche garde de la mémoire vidéo et peut causer des saccades. Gardez seulement celles que vous utilisez.</div><div class="ovg">' +
+      L.map(x => '<div class="row"><div><div class="row-t">' + x[0] + (run(x[1]) ? ' <span class="badge">● ouvert</span>' : '') + '</div><div class="row-d">' + x[2] + '</div></div>' + x[3] + '</div>').join('') + '</div></div>';
   }
   let monBusy = false, monWarmAt = 0;
   // Survol de « Système » ou du raccourci du moniteur : la mesure démarre déjà, le moniteur s'ouvre avec des valeurs.
   document.addEventListener('mouseover', e => {
-    if (!e.target.closest || !e.target.closest('[data-tab="systeme"],[data-go^="systeme:moniteur"]') || Date.now() - monWarmAt < 10000 || S.boost) return;
+    if (!e.target.closest || !e.target.closest('[data-tab="pc"],[data-go^="pc:moniteur"]') || Date.now() - monWarmAt < 10000 || S.boost) return;
     monWarmAt = Date.now(); api('monitor').then(r => { if (r) S.mon = r; }).catch(() => {});
   });
   async function monLoop() {
@@ -1080,11 +1114,11 @@
     if (!S.mon) { try { S.quick = Object.assign({}, S.quick, await api('quickStats', true)); if (!S.mon && S.sub === 'moniteur') render(); } catch (e) {} }
     if (!S.vols) api('volumes').then(v => { S.vols = v; }).catch(() => {});
     try {
-      while (S.tab === 'systeme' && S.sub === 'moniteur' && !S.search) {
+      while (S.sub === 'moniteur' && !S.search) {
         // Lecture chaque seconde de la dernière mesure (prise toutes les 2 s par Windows) : affichage dès qu'elle arrive, sans décalage
         if (!document.hidden) { let m = null; try { m = await api('monitor'); S.boost = await api('boostState'); } catch (e) {}
           if (m && (!S.mon || m.sample !== S.mon.sample)) { const first = !S.mon; S.mon = m; { const vt = vramTotal(); histPush('cpu', m.cpu); histPush('ram', m.ramTotal ? m.ramUsed / m.ramTotal * 100 : null); histPush('gpu', m.gpu); histPush('vram', vt ? m.vramUsed / vt * 100 : null);
-            for (const n of m.net || []) { const v = Math.max(n.rx || 0, n.tx || 0), mx = netMax(n.n, v); histPush('net:' + n.n, v / mx * 100); } } /* réseau : % du plus haut débit mesuré */ if (S.tab === 'systeme' && S.sub === 'moniteur') render(false, !first); } }
+            for (const n of m.net || []) { const v = Math.max(n.rx || 0, n.tx || 0), mx = netMax(n.n, v); histPush('net:' + n.n, v / mx * 100); } } /* réseau : % du plus haut débit mesuré */ if (S.sub === 'moniteur') render(false, !first); } }
         await new Promise(r => setTimeout(r, 1000));
       }
     } finally { monBusy = false; }
@@ -1134,9 +1168,9 @@
     const cfg = S.boostCfg || {}, on = cfg.ov === true;
     const sw = (k, t, d, dis) => '<div class="row' + (dis ? ' off' : '') + '"><div><div class="row-t">' + t + '</div><div class="row-d">' + d + '</div></div><button class="sw' + ((k === 'ov' || k === 'ovLag' ? cfg[k] === true : cfg[k] !== false) ? ' on' : '') + '" data-bcfg="' + k + '"' + (dis ? ' disabled' : '') + '></button></div>';
     let h = '<div class="page-head"><div><h1 class="h1">Compteur <em>FPS</em></h1><p class="lead">Images par seconde, 1% low, durée d’image et charge du PC par-dessus le jeu, avec ou sans Boost ni rapport de partie. Une fenêtre Windows ordinaire : rien n’est injecté dans le jeu.</p></div></div>';
-    h += '<div class="ov-grid"><div>';
+    const head = h; h = '';
     if (!fpsOk()) h += '<div class="row ov-need"><div><div class="row-t">' + icon('lock') + 'Images par seconde : mode administrateur requis</div><div class="row-d">Sans lui, le compteur FPS n’affiche que le processeur et la carte graphique. Relancez ZeroLag en administrateur une seule fois : la mesure des FPS sans mode administrateur s’installe, et vous n’aurez plus à le refaire.</div></div><button class="btn pri" data-act="relaunch">' + icon('shield') + 'Relancer en admin</button></div>';
-    h += sw('ov', 'Afficher le compteur FPS pendant les parties', 'Dès qu’un jeu de votre liste est à l’écran, avec ou sans Boost. Il se masque quand vous passez sur une autre fenêtre ou sur le bureau, et revient avec le jeu. Images affichées à l’écran, images générées (frame generation) comprises.') +
+    h += '<div class="group">Affichage</div>' + sw('ov', 'Afficher le compteur FPS pendant les parties', 'Dès qu’un jeu de votre liste est à l’écran, avec ou sans Boost. Il se masque quand vous passez sur une autre fenêtre ou sur le bureau, et revient avec le jeu. Images affichées à l’écran, images générées (frame generation) comprises.') +
       sw('ovSys', 'Processeur, carte graphique et température', 'Ligne sous les images par seconde (température : cartes NVIDIA).', !on) +
       sw('ovLag', 'Masquer s’il ralentit l’affichage', 'Désactivé par défaut. Si Windows doit recomposer l’image du jeu à cause du compteur FPS (une image de latence en plus, G-Sync / FreeSync coupé), il se masque pour la partie et une notification le signale.', !on);
     if (S.fpsTask && S.fpsTask.ok && S.fpsTask.old && !(S.info && S.info.admin)) h += '<div class="row ov-need"><div><div class="row-t">' + icon('lock') + 'Mesure des FPS à mettre à jour</div><div class="row-d">L’outil installé date d’une ancienne version : il peut s’arrêter quand le processeur est chargé et ne voit pas toutes les images. Relancez ZeroLag en administrateur une seule fois : la mise à jour se fait toute seule.</div></div><button class="btn pri" data-act="relaunch">' + icon('shield') + 'Relancer en admin</button></div>';
@@ -1144,14 +1178,15 @@
       h += '<div class="row"><div><div class="row-t">Mesure des FPS sans mode administrateur' + (ok ? ' <span class="badge ok">Autorisée</span>' : '') + '</div><div class="row-d">' +
         (ok ? 'Installée : les FPS sont mesurés même quand ZeroLag n’est pas en admin. Désactiver retire l’autorisation (Windows demande votre accord).' : 'Recommandé. Windows demande votre accord une seule fois (relance en admin), puis plus jamais pour les FPS. Seul l’outil de mesure (PresentMon, signé Intel, copié dans un dossier protégé) reçoit les droits, uniquement pendant vos parties.') +
         '</div></div><button class="sw' + (want ? ' on' : '') + '" data-fpstask="' + (want ? 0 : 1) + '"></button></div>'; }
+    h += '<div class="group">Apparence</div>';
     h += '<div class="row' + (on ? '' : ' off') + '"><div><div class="row-t">Écran</div><div class="row-d">Principal par défaut. Automatique : l’écran du jeu (là où reste la souris pendant la partie).</div></div><div class="chips">' + OV_SCR.map(([k, l]) => '<button class="chipt' + ((cfg.ovScreen || 'main') === k ? ' on' : '') + '" data-ovscr="' + k + '"' + (on ? '' : ' disabled') + '>' + l + '</button>').join('') + '</div></div>';
     h += '<div class="row' + (on ? '' : ' off') + '"><div><div class="row-t">Position</div><div class="row-d">Dans un coin de l’écran choisi.</div></div><div class="chips">' + OV_POS.map(([k, l]) => '<button class="chipt' + ((cfg.ovPos || 'tl') === k ? ' on' : '') + '" data-ovpos="' + k + '"' + (on ? '' : ' disabled') + '>' + l + '</button>').join('') + '</div></div>';
     h += '<div class="row' + (on ? '' : ' off') + '"><div><div class="row-t">Taille</div><div class="row-d">De 50 % à 150 % de la taille normale.</div></div><div class="chips">' + OV_SIZES.map(k => '<button class="chipt' + ((cfg.ovScale || 1) === k ? ' on' : '') + '" data-ovsize="' + k + '"' + (on ? '' : ' disabled') + '>' + Math.round(k * 100) + ' %</button>').join('') + '</div></div>';
     h += '<div class="row' + (on ? '' : ' off') + '"><div><div class="row-t">Opacité du fond</div><div class="row-d">Fond plus ou moins transparent ; les chiffres et la courbe restent nets.</div></div><div class="chips">' + OV_OPAC.map(k => '<button class="chipt' + (ovOp(cfg) === k ? ' on' : '') + '" data-ovop="' + k + '"' + (on ? '' : ' disabled') + '>' + Math.round(k * 100) + ' %' + '</button>').join('') + '</div></div>';
     h += '<div class="row' + (on ? '' : ' off') + '"><div><div class="row-t">Raccourci pour masquer / afficher</div><div class="row-d">Fonctionne pendant la partie, sans quitter le jeu.</div></div><div class="chips">' + OV_KEYS.map(k => '<button class="chipt' + ((cfg.ovKey || OV_KEYS[0]) === k ? ' on' : '') + '" data-ovkey="' + k + '"' + (on ? '' : ' disabled') + '>' + k.replace(/Ctrl/, 'Ctrl') + '</button>').join('') + '</div></div>';
-    h += '</div><div class="ov-side"><div class="card ov-prev"><div class="group">Aperçu</div>' + ovPreview(cfg) + '</div>' + fpsDiagBox() + '</div></div>';
-    h += '<div class="card ov-cond"><h3>' + icon('shield') + 'Conditions d’utilisation</h3><ul class="ov-cl">' +
-      '<li><b>Jeux de votre liste</b> (Applications › Jeux) : elle s’affiche dès que l’un d’eux tourne (détection toutes les 8 s environ), sans Boost ni rapport nécessaires. Mesures arrêtées dès la fermeture du jeu.</li>' +
+    h = head + '<div class="ov-grid"><div>' + pans(h) + '</div><div class="ov-side"><div class="card ov-prev"><h3>Aperçu</h3>' + ovPreview(cfg) + '</div>' + fpsDiagBox() + '</div></div>';
+    h += '<div class="card ov-cond' + (S.ovCond ? ' open' : '') + '"><button class="ov-ch" data-act="ovCond" aria-expanded="' + !!S.ovCond + '">' + icon('shield') + '<b>Conditions d’utilisation</b><span>Jeux, images générées, plein écran, anti-triche, coût, captures</span>' + icon(S.ovCond ? 'up' : 'down') + '</button><ul class="ov-cl"' + (S.ovCond ? '' : ' hidden') + '>' +
+      '<li><b>Jeux de votre liste</b> (Jeux › Mes jeux) : elle s’affiche dès que l’un d’eux tourne (détection toutes les 8 s environ), sans Boost ni rapport nécessaires. Mesures arrêtées dès la fermeture du jeu.</li>' +
       '<li><b>Seulement devant le jeu</b> : ZeroLag regarde deux fois par seconde quelle fenêtre est au-dessus des autres (l’ordre et le titre, rien n’est capturé ni enregistré). Autre application, bureau, menu Démarrer : le compteur se masque. La surcouche d’un autre logiciel peut le masquer au début : revenez une fois dans le jeu avec Alt+Tab, elle est alors reconnue.</li>' +
       '<li><b>Images générées</b> : comptées quand le jeu ou le pilote les présente à Windows. Celles ajoutées par un programme à part (Lossless Scaling, par exemple) ne le sont pas. Le chiffre peut être plus bas que celui du jeu si Windows n’affiche pas toutes ses images.</li>' +
       '<li><b>Rapport de partie</b> : l’activer allume aussi le compteur FPS ; vous pouvez ensuite le désactiver seul ici, le rapport continue.</li>' +
@@ -1167,39 +1202,35 @@
     const L = S.sessions || [];
     return '<div class="bar-top"><h1 class="h1">Rapports de <em>partie</em></h1></div><p class="lead">Ce qui a limité votre PC pendant les dernières parties jouées avec le Boost. Les 20 derniers sont gardés sur ce PC.</p>' +
       (L.length ? sessionsHtml(L) : '<div class="empty">Aucun rapport pour l’instant. Lancez un jeu avec le Boost (au moins 2 minutes) : le rapport apparaît ici à la fin de la partie.</div>') +
-      '<div class="row-d" style="padding:8px 2px 0">Mesures légères pendant le Boost : processeur et mémoire toutes les 5 s, carte graphique, température (NVIDIA), applications en fond, bridage et ping de la box toutes les 15 s en priorité basse ; images par seconde lues par PresentMon (Intel) en mode administrateur. Chaque mesure se désactive dans Boost › Pendant le Boost.</div>';
+      '<div class="foot-n">Mesures légères pendant le Boost : processeur et mémoire toutes les 5 s, carte graphique, température (NVIDIA), applications en fond, bridage et ping de la box toutes les 15 s en priorité basse ; images par seconde lues par PresentMon (Intel) en mode administrateur. Chaque mesure se désactive dans Jeux › Boost › Pendant le Boost.</div>';
   }
   /* Partie précédente du même jeu (la liste est de la plus récente à la plus ancienne). */
   const sessKey = r => (r.exe || r.game || '').toLowerCase();
   const sessPrev = (L, i) => { const k = sessKey(L[i]); if (!k || L[i].verdicts.some(v => v.id === 'short')) return null; for (let j = i + 1; j < L.length; j++) if (sessKey(L[j]) === k && !L[j].verdicts.some(v => v.id === 'short')) return L[j]; return null; };
   /* Réglages ZeroLag changés entre deux parties (Boost, rapports et fermetures exclus). */
   const histBetween = (a, b) => (S.history || []).filter(h => h.at > a && h.at < b && !/^(boost|session|kill:|close:)/.test(h.id || ''));
-  function sessCompare(r, p) {
-    const dl = (a, b, u, inv) => { if (a === null || a === undefined || b === null || b === undefined) return ''; const d = a - b; const cls = !d ? '' : (d > 0) !== !!inv ? ' up' : ' down'; return '<span class="cmp-d' + cls + '">' + (d > 0 ? '+' : d < 0 ? '−' : '±') + Math.abs(d) + u + '</span>'; };
-    const f = r.fps, g = p.fps, parts = [];
-    if (f && g) { parts.push('FPS moyen <b>' + g.fps + ' → ' + f.fps + '</b> ' + dl(f.fps, g.fps, '')); parts.push('1% low <b>' + g.low1 + ' → ' + f.low1 + '</b> ' + dl(f.low1, g.low1, '')); }
-    parts.push('Processeur ' + dl(r.cpu, p.cpu, ' pt', true)); if (r.gpu !== null && p.gpu !== null) parts.push('Carte graphique ' + dl(r.gpu, p.gpu, ' pt'));
-    const ch = histBetween(p.at, r.at), when = new Date(p.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
-    const chT = ch.length ? 'Changé depuis : ' + ch.slice(0, 3).map(h => esc(h.title) + (h.what ? ' (' + esc(h.what) + ')' : '')).join(', ') + (ch.length > 3 ? ' et ' + (ch.length - 3) + ' autre' + (ch.length > 4 ? 's' : '') : '') + '.' : 'Aucun réglage ZeroLag changé entre les deux parties.';
-    return '<div class="sess-cmp"><div class="cmp-h">Par rapport à la partie du ' + when + '</div><div class="cmp-m">' + parts.map(x => '<span>' + x + '</span>').join('') + '</div><div class="cmp-c">' + chT + '</div></div>';
-  }
   function sessionsHtml(L) {
     if (!L.length) return '';
     const dur = ms => { const m = Math.round(ms / 60000); return m >= 60 ? Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') : m + ' min'; };
     const when = t => { const d = new Date(t); return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); };
     const why = { admin: 'images par seconde : relancez ZeroLag en administrateur', missing: 'images par seconde : composant PresentMon absent', start: 'images par seconde : lecture impossible pour ce jeu', off: '' };
+    const VI = { gpu: 'gpu', cpu: 'chip', ram: 'ram', vram: 'gpu', thr: 'plug', net: 'globe', stutter: 'chart', cul: 'x', bg: 'x', cap: 'screen', gtemp: 'gpu', ok: 'ok' };
+    const num = v => v !== null && v !== undefined;
     return '<div class="sess-list">' + L.map((r, i) => {
       const v = r.verdicts || [], main = v[0] || {}, short = main.id === 'short', F = r.fps, T = r.thr, N = r.net, p = short ? null : sessPrev(L, i), tips = short ? [] : TIPS.forReport(r, 2);
-      return '<div class="card sess' + (short ? ' short' : '') + '"><div class="sess-h"><b>' + esc(r.game || 'Partie') + '</b><span>' + when(r.at) + ' · ' + dur(r.dur) + '</span></div>' +
-        (short ? '' : (F ? '<div class="sess-m sess-fps"><span>FPS moyen <b>' + F.fps + '</b></span><span>1% low <b>' + F.low1 + '</b></span>' + (F.long ? '<span>Saccades <b>' + F.long + '</b></span>' : '') + '</div>' : '') +
-          '<div class="sess-m"><span>Processeur <b>' + r.cpu + ' %</b></span><span>Carte graphique <b>' + (r.gpu === null ? '–' : r.gpu + ' %') + '</b></span><span>Mémoire max <b>' + r.ram + ' %</b></span>' + (r.vram !== null && r.vram !== undefined ? '<span>Mémoire vidéo max <b>' + r.vram + ' %</b></span>' : '') +
-          (T ? '<span>Bridage <b>' + (T.pct ? T.pct + ' % du temps' : 'aucun') + '</b></span>' : '') + (N && N.avg !== null ? '<span>Ping box <b>' + N.avg + ' ms</b>' + (N.loss ? ' · ' + N.loss + ' % perdus' : '') + '</span>' : '') +
-          (r.gtemp ? '<span>Température carte graphique <b>' + r.gtemp.avg + ' °C</b> · max ' + r.gtemp.max + ' °C</span>' : '') + '</div>' +
-          (!F && r.fpsWhy && why[r.fpsWhy] ? '<div class="sess-why">' + esc(why[r.fpsWhy]) + '</div>' : '')) +
-        v.map(x => '<div class="sess-v v-' + x.id + '"><b>' + esc(x.t) + '</b><span>' + esc(x.d) + '</span></div>').join('') +
-        (p ? sessCompare(r, p) : '') +
-        (tips.length ? '<div class="sess-tips"><b>' + icon('bolt') + 'Conseils pour ce jeu</b>' + tips.map(t => '<span>' + esc(t) + '</span>').join('') + '</div>' : '') + '</div>';
-    }).join('') + '</div><div class="row-d" style="padding:6px 2px 0">Indicatif : moyennes sur toute la partie ; la comparaison se fait avec la partie précédente du même jeu.</div>';
+      const g = (S.games || []).find(x => gkey(x.exe) === gkey(r.exe) || x.name === r.game), ic = g && S.icons[g.exe], P = p && p.fps;
+      const kpi = (l, a, b, inv) => { const d = num(b) ? a - b : null; return '<div class="kpi"><span>' + l + '</span><b>' + a + '</b>' + (d === null ? '' : '<small class="' + (!d ? '' : (d > 0) !== !!inv ? 'up' : 'down') + '">' + (d > 0 ? '+' : d < 0 ? '−' : '±') + Math.abs(d) + ' <i>avant : ' + b + '</i></small>') + '</div>'; };
+      const bar = (l, x, hot, prev) => { const d = num(prev) && num(x) ? x - prev : null; return '<div class="ub' + (hot ? ' hot' : '') + '"><span>' + l + '</span><i><i style="width:' + Math.min(100, x || 0) + '%"></i></i><b>' + (num(x) ? x + ' %' : '–') + '</b><small>' + (d ? (d > 0 ? '+' : '−') + Math.abs(d) + ' pt' : '') + '</small></div>'; };
+      const fact = (l, t, hot) => '<span class="fact' + (hot ? ' hot' : '') + '">' + l + ' <b>' + t + '</b></span>';
+      const ch = p ? histBetween(p.at, r.at) : [];
+      return '<article class="card sess' + (short ? ' short' : '') + '"><header class="sess-h"><span class="game-ic"' + (ic ? ' style="background-image:url(' + ic + ')"' : '') + '>' + (ic ? '' : esc((r.game || 'P')[0])) + '</span><div><b>' + esc(r.game || 'Partie') + '</b><span>' + when(r.at) + ' · ' + dur(r.dur) + '</span></div>' + (short || !main.t ? '' : '<em class="sess-m v-' + main.id + '">' + icon(VI[main.id] || 'chart') + esc(main.t) + '</em>') + '</header>' +
+        (short ? '' : '<div class="sess-g"><div class="kpis">' + (F ? kpi('FPS moyen', F.fps, P && P.fps) + kpi('1% low', F.low1, P && P.low1) + kpi('Saccades', F.long || 0, P ? P.long || 0 : null, true) : '<div class="sess-why">' + esc(why[r.fpsWhy] || 'images par seconde non mesurées') + '</div>') + '</div>' +
+          '<div class="ubs">' + bar('Processeur', r.cpu, r.cpu >= 90, p && p.cpu) + bar('Carte graphique', r.gpu, false, p && p.gpu) + bar('Mémoire max', r.ram, r.ram >= 90, p && p.ram) + (num(r.vram) ? bar('Mémoire vidéo max', r.vram, r.vram >= 95, p && p.vram) : '') + '</div></div>' +
+          '<div class="facts">' + (T ? fact('Bridage', T.pct ? T.pct + ' % du temps' : 'aucun', T.pct >= 10) : '') + (N && N.avg !== null ? fact('Ping box', N.avg + ' ms' + (N.loss ? ' · ' + N.loss + ' % perdus' : ''), N.loss > 0) : '') + (r.gtemp ? fact('Carte graphique', r.gtemp.avg + ' °C · max ' + r.gtemp.max + ' °C', r.gtemp.max >= 84) : '') +
+          (p ? '<span class="fact cmp">Comparé au ' + new Date(p.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + (ch.length ? ' · changé depuis : ' + ch.slice(0, 3).map(h => esc(h.title) + (h.what ? ' (' + esc(h.what) + ')' : '')).join(', ') + (ch.length > 3 ? ' et ' + (ch.length - 3) + ' autre' + (ch.length > 4 ? 's' : '') : '') : ' · aucun réglage ZeroLag changé depuis') + '</span>' : '') + '</div>') +
+        '<div class="vds">' + v.map(x => '<div class="vd v-' + x.id + '"><span class="ri">' + icon(VI[x.id] || 'chart') + '</span><div><b>' + esc(x.t) + '</b><span>' + esc(x.d) + '</span></div></div>').join('') +
+        (tips.length ? '<div class="vd tip"><span class="ri">' + icon('bolt') + '</span><div><b>Conseils pour ce jeu</b>' + tips.map(t => '<span>' + esc(t) + '</span>').join('') + '</div></div>' : '') + '</div></article>';
+    }).join('') + '</div><div class="foot-n">Indicatif : moyennes sur toute la partie ; la comparaison se fait avec la partie précédente du même jeu.</div>';
   }
   function vBoost() {
     if (S.sub === 'rapports') { sessSeen(); return vReports(); }
@@ -1208,14 +1239,15 @@
     const live = !!S.boost;
     let h = '<div class="boost-hero' + (live ? ' live' : '') + '"><i class="bg"></i><div><div class="boost-top"><div class="boost-state"><i></i>' + (live ? 'Boost actif' : 'Boost inactif') + '</div>' + (S.settings.autoBoost ? '<span class="auto-chip on">' + icon('bolt') + 'Automatique</span>' : '<span class="auto-chip">Manuel</span>') + '</div><h2>BOOST</h2><p>' +
       (live ? 'Votre PC est en configuration jeu. Arrêtez le Boost après la partie pour tout remettre comme avant.' : 'Coup de pouce pendant la partie : applications gourmandes fermées, jeu prioritaire, mises à jour en pause. Tout est rétabli à l’arrêt. (Le profil, lui, règle Windows une fois pour toutes.)') +
-      '</p></div></div>';
+      '</p></div><div class="bh-k">' + [['bolt', 'Alimentation', cfg.plan ? 'Performances ultimes' : 'Inchangée'], ['x', 'Applications fermées', (cfg.close || []).length], ['play', 'Priorité du jeu', cfg.priority ? 'Élevée' : 'Inchangée'], ['refresh', 'Rétablissement', 'À l’arrêt du Boost']].map(x => '<div>' + icon(x[0]) + '<span>' + x[1] + '</span><b>' + x[2] + '</b></div>').join('') + '</div></div>';
     const x3d = C.x3dDual(S.sys && S.sys.cpu), prof = { plan: !x3d && S.states.powerPlan === 2 };
-    const opt = (k, t, d) => '<div class="row"><div><div class="row-t">' + t + (prof[k] ? '<span class="badge prof">Déjà réglé par votre profil</span>' : '') + '</div><div class="row-d">' + (prof[k] ? 'Votre profil d’optimisation le règle déjà en permanence : le Boost n’y change rien.' : d) + '</div></div><button class="sw' + (cfg[k] ? ' on' : '') + '" data-bcfg="' + k + '"></button></div>';
+    const OI = { plan: 'bolt', priority: 'play', memCheck: 'ram', pauseSearch: 'search', pauseUpdate: 'update', report: 'chart', sync: 'globe', dvr: 'image', relaunch: 'refresh' };
+    const opt = (k, t, d) => '<div class="row ric' + (OI[k] ? '' : ' subo') + (cfg[k] ? ' is-on' : '') + '"><span class="ri">' + (OI[k] ? icon(OI[k]) : '') + '</span><div><div class="row-t">' + t + (prof[k] ? '<span class="badge prof">Déjà réglé par votre profil</span>' : '') + '</div><div class="row-d">' + (prof[k] ? 'Votre profil d’optimisation le règle déjà en permanence : le Boost n’y change rien.' : d) + '</div></div><button class="sw' + (cfg[k] ? ' on' : '') + '" data-bcfg="' + k + '"></button></div>';
     const nGames = (S.games || []).length;
-    h += '<div class="cols"><div><div class="group">Déclenchement</div>' +
+    let b = '<div class="group">Déclenchement</div>' +
       '<div class="row hl"><div><div class="row-t">Boost automatique au lancement d’un jeu</div><div class="row-d">' + (S.settings.autoBoost ? 'Activé : dès qu’un jeu de la liste démarre, le Boost s’active ; à sa fermeture, tout est rétabli (contrôle léger toutes les 8 s).' + (S.games ? ' ' + nGames + ' jeu' + (nGames > 1 ? 'x' : '') + ' surveillé' + (nGames > 1 ? 's' : '') + '.' : '') : 'Désactivé : le Boost ne s’active qu’avec le bouton, « Jouer avec Boost » ou le clic droit sur l’icône.') + '</div></div><button class="sw' + (S.settings.autoBoost ? ' on' : '') + '" data-set="autoBoost"></button></div>' +
-      '<div class="row"><div><div class="row-t">Jeux surveillés</div><div class="row-d">Steam, Epic, EA, Ubisoft, GOG, Battle.net et Xbox sont détectés automatiquement ; ajoutez les autres dans Applications › Jeux.</div></div><button class="btn out sm" data-go="apps:jeux">' + icon('play') + 'Gérer</button></div>' +
-      (() => { const k = Object.keys(S.gameCfgs || {}); return k.length ? '<div class="row"><div><div class="row-t">' + k.length + ' jeu' + (k.length > 1 ? 'x' : '') + ' avec réglages personnalisés</div><div class="row-d">' + k.map(x => esc(gameLabel(x))).join(', ') + ' : ' + (k.length > 1 ? 'leurs propres réglages remplacent ceux ci-dessous quand ils lancent' : 'ses propres réglages remplacent ceux ci-dessous quand il lance') + ' le Boost.</div></div><button class="btn out sm" data-go="apps:jeux">' + icon('bolt') + 'Modifier</button></div>' : ''; })() +
+      '<div class="row"><div><div class="row-t">Jeux surveillés</div><div class="row-d">Steam, Epic, EA, Ubisoft, GOG, Battle.net et Xbox sont détectés automatiquement ; ajoutez les autres dans Jeux › Mes jeux.</div></div><button class="btn out sm" data-go="jeux:jeux">' + icon('play') + 'Gérer</button></div>' +
+      (() => { const k = Object.keys(S.gameCfgs || {}); return k.length ? '<div class="row"><div><div class="row-t">' + k.length + ' jeu' + (k.length > 1 ? 'x' : '') + ' avec réglages personnalisés</div><div class="row-d">' + k.map(x => esc(gameLabel(x))).join(', ') + ' : ' + (k.length > 1 ? 'leurs propres réglages remplacent ceux ci-dessous quand ils lancent' : 'ses propres réglages remplacent ceux ci-dessous quand il lance') + ' le Boost.</div></div><button class="btn out sm" data-go="jeux:jeux">' + icon('bolt') + 'Modifier</button></div>' : ''; })() +
       '<div class="group" style="margin-top:24px">Pendant le Boost</div>' +
       opt('plan', 'Passer en Performances ultimes', x3d ? 'Sans effet sur votre Ryzen X3D : il doit rester en Équilibré pour que le pilote AMD place le jeu sur les cœurs à cache 3D.' : 'Le processeur ne descend plus en fréquence ni ne met de cœurs en veille : images plus régulières. Le mode précédent est rétabli à l’arrêt. Sur un portable sur batterie, le mode reste inchangé.') +
       opt('priority', 'Donner la priorité au jeu', 'Priorité « Élevée » sur le jeu lancé (jamais « Temps réel »). Utile surtout sur un processeur de 4 à 6 cœurs quand Discord, un navigateur ou un logiciel de streaming tournent ; sans effet notable sinon.') +
@@ -1230,18 +1262,15 @@
       opt('sync', 'Suspendre la synchronisation cloud', 'OneDrive, Dropbox et Google Drive sont fermés pendant la partie s’ils tournent (plus d’envoi ni de téléchargement de fichiers), puis relancés à l’arrêt.') +
       opt('dvr', 'Mettre en pause l’enregistrement en continu', 'Si l’option « Enregistrer ce qui s’est passé » de la Xbox Game Bar est active, elle est coupée pendant la partie (quelques % de carte graphique), puis rétablie. Agit sur les jeux lancés après le Boost.') +
       opt('relaunch', 'Relancer les applications fermées à l’arrêt', 'Discord, Spotify… reviennent après la partie.');
-    h += '<div class="group" style="margin-top:24px">Applications à fermer</div><div class="row-d" style="padding:0 16px 12px">Choisissez les applications fermées au lancement du Boost. Toutes les applications ouvertes sont proposées (Microsoft Store compris) ; une application fermée en ce moment s’ajoute avec « Ajouter ». Vos choix sont retenus.</div><div class="chips" style="padding:0 16px">';
+    b += '<div class="group">Applications à fermer<span class="pan-n' + ((cfg.close || []).length ? ' on' : '') + '">' + (cfg.close || []).length + ' choisie' + ((cfg.close || []).length > 1 ? 's' : '') + '</span></div><div class="row-d pan-p">Choisissez les applications fermées au lancement du Boost. Toutes les applications ouvertes sont proposées (Microsoft Store compris) ; une application fermée en ce moment s’ajoute avec « Ajouter ». Vos choix sont retenus.</div><div class="chips pan-c">';
     const apps = S.cands || [];
     const chip = a => '<button class="chipt' + ((cfg.close || []).indexOf(a.id) >= 0 ? ' on' : '') + '" data-bclose="' + esc(a.id) + '">' + esc(a.name) + (a.running ? ' <small>● ouvert</small>' : '') + '</button>';
-    h += S.cands ? apps.filter(a => !a.other).map(chip).join('') + (apps.some(a => a.other) ? '<span class="chips-sep">Autres applications</span>' + apps.filter(a => a.other).map(chip).join('') : '') +
+    b += S.cands ? apps.filter(a => !a.other).map(chip).join('') + (apps.some(a => a.other) ? '<span class="chips-sep">Autres applications</span>' + apps.filter(a => a.other).map(chip).join('') : '') +
       '<button class="chipt add" data-act="addClose">' + icon('plus') + 'Ajouter…</button><button class="chipt add" data-act="reloadCands" title="Actualiser la liste">' + icon('refresh') + '</button>' : '<span class="row-d">Détection des applications…</span>';
-    h += '</div></div><aside class="side"><div class="card"><h3>Résumé</h3>' +
-      '<div class="kv"><span>Alimentation</span><b>' + (cfg.plan ? 'Performances ultimes' : 'Inchangée') + '</b></div>' +
-      '<div class="kv"><span>Applications fermées</span><b>' + (cfg.close || []).length + '</b></div>' +
-      '<div class="kv"><span>Priorité du jeu</span><b>' + (cfg.priority ? 'Élevée' : 'Inchangée') + '</b></div>' +
-      '<div class="kv"><span>Rétablissement</span><b>À l’arrêt du Boost</b></div></div>' +
-      '<div class="card"><h3>Moniteur</h3><div class="sub">Processeur, mémoire et mémoire vidéo de chaque application, en direct.</div><button class="btn" data-go="systeme:moniteur">' + icon('chart') + 'Ouvrir le moniteur</button></div>' +
-      gpuGuide() + '<div class="card"><h3>Jouer avec Boost</h3><div class="sub">Lance un jeu après avoir activé le Boost.</div><button class="btn" data-go="apps:jeux">Choisir un jeu</button></div></aside></div>';
+    b += '</div>';
+    h += '<div class="cols"><div>' + pans(b) + '</div><aside class="side">' +
+      '<div class="card"><h3>Moniteur</h3><div class="sub">Processeur, mémoire et mémoire vidéo de chaque application, en direct.</div><button class="btn" data-go="pc:moniteur">' + icon('chart') + 'Ouvrir le moniteur</button></div>' +
+      gpuGuide() + '<div class="card"><h3>Jouer avec Boost</h3><div class="sub">Lance un jeu après avoir activé le Boost.</div><button class="btn" data-go="jeux:jeux">Choisir un jeu</button></div></aside></div>';
     return h;
   }
 
@@ -1286,7 +1315,7 @@
   }
   function vSys() {
     if (!S.sys) return '<h1 class="h1">Système</h1><div class="empty">Lecture de la configuration…</div>';
-    if (!S.vols && !S.volsAsk) { S.volsAsk = true; api('volumes').then(v => { S.vols = v; if (S.tab === 'systeme' && S.sub === 'infos') render(); }).catch(() => {}); }
+    if (!S.vols && !S.volsAsk) { S.volsAsk = true; api('volumes').then(v => { S.vols = v; if (S.sub === 'infos') render(); }).catch(() => {}); }
     const p = sysParts(), s = p.s;
     const kv = r => '<div class="kv"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>';
     const card = (ic, t, big, rows, extra, cls) => '<div class="card sys-c' + (cls ? ' ' + cls : '') + '"><div class="sys-h"><span class="ico">' + icon(ic) + '</span><div><div class="sys-t">' + t + '</div><div class="big">' + esc(big) + '</div></div></div>' +
@@ -1332,7 +1361,7 @@
     if (S.drvPolling) return; S.drvPolling = true;
     try {
       for (;;) {
-        S.drvSt = await api('drvState'); if (S.tab === 'systeme' && S.sub === 'pilotes') render(false, true);
+        S.drvSt = await api('drvState'); if (S.sub === 'pilotes') render(false, true);
         if (!S.drvSt.busy) break;
         await new Promise(r => setTimeout(r, 1000));
       }
@@ -1359,7 +1388,7 @@
   const DRV_CLS = { DISPLAY: 'Carte graphique', NET: 'Réseau', MEDIA: 'Son', BLUETOOTH: 'Bluetooth', SYSTEM: 'Carte mère', USB: 'USB', HIDCLASS: 'Souris, clavier, manettes', PRINTER: 'Imprimante', CAMERA: 'Caméra', IMAGE: 'Caméra', BIOMETRIC: 'Biométrie', FIRMWARE: 'Micrologiciel' };
   function vDrivers() {
     let h = '<div class="bar-top"><h1 class="h1">Vos <em>pilotes</em></h1><span class="grow"></span><button class="btn out" data-act="drvRefresh"' + (S.drvSt && S.drvSt.busy ? ' disabled' : '') + '>' + icon('refresh') + 'Actualiser</button></div>' +
-      '<p class="lead">État des périphériques, pilotes utiles au jeu et mises à jour proposées par Windows Update, installées par Windows lui-même.</p><div class="cols"><div>';
+      '<p class="lead">État des périphériques, pilotes utiles au jeu et mises à jour proposées par Windows Update, installées par Windows lui-même.</p>'; const head = h; h = '';
     const D = S.drv, st = S.drvSt || {}, W = S.drvWu;
     // Carte graphique : informations seulement
     h += '<div class="group">Carte graphique</div>';
@@ -1417,17 +1446,23 @@
       if (G.length) h += '<div class="group" style="margin-top:24px">Pilotes installés</div><div class="row-d" style="padding:0 16px 8px">Pour information : une date ancienne n’est pas un problème pour ces pilotes, Windows Update propose ce qui est utile.</div>' +
         G.map(g => '<div class="drv-g"><b>' + esc(g.label) + '</b>' + g.list.map(d => '<div class="kv"><span title="' + esc(d.n) + '">' + esc(d.n) + '</span><b>' + esc(d.v) + ' · ' + esc(d.date) + '</b></div>').join('') + '</div>').join('');
     }
-    h += '</div><aside class="side"><div class="card"><h3>Sans conflit avec Windows Update</h3><div class="sub" style="margin:0">' +
+    h = head + '<div class="cols"><div>' + pans(h) + '</div><aside class="side"><div class="card"><h3>Sans conflit avec Windows Update</h3><div class="sub" style="margin:0">' +
       '<p>Les pilotes sont téléchargés et installés par Windows Update lui-même : ZeroLag ne télécharge ni ne lance aucun installateur.</p>' +
       '<p>Rien ne démarre si Windows Update installe déjà quelque chose, ou si le Boost l’a mis en pause ; pendant une installation, le Boost ne le met pas en pause.</p>' +
       '<p>Jamais de pilote de carte graphique : l’outil du fabricant est plus récent.</p>' +
       '<p>Un pilote proposé plus ancien que le vôtre est décoché.</p></div></div></aside></div>';
     return h;
   }
+  const restoreHtml = () => pans('<div class="group">Restauration</div>' +
+      '<div class="row"><div><div class="row-t">Restaurer mon PC d’origine</div><div class="row-d">Remet exactement les réglages relevés au premier lancement de ZeroLag Hub' + (S.original ? ' (le ' + new Date(S.original.at).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' }) + ')' : '') + ' : registre, mode d’alimentation, services, DNS, programmes au démarrage.</div></div><button class="btn" data-act="restoreOriginal"' + (S.original ? '' : ' disabled') + '>' + icon('refresh') + 'Restaurer</button></div>' +
+      '<div class="row"><div><div class="row-t">Valeurs par défaut de Windows</div><div class="row-d">Remet les réglages d’usine de Windows pour tout ce que gère ZeroLag Hub, même si le PC était déjà modifié avant.</div></div><button class="btn" data-act="windowsDefaults">' + icon('shield') + 'Rétablir</button></div>' +
+      '<div class="row"><div><div class="row-t">Point de restauration Windows</div><div class="row-d">Sécurité ultime : retour complet de Windows depuis « Récupération » des paramètres Windows.</div></div><button class="btn" data-run="restorePoint">' + icon('save') + 'Créer</button></div>' +
+      '<div class="row"><div><div class="row-t">Tout est réversible</div><div class="row-d">Chaque valeur est sauvegardée avant d’être modifiée ; désactiver une optimisation remet exactement la valeur d’origine. Le registre corrigé est exporté en .reg.</div></div></div>');
   function vHistory() {
-    const h = S.history || [];
-    return '<div class="bar-top"><h1 class="h1">Historique</h1><span class="grow"></span><button class="btn" data-act="openBackups">' + icon('folder') + 'Sauvegardes du registre</button></div>' +
-      (h.length ? '<div class="card" style="padding:0"><div class="hist">' + h.map(e => '<div><time>' + new Date(e.at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) + '</time><b>' + esc(e.title) + '</b><span>' + esc(e.what) + '</span></div>').join('') + '</div></div>' : '<div class="empty">Aucune modification pour l’instant.</div>');
+    const h = S.history || [], day = t => new Date(t).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    const IC = [[/boost/, 'bolt'], [/clean|nettoy/i, 'trash'], [/^exe:/, 'play'], [/svc|service/i, 'gear'], [/startup|démarrage/i, 'win']], days = [...new Set(h.map(e => day(e.at)))];
+    return '<div class="bar-top"><h1 class="h1">Historique et <em>restauration</em></h1><span class="grow"></span><button class="btn" data-act="openBackups">' + icon('folder') + 'Sauvegardes du registre</button></div><p class="lead">Annuler, revenir en arrière et voir tout ce que ZeroLag Hub a changé sur ce PC.</p><div class="rst">' + restoreHtml() + '</div><h3 class="sec-t">Historique des modifications</h3>' +
+      (h.length ? days.map(d => { const l = h.filter(e => day(e.at) === d); return '<section class="pan hday"><header class="pan-h">' + icon('save') + '<h2>' + esc(d) + '<span class="pan-n">' + l.length + ' modification' + (l.length > 1 ? 's' : '') + '</span></h2></header>' + l.map(e => '<div class="hrow"><time>' + new Date(e.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + '</time><span class="ri">' + icon((IC.find(x => x[0].test((e.id || '') + ' ' + e.title)) || [0, 'gear'])[1]) + '</span><b>' + esc(e.title) + '</b><span class="hw">' + esc(e.what) + '</span></div>').join('') + '</section>'; }).join('') : '<div class="empty">Aucune modification pour l’instant.</div>');
   }
   function updRow() {
     const u = S.upd, st = u.status;
@@ -1448,7 +1483,7 @@
   function vSettings() {
     const st = S.settings;
     const opt = (k, t, d) => '<div class="row"><div><div class="row-t">' + t + '</div><div class="row-d">' + d + '</div></div><button class="sw' + (st[k] ? ' on' : '') + '" data-set="' + k + '"></button></div>';
-    return '<h1 class="h1">Réglages</h1><div class="cols"><div>' +
+    return '<div class="bar-top"><h1 class="h1">Réglages</h1></div><div class="pans2 set">' + pans('<div class="group">Général</div>' +
       opt('intro', 'Animation d’ouverture', 'Logo animé au lancement de ZeroLag Hub. Désactivée : simple écran de chargement, l’app s’affiche dès qu’elle est prête.') +
       opt('homeBars', 'Jauges à la place des courbes', 'Accueil et Moniteur : affiche des jauges (valeur du moment) au lieu des courbes des 60 dernières secondes.') +
       opt('restoreFirst', 'Point de restauration avant la 1re modification', 'Recommandé : photo de Windows prise automatiquement (en administrateur).') +
@@ -1460,32 +1495,47 @@
       opt('autostart', 'Lancer avec Windows', 'Démarre discrètement dans la zone de notification, sans fenêtre.') +
       '<div class="group" style="margin-top:24px">Mises à jour</div>' + updRow() +
       opt('updCheck', 'Rechercher au démarrage', 'Une vérification discrète au lancement, toutes les heures et à la réouverture (jamais fenêtre réduite, cachée ou en jeu) sur la page publique des versions. Rien n’est téléchargé sans votre accord.') +
-      '<div class="group" style="margin-top:24px">Restauration</div>' +
-      '<div class="row"><div><div class="row-t">Restaurer mon PC d’origine</div><div class="row-d">Remet exactement les réglages relevés au premier lancement de ZeroLag Hub' + (S.original ? ' (le ' + new Date(S.original.at).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' }) + ')' : '') + ' : registre, mode d’alimentation, services, DNS, programmes au démarrage.</div></div><button class="btn" data-act="restoreOriginal"' + (S.original ? '' : ' disabled') + '>' + icon('refresh') + 'Restaurer</button></div>' +
-      '<div class="row"><div><div class="row-t">Valeurs par défaut de Windows</div><div class="row-d">Remet les réglages d’usine de Windows pour tout ce que gère ZeroLag Hub, même si le PC était déjà modifié avant.</div></div><button class="btn" data-act="windowsDefaults">' + icon('shield') + 'Rétablir</button></div>' +
-      '<div class="row"><div><div class="row-t">Point de restauration Windows</div><div class="row-d">Sécurité ultime : retour complet de Windows depuis « Récupération » des paramètres Windows.</div></div><button class="btn" data-run="restorePoint">' + icon('save') + 'Créer</button></div>' +
-      '<div class="group" style="margin-top:24px">Sécurité</div><div class="row"><div><div class="row-t">Tout est réversible</div><div class="row-d">Chaque valeur est sauvegardée avant d’être modifiée ; désactiver une optimisation remet exactement la valeur d’origine. Le registre corrigé est exporté en .reg.</div></div></div>' +
-      '</div><aside class="side"><div class="card"><h3>ZeroLag Hub</h3><div class="kv"><span>Version</span><b>' + esc(S.info.version) + '</b></div><div class="kv"><span>Mode</span><b>' + (S.info.admin ? 'Administrateur' : 'Standard') + '</b></div><div class="sub" style="margin:10px 0 0">Aucune donnée n’est envoyée sur internet (seule la recherche de mise à jour lit la page publique des versions). Polices Exo 2 (licence OFL).</div></div></aside></div>';
+      '') + '<section class="pan about"><header class="pan-h">' + icon('bolt') + '<h2>ZeroLag Hub</h2></header><div class="pan-b"><div class="kv"><span>Version</span><b>' + esc(S.info.version) + '</b></div><div class="kv"><span>Mode</span><b>' + (S.info.admin ? 'Administrateur' : 'Standard') + '</b></div><div class="sub" style="margin:10px 0 0">Aucune donnée n’est envoyée sur internet (seule la recherche de mise à jour lit la page publique des versions). Polices Exo 2 (licence OFL).</div></div></section></div>';
   }
   const SEARCH_PAGES = [
-    { go: 'boost:surcouche', t: 'Compteur FPS', k: 'fps surcouche images par seconde overlay superposition 1% low saccades frame time durée d’image opacité', d: 'Affichage des FPS, du 1% low et de la courbe des durées d’image par-dessus le jeu ; position, taille, opacité.' },
-    { go: 'boost:rapports', t: 'Rapports de partie', k: 'rapport partie fps historique comparaison avant après', d: 'Bilan de chaque partie : FPS, saccades, température, ping de la box.' },
-    { go: 'boost:boost', t: 'Réglages du Boost', k: 'boost jeu automatique priorité fermer applications', d: 'Ce que le Boost fait pendant vos parties.' },
-    { go: 'systeme:moniteur', t: 'Moniteur', k: 'moniteur processeur cpu gpu mémoire ram réseau température courbes', d: 'Charge du PC en direct.' },
-    { go: 'apps:jeux', t: 'Vos jeux', k: 'jeux steam epic boost auto gpu dédié plein écran', d: 'Liste des jeux, réglages par jeu et Boost automatique.' },
-    { go: 'systeme:reglages', t: 'Réglages de l’app', k: 'réglages paramètres mise à jour démarrage jauges courbes', d: 'Démarrage avec Windows, mises à jour, affichage.' }
+    { go: 'jeux:jeux', t: 'Mes jeux', k: 'jeux steam epic ea ubisoft gog battle.net xbox boost auto gpu dédié plein écran priorité ajouter lancer jouer conseils', d: 'Liste des jeux, réglages par jeu et Boost automatique.' },
+    { go: 'jeux:boost', t: 'Boost', k: 'boost jeu automatique priorité fermer applications performances ultimes nvidia indexation', d: 'Ce que le Boost fait pendant vos parties.' },
+    { go: 'jeux:rapports', t: 'Rapports de partie', k: 'rapport jeu partie fps historique comparaison avant après saccade lag rame ralentit ping température goulot limite', d: 'Bilan de chaque partie : ce qui a limité votre PC, FPS, saccades, température, ping de la box.' },
+    { go: 'jeux:surcouche', t: 'Compteur FPS', k: 'fps surcouche température images par seconde overlay superposition 1% low saccades frame time durée d’image opacité afficher', d: 'FPS, 1% low et courbe des durées d’image par-dessus le jeu ; position, taille, opacité.' },
+    { go: 'optim:windows', t: 'Réglages Windows', k: 'optimiser optimisation performances latence souris alimentation énergie visuel affichage réseau dns arrière-plan', d: 'Les 18 réglages de Windows utiles au jeu, en 5 sections.' },
+    { go: 'optim:demarrage', t: 'Applications au démarrage', k: 'démarrage lent boot allumage ouverture session programmes automatique', d: 'Choisir les programmes lancés avec Windows.' },
+    { go: 'optim:detectees', t: 'Applications détectées', k: 'désinstaller supprimer application logiciel discord steam fermer gourmand', d: 'Désinstaller, fermer pendant le jeu, bons réglages de chaque application.' },
+    { go: 'optim:services', t: 'Services Windows', k: 'services arrière-plan imprimante bluetooth xbox désactiver', d: 'Services facultatifs, expliqués un par un ; optimisation guidée.' },
+    { go: 'entretien:nettoyage', t: 'Nettoyage', k: 'nettoyer libérer place espace disque plein cache temporaires corbeille shaders navigateur', d: 'Libérer de la place : fichiers temporaires, caches, corbeille.' },
+    { go: 'entretien:disques', t: 'Disques', k: 'disque ssd hdd trim défragmenter chkdsk erreurs espace stockage indexation', d: 'Espace libre, TRIM, défragmentation, vérification.' },
+    { go: 'entretien:reparation', t: 'Réparation', k: 'réparer panne bug erreur internet connexion dns winsock icônes registre sfc dism', d: 'Réparer Windows ou la connexion.' },
+    { go: 'entretien:pilotes', t: 'Pilotes', k: 'pilotes drivers carte graphique nvidia amd intel périphérique mise à jour', d: 'État des périphériques et mises à jour de pilotes proposées par Windows.' },
+    { go: 'pc:moniteur', t: 'Moniteur', k: 'moniteur processeur cpu gpu mémoire ram réseau courbes processus fermer gourmand', d: 'Charge du PC en direct et applications gourmandes.' },
+    { go: 'pc:infos', t: 'Configuration du PC', k: 'configuration infos matériel composants carte mère bios ram écran hz copier', d: 'Matériel du PC, à copier pour Discord ou un forum.' },
+    { go: 'reglages:reglages', t: 'Réglages de l’app', k: 'réglages paramètres options mise à jour version démarrage notification zone animation jauges courbes', d: 'Démarrage avec Windows, notifications, mises à jour, affichage.' },
+    { go: 'reglages:historique', t: 'Historique et restauration', k: 'annuler restaurer retour arrière origine défaut réinitialiser historique sauvegarde point de restauration problème', d: 'Annuler les changements, remettre le PC comme avant, voir ce qui a été modifié.' }
   ];
+  /* Demandes courantes, proposées dès l'ouverture de la recherche (rien à taper). */
+  const WISHES = [['jeux:rapports', 'bolt', 'Mon jeu saccade', 'voir ce qui le limite'], ['jeux:surcouche', 'screen', 'Afficher mes FPS en jeu', 'Compteur FPS'], ['optim:demarrage', 'win', 'Windows démarre lentement', 'Démarrage'], ['entretien:nettoyage', 'trash', 'Libérer de la place', 'Nettoyage'], ['optim:detectees', 'x', 'Désinstaller une application', 'Applications'], ['entretien:reparation', 'globe', 'Internet ne marche plus', 'Réparation'], ['entretien:pilotes', 'gpu', 'Vérifier mes pilotes', 'Pilotes'], ['reglages:historique', 'refresh', 'Annuler mes changements', 'Restauration']];
+  function wishes(show) {
+    let w = $('#wish'); if (!show || S.search) { if (w) w.remove(); return; }
+    if (!w) { w = document.createElement('div'); w.id = 'wish'; w.innerHTML = '<div class="wish-h">Que voulez-vous faire ?</div>' + WISHES.map(x => '<button data-go="' + x[0] + '">' + icon(x[1]) + '<b>' + x[2] + '</b><small>' + x[3] + '</small></button>').join(''); w.addEventListener('mousedown', e => e.preventDefault()); }
+    if (w.parentNode !== $('#searchBox')) $('#searchBox').append(w);
+  }
   function vSearch() {
     const q = fold(S.search.trim());
-    const where = (tab, sub) => { const T = C.TABS.find(t => t.id === tab) || { label: tab, subs: [] }; const s2 = T.subs.find(s => s.id === sub); return T.label + (s2 ? ' › ' + s2.label : ''); };
-    const tw = C.TWEAKS.filter(t => fold(t.title + ' ' + t.desc + ' ' + t.group).includes(q));
-    const ac = C.ACTIONS.filter(a => !a.hidden && fold(a.title + ' ' + a.desc).includes(q));
+    const where = sub => { const T = C.TABS.find(t => t.id === tabOf(sub)), s2 = C.SECS.find(x => x.id === sub) || T.subs.find(x => x.id === sub); return T.label + (s2 && T.subs.length > 1 ? ' › ' + s2.label : ''); };
+    const ws = q.split(/\s+/).filter(w => w && !/^(un|une|le|la|les|de|du|des|mon|ma|mes|et|a|au|en|l|d)$/.test(w)), all = S.searchAny ? 'some' : 'every', has = x => { const f = fold(x), l = f.split(/[^a-z0-9]+/); return ws[all](w => (w.length > 3 ? f.includes(w) : l.some(y => y.startsWith(w)))); }; if (!ws.length) ws.push(q);
+    const tw = C.TWEAKS.filter(t => has(t.title + ' ' + t.desc + ' ' + t.group));
+    const ac = C.ACTIONS.filter(a => !a.hidden && has(a.title + ' ' + a.desc));
     // Pages de l'app : trouvées par leurs mots-clés (ex. « fps » → réglages de la surcouche)
-    const pg = q ? SEARCH_PAGES.filter(p => fold(p.t + ' ' + p.k).split(/[\s,]+/).some(w => w.startsWith(q)) || fold(p.t + ' ' + p.k).includes(q)) : [];
-    const pgH = pg.map(p => '<div class="row" data-go="' + p.go + '" style="cursor:pointer"><div><div class="row-t">' + esc(p.t) + '<span class="badge">' + esc(where(p.go.split(':')[0], p.go.split(':')[1])) + '</span></div><div class="row-d">' + esc(p.d) + '</div></div><span class="btn ghost">Ouvrir ' + icon('right') + '</span></div>').join('');
-    if (!tw.length && !ac.length && !pg.length) return '<h1 class="h1">Aucun résultat</h1><p class="lead">Essayez « alimentation », « souris », « DNS », « cache »…</p>';
-    return '<h1 class="h1">Résultats pour « ' + esc(S.search.trim()) + ' »</h1>' + pgH + tw.map(t => '<div class="row" data-go="optim:' + t.sub + ':' + t.id + '" style="cursor:pointer"><div><div class="row-t">' + esc(t.title) + '<span class="badge">' + esc(where('optim', t.sub)) + '</span></div><div class="row-d">' + esc(t.desc) + '</div></div>' + control(t) + '</div>').join('') +
-      ac.map(a => '<div class="row" data-go="entretien:' + a.sub + '" style="cursor:pointer"><div><div class="row-t">' + esc(a.title) + '<span class="badge">' + esc(where('entretien', a.sub)) + '</span></div><div class="row-d">' + esc(a.desc) + '</div></div><span class="btn ghost">Ouvrir ' + icon('right') + '</span></div>').join('');
+    const pg = SEARCH_PAGES.filter(p => { const l = fold(p.t + ' ' + p.k).split(/[\s,’]+/); return ws[all](w => l.some(x => x.startsWith(w) || (w.length > 4 && x.length > 4 && w.startsWith(x.slice(0, -1))))); });
+    const inT = p => ws.some(w => fold(p.t).split(/[^a-z0-9]+/).some(x => x.startsWith(w))); pg.sort((a, b) => inT(b) - inT(a));
+    const pgH = pg.map(p => '<div class="row" data-go="' + p.go + '" style="cursor:pointer"><div><div class="row-t">' + esc(p.t) + '<span class="badge">' + esc(where(p.go.split(':')[1])) + '</span></div><div class="row-d">' + esc(p.d) + '</div></div><span class="btn ghost">Ouvrir ' + icon('right') + '</span></div>').join('');
+    if (!tw.length && !ac.length && !pg.length && !S.searchAny && ws.length > 1) { S.searchAny = true; try { return vSearch(); } finally { S.searchAny = false; } }
+    if (!tw.length && !ac.length && !pg.length) return '<h1 class="h1">Aucun résultat</h1><p class="lead">Essayez un seul mot : « saccade », « pilote », « place », « souris », « annuler »…</p>';
+    return '<h1 class="h1">Résultats pour « ' + esc(S.search.trim()) + ' »</h1>' + pgH + tw.map(t => '<div class="row" data-go="optim:' + t.sub + ':' + t.id + '" style="cursor:pointer"><div><div class="row-t">' + esc(t.title) + '<span class="badge">' + esc(where(t.sub)) + '</span></div><div class="row-d">' + esc(t.desc) + '</div></div>' + control(t) + '</div>').join('') +
+      ac.map(a => '<div class="row" data-go="entretien:' + a.sub + '" style="cursor:pointer"><div><div class="row-t">' + esc(a.title) + '<span class="badge">' + esc(where(a.sub)) + '</span></div><div class="row-d">' + esc(a.desc) + '</div></div><span class="btn ghost">Ouvrir ' + icon('right') + '</span></div>').join('');
   }
 
   /* ---------- chargements ---------- */
@@ -1503,17 +1553,17 @@
       if (S.tab === 'optim' && S.sub === 'demarrage' && (!S.startup || old('startupAt'))) S.startupAt = Date.now(), jobs.push(getStartup().then(() => render()));
       if (S.tab === 'entretien' && S.sub === 'nettoyage' && Date.now() - (S.scanAt || 0) > 60000) jobs.push(scanAll());
       if (S.tab === 'entretien' && S.sub === 'disques' && (!S.vols || Date.now() - (S.volsAt || 0) > 60000)) { S.volsAt = Date.now(); jobs.push(api('volumes').then(r => { S.vols = r; render(); }), api('idxState').then(r => { S.idx = r; render(); })); } // relu après 1 min : espace libre à jour
-      if ((S.tab === 'apps' || S.tab === 'boost') && (!S.apps || old('appsAt'))) S.appsAt = Date.now(), jobs.push(getApps().then(() => render()));
-      if ((S.tab === 'apps' && S.sub === 'jeux') || S.tab === 'accueil' || S.tab === 'boost') jobs.push(getGames().then(() => render()));
-      if ((S.tab === 'apps' && S.sub === 'jeux') || S.tab === 'boost') jobs.push(api('gameCfgs').then(r => { S.gameCfgs = r || {}; render(false, true); }).catch(() => {}));
-      if (S.tab === 'systeme' && S.sub === 'moniteur') monLoop();
+      if ((S.tab === 'jeux' || S.sub === 'detectees') && (!S.apps || old('appsAt'))) S.appsAt = Date.now(), jobs.push(getApps().then(() => render()));
+      if (S.tab === 'jeux' || S.tab === 'accueil') jobs.push(getGames().then(() => render()));
+      if (S.tab === 'jeux') jobs.push(api('gameCfgs').then(r => { S.gameCfgs = r || {}; render(false, true); }).catch(() => {}));
+      if (S.sub === 'moniteur') monLoop();
       if (S.tab === 'accueil') miniLoop();
-      if (S.tab === 'boost' || S.tab === 'accueil') jobs.push(api('sessions').then(r => { S.sessions = r || []; render(); }).catch(() => {}));
-      if (S.tab === 'boost' && S.sub === 'surcouche') jobs.push(api('fpsDiag').then(r => { S.fpsDiag = r || null; render(); }).catch(() => {}));
-      if (S.tab === 'boost' && S.sub === 'rapports') jobs.push(api('history').then(r => { S.history = r || []; render(); }).catch(() => {}));
-      if (S.tab === 'boost') jobs.push(getCands().then(() => render())); // liste affichée tout de suite si préchargée, puis remise à jour
-      if (S.tab === 'systeme' && S.sub === 'pilotes') drvLoad();
-      if (S.tab === 'systeme' && S.sub === 'historique') jobs.push(api('history').then(r => { S.history = r; render(); }));
+      if (S.tab === 'jeux' || S.tab === 'accueil') jobs.push(api('sessions').then(r => { S.sessions = r || []; render(); }).catch(() => {}));
+      if (S.sub === 'surcouche') jobs.push(api('fpsDiag').then(r => { S.fpsDiag = r || null; render(); }).catch(() => {}));
+      if (S.sub === 'rapports') jobs.push(api('history').then(r => { S.history = r || []; render(); }).catch(() => {}));
+      if (S.tab === 'jeux' && S.sub !== 'jeux') jobs.push(getCands().then(() => render())); // liste affichée tout de suite si préchargée, puis remise à jour
+      if (S.sub === 'pilotes') drvLoad();
+      if (S.sub === 'historique') jobs.push(api('history').then(r => { S.history = r; render(); }));
       await Promise.all(jobs);
     } catch (e) { toast('Lecture impossible', e.message, 'bad'); }
   }
@@ -1780,7 +1830,7 @@
       if (d.bcfg === 'report' && v) ch.ov = true; // activer le rapport allume aussi la surcouche (désactivable ensuite seule)
       if (d.bcfg === 'ov' && v) ch.ov = true;
       S.boostCfg = await api('boostConfig', ch);
-      if (ch.ov && !cfg.ov && d.bcfg === 'report') toast('Compteur FPS activé', 'Il accompagne le rapport de partie. Désactivable seul dans Boost › Compteur FPS.');
+      if (ch.ov && !cfg.ov && d.bcfg === 'report') toast('Compteur FPS activé', 'Il accompagne le rapport de partie. Désactivable seul dans Jeux › Compteur FPS.');
       // Images par seconde = mode administrateur : proposé dès l'activation (surcouche ou rapport)
       if (v && (d.bcfg === 'ov' || d.bcfg === 'report') && !fpsOk()) {
         render();
@@ -1818,6 +1868,8 @@
     if (d.rmgame !== undefined) { await api('removeGame', S.games[+d.rmgame].exe); S.games = await api('games'); return render(); }
     switch (d.act) {
       case 'svcWizard': return svcWizard();
+      case 'gHelp': S.gHelp = !S.gHelp; return render();
+      case 'ovCond': S.ovCond = !S.ovCond; return render(false, true);
       case 'anDetail': return anDetail();
       case 'anIgn': return anIgn(d.id);
       case 'drvRefresh': S.drvSel = null; return drvLoad(true);
@@ -1858,7 +1910,7 @@
       case 'applyHomePreset': return applyHomePreset();
       case 'recoAll': S.recoOnly = false; return render();
       case 'recoOnly': S.recoOnly = true; return render();
-      case 'applyRecoSub': return applyRecoSub();
+      case 'applyRecoSub': return applyRecoSub(d.sub);
       case 'pdToggle': S.pdOpen = !S.pdOpen; return render();
       case 'monSys': S.monSys = !S.monSys; return render();
       case 'openBackups': return api('openBackups');
@@ -1882,7 +1934,7 @@
   });
   $('#cta').addEventListener('click', () => (Object.keys(S.pending).length ? applyPending() : toggleBoost()));
   $('#ctaMore').addEventListener('click', e => { e.stopPropagation(); playMenu(); });
-  $('#search').addEventListener('input', e => { S.search = e.target.value; render(); });
+  $('#search').addEventListener('input', e => { S.search = e.target.value; render(); wishes(true); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#modal').hidden) { if ($('#modal').cancel) $('#modal').cancel(); } else if (S.search || document.activeElement === $('#search')) { S.search = ''; $('#search').value = ''; $('#search').blur(); closeSearch(); render(); } } if (e.ctrlKey && e.key === 'f') { e.preventDefault(); openSearch(); } });
   /* Recherche : loupe à droite des onglets, ouverte au clic ou par Ctrl+F ; en petite fenêtre, le champ prend la ligne des sous-onglets. */
   const NARROW = 1240;
@@ -1890,14 +1942,17 @@
     const box = $('#searchBox'); box.classList.add('open');
     if (innerWidth < NARROW && box.parentNode !== $('.subbar')) { document.body.classList.add('srch'); $('.subbar').append(box); }
     if (document.activeElement !== $('#search')) $('#search').focus();
+    wishes(true);
   }
   function closeSearch() {
+    wishes(false);
     if (S.search || $('#search').value) return;
     const box = $('#searchBox'); box.classList.remove('open'); document.body.classList.remove('srch');
     if (box.parentNode !== $('.top')) $('.top').insertBefore(box, $('#topRight'));
   }
   $('#search').addEventListener('focus', openSearch);
   $('#search').addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== $('#search')) closeSearch(); }, 150));
+  { let e = null, q = 0; document.addEventListener('pointermove', x => { e = x; if (!q) q = requestAnimationFrame(() => { q = 0; const c = e.target.closest && e.target.closest('.card, .pan, .games'); if (!c) return; const b = c.getBoundingClientRect(); c.style.setProperty('--mx', Math.round(e.clientX - b.left) + 'px'); c.style.setProperty('--my', Math.round(e.clientY - b.top) + 'px'); }); }, { passive: true }); }
   addEventListener('resize', () => { if ($('#searchBox').classList.contains('open')) { const f = document.activeElement === $('#search'); const box = $('#searchBox');
     if (innerWidth < NARROW && box.parentNode === $('.top')) { document.body.classList.add('srch'); $('.subbar').append(box); }
     else if (innerWidth >= NARROW && box.parentNode !== $('.top')) { document.body.classList.remove('srch'); $('.top').insertBefore(box, $('#topRight')); }
@@ -1906,7 +1961,7 @@
   if (window.zlBridge) window.zlBridge.onWin(st => { if (st !== 'show' || !S.info) return; S.appsAt = S.startupAt = S.volsAt = 0; loadFor(); refreshStates().then(() => render()).catch(() => {}); /* retour dans l'app : tout ce qui a pu changer dehors est relu */ api('boostState').then(b => { S.boost = b; render(); }).catch(() => {}); });
   const onUpd = u => { S.upd = u || {}; render(false, true); }; // mise à jour en place : pas de page redessinée à chaque pourcentage
   if (window.zlBridge && window.zlBridge.onUpd) window.zlBridge.onUpd(onUpd); else if (window.zlMock && window.zlMock.onUpd) window.zlMock.onUpd(onUpd);
-  if (window.zlBridge && window.zlBridge.onRefresh) window.zlBridge.onRefresh(async () => { api('fpsTask').then(f => { S.fpsTask = f || null; if (S.tab === 'boost') render(); }).catch(() => {}); try { S.sessions = await api('sessions'); } catch (e) {} S.boost = await api('boostState'); S.settings = await api('settings'); await refreshStates(); render(); });
+  if (window.zlBridge && window.zlBridge.onRefresh) window.zlBridge.onRefresh(async () => { api('fpsTask').then(f => { S.fpsTask = f || null; if (S.tab === 'jeux') render(); }).catch(() => {}); try { S.sessions = await api('sessions'); } catch (e) {} S.boost = await api('boostState'); S.settings = await api('settings'); await refreshStates(); render(); });
 
   /* ---------- démarrage + intro ---------- */
   // Réouverture : l'intro est masquée tout de suite (avant même la lecture des réglages), sans fondu.
