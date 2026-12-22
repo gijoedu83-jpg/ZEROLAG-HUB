@@ -157,3 +157,4 @@
   + pictos de la mise à jour de l’app : Rechercher = loupe, Télécharger = flèche sur un trait, Redémarrer et installer = icône « Redémarrer » de Windows (aussi sur le bouton de version), page portable = lien externe. L'utilisateur teste d'abord la 1.1.0 ; le lui rappeler s'il oublie (rappel programmé le 23/12).
   + bouton GitHub (logo) à gauche de la version, ouvre le dépôt (api `openRepo`, adresse fixe).
   + Accueil réagencé : Nettoyage rapide (carte d’action teintée, liseré) et Performances en direct (bloc de mesures) sur une même ligne, même hauteur ; « Jouer avec Boost » = une rangée de 4 emplacements (réglage `homeGames`, par défaut le dernier jeu lancé seul), crayon / « Choisir un jeu » → fenêtre de choix, « Vider l’emplacement ». Tout tient en 1240 × 860.
+  + Profils de l’Accueil : après application (complète ou partielle), le cadre des modifications se replie (`S.pdHide`) et la rangée de jeux remonte ; il réapparaît au prochain clic sur un profil.

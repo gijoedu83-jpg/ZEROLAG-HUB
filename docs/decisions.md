@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **22/12** : Accueil : le cadre des modifications d’un profil se replie après application et réapparaît au choix d’un autre profil.
 - **22/12** : Accueil : nettoyage à côté des performances (visuels distincts, même hauteur) ; 4 emplacements de jeux choisis par l’utilisateur, un seul rempli par défaut.
 - **22/12** : bouton GitHub à gauche de la version (bas de fenêtre), ouvre le dépôt public.
 - **22/12** : pictos de la mise à jour de l’app : loupe (rechercher), téléchargement (flèche sur un trait), « Redémarrer » façon Windows (installer), lien externe (page portable).
