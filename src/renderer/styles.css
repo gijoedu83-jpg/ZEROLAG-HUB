@@ -1365,7 +1365,8 @@ body.srch .top .top-right { margin-left: auto; }
 .main-nav:not(:has(.on))::before { opacity: 0; } .gear.on { background: linear-gradient(140deg, rgba(18, 210, 255, .24), rgba(44, 255, 140, .10)); box-shadow: inset 0 0 0 1px rgba(80, 230, 220, .26); }
 .top-right { grid-area: 3 / 1; margin: 0 !important; padding: 0 10px; align-self: center; } .gear { height: 56px; }
 /* bandeau : sous-pages en pastilles, recherche, boutons de fenêtre */
-.subbar { grid-area: 1 / 2; height: var(--tb); padding: 0 150px 0 var(--pad); border: 0 !important; -webkit-app-region: drag; } .subbar > * { -webkit-app-region: no-drag; }
+.subbar { grid-area: 1 / 2; height: var(--tb); padding: 0 150px 0 var(--pad); border: 0 !important; }
+.tb-drag { grid-area: 1 / 1 / 2 / 3; -webkit-app-region: drag; } .subbar > * { -webkit-app-region: no-drag; }
 .sub-nav { position: relative; gap: 2px; height: 40px; padding: 4px; margin-left: -4px; border-radius: 13px; background: rgba(255, 255, 255, .045); box-shadow: inset 0 0 0 1px rgba(160, 190, 220, .07); } .sub-nav:empty { display: none; }
 .sub-nav button { height: 32px; padding: 0 15px; border-radius: 10px; font-size: 14.5px; z-index: 1; white-space: nowrap; }
 .sub-nav button.on { anchor-name: --sub; } .sub-nav button.on::after { display: none; }
