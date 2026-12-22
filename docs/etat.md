@@ -197,3 +197,6 @@
 - Jauges sans pourcentage : gris = état actuel, vert = amélioration, rouge = dégradation (modifications en attente) ; jauge pleine = toutes les améliorations possibles pour ce PC. Ligne « Latence » renommée « Temps de réaction ».
 - `hwW()` donne un poids par jauge (fluidité / réaction / réactivité) selon le matériel : carte graphique (HAGS 0 si inutile), graphique intégré, processeur (threads, hybride, X3D → mode d'alimentation 0), RAM (8 Go ou mémoire presque pleine), disque dur, portable/batterie, écran rapide (≥ 120 Hz). Un réglage inutile sur ce PC ne compte ni dans l'optimal ni dans le gain.
 - Toujours en attente : disposition de la surcouche (non commitée), publication 1.1.7.
+
+## 22/12 — Publication 1.1.7
+- Contenu : Impact estimé repensé (gris / vert / rouge, poids selon le matériel, jauge pleine atteignable), courbe sans faux creux, disposition de la surcouche (1 % bas / image à droite des FPS, hauteur 166).

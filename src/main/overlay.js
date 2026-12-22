@@ -9,7 +9,7 @@ const path = require('path'), os = require('os');
 
 const KEYS = ['Alt+Shift+Z', 'Ctrl+Shift+Z', 'Ctrl+Alt+O'];
 const POS = ['tl', 'tr', 'bl', 'br'];
-const W = 216, H = 160, M = 14;
+const W = 216, H = 166, M = 14; // hauteur : carte de 166 px depuis l'espacement égal autour des FPS
 /* Écart visible constant avec le bord de l'écran, quelle que soit la taille : la marge interne de 2 px suit le zoom, on la compense. */
 const gapFor = sc => M + 2 - 2 * (sc || 1);
 const scaleOf = c => { const v = Number(c && c.ovScale); return v >= 0.5 && v <= 1.5 ? v : 1; }; // taille : 50 % à 150 %
