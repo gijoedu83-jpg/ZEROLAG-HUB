@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **22/12** : bouton de version compact (B) : action visible à droite (vérifier, télécharger, installer), largeur fixe 178 px, bleu jamais au-delà du trait.
 - **22/12** : mesures de l affichage (Accueil, moniteur) jamais pendant une partie ni fenêtre cachée ou réduite : seuls le rapport et la surcouche mesurent en jeu.
 - **22/12** : mise à jour disponible : flèche jaune (couleur avertissement admin) animée au-dessus du bouton de version.
 - **22/12** : intro de lancement : on ne peut plus la passer d’un clic (évite une app vide).

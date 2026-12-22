@@ -87,15 +87,18 @@
     const n = Object.keys(S.pending).length;
     const vv = S.info.version || '0.3.0', beta = /^0\./.test(vv);
     const u = S.upd, us = u.status, ve = $('#ver');
-    const [lab, tip, cl] = u.dev || S.info.mock && !us ? ['Version', 'Mises à jour : version installée seulement', ''] : us === 'checking' ? ['Recherche…', 'Recherche d’une mise à jour en cours', 'busy'] : us === 'available' ? ['v' + u.version + ' disponible', u.portable ? 'Version portable : cliquer pour ouvrir la page de la version ' + u.version + ' et télécharger le nouveau zip' : 'Cliquer pour télécharger la version ' + u.version, 'new'] :
-      us === 'downloading' ? ['Téléchargement ' + (u.percent || 0) + ' %', 'Téléchargement de la version ' + u.version + ' en cours', 'busy'] : us === 'ready' ? ['Prête à installer', 'Cliquer pour redémarrer et installer la version ' + u.version, 'new'] :
-      us === 'latest' ? ['À jour', 'Vous avez la dernière version. Cliquer pour vérifier à nouveau', 'ok'] : us === 'error' ? ['Vérification impossible', (u.msg || '') + ' Cliquer pour réessayer', 'err'] : ['Version', 'Cliquer pour rechercher une mise à jour', ''];
+    const [lab, tip, cl] = u.dev || S.info.mock && !us ? ['Version', 'Mises à jour : version installée seulement', ''] : us === 'checking' ? ['Recherche…', 'Recherche d’une mise à jour en cours', 'busy'] : us === 'available' ? ['v' + u.version + ' dispo', u.portable ? 'Version portable : cliquer pour ouvrir la page de la version ' + u.version + ' et télécharger le nouveau zip' : 'Cliquer pour télécharger la version ' + u.version, 'new'] :
+      us === 'downloading' ? ['Mise à jour', 'Téléchargement de la version ' + u.version + ' en cours', 'busy'] : us === 'ready' ? ['v' + u.version + ' prête', 'Cliquer pour redémarrer et installer la version ' + u.version, 'new'] :
+      us === 'latest' ? ['À jour', 'Vous avez la dernière version. Cliquer pour vérifier à nouveau', 'ok'] : us === 'error' ? ['Échec', (u.msg || '') + ' Cliquer pour réessayer', 'err'] : ['Version', 'Cliquer pour rechercher une mise à jour', ''];
     ve.className = 'ver' + (cl ? ' upd-' + cl : ''); ve.title = tip; ve.disabled = us === 'checking' || us === 'downloading';
     ve.innerHTML = '<span class="ver-t"><small>' + esc(lab) + '</small><b>v' + esc(vv) + (S.info.mock ? '<em class="ver-tag">Aperçu</em>' : beta ? '<em class="ver-tag">Bêta</em>' : '') + '</b></span>' +
-      (us === 'available' || us === 'ready' ? '<span class="ver-up">' + icon(us === 'ready' ? 'restart' : 'dl') + '</span>' : '') + (us === 'downloading' ? '<i class="ver-prog" style="width:' + (u.percent || 0) + '%"></i>' : '');
+      '<span class="ver-sep"></span>' + (() => { // partie droite : l'action du clic, picto au-dessus du texte (largeur fixe à toutes les étapes)
+        const [ic, t, c] = us === 'checking' ? ['refresh', 'Recherche', 'mut'] : us === 'available' ? ['dl', 'Télécharger', 'go'] : us === 'downloading' ? ['dl', (u.percent || 0) + ' %', 'mut']
+          : us === 'ready' ? ['restart', 'Installer', 'go'] : us === 'latest' ? ['ok', 'Vérifié', 'okc'] : us === 'error' ? ['refresh', 'Réessayer', 'warn'] : ['refresh', 'Vérifier', ''];
+        return '<span class="ver-chk ' + c + '">' + icon(ic) + '<span>' + esc(t) + '</span></span>'; })() + (us === 'downloading' ? '<i class="ver-prog" style="width:' + (u.percent || 0) + '%"></i>' : '');
     { // Flèche jaune animée au-dessus du bouton de version quand une mise à jour attend (disponible ou prête à installer)
       const ar = $('#verArrow'), on = us === 'available' || us === 'ready';
-      if (ar) { ar.hidden = !on; if (on) ar.style.left = (ve.offsetLeft + ve.offsetWidth / 2) + 'px'; }
+      if (ar) { ar.hidden = !on; if (on) ar.style.left = (ve.offsetLeft + ve.offsetWidth - 38) + 'px'; } // au-dessus du bouton d'action
     }
     const profName = () => { const a = presetActive(); return a === 'custom' ? 'Personnalisé' : (C.PRESETS.find(p => p.id === a) || {}).label || 'Personnalisé'; };
     const cta = $('#cta');

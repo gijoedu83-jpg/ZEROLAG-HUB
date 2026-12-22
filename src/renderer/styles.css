@@ -1042,3 +1042,15 @@ body[data-tab=accueil] .home-row2 { margin-top: 0; }
 #intro.still, #intro.still * { animation: none !important; }
 #intro.still .intro-glow { opacity: .6; }
 #intro.still { transition: opacity .2s ease, visibility .2s; }
+/* Bouton de version (proposition B compacte) : version à gauche, action du clic à droite après un trait ; largeur fixe à toutes les étapes */
+.ver { width: 178px; padding: 0 6px 0 12px; gap: 8px; justify-content: flex-start; }
+.ver .ver-t { flex: 1; min-width: 0; }
+.ver .ver-t small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ver .ver-t b { white-space: nowrap; }
+.ver .ver-tag { display: none; } /* « Aperçu » / « Bêta » : plus de place dans le bouton compact */
+.ver-sep { align-self: stretch; width: 1px; margin: 10px 0; flex: none; background: var(--line2, #2a3442); }
+.ver-chk { flex: none; width: 64px; height: 38px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 7px; color: var(--c1); font: 800 italic 8.5px/1 var(--disp); letter-spacing: .2px; text-transform: uppercase; white-space: nowrap; }
+.ver-chk svg { width: 15px; height: 15px; flex: none; stroke-width: 2.4; }
+.ver-chk.mut { color: #7d8a99; } .ver-chk.okc { color: var(--c2); } .ver-chk.warn { color: var(--warn); }
+.ver-chk.go { color: #06080c; background: var(--c1); }
+.ver:hover .ver-chk:not(.go):not(.mut) { background: rgba(18, 210, 255, .08); }
