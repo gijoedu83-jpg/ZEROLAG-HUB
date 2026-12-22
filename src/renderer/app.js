@@ -195,19 +195,24 @@
     if (pend) b.push('<span class="badge pend">En attente</span>');
     return '<div class="row' + (pend ? ' pending' : '') + '" id="row-' + t.id + '"><div><div class="row-t">' + esc(t.title) + b.join('') + '</div><div class="row-d">' + esc(t.desc) + '</div>' + (t.warn ? '<div class="row-warn">' + icon('x') + esc(t.warn) + '</div>' : '') + '</div>' + control(t) + '</div>';
   }
+  /* Jauge pleine = réglage optimal de CE PC : le profil Compétitif adapté au matériel (adapt), sans les réglages jamais conseillés
+   * (DNS, hibernation…) ni ceux indisponibles ici. Chaque réglage compte au plus jusqu'à sa valeur optimale :
+   * aller au-delà (ex. Performances ultimes sur portable) ne compense pas un autre réglage manquant. */
   function gains(useEff) {
     const g = { f: 0, l: 0, r: 0 }, max = { f: 0, l: 0, r: 0 };
+    const best = adapt(C.PRESETS.find(p => p.id === 'compet') || { id: 'compet', values: {} }).values;
+    const gOf = (t, v) => t.kind === 'choice' ? (v >= 0 ? t.gain[v] : null) : (v ? t.gain : null);
     for (const t of C.TWEAKS) {
+      if (!t.gain || !(t.id in best) || !valOk(S.states[t.id])) continue;
       const w = hwW(t); if (!w.f && !w.l && !w.r) continue;
-      const gm = t.kind === 'choice' ? t.gain[t.gain.length - 1] : t.gain;
+      const gm = gOf(t, best[t.id]); if (!gm) continue;
       for (const k in g) max[k] += gm[k] * w[k];
-      const v = useEff ? eff(t.id) : S.states[t.id];
-      if (!valOk(S.states[t.id])) continue;
-      const gv = t.kind === 'choice' ? (v >= 0 ? t.gain[v] : null) : (v ? t.gain : null);
-      if (gv) for (const k in g) g[k] += gv[k] * w[k];
+      const gv = gOf(t, useEff ? eff(t.id) : S.states[t.id]);
+      if (gv) for (const k in g) g[k] += Math.min(gv[k], gm[k]) * w[k];
     }
     return { g, max };
   }
+
   /* Jauge : vide = Windows d'origine, pleine = réglage optimal pour CE PC. Gris = état actuel ;
    * modifications en attente : vert = amélioration, rouge = partie perdue (dégradation). Pas de pourcentage. */
   function meter(label, now, next, max) {
