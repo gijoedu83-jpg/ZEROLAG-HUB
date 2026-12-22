@@ -56,7 +56,7 @@ function live(L, now, pts) {
 
 /* Lecture d'une sortie CSV de PresentMon (--v1_metrics) : colonnes MsBetweenPresents et PresentMode. */
 /* Programmes qui affichent des images mais ne sont jamais le jeu (bureau, navigateurs, discussion, lanceurs, surcouches). */
-const NOT_GAME = /^(dwm|explorer|zerolag hub|electron|chrome|msedge|msedgewebview2|firefox|opera|brave|vivaldi|discord|steam|steamwebhelper|epicgameslauncher|eadesktop|ubisoftconnect|upc|battle\.net|riotclientux|obs64|obs32|nvidia overlay|nvcontainer|gamebar|gamebarftserver|textinputhost|searchhost|searchapp|startmenuexperiencehost|shellexperiencehost|applicationframehost|lockapp|systemsettings|code|spotify|teams|ms-teams|slack|whatsapp|telegram)\.exe$|launcher|webhelper|webview|overlay|crashhandler|crashreport/i;
+const NOT_GAME = /^(dwm|explorer|zerolag hub|electron|chrome|msedge|msedgewebview2|firefox|opera|brave|vivaldi|discord|steam|steamwebhelper|epicgameslauncher|eadesktop|ubisoftconnect|upc|battle\.net|riotclientux|obs64|obs32|nvidia overlay|nvcontainer|gamebar|gamebarftserver|textinputhost|searchhost|searchapp|startmenuexperiencehost|shellexperiencehost|applicationframehost|lockapp|systemsettings|code|spotify|teams|ms-teams|slack|whatsapp|telegram|claude|chatgpt)\.exe$|launcher|webhelper|webview|overlay|crashhandler|crashreport/i;
 /* app : exe du jeu. S'il n'affiche aucune image après 3 s alors que d'autres programmes en affichent (lanceur enregistré
    à la place du jeu, exe renommé…), la mesure se cale sur le programme qui en affiche le plus, hors NOT_GAME. */
 function parser(onFrame, app, now) {

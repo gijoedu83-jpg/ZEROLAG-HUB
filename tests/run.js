@@ -719,6 +719,12 @@ function fakeBackend(admin) {
   ok(calls.filter(x => x === '/run').length === 2, 'fin de partie : tâche d’arrêt lancée (PresentMon ne reste pas en arrière-plan)');
   ok(/--output_stdout/.test(PS.fpsTaskInstall) && !/--output_file/.test(PS.fpsTaskInstall) && /System32\\cmd\.exe/.test(PS.fpsTaskInstall) && /--terminate_existing_session/.test(PS.fpsTaskInstall), 'sortie lisible pendant la mesure (redirection) + tâche d’arrêt');
   ok(/- fin'\)/.test(PS.fpsTaskRemove), 'retrait : les deux tâches supprimées');
+  { // en-tête réel de PresentMon 2.6 (--v1_metrics) relevé chez un utilisateur : « msBetweenPresents » en minuscule, sans PresentMode
+    let n = 0, sum = 0; const p = F._parser(ms => { n++; sum += ms; }, 'game.exe');
+    p('Application,ProcessID,SwapChainAddress,Runtime,SyncInterval,PresentFlags,Dropped,TimeInSeconds,msInPresentAPI,msBetweenPresents\r\n');
+    p('game.exe,1234,0x1,DXGI,0,0,0,1.5,0.2,6.94\r\nclaude.exe,9,0x2,DXGI,1,0,0,1.6,0.1,16.6\r\ngame.exe,1234,0x1,DXGI,0,0,0,1.6,0.2,7.06\r\n');
+    ok(n === 2 && Math.abs(sum - 14) < 1e-9, 'colonne msBetweenPresents (minuscule) lue : ' + n + ' images');
+  }
   ok(/-LogonType S4U/.test(PS.fpsTaskInstall) && !/LogonType Interactive/.test(PS.fpsTaskInstall), 'tâche en arrière-plan : aucune fenêtre sur le bureau');
   ok(/LogonType>\\s\*S4U/.test(fs.readFileSync(require('path').join(__dirname, '../src/main/main.js'), 'utf8')), 'ancienne tâche (avec fenêtre) détectée et remplacée');
   try { fs.unlinkSync(out); } catch (e) {}
