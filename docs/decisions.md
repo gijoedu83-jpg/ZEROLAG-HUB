@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **22/12** : Accueil : courbes 60 s façon surcouche par défaut, jauges en option (réglage `homeBars`) ; Moniteur : jauge + courbe.
 - **22/12** : Jauges de l’Accueil : valeur exacte (pas de moyenne), la barre glisse sans arrêt entre deux actualisations (durée = intervalle mesuré +15 %).
 - **22/12** : Bouton de version : « Vérifié » expire après 10 min ; vérification auto au lancement, toutes les heures et à la réouverture, jamais fenêtre réduite, dans la zone de notification ou en jeu.
 - **22/12** : Impact : jauge pleine = profil Compétitif adapté au PC (`adapt`) ; DNS, hibernation et réglages indisponibles hors du maximum ; un réglage compte au plus jusqu’à sa valeur optimale. Vérifié : 100 % sur 3 PC types.

@@ -916,20 +916,33 @@
   /* Mini-moniteur : mesure seulement quand l'Accueil est affiché et la fenêtre visible ; mise à jour de la bande seule. */
   function miniHtml() {
     const q = S.quick || {}, vt = vramTotal();
-    const cell = (t, v, pct, sub) => { const p = Math.max(0, Math.min(100, Math.round(pct || 0))); return '<div class="mini-c' + (p >= 90 ? ' hot' : p >= 75 ? ' warm' : '') + '"><span>' + t + '</span><b>' + v + '</b><i><i style="width:' + p + '%"></i></i><small>' + sub + '</small></div>'; };
+    const bars = S.settings && S.settings.homeBars; let ck = 0; const KEYS = ['cpu', 'ram', 'gpu', 'vram'];
+    const cell = (t, v, pct, sub) => { const p = Math.max(0, Math.min(100, Math.round(pct || 0))), k = KEYS[ck++]; return '<div class="mini-c' + (p >= 90 ? ' hot' : p >= 75 ? ' warm' : '') + '"><span>' + t + '</span><b>' + v + '</b>' + (bars ? '<i><i style="width:' + p + '%"></i></i>' : spark(k)) + '<small>' + sub + '</small></div>'; };
     return cell('Processeur', q.cpu == null ? '…' : q.cpu + ' %', q.cpu, (S.sys ? S.sys.threads + ' threads' : '')) +
       cell('Mémoire vive', q.ramUsed ? fmtB(q.ramUsed) : '…', q.ramTotal ? q.ramUsed / q.ramTotal * 100 : 0, q.ramTotal ? 'sur ' + fmtB(q.ramTotal) : '') +
       cell('Carte graphique', q.gpu == null ? '…' : q.gpu + ' %', q.gpu, 'utilisation 3D') +
       cell('Mémoire vidéo', q.vram == null ? '…' : fmtB(q.vram), vt && q.vram ? q.vram / vt * 100 : 0, vt ? 'sur ' + fmtB(vt) : '') +
       '<button class="mini-go" data-go="systeme:moniteur" title="Moniteur détaillé">' + icon('chart') + '</button>';
   }
+  /* Historique commun Accueil / Moniteur : une valeur (en % de la capacité) par mesure, 60 dernières. */
+  const HIST_N = 60;
+  function histPush(k, v) { if (v == null || !isFinite(v)) return; const h = S.hist || (S.hist = {}), a = h[k] || (h[k] = []); a.push(Math.max(0, Math.min(100, v))); if (a.length > HIST_N) a.splice(0, a.length - HIST_N); }
+  /* Courbe façon surcouche (dégradé bleu → vert, remplissage léger), échelle fixe 0–100 %. */
+  function spark(k, cls) {
+    const a = (S.hist && S.hist[k]) || [];
+    if (a.length < 2) return '<div class="spark' + (cls ? ' ' + cls : '') + '"></div>';
+    const n = HIST_N, x0 = (n - a.length) * 200 / (n - 1); let d = '';
+    a.forEach((v, i) => { d += (i ? 'L' : 'M') + (x0 + i * 200 / (n - 1)).toFixed(1) + ' ' + (30 - Math.min(29, v / 100 * 29)).toFixed(1); });
+    return '<div class="spark' + (cls ? ' ' + cls : '') + '"><svg viewBox="0 0 200 30" preserveAspectRatio="none"><path class="sp-a" d="' + d + 'L200 30L' + x0.toFixed(1) + ' 30Z"/><path class="sp-l" d="' + d + '"/></svg></div>';
+  }
+  function histQuick(q) { const vt = vramTotal(); histPush('cpu', q.cpu); histPush('ram', q.ramTotal ? q.ramUsed / q.ramTotal * 100 : null); histPush('gpu', q.gpu); histPush('vram', vt && q.vram != null ? q.vram / vt * 100 : null); }
   let miniBusy = false, miniLast = 0;
   async function miniLoop() {
     if (miniBusy) return; miniBusy = true; let n = 0;
     try {
       while (S.tab === 'accueil' && !S.search) {
         if (!document.hidden) {
-          try { const r = await api('quickStats', true); S.quick = Object.assign({}, S.quick, r); } catch (e) {} // instantané : carte graphique = dernière mesure du PowerShell continu
+          try { const r = await api('quickStats', true); S.quick = Object.assign({}, S.quick, r); histQuick(S.quick); } catch (e) {} // instantané : carte graphique = dernière mesure du PowerShell continu
           const el = document.getElementById('mini');
           if (el) { // durée du glissement = temps réel entre deux actualisations (+15 %) : la barre est toujours en mouvement, sans arrêt entre deux valeurs
             const tn = performance.now(), dt = miniLast ? tn - miniLast : 1000; miniLast = tn;
@@ -955,9 +968,9 @@
 
   /* ---------- Moniteur : processeur, mémoire, mémoire vidéo par application ---------- */
   function vramTotal() { const v = (S.sys && S.sys.vram) || []; return v.reduce((m, x) => Math.max(m, x.bytes || 0), 0); }
-  function gauge(t, pct, big, sub, cls) {
+  function gauge(t, pct, big, sub, cls, hk) {
     const p = Math.max(0, Math.min(100, Math.round(pct || 0)));
-    return '<div class="card gauge ' + (cls || '') + (p >= 90 ? ' hot' : p >= 70 ? ' warm' : '') + '"><div class="g-t">' + t + '</div><div class="g-big">' + big + '</div><div class="g-bar"><i style="width:' + p + '%"></i></div><div class="g-sub">' + sub + '</div></div>';
+    return '<div class="card gauge ' + (cls || '') + (p >= 90 ? ' hot' : p >= 70 ? ' warm' : '') + '"><div class="g-t">' + t + '</div><div class="g-big">' + big + '</div><div class="g-bar"><i style="width:' + p + '%"></i></div>' + (hk ? spark(hk, 'g-sp') : '') + '<div class="g-sub">' + sub + '</div></div>';
   }
   function vMonitor() {
     const m = S.mon;
@@ -967,10 +980,10 @@
         gauge('Mémoire vidéo', 0, '—', '') + gauge('Carte graphique', 0, '—', '') + '</div>' + monWait(); }
     const vt = vramTotal();
     h += '<div class="gauges">' +
-      gauge('Processeur', m.cpu, m.cpu + ' %', m.cores + ' threads') +
-      gauge('Mémoire vive', m.ramUsed / m.ramTotal * 100, fmtB(m.ramUsed), 'sur ' + fmtB(m.ramTotal) + ' · ' + fmtB(m.ramTotal - m.ramUsed) + ' libres') +
-      gauge('Mémoire vidéo', vt ? m.vramUsed / vt * 100 : 0, fmtB(m.vramUsed), vt ? 'sur ' + fmtB(vt) : 'carte graphique dédiée') +
-      gauge('Carte graphique', m.gpu, m.gpu + ' %', 'utilisation 3D') + '</div>';
+      gauge('Processeur', m.cpu, m.cpu + ' %', m.cores + ' threads', '', 'cpu') +
+      gauge('Mémoire vive', m.ramUsed / m.ramTotal * 100, fmtB(m.ramUsed), 'sur ' + fmtB(m.ramTotal) + ' · ' + fmtB(m.ramTotal - m.ramUsed) + ' libres', '', 'ram') +
+      gauge('Mémoire vidéo', vt ? m.vramUsed / vt * 100 : 0, fmtB(m.vramUsed), vt ? 'sur ' + fmtB(vt) : 'carte graphique dédiée', '', 'vram') +
+      gauge('Carte graphique', m.gpu, m.gpu + ' %', 'utilisation 3D', '', 'gpu') + '</div>';
     h += ioHtml(m);
     const bs = S.boost && S.boost.before;
     if (bs) {
@@ -1046,7 +1059,7 @@
       while (S.tab === 'systeme' && S.sub === 'moniteur' && !S.search) {
         // Lecture chaque seconde de la dernière mesure (prise toutes les 2 s par Windows) : affichage dès qu'elle arrive, sans décalage
         if (!document.hidden) { let m = null; try { m = await api('monitor'); S.boost = await api('boostState'); } catch (e) {}
-          if (m && (!S.mon || m.sample !== S.mon.sample)) { const first = !S.mon; S.mon = m; if (S.tab === 'systeme' && S.sub === 'moniteur') render(false, !first); } }
+          if (m && (!S.mon || m.sample !== S.mon.sample)) { const first = !S.mon; S.mon = m; { const vt = vramTotal(); histPush('cpu', m.cpu); histPush('ram', m.ramTotal ? m.ramUsed / m.ramTotal * 100 : null); histPush('gpu', m.gpu); histPush('vram', vt ? m.vramUsed / vt * 100 : null); } if (S.tab === 'systeme' && S.sub === 'moniteur') render(false, !first); } }
         await new Promise(r => setTimeout(r, 1000));
       }
     } finally { monBusy = false; }
@@ -1398,6 +1411,7 @@
     const opt = (k, t, d) => '<div class="row"><div><div class="row-t">' + t + '</div><div class="row-d">' + d + '</div></div><button class="sw' + (st[k] ? ' on' : '') + '" data-set="' + k + '"></button></div>';
     return '<h1 class="h1">Réglages</h1><div class="cols"><div>' +
       opt('intro', 'Animation d’ouverture', 'Logo animé au lancement de ZeroLag Hub. Désactivée : simple écran de chargement, l’app s’affiche dès qu’elle est prête.') +
+      opt('homeBars', 'Jauges sur l’Accueil', 'Affiche des jauges à la place des courbes des 60 dernières secondes dans le cadre des performances.') +
       opt('restoreFirst', 'Point de restauration avant la 1re modification', 'Recommandé : photo de Windows prise automatiquement (en administrateur).') +
       '<div class="group" style="margin-top:24px">Arrière-plan</div>' +
       opt('tray', 'Rester dans la zone de notification', 'Fermer la fenêtre libère sa mémoire ; ZeroLag Hub reste disponible près de l’horloge (clic droit : Boost, jeux, nettoyage rapide).') +
@@ -1406,7 +1420,7 @@
       opt('bgAlert', 'Alerte des applications gourmandes pendant le jeu', 'Pendant un Boost, une mesure toutes les 30 s environ : prévient si une application dépasse 10 % du processeur.') +
       opt('autostart', 'Lancer avec Windows', 'Démarre discrètement dans la zone de notification, sans fenêtre.') +
       '<div class="group" style="margin-top:24px">Mises à jour</div>' + updRow() +
-      opt('updCheck', 'Rechercher au démarrage', 'Une vérification discrète (au plus toutes les 6 h) sur la page publique des versions. Rien n’est téléchargé sans votre accord.') +
+      opt('updCheck', 'Rechercher au démarrage', 'Une vérification discrète au lancement, toutes les heures et à la réouverture (jamais fenêtre réduite, cachée ou en jeu) sur la page publique des versions. Rien n’est téléchargé sans votre accord.') +
       '<div class="group" style="margin-top:24px">Restauration</div>' +
       '<div class="row"><div><div class="row-t">Restaurer mon PC d’origine</div><div class="row-d">Remet exactement les réglages relevés au premier lancement de ZeroLag Hub' + (S.original ? ' (le ' + new Date(S.original.at).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' }) + ')' : '') + ' : registre, mode d’alimentation, services, DNS, programmes au démarrage.</div></div><button class="btn" data-act="restoreOriginal"' + (S.original ? '' : ' disabled') + '>' + icon('refresh') + 'Restaurer</button></div>' +
       '<div class="row"><div><div class="row-t">Valeurs par défaut de Windows</div><div class="row-d">Remet les réglages d’usine de Windows pour tout ce que gère ZeroLag Hub, même si le PC était déjà modifié avant.</div></div><button class="btn" data-act="windowsDefaults">' + icon('shield') + 'Rétablir</button></div>' +
