@@ -110,7 +110,9 @@ function createWindow() {
     win.hide(); freeLater(win);
   });
   // Réaffichée (icône près de l'horloge) ou rouverte depuis la barre des tâches : l'interface relit ce qui a pu changer dehors
-  for (const ev of ['show', 'restore']) win.on(ev, () => { clearTimeout(hideTimer); loginItem(); win.webContents.send('zl:win', 'show'); });
+  for (const ev of ['show', 'restore']) win.on(ev, () => { clearTimeout(hideTimer); clearTimeout(restTimer); loginItem(); win.webContents.send('zl:win', 'show'); });
+  // Réduite ou cachée depuis 10 s : les mesures en continu s'arrêtent (Accueil, Moniteur)
+  for (const ev of ['minimize', 'hide']) win.on(ev, () => { clearTimeout(restTimer); restTimer = setTimeout(() => { gpuLiveStop(); try { engine.monStop(); } catch (e) {} }, 10000); });
   // Affichage planté : page rechargée une fois (jamais une fenêtre vide), sinon fenêtre fermée jusqu'à la prochaine ouverture
   win.webContents.on('render-process-gone', (e, d) => {
     if (quitting || (d && d.reason === 'clean-exit') || !win || win.isDestroyed()) return;
@@ -121,7 +123,7 @@ function createWindow() {
   // Zone de notification désactivée : fermer la fenêtre quitte vraiment, même si le compteur FPS ou une notification est encore affiché
   win.on('closed', () => { win = null; if (!crashing && !quitting && engine && !engine.settings().tray) quit(); });
 }
-let crashAt = 0, crashing = false;
+let crashAt = 0, crashing = false, restTimer = null;
 /* Fenêtre cachée depuis 5 min : mémoire rendue. Repoussé si une demande est en cours : son résultat ne doit pas être perdu. */
 function freeLater(w) { clearTimeout(hideTimer); hideTimer = setTimeout(() => { if (!w || w.isDestroyed() || w.isVisible()) return; if (inflight) return freeLater(w); w.destroy(); }, HIDE_MS); }
 /* « Lancer avec Windows » : écrit seulement si nécessaire. Coupé ou remis depuis le Gestionnaire des tâches ou la page Démarrage : ce choix est repris

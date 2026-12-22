@@ -198,8 +198,8 @@
   const PERF = Object.assign({}, EQUI, { powerPlan: 1, gameDvr: true, widgets: true });
   const COMP = Object.assign({}, PERF, { powerPlan: 2, mouseAccel: true, visualFx: true, transparency: true, bgApps: true });
   /* Contreparties, affichées avant d'appliquer (seulement celles des réglages qui changent). */
-  const COSTS = { powerPlan: 'consommation et chaleur en hausse', gameDvr: 'enregistrement Xbox Game Bar coupé', widgets: 'widgets retirés', mouseAccel: 'souris sans accélération', visualFx: 'animations de Windows coupées',
-    transparency: 'barre des tâches opaque', bgApps: 'applications du Store sans notification une fois fermées' };
+  const COSTS = { powerPlan: 'consommation en hausse', gameDvr: 'enregistrement Game Bar coupé', widgets: 'widgets retirés', mouseAccel: 'souris sans accélération', visualFx: 'animations coupées',
+    transparency: 'barre des tâches opaque', bgApps: 'applis du Store sans notification' };
   const PRESETS = [
     { id: 'eco', label: 'Windows', hint: 'Réglages d’origine', values: {
       gameMode: true, gameDvr: false, hags: false, windowedOpt: false, mouseAccel: false,

@@ -305,8 +305,8 @@ function fakeBackend(admin) {
   b3.R['HKCU\\Control Panel\\Desktop|MenuShowDelay'] = { type: 'REG_SZ', data: '200' };
   b3.svc.MapsBroker = 3;
   await E3.snapshot();
-  await E3.apply(C.PRESETS[3].values ? Object.keys(C.PRESETS[3].values).map(id => ({ id, value: C.PRESETS[3].values[id] })) : []);
-  ok(b3.getPlan() !== C.POWER.balanced && b3.svc.DiagTrack === 4, 'profil Compétitif appliqué');
+  await E3.apply(C.PRESETS[3].values ? Object.keys(C.PRESETS[3].values).map(id => ({ id, value: C.PRESETS[3].values[id] })) : []); await E3.apply([{ id: 'telemetry', value: true }]);
+  ok(b3.getPlan() !== C.POWER.balanced && b3.svc.DiagTrack === 4, 'profil Compétitif et télémétrie appliqués');
   let rr = await E3.restoreOriginal();
   ok(rr.ok && !rr.partial, 'restauration complète');
   eq(b3.R['HKCU\\Control Panel\\Desktop|MenuShowDelay'], { type: 'REG_SZ', data: '200' }, 'valeur personnelle d’origine retrouvée (200, pas 400)');
