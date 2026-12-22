@@ -162,3 +162,4 @@
   + État « Boost inactif / actif » en haut à droite de la carte, aligné sur la marge droite et sur le titre.
   + Titres « Nettoyage rapide » et « Performances en direct » sur une même ligne au-dessus des deux cadres (sans voyant) ; carte de nettoyage : « X Go à libérer » + nombre de catégories, une seule poubelle (bouton).
 - **22/12 — Plan** : l'utilisateur teste demain la 1.1.0 (FPS sans mode admin, surcouche) ; si c'est bon, publier la 1.1.1 (tout ce qui est sur la branche depuis la 1.1.0). Rappel programmé le 23/12.
+- **22/12** : 1.1.1 publiée sur demande (« deploie la mise a jour »).

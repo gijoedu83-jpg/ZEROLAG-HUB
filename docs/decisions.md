@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **22/12** : publication de la 1.1.1 validée par l’utilisateur.
 - **22/12** : carte Boost de l’Accueil : « Boost auto », « Rapports », « FPS en jeu » (intitulés courts sur une ligne, détail au survol).
 - **22/12** : Accueil : le cadre des modifications d’un profil se replie après application et réapparaît au choix d’un autre profil.
 - **22/12** : Accueil : nettoyage à côté des performances (visuels distincts, même hauteur) ; 4 emplacements de jeux choisis par l’utilisateur, un seul rempli par défaut.
