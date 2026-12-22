@@ -1438,3 +1438,6 @@ body[data-tab=accueil] #view { padding-top: 20px; }
 .hg-slot .hg-ed { top: 50%; right: 52px; margin-top: -17px; width: 28px; height: 34px; border-radius: 9px; background: none; color: hsl(var(--h) 45% 80% / .7); transition: background .15s, color .15s; } .hg-ed svg { width: 15px; height: 15px; stroke-width: 1.8; }
 .hg-slot:hover .hg-ed { color: #fff; } .hg-slot .hg-ed:hover { background: hsl(var(--h) 60% 75% / .2); }
 @media (max-width: 1100px) { .hg { padding-right: 70px; } .hg-play { right: 12px; margin-top: -14px; border-radius: 9px; } .hg-slot .hg-ed { right: 41px; margin-top: -14px; width: 26px; height: 28px; } }
+/* moniteur : chaque colonne se classe dans les deux sens (double flèche ; celle du sens en cours est allumée) */
+.mon-h .th { display: inline-flex; align-items: center; gap: 6px; justify-self: start; text-transform: inherit; white-space: nowrap; transition: color .15s; } .mon-h .th:hover { color: #dfe8f0; } .mon-h .th.on, .mon-h .th.on:hover { color: #2fe6c8; }
+.th-i { width: 8px; height: 12px; flex: none; fill: currentColor; } .th-i path { opacity: .3; } .mon-h .th:hover .th-i path { opacity: .55; } .mon-h .th .th-i path.k { opacity: 1; } .mon-h .th.on .th-i path:not(.k) { opacity: .22; }

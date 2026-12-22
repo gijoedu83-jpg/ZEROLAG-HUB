@@ -827,5 +827,8 @@ if (process.platform !== 'win32') (async () => {
   ok(/-LogonType S4U/.test(PS.fpsTaskInstall) && !/LogonType Interactive/.test(PS.fpsTaskInstall), 'tâche en arrière-plan : aucune fenêtre sur le bureau');
   ok(/LogonType>\\s\*S4U/.test(fs.readFileSync(require('path').join(__dirname, '../src/main/main.js'), 'utf8')), 'ancienne tâche (avec fenêtre) détectée et remplacée');
   try { fs.unlinkSync(out); } catch (e) {}
+  { const os = require('os'), F = require('../src/main/fps'), old = os.setPriority, seen = []; os.setPriority = (p, v) => { if (p === 0) seen.push(v); }; // priorité relevée pendant la mesure, rendue à la fin
+    try { const h = F.start('jeu.exe', { admin: true, bin: process.execPath, linger: 0 }); h.stop(); F.stopAll(); } finally { os.setPriority = old; }
+    ok(seen[0] === os.constants.priority.PRIORITY_ABOVE_NORMAL && seen[seen.length - 1] === os.constants.priority.PRIORITY_NORMAL, 'priorité de ZeroLag pendant la mesure ' + seen); }
   console.log(bad ? 'fps sans admin : ' + bad + ' échec(s)' : 'fps sans admin : OK'); if (bad) process.exitCode = 1;
 })();

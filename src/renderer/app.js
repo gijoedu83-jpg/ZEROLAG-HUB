@@ -516,7 +516,7 @@
         st.map(s => { const i = (S.startup || []).findIndex(x => x.name === s.name && x.hive === s.hive && x.src === s.src); return '<div class="opt"><span>Lancement avec Windows<small title="' + esc(s.name + ' — ' + s.cmd) + '">' + esc(/^[\w.-]*[0-9A-F]{16,}/i.test(s.name) ? (s.cmd.split(/[\\/]/).pop().replace(/"/g, '').split(' ')[0] || 'Entrée de démarrage') : s.name) + '</small></span><button class="sw sm' + (s.enabled ? ' on' : '') + '" data-st="' + i + '" data-apps="1"></button></div>'; }).join('') +
         '<div class="opt"><span>Fermer pendant le Boost<small>Libère processeur et mémoire en jeu</small></span><button class="sw sm' + (a.boostClose ? ' on' : '') + '" data-bclose="' + a.id + '"></button></div>' +
         '<ul class="tips">' + a.tips.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>' +
-        '<div class="app-f">' + (a.installed ? '<button class="btn out" data-uninst="' + a.id + '" title="Ouvre le programme de désinstallation de ' + esc(a.name) + '">' + icon('trash') + 'Désinstaller</button>' : '') + (a.running ? '<button class="btn" data-close="' + a.id + '">' + icon('x') + 'Fermer maintenant</button>' : '') + '</div></div>';
+        '<div class="app-f">' + (a.installed ? '<button class="btn out" data-uninst="' + a.id + '" title="Ouvre le programme de désinstallation de ' + esc(a.name) + '">' + icon('trash') + 'Désinstaller</button>' : '') + (a.running ? '<button class="btn" data-close="' + a.id + '" title="Fermer ' + esc(a.name) + ' maintenant">' + icon('x') + 'Fermer</button>' : '') + '</div></div>';
     }).join('') + '</div>';
   }
 
@@ -1051,13 +1051,16 @@
         '<div><span>Mémoire vidéo</span>' + d(bs.vramUsed, m.vramUsed, fmtB) + '</div></div>' +
         '<div class="row-d">Comparaison avec la mesure prise juste avant le Boost. Le jeu lui-même consomme : une hausse pendant la partie est normale.</div></div>';
     }
-    const key = S.monSort || 'cpu';
+    const key = S.monSort || 'cpu', dir = S.monDir || 'd', sg = dir === 'a' ? 1 : -1; // un second clic sur la colonne inverse l'ordre
     let apps = m.apps.filter(a => S.monSys || !a.sys);
-    apps = apps.slice().sort((a, b2) => (b2[key] - a[key]) || (b2.cpu - a.cpu)).slice(0, 40);
-    const th = (k, l) => '<button class="th' + (key === k ? ' on' : '') + '" data-msort="' + k + '">' + l + (key === k ? ' ▾' : '') + '</button>';
+    apps = apps.slice().sort((a, b2) => { const nm = a.name.localeCompare(b2.name, 'fr', { sensitivity: 'base' }); if (key === 'name') return sg * nm;
+      const no = x => (key === 'vram' || key === 'gpu') && !x[key]; // « — » (rien d'utilisé) : toujours en bas, dans les deux sens
+      return (no(a) - no(b2)) || sg * (a[key] - b2[key]) || nm; }).slice(0, 40);
+    const th = (k, l) => { const on = key === k, tx = k === 'name' ? ['A à Z', 'Z à A'] : ['croissant', 'décroissant'], now = on && dir === 'a' ? 0 : 1;
+      return '<button class="th' + (on ? ' on' : '') + (k === 'name' ? ' th-n' : '') + '" data-msort="' + k + '" title="' + (on ? 'Classé : ' + tx[now] + '. Cliquer pour ' + tx[1 - now] + '.' : 'Classer par ' + l.toLowerCase()) + '">' + l + '<svg class="th-i" viewBox="0 0 8 12" aria-hidden="true"><path d="M4 1 7 4.6H1Z"' + (on && dir === 'a' ? ' class="k"' : '') + '/><path d="M4 11 1 7.4h6Z"' + (on && dir === 'd' ? ' class="k"' : '') + '/></svg></button>'; };
     const bar = (v, max) => '<i class="mbar"><i style="width:' + Math.min(100, max ? v / max * 100 : 0) + '%"></i></i>';
     const mx = { cpu: 100, ram: m.ramTotal, vram: vt || Math.max(1, ...m.apps.map(a => a.vram)) };
-    h += '<div class="card mon"><div class="mon-h"><span>Application</span>' + th('cpu', 'Processeur') + th('ram', 'Mémoire') + th('vram', 'Mém. vidéo') + th('gpu', 'GPU') + '<span></span></div>' +
+    h += '<div class="card mon"><div class="mon-h">' + th('name', 'Application') + th('cpu', 'Processeur') + th('ram', 'Mémoire') + th('vram', 'Mém. vidéo') + th('gpu', 'GPU') + '<span></span></div>' +
       apps.map(a => '<div class="mon-r' + (a.sys ? ' sys' : '') + '"><span class="mon-n" title="' + esc(a.path || a.name) + '"><b>' + esc(a.name) + '</b>' + (a.n > 1 ? '<small>×' + a.n + '</small>' : '') + (a.sys ? '<small class="tag">Windows</small>' : '') + (a.game ? '<small class="tag game">Jeu</small>' : '') + '</span>' +
         '<span>' + bar(a.cpu, mx.cpu) + a.cpu.toFixed(1).replace('.', ',') + ' %</span><span>' + bar(a.ram, mx.ram) + fmtB(a.ram) + '</span><span>' + bar(a.vram, mx.vram) + (a.vram ? fmtB(a.vram) : '—') + '</span><span>' + (a.gpu ? a.gpu + ' %' : '—') + '</span>' +
         '<span>' + (a.sys || a.self || a.game ? '' : '<button class="btn out sm" data-kill="' + esc(a.name) + '" title="Fermer ' + esc(a.name) + '">' + icon('x') + 'Fermer</button>') + '</span></div>').join('') +
@@ -1103,7 +1106,7 @@
       L.map(x => '<div class="row"><div><div class="row-t">' + x[0] + (run(x[1]) ? ' <span class="badge">● ouvert</span>' : '') + '</div><div class="row-d">' + x[2] + '</div></div>' + x[3] + '</div>').join('') + '</div></div>';
   }
   let monBusy = false, monWarmAt = 0;
-  // Survol de « Système » ou du raccourci du moniteur : la mesure démarre déjà, le moniteur s'ouvre avec des valeurs.
+  // Survol de « Mon PC » ou du raccourci du moniteur : la mesure démarre déjà, le moniteur s'ouvre avec des valeurs.
   document.addEventListener('mouseover', e => {
     if (!e.target.closest || !e.target.closest('[data-tab="pc"],[data-go^="pc:moniteur"]') || Date.now() - monWarmAt < 10000 || S.boost) return;
     monWarmAt = Date.now(); api('monitor').then(r => { if (r) S.mon = r; }).catch(() => {});
@@ -1807,7 +1810,7 @@
     if (d.ckclean) { const l = new Set(S.settings.cleanSel || C.CLEAN_DEF); l.has(d.ckclean) ? l.delete(d.ckclean) : l.add(d.ckclean); S.settings = await api('settings', { cleanSel: [...l] }); return render(); }
     if (d.bclose && S.cands) { const cfg = S.boostCfg || await api('boostConfig'); const a = S.cands.find(x => x.id === d.bclose) || {}; const r = await api('setClose', d.bclose, (cfg.close || []).indexOf(d.bclose) < 0, { name: a.name, exe: a.exe, path: a.path }); if (r && r.ok === false) toast(r.msg, '', 'warn'); else S.boostCfg = r; if (S.apps) S.apps.forEach(x => { x.boostClose = (S.boostCfg.close || []).indexOf(x.id) >= 0; }); return render(); }
     if (d.bclose) { const cfg = S.boostCfg || await api('boostConfig'); const l = new Set(cfg.close || []); l.has(d.bclose) ? l.delete(d.bclose) : l.add(d.bclose); S.boostCfg = await api('boostConfig', { close: [...l] }); if (S.apps) S.apps.forEach(a => { a.boostClose = l.has(a.id); }); return render(); }
-    if (d.msort) { S.monSort = d.msort; return render(); }
+    if (d.msort) { const same = (S.monSort || 'cpu') === d.msort; S.monDir = same ? ((S.monDir || 'd') === 'd' ? 'a' : 'd') : d.msort === 'name' ? 'a' : 'd'; S.monSort = d.msort; return render(); }
     if (d.kill) {
       if (!(await confirmDlg('Fermer ' + d.kill + ' ?', 'L’application est fermée immédiatement : enregistrez votre travail avant. Elle n’est pas relancée automatiquement.', 'Fermer'))) return;
       const r = await api('killProc', d.kill);

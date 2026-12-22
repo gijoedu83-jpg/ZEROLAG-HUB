@@ -54,7 +54,13 @@ const URL = 'file://' + path.resolve(__dirname, '..', 'src', 'renderer', 'index.
   await page.click('[data-tab=optim]'); await page.click('[data-sub=detectees]'); await page.waitForTimeout(1200); await shot('07-applications');
   await page.click('[data-tab=jeux]'); await page.waitForTimeout(1500); await shot('08-jeux');
   await page.click('[data-sub=boost]'); await page.waitForTimeout(600); await shot('09-boost');
-  await page.click('[data-tab=pc]'); await shot('10-moniteur'); await page.click('[data-tab=reglages]'); await page.click('[data-sub=historique]'); await shot('10b-historique');
+  await page.click('[data-tab=pc]'); await page.waitForSelector('.mon-r:not(.wait)', { timeout: 15000 }); await shot('10-moniteur');
+  // moniteur : deux clics sur une colonne = ordre inverse ; « — » toujours en bas ; noms de A à Z puis de Z à A
+  { const col = n => page.evaluate(k => [...document.querySelectorAll('.mon-r')].map(r => r.children[k].innerText.trim()), n), num = a => a.filter(x => x !== '—').map(x => { const v = parseFloat(x.replace(',', '.')); return /Go/.test(x) ? v * 1024 : /Ko/.test(x) ? v / 1024 : v; });
+    const mono = (a, s) => a.every((v, i) => !i || s * (v - a[i - 1]) >= 0), last = a => { const i = a.indexOf('—'); return i < 0 || a.slice(i).every(x => x === '—'); };
+    for (const [k, i] of [['cpu', 1], ['ram', 2], ['vram', 3], ['gpu', 4]]) for (const s of k === 'cpu' ? [1, -1] : [-1, 1]) { await page.click('[data-msort=' + k + ']'); await page.waitForTimeout(120); const c = await col(i); if (c.length < 3 || !mono(num(c), s) || !last(c)) errs.push('moniteur : ' + k + (s > 0 ? ' croissant ' : ' décroissant ') + c.slice(0, 6).join(' | ')); }
+    for (const s of [1, -1]) { await page.click('[data-msort=name]'); await page.waitForTimeout(120); const c = await page.$$eval('.mon-r .mon-n b', e => e.map(x => x.textContent)); if (c.some((v, i) => i && s * v.localeCompare(c[i - 1], 'fr', { sensitivity: 'base' }) < 0)) errs.push('moniteur : noms ' + c.slice(0, 5).join(' | ')); }
+    await page.click('[data-msort=cpu]'); } await page.click('[data-tab=reglages]'); await page.click('[data-sub=historique]'); await shot('10b-historique');
   // Accueil : halo de « Boost auto » limité à trois vagues, et l'actualisation ne le relance pas
   await page.click('[data-tab=accueil]'); await page.waitForTimeout(300);
   { const n = await page.evaluate(() => document.getAnimations().filter(a => a.animationName === 'swWave').map(a => a.effect.getTiming().iterations)); if (n.length !== 1 || n[0] !== 3) errs.push('halo Boost auto : ' + JSON.stringify(n)); }

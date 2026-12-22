@@ -226,6 +226,9 @@ function taskSource(o, simple, push) {
 }
 /* UNE mesure pour toute l'application : le compteur et le rapport de partie la partagent. Avant, chacun lançait la sienne sous le même nom,
  * et l'arrêt de l'une coupait l'autre (compteur disparu en cours de partie). Changer de programme suivi ne relance rien. */
+/* Processeur saturé par le jeu : ZeroLag, en priorité normale, restait figé 6 à 14 s (vérifié sur un vrai Windows), donc le compteur aussi.
+ * Un cran au-dessus pendant la mesure seulement : 2 ms de retard. Il ne calcule presque rien, le jeu n'y perd pas. */
+function selfPrio(up) { try { os.setPriority(0, up ? os.constants.priority.PRIORITY_ABOVE_NORMAL : os.constants.priority.PRIORITY_NORMAL); } catch (e) {} }
 let hub = null, stoppedAt = 0; const T = { none: 10000, relay: 2500, check: 1000 };
 function hubOpen(mk, linger) {
   const h = { subs: new Set(), head: null, src: null, simple: simpleOnly, at: Date.now(), rows: 0, timer: null, off: null, mk, linger };
@@ -237,8 +240,8 @@ function hubOpen(mk, linger) {
     if (h.head === null) { const j = t.search(/[^\s]/); if (j < 0) return; t = t.slice(j); h.head = t.slice(0, t.indexOf('\n') + 1); t = t.slice(h.head.length); h.subs.forEach(x => x.feed(h.head)); }
     if (t) { h.rows++; h.subs.forEach(x => x.feed(t)); }
   };
-  const open = () => { h.at = Date.now(); h.rows = 0; push(null); const g = ++gen; h.src = mk(h.simple, d => { if (g === gen) push(d); }); return !!h.src; }; // sortie tardive d'une source arrêtée : ignorée
-  h.close = () => { gen++; clearInterval(h.timer); clearTimeout(h.off); clearTimeout(h.late); if (h.src) h.src.stop(); h.src = null; stoppedAt = Date.now(); if (hub === h) hub = null; };
+  const open = () => { selfPrio(true); h.at = Date.now(); h.rows = 0; push(null); const g = ++gen; h.src = mk(h.simple, d => { if (g === gen) push(d); }); return !!h.src; }; // sortie tardive d'une source arrêtée : ignorée
+  h.close = () => { gen++; selfPrio(false); clearInterval(h.timer); clearTimeout(h.off); clearTimeout(h.late); if (h.src) h.src.stop(); h.src = null; stoppedAt = Date.now(); if (hub === h) hub = null; };
   h.alive = () => h.late ? true : !!(h.src && h.src.alive());
   // Aucune ligne en 10 s avec le suivi complet : Windows ne fournit pas l'affichage ici → mesure simple (images présentées). Toujours rien
   // (jeu en chargement, écran noir) : retour au suivi complet, et ainsi de suite jusqu'à la première image.

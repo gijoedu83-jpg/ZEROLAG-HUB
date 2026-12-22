@@ -106,7 +106,7 @@ function create({ BrowserWindow, screen, globalShortcut, engine, session, notify
     const sc = scaleOf(c);
     if (!win) make(pos, sc); else place(pos, sc);
     win.webContents.send('ov:data', Object.assign({}, d, { sys: c.ovSys !== false, pos, op: c.ovOpacity, boost: !!engine.boostState() }));
-    if (!win.isVisible()) { win.setAlwaysOnTop(true, 'screen-saver'); win.showInactive(); }
+    if (!win.isVisible()) { win.setAlwaysOnTop(true, 'screen-saver'); win.showInactive(); try { os.setPriority(win.webContents.getOSProcessId(), os.constants.priority.PRIORITY_ABOVE_NORMAL); } catch (e) {} } // le dessin du compteur non plus n'attend pas un jeu qui sature le processeur
   }
   /* Jeu devant ? Lecture de l'ordre des fenêtres, deux fois par seconde, seulement quand le jeu affiche des images. */
   let fr = null, frAt = 0;
