@@ -103,7 +103,7 @@
     { id: 'wifiRoam', sub: 'reseau', group: 'Wi-Fi', kind: 'toggle', handler: 'nic', lazy: true, cut: true, admin: true, title: 'Rester sur la même borne Wi-Fi',
       desc: 'La carte ne cherche une autre borne que si le signal devient très faible : moins de pointes de ping. À éviter si vous vous déplacez dans la maison (répéteurs, mesh).', gain: { f: 0, l: 1, r: 0 } },
     { id: 'dns', sub: 'reseau', group: 'DNS', kind: 'choice', handler: 'dns', title: 'Serveur DNS',
-      desc: 'Serveur qui traduit les noms de sites en adresses. Choix de fiabilité ou de confidentialité : sans effet sur le ping en jeu.',
+      desc: 'Serveur qui traduit les noms de sites en adresses. Choix de fiabilité ou de confidentialité. Utile aussi quand un site est bloqué ou en panne chez votre fournisseur. Sans effet sur le ping en jeu.',
       admin: true, options: ['Automatique', 'Cloudflare', 'Google', 'Quad9'], def: 0,
       servers: [[], ['1.1.1.1', '1.0.0.1'], ['8.8.8.8', '8.8.4.4'], ['9.9.9.9', '149.112.112.112']],
       servers6: [[], ['2606:4700:4700::1111', '2606:4700:4700::1001'], ['2001:4860:4860::8888', '2001:4860:4860::8844'], ['2620:fe::fe', '2620:fe::9']],

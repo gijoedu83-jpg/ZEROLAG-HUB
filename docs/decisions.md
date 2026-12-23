@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **23/12** : DNS gardé pour son vrai usage : fiabilité, confidentialité, site bloqué ou en panne chez le fournisseur (ajouté à la description du réglage, accord donné). Toujours jamais conseillé pour le ping, ni dans un profil.
 - **23/12** : Scripts PowerShell limités aux modules de Windows (première ligne de `PRE`, `ps-scripts.js`). Sinon PowerShell fouille à chaque lecture tous les modules installés sur le PC : 22 s par lecture sur la machine d'essai Windows 11, qui en a beaucoup. Aucun script de l'app n'utilise un module ajouté. Un essai sur vrai Windows refuse une lecture simple de plus de 3 s.
 - **23/12** : Service mis en pause : relance attendue s'il finit encore de s'arrêter (`svcStart`), sinon un Boost coupé aussitôt lancé laissait l'indexation arrêtée.
 - **23/12** : Objectif de l'app rappelé par l'utilisateur, à vérifier avant chaque version : analyse intelligente, efficace, sans danger ; profils fidèles à leur nom ; Boost qui joue son rôle ; app adaptée au PC ; en jeu, latence (connexion et composants) minimale et images par seconde au maximum.
