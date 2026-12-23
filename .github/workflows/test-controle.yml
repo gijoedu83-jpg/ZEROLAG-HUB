@@ -1,5 +1,5 @@
 name: Contrôle intelligent des applications (Windows réel)
-# Règle d'exemple de Microsoft qui reproduit cette protection, activée sur une machine d'essai jetable : fichiers publiés sans signature, puis avec une signature d'essai.
+# Règle d'exemple de Microsoft qui reproduit cette protection, activée sur des machines d'essai jetables. Certificat d'essai créé sur place : ces fichiers ne sont jamais publiés.
 on:
   workflow_dispatch:
   push:
@@ -8,20 +8,65 @@ on:
 permissions:
   contents: read
 jobs:
+  fabrique:
+    runs-on: windows-latest
+    strategy: { fail-fast: false, matrix: { sig: [nos-fichiers, tout] } }
+    continue-on-error: ${{ startsWith(github.ref, 'refs/heads/claude/') }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --no-audit --no-fund
+      - name: PresentMon depuis la release officielle, empreinte vérifiée
+        shell: bash
+        run: |
+          curl -sSfL -o build/presentmon/PresentMon.exe https://github.com/GameTechDev/PresentMon/releases/download/v2.6.1/PresentMon-2.6.1-x64.exe
+          echo "809c339627136cb618b1c702a330045614d90bed42a9a4c74f0d817d8142845a  build/presentmon/PresentMon.exe" | sha256sum -c -
+      - name: Compilation signée avec un certificat d'essai
+        shell: powershell
+        run: |
+          $c = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Essai ZeroLag' -CertStoreLocation Cert:\CurrentUser\My; $m = [guid]::NewGuid().ToString()
+          Export-PfxCertificate -Cert $c -FilePath "$env:RUNNER_TEMP\e.pfx" -Password (ConvertTo-SecureString $m -AsPlainText -Force) | Out-Null
+          $env:CSC_LINK = "$env:RUNNER_TEMP\e.pfx"; $env:CSC_KEY_PASSWORD = $m
+          $a = @('electron-builder', '--win', '--x64', '--publish', 'never'); if ('${{ matrix.sig }}' -eq 'tout') { $a += '-c.win.signExts=.dll' }
+          npx @a; if ($LASTEXITCODE) { exit $LASTEXITCODE }; Export-Certificate -Cert $c -FilePath dist\essai.cer | Out-Null
+      - uses: actions/upload-artifact@v4
+        with: { name: 'essai-${{ matrix.sig }}', path: "dist/*.exe\ndist/*.zip\ndist/essai.cer", retention-days: 1 }
   controle:
+    needs: fabrique
     runs-on: ${{ matrix.os }}
-    strategy: { fail-fast: false, matrix: { os: [windows-11-arm, windows-latest] } }
+    strategy: { fail-fast: false, matrix: { os: [windows-11-arm, windows-latest], sig: [nos-fichiers, tout] } }
     continue-on-error: ${{ startsWith(github.ref, 'refs/heads/claude/') }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - name: Règles et fichiers
+      - uses: actions/download-artifact@v4
+        with: { name: 'essai-${{ matrix.sig }}', path: fab }
+      - name: Règle et fichiers
         shell: powershell
-        timeout-minutes: 14
-        run: $env:ZLC = "$env:RUNNER_TEMP\zlc"; & .\tests\win-controle\prep.ps1
+        timeout-minutes: 10
+        run: $env:ZLC = "$env:RUNNER_TEMP\zlc"; $env:FAB = "$pwd\fab"; & .\tests\win-controle\prep.ps1
       - name: Essai
         shell: cmd
-        timeout-minutes: 14
+        timeout-minutes: 18
         run: set "ZLC=%RUNNER_TEMP%\zlc" && node tests\win-controle\essai.js
+        env: { PHASE: app }
+  electron:
+    runs-on: windows-latest
+    continue-on-error: ${{ startsWith(github.ref, 'refs/heads/claude/') }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Règle
+        shell: powershell
+        run: $env:ZLC = "$env:RUNNER_TEMP\zlc"; & .\tests\win-controle\prep.ps1
+      - name: Fichiers d'Electron
+        shell: cmd
+        run: set "ZLC=%RUNNER_TEMP%\zlc" && node tests\win-controle\essai.js
+        env: { PHASE: dll }
