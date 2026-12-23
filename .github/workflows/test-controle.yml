@@ -30,7 +30,7 @@ jobs:
           $c = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Essai ZeroLag' -CertStoreLocation Cert:\CurrentUser\My; $m = [guid]::NewGuid().ToString()
           Export-PfxCertificate -Cert $c -FilePath "$env:RUNNER_TEMP\e.pfx" -Password (ConvertTo-SecureString $m -AsPlainText -Force) | Out-Null
           $env:CSC_LINK = "$env:RUNNER_TEMP\e.pfx"; $env:CSC_KEY_PASSWORD = $m
-          $a = @('electron-builder', '--win', '--x64', '--publish', 'never'); if ('${{ matrix.sig }}' -eq 'tout') { $a += '-c.win.signExts=.dll' }
+          $a = @('electron-builder', '--win', '--x64', '--publish', 'never'); if ('${{ matrix.sig }}' -eq 'tout') { $a += '-c.win.signExts=.dll', '-c.win.signExts=.node' }
           npx @a; if ($LASTEXITCODE) { exit $LASTEXITCODE }; Export-Certificate -Cert $c -FilePath dist\essai.cer | Out-Null
       - uses: actions/upload-artifact@v4
         with: { name: 'essai-${{ matrix.sig }}', path: "dist/*.exe\ndist/*.zip\ndist/essai.cer", retention-days: 1 }
@@ -55,6 +55,22 @@ jobs:
         timeout-minutes: 18
         run: set "ZLC=%RUNNER_TEMP%\zlc" && node tests\win-controle\essai.js
         env: { PHASE: app }
+  connus:
+    runs-on: ${{ matrix.os }}
+    strategy: { fail-fast: false, matrix: { os: [windows-11-arm, windows-latest] } }
+    continue-on-error: ${{ startsWith(github.ref, 'refs/heads/claude/') }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Règle et programmes connus
+        shell: powershell
+        run: $env:ZLC = "$env:RUNNER_TEMP\zlc"; & .\tests\win-controle\prep.ps1; & .\tests\win-controle\connus.ps1
+      - name: Essai
+        shell: cmd
+        run: set "ZLC=%RUNNER_TEMP%\zlc" && node tests\win-controle\essai.js
+        env: { PHASE: connus }
   electron:
     runs-on: windows-latest
     continue-on-error: ${{ startsWith(github.ref, 'refs/heads/claude/') }}

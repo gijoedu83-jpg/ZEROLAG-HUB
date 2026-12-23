@@ -47,7 +47,14 @@ async function dll() {
   say('versions récupérées : ' + L.join(', ')); await policy();
   for (const tour of [1, 2]) for (const v of L) { const r = []; for (const f of F) { const p = path.join(D, v, f); if (fs.existsSync(p)) r.push(f.replace('.dll', '') + ' ' + await load(p)); } say('tour ' + tour + ', Electron ' + v + ' : ' + r.join(', ')); }
 }
+async function connus() { // sans programme connu accepté, l'avis de Microsoft n'est pas consulté : la mesure ne dit alors rien de la réputation
+  await policy(); const L = fs.readFileSync(path.join(T, 'connus.txt'), 'utf8').split(/\r?\n/).filter(Boolean);
+  for (const tour of [1, 2]) { for (const f of L) await probe('tour ' + tour + ', connu ' + path.basename(f), f, /setup|x64/.test(f) ? [] : ['--help'], 3000); await wait(tour === 1 ? 20000 : 0); }
+  const r = await run(path.join(S, 'wevtutil.exe'), ['qe', 'Microsoft-Windows-CodeIntegrity/Operational', '/f:text', '/rd:true', '/c:400', '/q:*[System[(EventID=3090 or EventID=3091 or EventID=3092)]]']);
+  const seen = new Set(); for (const e of r.out.split(/\r?\n(?=Event\[)/)) { const t = e.replace(/\s+/g, ' '); if (/7z|yt-dlp|bash|ls\.exe|temoin/i.test(t) && seen.size < 8) seen.add(t.slice(0, 520)); } for (const t of seen) say('avis : ' + t); if (!seen.size) say('avis : aucun relevé (' + r.out.length + ')');
+}
 (async () => {
+  if (process.env.PHASE === 'connus') { await connus(); await citool(['--remove-policy', id]); say('mesure terminée'); return; }
   if (process.env.PHASE === 'dll') { await dll(); await citool(['--remove-policy', id]); say('mesure terminée'); return; }
   try { await app('sans protection (témoin)'); } catch (e) { say('ERREUR app ' + (e && e.message || e)); } await wait(3000);
   await policy(); try { await app('avec protection'); } catch (e) { say('ERREUR app ' + (e && e.message || e)); } await wait(3000);
