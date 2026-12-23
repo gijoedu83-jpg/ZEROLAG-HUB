@@ -41,5 +41,6 @@ Statut : **en préparation, rien n'est envoyé, licence du projet inchangée**. 
 - Protection sur « Activé », règle active chargée à 22:27, ZeroLag 1.1.19 installé à 22:36 par la mise à jour intégrée : accepté. Plus aucun installateur téléchargé au navigateur n'y a été lancé depuis que les mises à jour se font dans l'app.
 - Confiance transmise, mesurée sous Windows 11 et Server : un installateur accepté rend acceptés les fichiers qu'il écrit, mais **pas** ceux que ces fichiers écrivent ensuite. N'explique donc pas à elle seule des mises à jour en chaîne.
 - Avis de Microsoft relevé de nouveau le 23/12 à 23:25 UTC : installateurs 1.1.0, 1.1.17, 1.1.18 et 1.1.19 toujours refusés sur les machines d'essai.
-- Cause non établie. Prochain essai : sur ce PC, lancer l'installateur 1.1.19 téléchargé au navigateur, comme un nouveau joueur.
+- **Installateur 1.1.19 téléchargé au navigateur puis ouvert sur ce même PC protégé : accepté**, sans aucun blocage de Windows. La vraie protection est donc moins stricte que la règle d'exemple utilisée sur les machines d'essai : leurs refus ne prouvent pas qu'un joueur sera bloqué.
+- Le blocage signalé (1.1.18, première installation) dépend donc du PC ou du fichier. À faire : essai de la 1.1.19 sur le PC bloqué, avec une capture du message. **Aucune dépense ni changement de licence d'ici là.**
 
