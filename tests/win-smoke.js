@@ -40,7 +40,8 @@ const t = async (name, fn, check) => {
   await t('volCare', () => B.ps('volCare'), r => r && r.ok && typeof r.trim === 'boolean' && typeof r.ss === 'boolean' && (r.task === null || typeof r.task === 'boolean'));
   await t('volumes : type, format, état', () => B.ps('volumes'), r => r.every(v => v.fs && v.op && v.health && 'media' in v && 'ph' in v && 'temp' in v));
   await t('volumes', () => B.ps('volumes'), r => Array.isArray(r) && r.length > 0 && r.some(v => v.sys) && r.every(v => /^[A-Z]$/.test(v.l) && v.size > 0));
-  await t('procCpu (alertes en jeu, priorité basse)', () => B.ps('procCpu', undefined, { low: true }), r => Array.isArray(r) || (r && typeof r.n === 'string') || r === null);
+  { const { spawn } = require('child_process'), W = [1, 2].map(() => spawn(process.execPath, ['-e', 'const t=Date.now();while(Date.now()-t<60000);'], { stdio: 'ignore' })); // deux programmes qui calculent : ils doivent être trouvés
+    await t('procCpu (alertes en jeu, priorité basse) : programme gourmand trouvé', () => B.ps('procCpu', undefined, { low: true }), r => r && typeof r.rx === 'number' && r.rx >= 0 && [].concat(r.l).some(x => x && /^node$/i.test(x.n) && x.c >= 10 && x.c <= 100 && x.p)); W.forEach(c => c.kill()); }
   await t('moniteur continu : 1re mesure puis 2e sans nouveau PowerShell', () => new Promise(res => {
     const at = []; const s = B.psStream('monitorLoop', { pp: process.pid }, r => { at.push({ ms: Date.now() - t0, ok: !!(r && r.ramTotal > 0 && Array.isArray(r.procs)) }); if (at.length === 2) { s.stop(); res(at); } }, () => res(at));
     const t0 = Date.now(); setTimeout(() => { s.stop(); res(at); }, 30000);

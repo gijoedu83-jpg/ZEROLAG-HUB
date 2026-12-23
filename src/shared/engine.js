@@ -697,6 +697,16 @@
     }
     async function idxState() { try { return await b.ps('idxState'); } catch (e) { return null; } }
     async function svcHw() { try { return await b.ps('svcHw'); } catch (e) { return {}; } }
+    /* Relance un service mis en pause. Boost coupé aussitôt lancé : le service finit de s'arrêter et refuse de repartir, on attend qu'il soit prêt. */
+    async function svcStart(n) {
+      let again = true;
+      for (let i = 0; i < 40; i++) {
+        const r = await b.run('sc.exe', ['start', n]); if (r.code === 0 || r.code === 1056) return true; // 1056 : déjà lancé
+        const s = await svcState(n); if (s === 'STOPPED' && again) { again = false; continue; } if (s !== 'STOP_PENDING') return s === 'RUNNING' || s === 'START_PENDING';
+        await new Promise(k => setTimeout(k, 500));
+      }
+      return false;
+    }
     async function svcPause(names) {
       const out = [];
       for (const n of names) if (await svcState(n) === 'RUNNING') { const r = await b.run('sc.exe', ['stop', n]); if (r.code === 0) out.push(n); }
@@ -853,7 +863,7 @@
       const st = S.get('boostState'); if (!st || !st.hold) return 0;
       if ((b.wuBusy && b.wuBusy()) || await svcState('TrustedInstaller') === 'RUNNING') return 0;
       const q = await svcPause(['wuauserv', 'DoSvc'].concat((st.paused || []).includes('WSearch') ? ['WSearch'] : [])), now = S.get('boostState');
-      if (q.length && now) { now.paused = [...new Set((now.paused || []).concat(q))]; S.set('boostState', now); } else if (q.length) for (const n of q) await b.run('sc.exe', ['start', n]);
+      if (q.length && now) { now.paused = [...new Set((now.paused || []).concat(q))]; S.set('boostState', now); } else if (q.length) for (const n of q) await svcStart(n);
       return q.length;
     }
     async function boostRun(on, exe) {
@@ -946,7 +956,7 @@
       if (st.plan !== null && st.plan !== undefined && st.plan !== 2 && (st.planGuid || (st.plan >= 0 && !(st.ov !== undefined && st.plan === 0)))) { // mode du fabricant ou personnel compris (planGuid)
         try { if (!(st.planGuid && await H.powerPlan.use(st.planGuid)) && st.plan >= 0) await H.powerPlan.pick(st.plan); steps.push('Alimentation restaurée'); } catch (e) {}
       }
-      for (const n of st.paused || []) { try { await b.run('sc.exe', ['start', n]); } catch (e) {} }
+      await Promise.all((st.paused || []).map(n => svcStart(n).catch(() => false)));
       if ((st.paused || []).length) steps.push('Indexation / Windows Update relancés');
       if (st.back) { try { if (await backOff(st.back)) steps.push('Programmes de fond remis comme avant'); } catch (e) {} }
       if (st.net && st.net.on) { try { await b.ps('qosOff'); steps.push('Priorité réseau retirée'); } catch (e) {} }
