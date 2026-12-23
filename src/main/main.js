@@ -337,7 +337,7 @@ app.whenReady().then(async () => {
     mine: () => engine.mine(), // réglages changés par ZeroLag (sauvegarde présente)
     svcList: () => engine.svcList(),
     svcHw: () => engine.svcHw(),
-    health: () => engine.health(),
+    health: () => engine.health(), netInfo: () => engine.netInfo(),
     // Seule connexion en ligne de l'app, à la demande (cœur de l'app ; l'interface reste sans accès extérieur).
     uninstallApp: id => engine.uninstallApp(id), idxState: () => engine.idxState(), volumes: () => engine.volumes(), volAction: (l, k, v) => engine.volAction(l, k, v), volCare: () => engine.volCare(), rpLast: () => backend.ps('rpLast'), consoles: () => backend.consoles(), fpsDiag: () => require('./fps').diag(),
     apply: changes => engine.apply(changes),

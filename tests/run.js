@@ -325,7 +325,7 @@ function fakeBackend(admin) {
   eq([b3.getPlan(), b3.svc.DiagTrack], [C.POWER.balanced, 2], 'alimentation et service d’origine');
   ok(!b3.R['HKCU\\System\\GameConfigStore|GameDVR_Enabled'], 'valeur absente à l’origine supprimée');
   const st3 = await E3.states();
-  ok(C.TWEAKS.filter(t => t.kind === 'toggle' && t.id !== 'gameMode' && t.id !== 'hibernate' && t.sub !== 'services').every(t => st3[t.id] === false), 'plus aucune optimisation active');
+  ok(C.TWEAKS.filter(t => t.kind === 'toggle' && t.id !== 'gameMode' && t.id !== 'hibernate' && t.sub !== 'services' && !t.lazy).every(t => st3[t.id] === false), 'plus aucune optimisation active');
   eq((await E3.snapshot()).existing, true, 'la photo d’origine n’est jamais écrasée');
   await E3.apply([{ id: 'menuDelay', value: true }]);
   rr = await E3.windowsDefaults();
@@ -480,7 +480,7 @@ function fakeBackend(admin) {
     const fb3 = fakeBackend(true), rg = fb3.regGet; let cur = 0, max = 0;
     fb3.regGet = async (k, n) => { cur++; max = Math.max(max, cur); await new Promise(r => setTimeout(r, 2)); cur--; return rg(k, n); };
     const st = await createEngine(fb3).states();
-    ok(max > 1 && max <= 6 && Object.keys(st).length === C.TWEAKS.filter(x => x.sub !== 'services').length, 'réglages lus en parallèle (' + max + ' à la fois)');
+    ok(max > 1 && max <= 6 && Object.keys(st).length === C.TWEAKS.filter(x => x.sub !== 'services' && !x.lazy).length, 'réglages lus en parallèle (' + max + ' à la fois)');
   }
   console.log('\n' + pass + ' réussis, ' + fail + ' échecs');
   if (fail) process.exitCode = 1; // jamais remis à 0 : un échec d’une autre partie resterait invisible

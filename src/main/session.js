@@ -73,7 +73,7 @@ function create({ engine, ps, stream, gameName, gameExe, gameAlt, fpsStart, gpuT
     try { if (onBattery && onBattery()) smp.bat = 1; } catch (e) {}
     if (lastGpu && typeof lastGpu.gpu === 'number') { smp.gpu = lastGpu.gpu; if (lastGpu.vt > 0 && !R.IGPU.test(lastGpu.vn || '')) smp.vram = Math.min(100, Math.round(lastGpu.vu / lastGpu.vt * 100)); // graphique intégré : sa petite mémoire réservée est toujours pleine, le reste vient de la mémoire vive
       // Applications en fond : sans le jeu lui-même (lanceur puis vrai programme)
-      if (typeof lastGpu.lim === 'number') smp.lim = lastGpu.lim; if (lastGpu.pg) smp.pg = lastGpu.pg; if (lastGpu.top) smp.top = [].concat(lastGpu.top).filter(p => p && !sess.own.has(bare(p.n))); lastGpu = null; }
+      if (typeof lastGpu.lim === 'number') smp.lim = lastGpu.lim; if (lastGpu.pg) smp.pg = lastGpu.pg; if (lastGpu.nw) smp.nw = lastGpu.nw; if (lastGpu.top) smp.top = [].concat(lastGpu.top).filter(p => p && !sess.own.has(bare(p.n))); lastGpu = null; }
     if (lastT) { smp.gt = lastT.t; if (lastT.clk) smp.gclk = lastT.clk; if (lastT.max) smp.gmax = lastT.max; if (typeof lastT.hot === 'boolean') smp.gth = lastT.hot; if (lastT.vt > 0) smp.vram = Math.min(100, Math.round(lastT.vu / lastT.vt * 100)); if (typeof lastT.use === 'number') smp.gus = lastT.use; lastT = null; }
     if (fps) { const f = fps.sample(); if (!f && sess.shown && fps.alive()) smp.off = 1; if (f) { sess.shown = 1; smp.fps = f; const lg = fps.long ? fps.long() : 0; if (lg) smp.lg = lg; } }
     sess.samples.push(smp); sess.last = smp;

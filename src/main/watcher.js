@@ -69,6 +69,7 @@ function create({ engine, run, notify, onChange, onBoost, onTick, intervalMs, mi
       // Le vrai programme d'abord : le lanceur reste souvent ouvert pendant la partie
       const live = g => (g.alt || []).map(base).concat([base(g.exe)], (g.also || []).map(base)).find(n => running.has(n) && really(g, n)); // also : autres versions du jeu (DirectX 11, Vulkan…)
       { const p = list.find(live); playing = p ? { exe: live(p), name: p.name, key: base(p.exe) } : null; }
+      if (bs && playing && engine.netPrio) await engine.netPrio(playing.key).catch(() => {}); // Boost déjà actif : la priorité réseau suit le jeu en cours
       const found = (linked && running.has(linked) ? list.find(g => base(g.exe) === linked && really(g, linked)) : null) || (engine.settings().autoBoost ? list.find(g => live(g) && !(engine.settings().noAuto || []).includes(base(g.exe))) : null);
       // Jeu lancé par « Jouer » qui ne démarre jamais (lanceur fermé, erreur) : on ne bloque pas le Boost, il reste manuel après 3 min
       // hold : client du jeu encore ouvert (League of Legends : la partie démarre bien après) : le Boost l'attend

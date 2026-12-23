@@ -9,6 +9,7 @@
 (function (root) {
   'use strict';
   const C = typeof module !== 'undefined' && module.exports ? require('./catalog.js') : root.ZL_CATALOG;
+  const NET = typeof module !== 'undefined' && module.exports ? require('./netcard.js') : root.ZL_NET;
   const HW = typeof module !== 'undefined' && module.exports ? require('./hardware.js') : root.ZL_HW;
   const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
@@ -34,6 +35,7 @@
     const serial = f => (...a) => { const r = queue.then(() => f(...a)); queue = r.catch(() => {}); return r; };
     const sc = async (...a) => { const r = await b.run('sc.exe', a); if (r.code !== 0) throw new Error('service ' + a[1] + ' : refusé par Windows (code ' + r.code + ')'); };
     const okPs = async (n, p, m) => { const r = await b.ps(n, p); if (!r || r.ok === false) throw new Error((r && r.msg) || m); return r; };
+    const arr = x => (Array.isArray(x) ? x : x ? [x] : []), WLAN_PW = ['19cbb8fa-5279-450e-9fac-8a3d5fedd0c1', '12bbebe6-58d6-4636-95bb-3217ef867c1a']; // Paramètres de la carte sans fil › Mode d'économie d'énergie (0 = performances maximales)
     const need = t => { if (t.admin && !b.isAdmin()) { const e = new Error('Droits administrateur requis'); e.code = 'ADMIN'; throw e; } };
 
     /* ---- opérations registre ---- */
@@ -187,6 +189,46 @@
           }
         }
       },
+      /* Carte réseau (voir netcard.js) : propriétés du pilote ; pour le Wi-Fi, aussi le mode d'alimentation sur secteur du profil d'énergie en cours. */
+      nic: {
+        last: null, at: 0, dirty: new Set(),
+        read(force) { // une seule lecture pour les 4 réglages
+          if (!force && this.last && Date.now() - this.at < 3000) return this.last;
+          this.at = Date.now();
+          return (this.last = (async () => { const r = (await b.ps('nicGet')) || {}, list = arr(r.list).map(a => Object.assign({}, a, { props: arr(a.props) })); return { list, pw: list.some(a => a.wifi) ? await this.power() : null }; })());
+        },
+        async power(g) {
+          g = g || (await H.powerPlan.active()).guid; if (!g) return null;
+          const r = await b.run('powercfg.exe', ['/q', g].concat(WLAN_PW)), m = String(r.out || '').match(/0x[0-9a-f]{8}/gi); // deux derniers : secteur, puis batterie
+          return r.code === 0 && m && m.length >= 2 ? { g, ac: parseInt(m[m.length - 2], 16) } : null;
+        },
+        async setPower(l) {
+          const act = (await H.powerPlan.active()).guid;
+          for (const x of l) { const r = await b.run('powercfg.exe', ['/setacvalueindex', x.g].concat(WLAN_PW, String(x.ac))); if (r.code === 0 && x.g === act) await H.powerPlan.use(x.g); }
+        },
+        async get(t) { const v = NET.state(t.id, await this.read()); return v === null ? { err: 'Non proposé par la carte réseau de ce PC', none: true } : v; },
+        async set(t, on) {
+          const nic = await this.read(true), l = NET.plan(t.id, nic), bk = backups(), old = bk[t.id], todo = []; let pw = [];
+          if (NET.state(t.id, nic) === null) throw new Error('Non proposé par la carte réseau de ce PC');
+          if (on) {
+            const o = old || { at: Date.now(), nic: [], pw: [] };
+            for (const x of l) if (!x.ok) { if (!o.nic.some(y => y.id === x.id && y.k === x.k)) o.nic.push({ id: x.id, k: x.k, v: x.v }); todo.push({ id: x.id, k: x.k, v: x.w }); }
+            if (t.id === 'wifiPower' && nic.pw && nic.pw.ac !== 0) { if (!o.pw.some(y => y.g === nic.pw.g)) o.pw.push(nic.pw); pw = [{ g: nic.pw.g, ac: 0 }]; }
+            bk[t.id] = o; S.set('backups', bk);
+          } else if (old) { for (const y of old.nic || []) if (l.some(x => x.id === y.id && x.k === y.k && x.v !== y.v)) todo.push(y); pw = old.pw || []; }
+          else { for (const x of l) if (x.df !== null && x.df !== x.w) todo.push({ id: x.id, k: x.k, v: x.df }); if (!todo.length) throw new Error('C’est déjà la valeur d’origine de cette carte'); }
+          this.at = 0;
+          if (todo.length) { for (const x of todo) this.dirty.add(x.id); await okPs('nicSet', { set: todo }, 'La carte réseau a refusé le réglage'); }
+          if (pw.length) await this.setPower(pw);
+          this.at = 0;
+          if (!on && old) { const c = backups(); delete c[t.id]; S.set('backups', c); }
+        },
+        /* Redémarre une seule fois les cartes modifiées : « up » = connexion revenue, « wait » = pas encore. */
+        async flush() {
+          if (!this.dirty.size) return null; const ids = [...this.dirty]; this.dirty.clear(); this.at = 0;
+          try { const r = await b.ps('nicRestart', { ids }); return r && r.up ? 'up' : 'wait'; } catch (e) { return 'wait'; }
+        }
+      },
       dns: {
         async get(t) {
           const ad = await b.ps('dnsGet');
@@ -223,7 +265,7 @@
       const out = {};
       // Les services (onglet Services, ~25 appels sc.exe) ne sont lus qu’à l’ouverture de l’onglet : svcList().
       // Lectures en parallèle (6 à la fois) : chaque réglage lance reg.exe / powercfg, l'ouverture est bien plus rapide.
-      const list = ids ? ids.map(find).filter(Boolean) : C.TWEAKS.filter(x => x.sub !== 'services');
+      const list = ids ? ids.map(find).filter(Boolean) : C.TWEAKS.filter(x => x.sub !== 'services' && !x.lazy);
       let i = 0;
       const work = async () => { while (i < list.length) { const t = list[i++]; try { out[t.id] = await state(t); } catch (e) { out[t.id] = { err: e.message }; } } };
       await Promise.all(Array.from({ length: Math.min(6, list.length) }, work));
@@ -238,6 +280,7 @@
         try { await set(t, ch.value); res.push({ id: t.id, ok: true }); }
         catch (e) { res.push({ id: t.id, ok: false, err: e.message, code: e.code }); }
       }
+      const net = await H.nic.flush(); if (net) for (const r of res) if (r.ok && (find(r.id) || {}).handler === 'nic') r.net = net;
       return res;
     }
 
@@ -254,6 +297,7 @@
       else if (a.run) { const o = await b.run(a.run[0], a.run[1]); r = { ok: o.code === 0, msg: (o.out || '').trim().split(/\r?\n/).filter(Boolean).slice(-2).join(' ') }; }
       else if (a.runs) { const L = []; for (const x of a.runs) L.push((await b.run(x[0], x[1])).code); r = L[0] === 0 ? { ok: true, msg: a.done } : b.isAdmin() ? { ok: false, msg: 'Refusé par Windows (code ' + L[0] + ')' } : { ok: false, code: 'ADMIN' }; } // le 1er compte ; « netsh int ip reset » renvoie une erreur sans gravité (une clé protégée)
       else if (a.ps) r = await b.ps(a.ps, params);
+      if (a.done && a.ps && r && r.ok !== false && !r.msg) r.msg = a.done;
       else if (a.console) { await b.console(a.console, id); r = { ok: true, msg: 'En cours dans une fenêtre séparée.', con: id }; }
       else if (a.open) { await b.open(a.open); r = { ok: true, msg: 'Outil Windows ouvert.', tmp: true }; }
       if (phase !== 'scan' && r && r.hold) r.msg = C.CLEAN_HOLD[r.hold] || 'Réessayez plus tard.';
@@ -282,6 +326,11 @@
       log('snapshot', 'Profil d’origine du PC', 'enregistré');
       return { at: snap.at, existing: false };
     }
+    /* Carte réseau : valeurs d'avant ZeroLag remises, un seul redémarrage de la carte (absente : rien à rendre). */
+    async function nicBack(tryDo) {
+      for (const t of C.TWEAKS) if (t.handler === 'nic' && backups()[t.id]) await tryDo(async () => { if (NET.state(t.id, await H.nic.read()) !== null) await H.nic.set(t, false); }, true);
+      await H.nic.flush();
+    }
     function clearTweakBackups() { const bk = backups(); for (const id in bk) if (C.byId(id) || retiredOf(id)) delete bk[id]; S.set('backups', bk); }
     async function restoreOriginal() {
       const snap = S.get('original');
@@ -302,6 +351,7 @@
       // DNS : chaque carte réseau retrouve ses propres serveurs
       if (snap.dns && snap.dns.length) await tryDo(() => okPs('dnsSet', { per: snap.dns.map(x => ({ idx: x.idx, name: x.name || '', servers: dnsList(x.static), v6: dnsList(x.static6) })) }, 'DNS'), true);
       for (const x of snap.startup || []) await tryDo(() => b.regSet(x.hive + APPROVED[x.src], x.name, 'REG_BINARY', (x.enabled ? '02' : '03') + '0000000000000000000000'), x.hive === 'HKLM');
+      await nicBack(tryDo);
       if (!skipped) clearTweakBackups();
       log('restore', 'Restauration du PC d’origine', skipped ? 'partielle' : 'effectuée');
       return { ok: !errs.length, done, skipped, errs: errs.slice(0, 5), partial: skipped > 0 };
@@ -324,6 +374,7 @@
         if (t.handler === 'svc') await tryDo(async () => { for (const s of t.services) { const c = await H.svc.startType(s); if (c !== null && c !== t.svcDefault[s]) await sc('config', s, 'start=', t.svcDefault[s]); } }, true);
         else await tryDo(async () => { for (const o of t.ops) await undoDef(o); }, true);
       }
+      await nicBack(tryDo);
       if (!skipped) clearTweakBackups();
       log('defaults', 'Valeurs par défaut de Windows', skipped ? 'partielles' : 'appliquées');
       return { ok: !errs.length, done, skipped, errs: errs.slice(0, 5), partial: skipped > 0 };
@@ -580,6 +631,7 @@
       if (ns.closed.length) out.push(ns.closed.length + ' appli' + (ns.closed.length > 1 ? 's' : '') + ' fermée' + (ns.closed.length > 1 ? 's' : ''));
       if (ns.freed && (ns.freed.ram > 50 * 1048576 || ns.freed.vram > 50 * 1048576)) out.push(fmtSz(ns.freed.ram) + ' RAM' + (ns.freed.vram > 50 * 1048576 ? ' et ' + fmtSz(ns.freed.vram) + ' VRAM' : '') + ' libérés');
       if (ns.paused.length) out.push('indexation/mises à jour en pause');
+      if (ns.net && ns.net.on) out.push('réseau prioritaire');
       const low = steps.find(x => /^Mémoire faible/.test(x)); if (low) out.push(low);
       return out.join(' · ') || 'PC en configuration jeu';
     }
@@ -624,8 +676,14 @@
     async function health() {
       const one = n => b.ps(n).catch(() => null);
       const [disks, ev, sys, net] = await Promise.all([one('hlDisks'), one('hlEvents'), one('hlSys'), one('hlNet')]);
-      const arr = x => (Array.isArray(x) ? x : x ? [x] : []);
-      return { disks: disks ? arr(disks.list) : null, events: ev, sys: sys ? Object.assign({}, sys, { pnp: arr(sys.pnp) }) : null, net: net ? { list: arr(net.list), signal: net.signal } : null };
+      return { disks: disks ? arr(disks.list) : null, events: ev, sys: sys ? Object.assign({}, sys, { pnp: arr(sys.pnp) }) : null, net: netOut(net) };
+    }
+    const netOut = n => (n ? { list: arr(n.list).map(a => Object.assign({}, a, { sm: arr(a.sm) })), signal: n.signal, bars: n.bars, band: n.band, radio: n.radio, pg: n.pg ? Object.assign({}, n.pg, { t: arr(n.pg.t) }) : null, ix: n.ix, vpn: !!n.vpn, rx: n.rx, tx: n.tx, tcp: n.tcp } : null);
+    /* Page Réglages Windows › Réseau : mesure de la connexion et état des réglages de la carte. */
+    async function netInfo() {
+      const lazy = C.TWEAKS.filter(t => t.lazy); H.nic.at = 0;
+      const [net, st] = await Promise.all([b.ps('hlNet').catch(() => null), states(lazy.map(t => t.id))]);
+      return { net: netOut(net), st };
     }
     async function idxState() { try { return await b.ps('idxState'); } catch (e) { return null; } }
     async function svcHw() { try { return await b.ps('svcHw'); } catch (e) { return {}; } }
@@ -704,7 +762,7 @@
     }
 
     /* ---- Boost (réglages temporaires pendant la partie) ---- */
-    const BOOST_DEF = { plan: true, close: [], memCheck: true, pauseUpdate: true, sync: true, awake: true, report: false, relaunch: true, ov: false, ovPos: 'tl', ovKey: 'Alt+Shift+Z', ovLag: false, ovSys: true, ovScale: 1 };
+    const BOOST_DEF = { plan: true, close: [], memCheck: true, pauseUpdate: true, sync: true, net: true, awake: true, report: false, relaunch: true, ov: false, ovPos: 'tl', ovKey: 'Alt+Shift+Z', ovLag: false, ovSys: true, ovScale: 1 };
     const DVR = ['HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR', 'HistoricalCaptureEnabled'];
     /* Options retirées du Boost : les valeurs enregistrées par les anciennes versions sont ignorées. « pauseUpdate » couvre Windows Update et l'indexation. */
     const BOOST_OLD = ['flushDns', 'gameMode', 'wifi', 'dnd', 'priority', 'dvr', 'pauseSearch', 'repFps', 'repPing', 'repProc', 'repTemp'];
@@ -715,9 +773,9 @@
       return out;
     }
     /* Réglages du Boost propres à un jeu (clé : nom du .exe) : remplacent les réglages généraux pour ces options. */
-    const GAME_KEYS = ['close', 'plan', 'pauseUpdate', 'sync'];
+    const GAME_KEYS = ['close', 'plan', 'pauseUpdate', 'sync', 'net'];
     const gameKey = exe => String(exe || '').split('\\').pop().toLowerCase();
-    function gameCfgs() { return S.get('boostGames') || {}; }
+    function gameCfgs() { const l = S.get('boostGames') || {}; for (const k in l) l[k] = pick(l[k]); return l; } // complétés : option ajoutée depuis = valeur d'origine
     function gameCfg(exe, cfg) {
       const k = gameKey(exe); if (!/^[\w .()+-]{1,80}\.exe$/i.test(k)) return null;
       const all = gameCfgs();
@@ -725,12 +783,25 @@
       if (cfg) { const base = all[k] || pick(boostConfig()); const o = Object.assign({}, base); for (const x of GAME_KEYS) if (x in cfg) o[x] = x === 'close' ? [].concat(cfg.close || []).map(String).slice(0, 80) : !!cfg[x]; all[k] = o; S.set('boostGames', all); }
       return all[k] || null;
     }
-    const pick = c => { const o = {}; for (const x of GAME_KEYS) o[x] = x === 'close' ? [].concat(c.close || []) : !!c[x]; return o; };
+    const pick = c => { const o = {}; for (const x of GAME_KEYS) o[x] = x === 'close' ? [].concat(c.close || []) : c[x] === undefined ? !!BOOST_DEF[x] : !!c[x]; return o; };
     /* Réglages appliqués : généraux, remplacés par ceux du jeu s'il en a. */
     function effConfig(exe) { const g = exe ? gameCfgs()[gameKey(exe)] : null; return g ? Object.assign({}, boostConfig(), pick(g)) : boostConfig(); }
     /* Boost lancé par « Jouer » : lié à ce jeu → arrêté automatiquement à sa fermeture. */
     function markGame(exe) { const st = S.get('boostState'); if (!st || !exe) return; st.game = String(exe).split('\\').pop().toLowerCase(); st.gameAt = Date.now(); S.set('boostState', st); }
     function clearGame() { const st = S.get('boostState'); if (st && st.game) { delete st.game; S.set('boostState', st); } }
+    /* Priorité réseau : règle temporaire de Windows pour les programmes du jeu (le jeu lui-même n'est jamais touché). Java sert à d'autres logiciels : chemin complet. */
+    const prioNames = exe => { const k = gameKey(exe), g = (S.get('gamesCache') || []).find(x => gameNames(x).includes(k)); return [...new Set((g ? gameNames(g) : []).concat(k))].map(n => (/^javaw?\.exe$/.test(n) ? (g && g.exe) || '' : n)).filter(n => /\.exe$/i.test(n) && !/["*?<>|]/.test(n)).slice(0, 8); };
+    async function prioSet(exe, was) {
+      const k = gameKey(exe); if (!b.isAdmin()) return { k };
+      if (!effConfig(exe).net) { if (was && was.on) await b.ps('qosOff').catch(() => null); return { k }; }
+      const r = await b.ps('qosOn', { names: prioNames(exe) }).catch(() => null); return { k, on: !!(r && r.ok) };
+    }
+    /* Jeu repéré pendant un Boost déjà lancé (bouton Boost) ou changement de jeu : la règle suit le jeu en cours. */
+    async function netPrio(exe) {
+      const same = () => { const st = S.get('boostState'); return !st || !exe || (st.net && st.net.k === gameKey(exe)); }; if (same()) return;
+      const r = boosting.then(async () => { if (same()) return; const n = await prioSet(exe, S.get('boostState').net), st = S.get('boostState'); if (st) { st.net = n; S.set('boostState', st); } });
+      boosting = r.catch(() => {}); return r;
+    }
     async function boostRun(on, exe) {
       const st = S.get('boostState'), gk = exe && gameCfgs()[gameKey(exe)] ? gameKey(exe) : null, cfg = effConfig(gk);
       const steps = [];
@@ -789,6 +860,7 @@
             else { const q = await svcPause(['wuauserv', 'UsoSvc', 'DoSvc']); ns.paused.push(...q); keep(); if (q.length) steps.push('Windows Update en pause'); }
           }
         }
+        if (exe) { ns.net = await prioSet(exe); keep(); if (ns.net.on) steps.push('Priorité réseau au jeu'); }
         if (cfg.memCheck) {
           try { const m = await b.ps('memFree'); if (m && m.total && m.free / m.total < LOW_MEM) { ns.lowMem = m; steps.push('Mémoire faible : ' + (m.free / 1073741824).toFixed(1) + ' Go libres, fermez des applications lourdes'); } } catch (e) {}
         }
@@ -802,6 +874,7 @@
       }
       for (const n of st.paused || []) { try { await b.run('sc.exe', ['start', n]); } catch (e) {} }
       if ((st.paused || []).length) steps.push('Indexation / Windows Update relancés');
+      if (st.net && st.net.on) { try { await b.ps('qosOff'); steps.push('Priorité réseau retirée'); } catch (e) {} }
       // Boost lancé par une version d'avant la 1.1.15 (enregistrement en pause, priorité du jeu) : rendu aussi
       if (st.dvr) { try { await b.regSet(DVR[0], DVR[1], st.dvr.type, st.dvr.data); steps.push('Enregistrement en arrière-plan rétabli'); } catch (e) {} }
       for (const p of st.prio || []) { try { await b.ps('setPriority', { n: p.n, c: p.prev || 'Normal' }); } catch (e) {} }
@@ -819,7 +892,7 @@
     function addSession(r) { const l = S.get('sessions') || []; l.unshift(r); S.set('sessions', l.slice(0, 20)); log('session', 'Rapport de partie', (r.verdicts[0] || {}).t || ''); return true; }
     const sessions = () => (S.get('sessions') || []).filter(r => ((r.verdicts || [])[0] || {}).id !== 'short'); // anciens rapports de moins de 2 minutes : plus affichés
 
-    return { retireOld: serial(retireOld), retired, addSession, sessions, health, openProcs, ovApps, addGameProc, hiddenGames, unhideGame, renameGame, procWin, svcList, svcHw, volumes, volAction, volCare, idxState, uninstallApp, snapshot, restoreOriginal: serial(restoreOriginal), windowsDefaults: serial(windowsDefaults), original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, mine: () => Object.keys(backups()).filter(id => !id.startsWith('exe:')), states, apply: serial(apply), action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame: serial(removeGame), exeStates,
+    return { retireOld: serial(retireOld), retired, addSession, sessions, health, netInfo, netPrio, openProcs, ovApps, addGameProc, hiddenGames, unhideGame, renameGame, procWin, svcList, svcHw, volumes, volAction, volCare, idxState, uninstallApp, snapshot, restoreOriginal: serial(restoreOriginal), windowsDefaults: serial(windowsDefaults), original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, mine: () => Object.keys(backups()).filter(id => !id.startsWith('exe:')), states, apply: serial(apply), action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame: serial(removeGame), exeStates,
       cachedGames: () => S.get('gamesCache') || [], boost, gameCfg, gameCfgs, effConfig, markGame, clearGame, boostConfig, closeCandidates, setClose, addCloseExe, monitor, monStop, procCpu, killProc, isSysProc, boostState: () => S.get('boostState') || null,
       history: () => S.get('history') || [], note: log, backups,
       settings(p) { if (p) S.set('settings', Object.assign({}, S.get('settings'), p)); return Object.assign({ intro: true, restoreFirst: true, tray: true, autoBoost: false, autostart: false, bgAlert: true, boostNotify: true, updCheck: true, homeBars: false }, S.get('settings')); },

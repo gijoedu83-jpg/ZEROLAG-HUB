@@ -1,10 +1,10 @@
 /* ZeroLag Hub — rapport de partie : à partir des mesures prises pendant le Boost, dit ce qui a limité le PC.
  * Mesures espacées (processeur et mémoire toutes les 5 s, carte graphique toutes les 15 s) : on cherche la tendance
  * sur toute la partie, pas les images une par une. Indicatif : les seuils sont volontairement prudents.
- * sample = { t, cpu, core, ram, rf?, gpu?, vram?, lim?, pg?, fps?, lg?, off?, gt?, gth?, gus?, bat? }   (pourcentages ; gpu/vram/lim/pg absents entre deux lectures)
+ * sample = { t, cpu, core, ram, rf?, gpu?, vram?, lim?, pg?, nw?, fps?, lg?, off?, gt?, gth?, gus?, bat? }   (pourcentages ; gpu/vram/lim/pg absents entre deux lectures)
  *   rf : mémoire vive libre (Mo) · lg : saccades depuis la mesure précédente · off : jeu réduit ou caché (aucune image affichée) ·
  *   gt / gth / gus : NVIDIA, température, fréquence baissée par la chaleur, utilisation
- *   bat : PC sur batterie
+ *   bat : PC sur batterie · nw : trafic de la connexion, tous programmes confondus { rx, tx } en Mb/s (moyenne sur 15 s)
  *   lim : % Performance Limit du processeur (100 = aucune limite) · pg : pings de la box { n, ok, t: [ms], wifi } · fps : moyenne sur 5 s
  * info.fps = { fps, low1, med, frames, long, pause } (PresentMon, toute la partie) ou absent ; info.fpsWhy : raison de l'absence
  * info.ramGb, info.hz : mémoire installée et fréquence de l'écran du jeu (les seuils et les textes en dépendent)
@@ -78,6 +78,9 @@
       let jit = 0; for (let i = 1; i < tt.length; i++) jit += Math.abs(tt[i] - tt[i - 1]);
       out.net = { avg: tt.length ? Math.round(avg(tt)) : null, p95: so.length ? so[Math.min(so.length - 1, Math.floor(so.length * 0.95))] : null, jit: tt.length > 1 ? Math.round(jit / (tt.length - 1)) : 0, loss: n ? Math.round(100 * (1 - okn / n)) : 0, lost: n - okn, n, wifi: pg.some(x => x.pg.wifi) };
     }
+    // Connexion occupée : un jeu en ligne reçoit moins de 5 Mb/s ; bien au-delà, autre chose télécharge ou envoie (au moins 1 minute en tout)
+    const nw = s.filter(x => x.nw), hv = nw.filter(x => x.nw.rx >= 15 || x.nw.tx >= 4);
+    if (hv.length >= 4) { const up = avg(hv.map(x => x.nw.tx)) >= 4 && avg(hv.map(x => x.nw.rx)) < 15; out.dl = { min: Math.max(1, Math.round(hv.length / 4)), mb: Math.round(avg(hv.map(x => (up ? x.nw.tx : x.nw.rx)))), up }; }
     // Applications en fond : relevés toutes les 15 s (temps processeur et lectures / écritures depuis le relevé précédent)
     const T = s.filter(x => Array.isArray(x.top));
     if (T.length >= 4) {
@@ -145,6 +148,7 @@
         : 'Causes fréquentes : shaders préparés pendant le jeu (laissez-le finir au premier lancement), jeu installé sur un disque dur, chargements entre les zones.'));
     if (out.thr && out.thr.pct >= 25 && bat < 0.5) V('thr', 'Processeur bridé', 'Fréquence limitée par Windows ' + out.thr.pct + ' % du temps (jusqu’à ' + out.thr.min + ' % de sa vitesse) : surchauffe (poussière, ventilateurs, pâte thermique) ou alimentation (mode économie d’énergie, portable sur batterie ou chargeur trop faible). Vérifiez la température et le mode d’alimentation.');
     if (out.net && ((out.net.loss >= 2 && out.net.lost >= 3) || out.net.jit >= 8 || out.net.p95 >= 30)) V('net', 'Connexion locale instable', 'Ping de la box : ' + out.net.avg + ' ms en moyenne, pointes à ' + out.net.p95 + ' ms, variation ' + out.net.jit + ' ms' + (out.net.loss ? ', ' + out.net.loss + ' % de pertes' : '') + '. ' + (out.net.wifi ? 'En Wi-Fi : rapprochez-vous de la box ou, mieux, passez en câble Ethernet pour jouer en ligne.' : 'Vérifiez le câble, le port de la box et les téléchargements en cours sur le réseau.'));
+    if (out.dl) V('dl', 'Connexion occupée pendant la partie', 'Environ ' + out.dl.min + ' min ' + (out.dl.up ? 'd’envoi' : 'de téléchargement') + ' à ' + out.dl.mb + ' Mb/s, bien plus qu’un jeu en ligne. ' + (out.dl.up ? 'Diffusion en direct ou sauvegarde en ligne : limitez le débit d’envoi.' : 'Téléchargement, mise à jour ou vidéo : mettez-les en pause dans vos lanceurs, c’est la première cause de pointes de ping.'));
     if (out.cul && out.cul.list.length) { const c = out.cul.list, a = procLabel(c[0].n).a;
       V('cul', 'Actif pendant les saccades', c.map(p => p.l + ' (' + (p.c >= 3 ? p.c + ' % du processeur' : '') + (p.c >= 3 && p.io >= 5 ? ', ' : '') + (p.io >= 5 ? p.io + ' Mo/s lus ou écrits' : '') + ')').join(', ') + ', nettement plus que le reste de la partie.' + (a ? ' ' + a : '')); }
     else if (out.bg && out.bg[0].c >= 8) { const p = out.bg[0], a = procLabel(p.n).a;

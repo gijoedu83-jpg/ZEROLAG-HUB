@@ -93,6 +93,15 @@
         { k: HKCU + '\\Control Panel\\Desktop', n: 'MenuShowDelay', t: 'REG_SZ', v: '0', d: '400' }] },
 
     /* ---------- Réseau ---------- */
+    // Réglages de la carte réseau (voir netcard.js) : lazy = lus à l'ouverture de la page, affichés seulement si la carte les propose ; cut = coupe la connexion quelques secondes. Jamais dans un profil.
+    { id: 'nicEee', sub: 'reseau', group: 'Câble Ethernet', kind: 'toggle', handler: 'nic', lazy: true, cut: true, admin: true, title: 'Prise Ethernet sans mise en veille',
+      desc: 'Coupe les économies d’énergie de la carte (EEE, Green Ethernet) : elles peuvent créer des micro-coupures et des pointes de ping.', gain: { f: 0, l: 1, r: 0 } },
+    { id: 'wifiPower', sub: 'reseau', group: 'Wi-Fi', kind: 'toggle', handler: 'nic', lazy: true, cut: true, admin: true, title: 'Wi-Fi à pleine puissance',
+      desc: 'La carte garde sa puissance maximale et toutes ses antennes actives : signal et ping plus réguliers. Sur batterie, Windows garde ses économies.', gain: { f: 0, l: 1, r: 0 } },
+    { id: 'wifiBand', sub: 'reseau', group: 'Wi-Fi', kind: 'toggle', handler: 'nic', lazy: true, cut: true, admin: true, title: 'Préférer le Wi-Fi 5 GHz',
+      desc: 'Plus rapide et moins encombré que le 2,4 GHz (voisins, Bluetooth). Portée plus courte : à éviter loin de la box.', gain: { f: 0, l: 1, r: 0 } },
+    { id: 'wifiRoam', sub: 'reseau', group: 'Wi-Fi', kind: 'toggle', handler: 'nic', lazy: true, cut: true, admin: true, title: 'Rester sur la même borne Wi-Fi',
+      desc: 'La carte ne cherche une autre borne que si le signal devient très faible : moins de pointes de ping. À éviter si vous vous déplacez dans la maison (répéteurs, mesh).', gain: { f: 0, l: 1, r: 0 } },
     { id: 'dns', sub: 'reseau', group: 'DNS', kind: 'choice', handler: 'dns', title: 'Serveur DNS',
       desc: 'Serveur qui traduit les noms de sites en adresses. Choix de fiabilité ou de confidentialité : sans effet sur le ping en jeu.',
       admin: true, options: ['Automatique', 'Cloudflare', 'Google', 'Quad9'], def: 0,
@@ -263,6 +272,8 @@
     { id: 'sysProtect', sub: 'reparation', hidden: true, title: 'Protection du système', desc: 'Points de restauration de Windows.', open: 'sysprotect', icon: 'gear', ext: true },
     { id: 'winUpdate', sub: 'reparation', hidden: true, title: 'Windows Update', desc: 'Mises à jour et redémarrage.', open: 'ms-settings:windowsupdate', icon: 'gear', ext: true },
     { id: 'winSecurity', sub: 'reparation', hidden: true, title: 'Sécurité Windows', desc: 'Antivirus et menaces.', open: 'ms-settings:windowsdefender', icon: 'gear', ext: true },
+    { id: 'netTcp', sub: 'reparation', hidden: true, admin: true, title: 'Débit rétabli', desc: 'Remet l’adaptation automatique de la réception (réglage d’origine de Windows).', ps: 'tcpNormal', done: 'Réglage d’origine de Windows remis. Effet immédiat pour les nouveaux téléchargements.', icon: 'net' },
+    { id: 'netSpeed', sub: 'reparation', hidden: true, admin: true, title: 'Vitesse automatique', desc: 'La carte et la box choisissent la vitesse la plus rapide.', ps: 'spdAuto', confirm: 'La connexion sera coupée quelques secondes : quittez votre partie en ligne d’abord. Continuer ?', done: 'La carte et la box choisissent maintenant la vitesse.', icon: 'net' },
     { id: 'netStatus', sub: 'reparation', hidden: true, title: 'État du réseau', desc: 'Cartes réseau de Windows.', open: 'ms-settings:network-status', icon: 'gear', ext: true },
     { id: 'trimOn', sub: 'disques', hidden: true, admin: true, title: 'Réactiver l’entretien automatique des disques', desc: 'TRIM et optimisation hebdomadaire de Windows de nouveau actifs.', ps: 'trimOn', icon: 'disk' },
     { id: 'gamebarSettings', sub: 'boost', hidden: true, title: 'Xbox Game Bar', desc: 'Réglages de la Game Bar.', open: 'ms-settings:gaming-gamebar', icon: 'gear', ext: true },

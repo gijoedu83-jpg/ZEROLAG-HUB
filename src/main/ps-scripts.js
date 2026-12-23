@@ -347,14 +347,58 @@ $bat=$null; if($bd -and $bf -and $bd.DesignedCapacity){ $bat=@{design=[int64]$bd
 $tr=(Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem').DisableDeleteNotification
 $sdf=Get-ScheduledTask -TaskPath '\Microsoft\Windows\Defrag\' -TaskName 'ScheduledDefrag'
 J @{ok=$true; pnp=$pnp; reboot=[bool]$rb; av=$av; rp=$rp; bat=$bat; trimOff=([int]$tr -eq 1); careOff=([bool]$sdf -and [string]$sdf.State -eq 'Disabled'); admin=[bool]$adm}`,
-  hlNet: String.raw`$Ad=New-Object System.Collections.ArrayList
-foreach($a in Get-NetAdapter -Physical | Where-Object { $_.Status -eq 'Up' }){ [void]$Ad.Add(@{n=[string]$a.InterfaceDescription; sp=[int64]$a.ReceiveLinkSpeed; wifi=[bool](([string]$a.PhysicalMediaType + ' ' + [string]$a.InterfaceDescription) -match '802\.11|Wireless|Wi-Fi|WLAN')}) }
-$sig=$null; foreach($ln in (netsh wlan show interfaces)){ if($ln -match '^\s*Signal\s*:\s*(\d+)\s*%'){ $sig=[int]$Matches[1] } }
-$pg=$null; try { $rt=Get-CimInstance Win32_IP4RouteTable -Filter 'Destination=''0.0.0.0'' AND Mask=''0.0.0.0''' | Sort-Object Metric1 | Select-Object -First 1
+  /* Connexion : cartes actives, Wi-Fi (signal, bande, norme ; jamais le nom du réseau), 20 pings de la box, trafic pendant ce temps. Rien ne sort du réseau local. */
+  hlNet: String.raw`function phy($i){ $c=Get-NetAdapter -InterfaceIndex $i; $c -and ($c.HardwareInterface -or [string]$c.InterfaceDescription -match 'Hyper-V|VMware|VirtualBox|Multiplexor|Bridge') }
+$Ad=New-Object System.Collections.ArrayList
+foreach($a in Get-NetAdapter -Physical | Where-Object { $_.Status -eq 'Up' }){ $w=[bool](([string]$a.PhysicalMediaType + ' ' + [string]$a.InterfaceDescription) -match '802\.11|Wireless|Wi-Fi|WLAN'); $sd=$null
+  if(-not $w){ $sd=Get-NetAdapterAdvancedProperty -Name ([WildcardPattern]::Escape([string]$a.Name)) | Where-Object { [string]$_.RegistryKeyword -eq '*SpeedDuplex' } | Select-Object -First 1 }
+  [void]$Ad.Add(@{n=[string]$a.InterfaceDescription; id=[string]$a.InterfaceGuid; ix=[int]$a.ifIndex; sp=[int64]$a.ReceiveLinkSpeed; wifi=$w; sd=$(if($sd){ [string]@($sd.RegistryValue)[0] }); sm=@($(if($sd){ $sd.ValidDisplayValues }))}) }
+$sig=$null; $band=$null; $rad=$null; $chn=0; $bars=$null
+if(@($Ad | Where-Object { $_.wifi }).Count){
+  foreach($ln in (netsh wlan show interfaces)){ if($ln -match '^\s*Signal\s*:\s*(\d+)\s*%'){ $sig=[int]$Matches[1] } elseif($ln -match ':\s*802\.11(\w+)\s*$'){ $rad=$Matches[1] } elseif($ln -match ':\s*(2[.,]4|5|6)\s*GHz\s*$'){ $band=$Matches[1].Replace(',','.') } elseif($ln -match '^\s*(Canal|Channel|Kanal)\s*:\s*(\d+)\s*$'){ $chn=[int]$Matches[2] } }
+  if(-not $band -and $chn){ $band=$(if($chn -le 14){ '2.4' } else { '5' }) }
+  if($null -eq $sig){ try { $pf=[Windows.Networking.Connectivity.NetworkInformation,Windows.Networking.Connectivity,ContentType=WindowsRuntime]::GetInternetConnectionProfile(); if($pf -and $pf.IsWlanConnectionProfile){ $bars=[int]$pf.GetSignalBars() } } catch {} }
+}
+$rts=@(Get-CimInstance Win32_IP4RouteTable -Filter 'Destination=''0.0.0.0''' | Sort-Object Metric1); $rt=$null; $vpn=$false
+foreach($q in $rts){ if(phy $q.InterfaceIndex){ if(-not $rt -and [string]$q.Mask -eq '0.0.0.0'){ $rt=$q } } elseif(Get-NetAdapter -InterfaceIndex $q.InterfaceIndex){ $vpn=$true } }
+$ix=0; $ni=$null; $s0=$null; if($rt){ $ix=[int]$rt.InterfaceIndex; $ni=@([Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() | Where-Object { try { $_.GetIPProperties().GetIPv4Properties().Index -eq $ix } catch { $false } })[0] }
+if($ni){ $s0=$ni.GetIPStatistics() }; $sw=[Diagnostics.Stopwatch]::StartNew()
+$pg=$null; try {
 if($rt -and ([string]$rt.NextHop) -match '^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)'){ $png=New-Object System.Net.NetworkInformation.Ping; $ok=0; $t=@()
 for($i=0;$i -lt 20;$i++){ try { $r=$png.Send([string]$rt.NextHop,1000,[byte[]]::new(32)); if($r.Status -eq 'Success'){ $ok++; $t+=[int]$r.RoundtripTime } } catch {}; Start-Sleep -Milliseconds 100 }
 $pg=@{n=20; ok=$ok; t=$t} } } catch {}
-J @{ok=$true; list=@($Ad); signal=$sig; pg=$pg}`,
+$rx=$null; $tx=$null; if($s0){ if($sw.Elapsed.TotalSeconds -lt 1){ Start-Sleep -Milliseconds 1200 }; $s1=$ni.GetIPStatistics(); $se=$sw.Elapsed.TotalSeconds; $rx=[int64][math]::Max(0,8*($s1.BytesReceived-$s0.BytesReceived)/$se); $tx=[int64][math]::Max(0,8*($s1.BytesSent-$s0.BytesSent)/$se) }
+$tcp=[string](Get-NetTCPSetting -SettingName Internet | Select-Object -First 1).AutoTuningLevelLocal
+J @{ok=$true; list=@($Ad); signal=$sig; bars=$bars; band=$band; radio=$rad; pg=$pg; ix=$ix; vpn=$vpn; rx=$rx; tx=$tx; tcp=$tcp}`,
+  /* Réglages avancés du pilote réseau utiles ici (mêmes valeurs que le Gestionnaire de périphériques). Lecture seule. */
+  nicGet: String.raw`$l=New-Object System.Collections.ArrayList
+foreach($a in @(Get-NetAdapter -Physical | Where-Object { [string]$_.Status -notmatch 'Disabled|Not Present' })){
+  $w=[bool](([string]$a.PhysicalMediaType + ' ' + [string]$a.InterfaceDescription) -match '802\.11|Wireless|Wi-Fi|WLAN')
+  $re=$(if($w){ '^(MIMOPowerSaveMode|uAPSDSupport|IbssTxPower|RoamingPreferredBandType|Prefer(red)?Band|RoamAggressiveness|RegROAMSensitiveLevel)$' } else { '^(\*EEE|EEELinkAdvertisement|AdvancedEEE|EnableGreenEthernet|AutoDisableGigabit|PowerSavingMode|ULPMode|SipsEnabled)$' })
+  $pr=@(Get-NetAdapterAdvancedProperty -Name ([WildcardPattern]::Escape([string]$a.Name)) | Where-Object { $_.RegistryKeyword -match $re -or ($w -and [string]$_.DisplayName -match 'Preferred Band|Bande pr|Roaming|itin.rance|Transmi\w* Power|Tx Power|Puissance d') } | ForEach-Object { @{k=[string]$_.RegistryKeyword; d=[string]$_.DisplayName; v=[string]@($_.RegistryValue)[0]; vv=@($_.ValidRegistryValues); vd=@($_.ValidDisplayValues); df=[string]$_.DefaultRegistryValue} })
+  [void]$l.Add(@{id=[string]$a.InterfaceGuid; n=[string]$a.InterfaceDescription; wifi=$w; up=([string]$a.Status -eq 'Up'); props=$pr}) }
+J @{ok=$true; list=@($l)}`,
+  /* Écriture sans redémarrer la carte (nicRestart le fait une seule fois, après tous les réglages), puis relecture. */
+  nicSet: String.raw`$bad=@(); $msg=''; foreach($x in @($P.set)){ $a=Get-NetAdapter -Physical | Where-Object { [string]$_.InterfaceGuid -eq [string]$x.id } | Select-Object -First 1; if(-not $a){ continue }
+  $nm=[WildcardPattern]::Escape([string]$a.Name); $q=Get-NetAdapterAdvancedProperty -Name $nm | Where-Object { [string]$_.RegistryKeyword -eq [string]$x.k } | Select-Object -First 1
+  if($q){ try { $q | Set-NetAdapterAdvancedProperty -RegistryValue ([string]$x.v) -NoRestart -ErrorAction Stop } catch { $msg=$_.Exception.Message } }
+  $q=Get-NetAdapterAdvancedProperty -Name $nm | Where-Object { [string]$_.RegistryKeyword -eq [string]$x.k } | Select-Object -First 1; if(-not $q -or [string]@($q.RegistryValue)[0] -ne [string]$x.v){ $bad+=[string]$x.k } }
+J @{ok=($bad.Count -eq 0); bad=$bad; msg=$(if($msg){ $msg } else { 'La carte réseau a refusé le réglage' })}`,
+  /* La connexion se coupe quelques secondes ; attendue jusqu'à 25 s. Une carte débranchée n'est pas redémarrée (réglage lu au prochain branchement). */
+  nicRestart: String.raw`$ids=@(); foreach($x in @($P.ids)){ $a=Get-NetAdapter -Physical | Where-Object { [string]$_.InterfaceGuid -eq [string]$x -and [string]$_.Status -eq 'Up' } | Select-Object -First 1; if($a){ $ids+=$a.ifIndex; $a | Restart-NetAdapter -Confirm:$false } }
+$up=$false; for($i=0;$i -lt 50 -and -not $up;$i++){ Start-Sleep -Milliseconds 500; $up=$true; foreach($x in $ids){ if([string](Get-NetAdapter -InterfaceIndex $x).Status -ne 'Up' -or -not @(Get-NetIPAddress -InterfaceIndex $x -AddressFamily IPv4 | Where-Object { [string]$_.AddressState -eq 'Preferred' -and $_.IPAddress -notlike '169.254.*' }).Count){ $up=$false } } }
+J @{ok=$true; n=$ids.Count; up=$up}`,
+  tcpNormal: String.raw`foreach($x in @(Get-NetTCPSetting | Where-Object { [string]$_.AutoTuningLevelLocal -match 'Disabled|Restricted' })){ try { Set-NetTCPSetting -SettingName $x.SettingName -AutoTuningLevelLocal Normal -ErrorAction Stop } catch { $msg=$_.Exception.Message } }
+$tl=[string](Get-NetTCPSetting -SettingName Internet | Select-Object -First 1).AutoTuningLevelLocal
+if($tl -match 'Disabled|Restricted'){ J @{ok=$false; msg=$(if($msg){ $msg } else { 'Windows a refusé le réglage' })} } else { J @{ok=$true} }`,
+  spdAuto: String.raw`$n=0; $msg=''; foreach($a in @(Get-NetAdapter -Physical | Where-Object { [string]$_.Status -eq 'Up' })){ $q=Get-NetAdapterAdvancedProperty -Name ([WildcardPattern]::Escape([string]$a.Name)) | Where-Object { [string]$_.RegistryKeyword -eq '*SpeedDuplex' -and [string]@($_.RegistryValue)[0] -ne '0' } | Select-Object -First 1; if($q){ try { $q | Set-NetAdapterAdvancedProperty -RegistryValue '0' -ErrorAction Stop; $n++ } catch { $msg=$_.Exception.Message } } }
+if($n -or -not $msg){ Start-Sleep -Seconds 4; J @{ok=$true; n=$n} } else { J @{ok=$false; msg=$msg} }`,
+  /* Boost : le trafic du jeu passe avant le reste (étiquette de priorité DSCP 46, lue par le Wi-Fi et par certaines box). Règle en mémoire seulement : elle disparaît aussi au redémarrage du PC. */
+  qosOn: String.raw`Get-NetQosPolicy -PolicyStore ActiveStore | Where-Object { [string]$_.Name -like 'ZeroLag jeu*' } | Remove-NetQosPolicy -Confirm:$false
+$n=0; $msg=''; foreach($x in @($P.names)){ if($x){ try { New-NetQosPolicy -Name ('ZeroLag jeu '+($n+1)) -PolicyStore ActiveStore -AppPathNameMatchCondition ([string]$x) -NetworkProfile All -DSCPAction 46 -ErrorAction Stop | Out-Null; $n++ } catch { $msg=$_.Exception.Message } } }
+J @{ok=($n -gt 0); n=$n; msg=$msg}`,
+  qosOff: String.raw`Get-NetQosPolicy -PolicyStore ActiveStore | Where-Object { [string]$_.Name -like 'ZeroLag jeu*' } | Remove-NetQosPolicy -Confirm:$false
+J @{ok=$true; left=@(Get-NetQosPolicy -PolicyStore ActiveStore | Where-Object { [string]$_.Name -like 'ZeroLag jeu*' }).Count}`,
   idxState: String.raw`$base='HKLM:\SOFTWARE\Microsoft\Windows Search\CrawlScopeManager\Windows\SystemIndex'
 $inc=New-Object System.Collections.ArrayList; $exc=New-Object System.Collections.ArrayList
 foreach($k in @('DefaultRules','WorkingSetRules')){ foreach($r in Get-ChildItem -LiteralPath (Join-Path $base $k)){ $pr=Get-ItemProperty -LiteralPath $r.PSPath; $u=[string]$pr.URL
@@ -446,9 +490,10 @@ J @{ok=$true}
 
 /* Moniteur ouvert : un seul PowerShell qui mesure en continu (au lieu d'un nouveau toutes les 3 s).
    Il s'arrête seul si l'app disparaît ou au bout de 15 min ; l'app l'arrête dès que le moniteur n'est plus affiché. */
-const LOOP_HEAD = String.raw`$gw=$null; $wifi=$false; $png=$null; $pp0=@{}; $tp0=$null; $nc=[Environment]::ProcessorCount; $gex=(([string]$P.game).ToLower() -replace '\.exe$','')
+const LOOP_HEAD = String.raw`$gw=$null; $ni=$null; $s0=$null; $t9=$null; $wifi=$false; $png=$null; $pp0=@{}; $tp0=$null; $nc=[Environment]::ProcessorCount; $gex=(([string]$P.game).ToLower() -replace '\.exe$','')
 if($P.ping){ try { $rt=Get-CimInstance Win32_IP4RouteTable -Filter 'Destination=''0.0.0.0'' AND Mask=''0.0.0.0''' | Sort-Object Metric1 | Select-Object -First 1
 if($rt -and ([string]$rt.NextHop) -match '^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)'){ $gw=[string]$rt.NextHop; $png=New-Object System.Net.NetworkInformation.Ping } } catch {}
+try { $ix=[int]$rt.InterfaceIndex; $ni=@([Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() | Where-Object { try { $_.GetIPProperties().GetIPv4Properties().Index -eq $ix } catch { $false } })[0]; if($ni){ $s0=$ni.GetIPStatistics(); $t9=[Diagnostics.Stopwatch]::StartNew() } } catch {}
 try { $wifi=[bool]@(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' -and $_.NdisPhysicalMedium -eq 9 }).Count -and -not @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' -and $_.NdisPhysicalMedium -eq 14 }).Count } catch {} }`;
 /* Applications actives en fond (coupables des saccades) : temps processeur et octets lus/écrits de chaque programme
  * entre deux lectures (15 s), regroupés par nom ; le jeu, ZeroLag et ce PowerShell exclus. Si $P.proc. */
@@ -459,14 +504,15 @@ foreach($pr in @(Get-CimInstance Win32_Process -Property ProcessId,Name,KernelMo
 if($tp0){ $sec=($now-$tp0).TotalSeconds; if($sec -gt 0){ $top=@($agg.GetEnumerator() | ForEach-Object { @{n=[string]$_.Key; c=[math]::Round(100*$_.Value[0]/1e7/$sec/$nc,1); io=[math]::Round($_.Value[1]/1MB/$sec,1)} } | Where-Object { $_.c -ge 1 -or $_.io -ge 2 } | Sort-Object { -($_.c + $_.io) } | Select-Object -First 6) } }
 $pp0=$cur; $tp0=$now }`;
 const LOOP_EXTRA = String.raw`$lim=$null; try { $lim=[int](Get-CimInstance Win32_PerfFormattedData_Counters_ProcessorInformation -Filter 'Name=''_Total''').PercentPerformanceLimit } catch {}
-$pg=$null; if($png){ $ok=0; $t=@(); for($i=0;$i -lt 10;$i++){ try { $r=$png.Send($gw,1000,[byte[]]::new(32)); if($r.Status -eq 'Success'){ $ok++; $t+=[int]$r.RoundtripTime } } catch {}; Start-Sleep -Milliseconds 200 }; $pg=@{n=10; ok=$ok; t=$t; wifi=$wifi} }`;
+$pg=$null; if($png){ $ok=0; $t=@(); for($i=0;$i -lt 10;$i++){ try { $r=$png.Send($gw,1000,[byte[]]::new(32)); if($r.Status -eq 'Success'){ $ok++; $t+=[int]$r.RoundtripTime } } catch {}; Start-Sleep -Milliseconds 200 }; $pg=@{n=10; ok=$ok; t=$t; wifi=$wifi} }
+$nw=$null; if($s0){ try { $s1=$ni.GetIPStatistics(); $se=$t9.Elapsed.TotalSeconds; if($se -gt 1){ $nw=@{rx=[math]::Round([math]::Max(0,8*($s1.BytesReceived-$s0.BytesReceived)/1e6/$se),1); tx=[math]::Round([math]::Max(0,8*($s1.BytesSent-$s0.BytesSent)/1e6/$se),1)}; $s0=$s1; $t9.Restart() } } catch {} }`;
 {
   const body = S.monitor.replace(/\nJ @\{cpu=(.*)\}$/s, (m, x) => '\n[Console]::Out.WriteLine((J @{cpu=' + x + '})); [Console]::Out.Flush()');
   if (body === S.monitor) throw new Error('monitorLoop : script moniteur inattendu');
   /* Rapport de partie : un seul PowerShell en priorité basse pour toute la partie, une lecture de la carte graphique toutes les 15 s. */
   /* + bridage du processeur (% Performance Limit : 100 = aucune limite) et ping de la box (passerelle à adresse privée
    * seulement, 10 pings de 32 octets toutes les 15 s, si $P.ping) : rien ne sort du réseau local. */
-  const g = S.gpuLite.replace(/\nJ @\{gpu=(.*)\}$/s, (m, x) => '\n' + LOOP_EXTRA + '\n' + LOOP_PROC + '\n[Console]::Out.WriteLine((J @{lim=$lim; pg=$pg; top=$top; gpu=' + x + '})); [Console]::Out.Flush()');
+  const g = S.gpuLite.replace(/\nJ @\{gpu=(.*)\}$/s, (m, x) => '\n' + LOOP_EXTRA + '\n' + LOOP_PROC + '\n[Console]::Out.WriteLine((J @{lim=$lim; pg=$pg; nw=$nw; top=$top; gpu=' + x + '})); [Console]::Out.Flush()');
   if (g === S.gpuLite) throw new Error('gpuLoop : script inattendu');
   S.gpuLoop = LOOP_HEAD + '\n$t0=Get-Date\nwhile($true){\n' + g + '\nif(-not (Get-Process -Id $P.pp)){ break }; if(((Get-Date)-$t0).TotalHours -gt 6){ break }; Start-Sleep -Seconds 15 }';
   /* Accueil : carte graphique (utilisation 3D + mémoire vidéo) en continu par un seul PowerShell, au lieu d'un nouveau toutes les 4 s. */
