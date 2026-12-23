@@ -75,8 +75,8 @@ jobs:
       - name: Essais
         shell: bash
         run: |
-          set -o pipefail
-          export ZLT="$(cygpath -w "$RUNNER_TEMP/zlt")"; timeout 420 npx electron tests/win-fenetre/desinst.js 2>&1 | cat
+          # Journal dans un fichier : un désinstalleur resté ouvert ne doit pas bloquer la suite
+          export ZLT="$(cygpath -w "$RUNNER_TEMP/zlt")"; r=0; timeout 420 npx electron tests/win-fenetre/desinst.js > "$RUNNER_TEMP/zlt/journal.txt" 2>&1 || r=$?; cat "$RUNNER_TEMP/zlt/journal.txt"; exit $r
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'desinstaller-${{ matrix.os }}', path: '${{ runner.temp }}/zlt/img', if-no-files-found: ignore }

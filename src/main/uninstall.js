@@ -121,11 +121,13 @@ function create(o) { // o : { b, log, games, store, shell, desktop, backups, env
     last = new Map(out.map(a => [a.id, a]));
     return out.map(a => ({ id: a.id, name: a.name, pub: a.pub, ver: a.ver, size: a.size, date: a.date, st: a.st, store: !!a.store, direct: a.direct, launcher: !!a.launcher, care: a.care, run: a.run }));
   }
-  /* Tailles que Windows ne donne pas : mesurées à part, sans retarder la liste. */
-  async function sizes() {
-    const l = [...last.values()].filter(a => !a.size && a.loc && (a.store || zone(a.loc, E)) && !meas.has(a.id + a.ver) && there(a.loc)).sort((x, y) => (y.store ? 1 : 0) - (x.store ? 1 : 0)).slice(0, 150), out = {};
-    if (l.length) arr(await b.ps('dirSizes', { l: l.map(a => a.loc), s: 20, m: 6 }, { low: true })).forEach((n, i) => meas.set(l[i].id + l[i].ver, n > 0 ? n : 0)); // mesurées une seule fois tant que l'app est ouverte
-    for (const a of last.values()) { const n = !a.size && meas.get(a.id + a.ver); if (n) { a.size = n; out[a.id] = n; } } return out;
+  /* Tailles que Windows ne donne pas : mesurées à part, sans retarder la liste. D'abord 2 s par dossier au plus ; les très gros (long = true) ensuite, 15 s au plus. Une seule mesure à la fois, gardée tant que l'app est ouverte. */
+  let sizing = null;
+  async function sizes(long) {
+    while (sizing) await sizing; const key = a => a.id + a.ver, ok = a => (long ? meas.get(key(a)) === 0 : !meas.has(key(a)));
+    const l = [...last.values()].filter(a => !a.size && a.loc && (a.store || zone(a.loc, E)) && ok(a) && there(a.loc)).slice(0, 150), out = {};
+    if (l.length) { sizing = b.ps('dirSizes', { l: l.map(a => a.loc), s: long ? 45 : 20, m: long ? 15 : 2 }, { low: true }).then(r => l.forEach((a, i) => meas.set(key(a), arr(r)[i] > 0 ? arr(r)[i] : long ? -1 : 0)), () => {}); await sizing; sizing = null; }
+    for (const a of last.values()) { const n = !a.size && meas.get(key(a)); if (n > 0) { a.size = n; out[a.id] = n; } } return out;
   }
 
   function stop() { if (job && job.w) job.w.stop(); job = null; }

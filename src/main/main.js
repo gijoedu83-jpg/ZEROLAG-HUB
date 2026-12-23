@@ -363,7 +363,7 @@ app.whenReady().then(async () => {
     health: () => engine.health(), netInfo: () => engine.netInfo(),
     // Seule connexion en ligne de l'app, à la demande (cœur de l'app ; l'interface reste sans accès extérieur).
     uninstallApp: id => engine.uninstallApp(id),
-    unList: () => uninst.list(), unSizes: () => uninst.sizes(), unStart: id => uninst.start(id), unState: f => uninst.state(!!f), unStop: () => { uninst.stop(); return true; }, unLeft: () => uninst.leftovers(), unClean: l => uninst.clean(l), unKeep: () => uninst.keep(), unPend: () => uninst.pend(), unPending: () => uninst.pending(), unRestore: f => uninst.restore(f),
+    unList: () => uninst.list(), unSizes: l => uninst.sizes(!!l), unStart: id => uninst.start(id), unState: f => uninst.state(!!f), unStop: () => { uninst.stop(); return true; }, unLeft: () => uninst.leftovers(), unClean: l => uninst.clean(l), unKeep: () => uninst.keep(), unPend: () => uninst.pend(), unPending: () => uninst.pending(), unRestore: f => uninst.restore(f),
     idxState: () => engine.idxState(), volumes: () => engine.volumes(), volAction: (l, k, v) => engine.volAction(l, k, v), volCare: () => engine.volCare(), rpLast: () => backend.ps('rpLast'), consoles: () => backend.consoles(), fpsDiag: () => require('./fps').diag(),
     apply: (changes, label) => engine.apply(changes, label),
     drift: () => engine.drift(), driftKeep: ids => engine.driftKeep(ids), // réglages posés par ZeroLag et changés ensuite en dehors de l'app

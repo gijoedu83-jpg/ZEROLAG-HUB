@@ -614,7 +614,7 @@
     return share('un', async () => {
       S.unAt = Date.now(); try { S.un = await api('unList'); S.unErr = ''; } catch (e) { S.unErr = 'Windows n’a pas donné la liste. Cliquez sur « Actualiser ».'; if (S.sub === 'detectees') render(false, true); return; }
       const ids = new Set(S.un.map(a => a.id)); for (const x of [...unSel()]) if (!ids.has(x)) S.unSel.delete(x); if (S.sub === 'detectees') render(false, true);
-      api('unSizes').then(z => { let n = 0; for (const a of S.un || []) if (z && z[a.id]) { a.size = z[a.id]; n++; } if (n && S.sub === 'detectees' && S.tab === 'optim') render(false, true); }).catch(() => {});
+      const put = z => { let n = 0; for (const a of S.un || []) if (z && z[a.id]) { a.size = z[a.id]; n++; } if (n && S.sub === 'detectees' && S.tab === 'optim') render(false, true); }; api('unSizes').then(z => { put(z); return api('unSizes', 1); }).then(put).catch(() => {});
     });
   }
   const unNames = L => L.map(a => a.name).join(', ');
