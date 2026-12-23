@@ -33,12 +33,13 @@ async function juste() { // processeur occupé, disque qui écrit : valeurs lues
 }
 if (process.env.SIMPLE) (async () => { // relancé sans droits administrateur
   const out = []; console.log = (...a) => out.push(a.join(' ')); const adm = await run('[string]([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)');
-  const n = await loop('nouvelle', 4000, "[Threading.Thread]::CurrentThread.CurrentCulture='fr-FR'; "); out.push('ADMIN ' + adm + ' ; mesures ' + n.got.length + ' ; programmes ' + [].concat((n.got[1] || {}).procs || []).length); fs.writeFileSync(process.env.SIMPLE, out.join('\n')); process.exit(0);
+  const X = "[Threading.Thread]::CurrentThread.CurrentCulture='fr-FR'; function Get-CimInstance { [Console]::Error.WriteLine('WMI') }; "; const n = await loop('nouvelle', 4000, X), g = await loop('accueil', 3000, X); // WMI remplacé par un signal : la lecture directe doit suffire
+  out.push('SECOURS ' + /WMI/.test(n.err + g.err) + ' ; accueil ' + g.got.length); out.push('ADMIN ' + adm + ' ; mesures ' + n.got.length + ' ; programmes ' + [].concat((n.got[1] || {}).procs || []).length); fs.writeFileSync(process.env.SIMPLE, out.join('\n')); process.exit(0);
 })();
 else (async () => {
   await run('1'); await serie('PC calme', 4000, 1800); await juste();
   const F = path.join(os.tmpdir(), 'zl-simple.txt'), B = path.join(os.tmpdir(), 'zl-simple.cmd'); fs.writeFileSync(B, '@set SIMPLE=' + F + '\r\n@"' + process.execPath + '" "' + __filename + '"\r\n'); execFile('runas.exe', ['/trustlevel:0x20000', B], () => {});
-  for (let i = 0; i < 100 && !fs.existsSync(F); i++) await wait(300); await wait(300); const s = fs.existsSync(F) ? fs.readFileSync(F, 'utf8') : 'aucune réponse'; console.log('\n===== Sans droits administrateur, en français\n' + s); ok(/ADMIN False ; mesures ([3-9]|\d\d) ; programmes [1-9]/.test(s), 'compteurs lus sans droits administrateur, Windows en français');
+  for (let i = 0; i < 100 && !fs.existsSync(F); i++) await wait(300); await wait(300); const s = fs.existsSync(F) ? fs.readFileSync(F, 'utf8') : 'aucune réponse'; console.log('\n===== Sans droits administrateur, en français\n' + s); ok(/ADMIN False ; mesures ([3-9]|\d\d) ; programmes [1-9]/.test(s), 'compteurs lus sans droits administrateur, Windows en français'); ok(/SECOURS false ; accueil [3-9]/.test(s), 'lecture directe suffisante, WMI jamais appelé');
   const l = []; for (let i = 0; i < 260; i++) { l.push(spawn('ping.exe', ['-n', '900', '-w', '1000', '127.0.0.1'], { stdio: 'ignore', windowsHide: true, detached: true })); if (i % 20 === 0) await wait(200); }
   await wait(4000); await serie('PC chargé', 7000, 3500); l.forEach(p => { try { p.kill(); } catch (e) {} }); console.log(bad ? bad + ' échec(s)' : 'moniteur : tout réussi'); process.exit(bad ? 1 : 0);
 })();
