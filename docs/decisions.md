@@ -1,5 +1,7 @@
 # Décisions (la plus récente en haut)
 
+- **23/12** : 1.1.17 publiée en tout dernier, une fois toutes les autres tâches finies (demande de l'utilisateur). Le salon Discord est mis en ligne juste après.
+- **23/12** : Scripts PowerShell : jamais une fonction du nom d'un raccourci de PowerShell (il passe avant elle ; `rd` efface un dossier). Contrôle automatique dans `tests/run.js`.
 - **23/12** : Moniteur et carte graphique de l'Accueil : compteurs de Windows lus directement (.NET, `PerformanceCounterCategory`), plus par WMI qui prend deux mesures à 250 ms pour chaque famille (3,5 à 6 s par lecture, 9 s pour la première sur un PC chargé). WMI reste en secours si les compteurs sont illisibles. Une mesure par seconde ; la pause dure au moins trois fois la lecture (`turn` dans `ps-scripts.js`).
 - **23/12** : Relance en administrateur : l'intro est la première image et son animation va au bout (1,9 s au moins). Une ouverture sans intro est réservée au cas où les données sont déjà en mémoire (`q` dans `createWindow`).
 - **23/12** : Bouton en attente (`.btn.busy`) : le rond d'attente remplace l'icône, jamais les deux.

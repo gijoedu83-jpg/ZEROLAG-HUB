@@ -20,7 +20,7 @@ Déjà installé : cliquez sur le bouton de version en bas à gauche pour mettre
 - Les pages Disques et Réparation utilisent toute la largeur.
 
 ### Moniteur : données presque immédiates, actualisées chaque seconde
-- Processeur, mémoire, carte graphique, disques, réseau et applications arrivent en une à deux secondes, même sur un PC chargé, au lieu de dix.
+- Processeur, mémoire, carte graphique, disques, réseau et applications arrivent en une seconde environ, trois à quatre sur un PC très chargé, au lieu de dix.
 - Les valeurs avancent ensuite **chaque seconde**, sans arrêt entre deux mesures.
 - La liste ne bouge plus quand la souris est dessus : le bouton « Fermer » visé reste en place.
 - La carte graphique de l'Accueil profite de la même lecture, plus légère pour le PC.
