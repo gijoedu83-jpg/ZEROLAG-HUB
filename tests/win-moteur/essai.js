@@ -27,7 +27,7 @@ const plan = async () => ((await run('powercfg.exe', ['/getactivescheme'])).out.
   const E = createEngine(be); await E.snapshot();
 
   // Vieillit un élément et tout ce qu'il contient (création et modification)
-  const age = (p, j) => execFileSync('powershell.exe', ['-NoProfile', '-Command', "$d=(Get-Date).AddDays(-" + j + "); foreach($i in @(Get-ChildItem -LiteralPath $env:ZLA -Recurse -Force)+@(Get-Item -LiteralPath $env:ZLA -Force)){ if($i){ $i.CreationTime=$d; $i.LastWriteTime=$d } }"], { env: Object.assign({}, process.env, { ZLA: p }) });
+  const age = (p, j) => execFileSync('powershell.exe', ['-NoProfile', '-Command', "$env:PSModulePath=$PSHOME+'\\Modules'; $d=(Get-Date).AddDays(-" + j + "); foreach($i in @(Get-ChildItem -LiteralPath $env:ZLA -Recurse -Force)+@(Get-Item -LiteralPath $env:ZLA -Force)){ if($i){ $i.CreationTime=$d; $i.LastWriteTime=$d } }"], { env: Object.assign({}, process.env, { ZLA: p }) });
   const put = (p, n) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, Buffer.alloc(n)); return p; }, has = p => fs.existsSync(p);
   await part('Nettoyage : fichiers temporaires', async () => {
     const cible = path.join(T, 'documents'), t = n => path.join(TMP, n); put(path.join(cible, 'precieux.bin'), 900000);
@@ -198,7 +198,7 @@ const plan = async () => ((await run('powercfg.exe', ['/getactivescheme'])).out.
     await E.boost(true); ok(!E.boostState().net, 'Boost sans jeu : aucune règle'); await E.netPrio(exe); ok(E.boostState().net.on, 'jeu repéré ensuite : règle posée'); await E.boost(false); store.set('boost', {});
   });
   await part('Carte réseau : économies d’énergie (propriétés d’essai ajoutées au pilote)', async () => {
-    const CL = 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e972-e325-11ce-bfc1-08002be10318}', psx = c => execFileSync('powershell.exe', ['-NoProfile', '-Command', c]).toString().trim();
+    const CL = 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e972-e325-11ce-bfc1-08002be10318}', psx = c => execFileSync('powershell.exe', ['-NoProfile', '-Command', "$env:PSModulePath=$PSHOME+'\\Modules'; " + c]).toString().trim();
     psx("$g=(Get-NetAdapter -Physical | Where-Object { $_.Status -eq 'Up' } | Select-Object -First 1).InterfaceGuid; foreach($k in Get-ChildItem -LiteralPath '" + CL + "' -ErrorAction SilentlyContinue){ if((Get-ItemProperty -LiteralPath $k.PSPath -ErrorAction SilentlyContinue).NetCfgInstanceId -eq $g){ foreach($p in @(@('*EEE','Energy-Efficient Ethernet','1'),@('AdvancedEEE','Advanced EEE','0'),@('EnableGreenEthernet','Green Ethernet','1'))){ $b=$k.OpenSubKey('',$true); $b.SetValue($p[0],$p[2]); $n=$b.CreateSubKey('Ndi\\params\\'+$p[0]); $n.SetValue('ParamDesc',$p[1]); $n.SetValue('default',$p[2]); $n.SetValue('type','enum'); $e=$n.CreateSubKey('enum'); $e.SetValue('0','Disabled'); $e.SetValue('1','Enabled') } } }");
     const read = async () => { const n = await be.ps('nicGet'), a = [].concat(n.list).find(x => x.up); return a ? Object.fromEntries([].concat(a.props).map(p => [p.k, p.v])) : null; };
     const N0 = await be.ps('nicGet'); console.log('      ' + JSON.stringify(N0).slice(0, 700)); let t0 = Date.now(); const i = await E.netInfo(), tn = Date.now() - t0; console.log('      netInfo ' + tn + ' ms ' + JSON.stringify(i).slice(0, 700));
