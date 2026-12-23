@@ -1,7 +1,7 @@
 /* ZeroLag Hub — interface. Toute action système passe par api() (pont Electron, ou simulation dans un navigateur). */
 (function () {
   'use strict';
-  const C = window.ZL_CATALOG, TIPS = window.ZL_TIPS || { find: () => null, tipsFor: () => [], forReport: () => [] }, DRV = window.ZL_DRIVERS, HW = window.ZL_HW, NET = window.ZL_NET;
+  const C = window.ZL_CATALOG, TIPS = window.ZL_TIPS || { find: () => null, tipsFor: () => [], forReport: () => [] }, DRV = window.ZL_DRIVERS, HW = window.ZL_HW, NET = window.ZL_NET, TR = window.ZL_TREND, CARD = window.ZL_CARD;
   const $ = s => document.querySelector(s);
   const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const api = (m, ...a) => (window.zlBridge ? window.zlBridge.call(m, ...a) : window.zlMock.api[m](...a));
@@ -14,7 +14,7 @@
   const IC = {
     gauge: '<path d="M4 17a8.5 8.5 0 1 1 16 0M12 15l4-5"/><circle cx="12" cy="15" r="1.4"/>', temp: '<path d="M10 13.5V5a2 2 0 1 1 4 0v8.5a4 4 0 1 1-4 0ZM12 9v7"/>',
     down: '<path d="M6 9l6 6 6-6"/>', pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>', eyeoff: '<path d="M4 4l16 16"/><path d="M9.6 5.4A10 10 0 0 1 12 5.1c5 0 8.4 4.1 9.5 6.9a13 13 0 0 1-2.7 3.9M6.2 7.1A13.4 13.4 0 0 0 2.5 12c1.1 2.8 4.5 6.9 9.5 6.9a9.7 9.7 0 0 0 4-.9"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>', dl: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', restart: '<path d="M4.6 15A8 8 0 1 0 6 6.3"/><path d="M4 3v4.5h4.5"/>', ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
-    up: '<path d="M6 15l6-6 6 6"/>',
+    up: '<path d="M6 15l6-6 6 6"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', fall: '<path d="M3 7l7 7 4-4 7 7M21 11v6h-6"/>', undo: '<path d="M4 9h11a5 5 0 0 1 0 10H9M4 9l4-4M4 9l4 4"/>', scale: '<path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/>',
     gpu: '<rect x="2" y="6" width="20" height="11" rx="2"/><circle cx="9" cy="11.5" r="3"/><path d="M15 9.5h4M15 13.5h4M5 17v3M2 6V4"/>',
     ram: '<rect x="2" y="7" width="20" height="9" rx="1.5"/><path d="M6 10v3M10 10v3M14 10v3M18 10v3M5 16v2M9 16v2M15 16v2M19 16v2"/>',
     board: '<rect x="3" y="3" width="18" height="18" rx="2"/><rect x="7" y="7" width="6" height="6" rx="1"/><path d="M16 7h2M16 10h2M7 16h10M3 9H1M3 15H1"/>',
@@ -77,7 +77,7 @@
     t.className = 'toast' + (kind ? ' ' + kind : '');
     t.innerHTML = nb('<span>' + esc(msg) + '</span>' + (sub ? '<small>' + esc(sub) + '</small>' : ''));
     $('#toasts').appendChild(t);
-    setTimeout(() => { t.style.transition = 'opacity .3s'; t.style.opacity = '0'; setTimeout(() => t.remove(), 320); }, kind === 'bad' ? 6000 : 4200);
+    setTimeout(() => { t.style.transition = 'opacity .3s'; t.style.opacity = '0'; setTimeout(() => t.remove(), 320); }, Math.max(kind === 'bad' ? 6000 : 4200, Math.min(11000, 2000 + 55 * (String(msg).length + String(sub || '').length)))); // long texte : affiché le temps de le lire
   }
   /* Clavier : l'élément choisi le reste quand la page est redessinée ; une fenêtre prend la main, puis la rend. */
   const fKey = e => e.tagName + [...e.attributes].filter(a => /^(data-|id$)/.test(a.name)).map(a => a.name + '=' + a.value).join('|');
@@ -1029,7 +1029,7 @@
         '<button class="btn out ico" data-go="entretien:nettoyage" title="Modifier la sélection" aria-label="Modifier la sélection">' + icon('gear') + '</button><button class="btn out" data-act="homeClean"' + (S.busy.cleanAll || !names.length ? ' disabled' : '') + '>' + icon('trash') + (S.busy.cleanAll ? 'Nettoyage…' : 'Nettoyer') + '</button></div>'; }
     // Performances : un seul bloc de mesures, distinct de la carte d'action du nettoyage (même ligne, même hauteur)
     h += '<div class="card home-perf" data-go="pc:moniteur" title="Ouvrir le moniteur détaillé" role="link" tabindex="0"><div class="mini" id="mini">' + miniHtml() + '</div></div></div>';
-    h += homeProfiles();
+    h += homeProfiles() + driftHtml();
     const games = (S.games || []).map((g, i) => ({ g, i, at: ((S.settings.played || {})[g.exe]) || 0 })).sort((a, b) => b.at - a.at || a.g.name.localeCompare(b.g.name, 'fr'));
     h += '<div class="bar-top hsec"><div class="group" style="margin:0;padding:0">Jouer avec Boost<span class="slots-n">' + homeSlots(games).filter(Boolean).length + ' / 4 emplacements</span></div><span class="grow"></span><button class="btn out sm" data-go="jeux:jeux">' + icon('plus') + 'Gérer les jeux</button></div>';
     const slots = homeSlots(games);
@@ -1079,12 +1079,28 @@
       (d.length && S.pdOpen ? '<div class="pdiff-l">' + d.map(x => '<div class="' + (x.lock ? 'lk' : skip.has(x.t.id) ? 'off' : '') + '">' + (x.lock ? '<span class="pd-ck lk" title="Droits administrateur requis">🔒</span>' : '<button class="incl pd-ck' + (skip.has(x.t.id) ? '' : ' on') + '" data-pdskip="' + x.t.id + '" title="Inclure ce réglage quand vous appliquez le profil"><i>' + icon('ok') + '</i></button>') + '<span class="pd-sub">' + esc(x.sub || '') + '</span><b>' + esc(x.t.title) + '</b><span class="pd-v">' + esc(x.from) + ' → <i>' + esc(x.to) + '</i>' + (x.lock ? ' · admin' : '') + '</span></div>').join('') + '</div>' : '') + '</div>';
     return h;
   }
+  /* Réglages posés par ZeroLag et revenus en arrière en dehors de l'app. L'app dit quand, jamais qui : Windows, un pilote ou un autre logiciel ont pu le faire. */
+  function driftHtml() {
+    const L = (S.drift || []).map(x => ({ x, t: C.byId(x.id) })).filter(o => o.t), n = L.length; if (!n || S.boost) return '';
+    const low = x => { const t = x.split(' : ')[0].replace(/^(Désactiver|Couper|Supprimer|Bloquer|Préférer) (les |la |le |l’)?/, ''); return /[A-Z-]/.test(t[1] || '') ? t : t[0].toLowerCase() + t.slice(1); }, nm = L.slice(0, n > 4 ? 3 : 4).map(o => '<u>' + esc(low(o.t.title)) + '</u>').join(', ') + (n > 4 ? ' et ' + (n - 3) + ' autres' : '');
+    const up = L.every(o => o.x.win), d = up && L[0].x.d ? new Date(L[0].x.d + 'T12:00') : null, lk = L.filter(o => o.t.admin && !S.info.admin).length, ok = n - lk;
+    return '<div class="card pdiff lost"><span class="ri">' + icon(up ? 'win' : 'undo') + '</span><div class="tx"><b>' + (n > 1 ? n + ' de vos réglages ont été annulés' : '1 de vos réglages a été annulé') + '</b><small>' +
+      (up ? 'Depuis la ' + (d ? 'mise à jour de Windows du ' + d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : 'dernière mise à jour de Windows') : 'En dehors de ZeroLag') + ' : ' + nm + '.' + (lk ? ' ' + (ok ? lk + ' demande' + (lk > 1 ? 'nt' : '') : 'Les remettre demande') + ' les droits administrateur.' : '') + '</small></div>' +
+      '<div class="home-btns"><button class="btn out" data-act="driftKeep" title="Garder l’état actuel : ce message ne revient pas">Garder ainsi</button>' + (lk ? '<button class="btn ' + (ok ? 'out' : 'pri') + '" data-act="relaunch">' + icon('lock') + 'Relancer en admin</button>' : '') + (ok ? '<button class="btn pri" data-act="driftFix"' + (S.applying ? ' disabled' : '') + '>' + icon('undo') + 'Remettre (' + ok + ')</button>' : '') + '</div></div>';
+  }
+  const driftLoad = () => api('drift').then(l => { const was = JSON.stringify(S.drift || []); S.drift = l || []; if (S.tab === 'accueil' && JSON.stringify(S.drift) !== was) render(); }).catch(() => {});
+  async function driftFix() {
+    if (S.applying) return; const keep = S.pending, mine = {}; // les autres réglages en attente ne partent pas avec
+    for (const x of S.drift || []) { const t = C.byId(x.id); if (t && !(t.admin && !S.info.admin)) mine[x.id] = x.v; }
+    if (!Object.keys(mine).length) return; S.pending = mine; await applyPending();
+    S.pending = Object.fromEntries(Object.entries(keep).filter(([id]) => !(id in mine))); render();
+  }
   async function applyHomePreset() {
     if (S.applying) return; // double clic pendant l'application : ignoré (sinon 2 notifications identiques)
     const p = homePreset(); presetPending(p);
     for (const id of S.pdSkip || []) delete S.pending[id];
     if (!Object.keys(S.pending).length) return toast('Rien à modifier', 'Le profil ' + p.label + ' est déjà appliqué.');
-    await applyPending(); S.pdHide = true; S.pdOpen = false; render(); if (S.analysis) await analyze();
+    await applyPending(p.label); S.pdHide = true; S.pdOpen = false; render(); if (S.analysis) await analyze();
   }
   /* Mini-moniteur : mesure seulement quand l'Accueil est affiché et la fenêtre visible ; mise à jour de la bande seule. */
   function miniHtml() {
@@ -1351,10 +1367,82 @@
   }
   function vReports() {
     const L = S.sessions || [], on = !!(S.boostCfg || {}).report;
-    return '<div class="bar-top"><h1 class="h1">Rapports de <em>partie</em></h1><span class="grow"></span><label class="rp-on"><span>' + (on ? 'Rapport à chaque partie avec le Boost' : 'Rapport désactivé') + '</span><button class="sw' + (on ? ' on' : '') + '" data-bcfg="report"></button></label></div>' +
-      '<p class="lead">Ce qui a limité votre PC pendant vos parties avec le Boost. Les 20 dernières restent sur ce PC.</p>' +
+    const T = S.btest;
+    return '<div class="bar-top"><h1 class="h1">Rapports de <em>partie</em></h1><span class="grow"></span><button class="btn out bt-go" data-act="boostTest">' + icon('scale') + (!T ? 'Tester le Boost' : T.step === 'done' ? 'Résultat du test' : 'Test du Boost : ' + (T.step === 'on' ? '1 partie sur 2' : 'en cours')) + '</button><label class="rp-on"><span>' + (on ? 'Rapport à chaque partie avec le Boost' : 'Rapport désactivé') + '</span><button class="sw' + (on ? ' on' : '') + '" data-bcfg="report"></button></label></div>' +
+      '<p class="lead">Vos FPS partie après partie, et ce qui a limité votre PC. Tout reste sur ce PC.</p>' + trendHtml() +
       (L.length ? sessionsHtml(L) : '<div class="empty">' + (on ? 'Aucun rapport pour l’instant. Jouez au moins 2 minutes avec le Boost : il arrive à la fermeture du jeu.' : 'Activez le rapport, puis jouez au moins 2 minutes avec le Boost : il arrive à la fermeture du jeu.') + '</div>') +
       '<div class="foot-n">Mesures légères : processeur et mémoire toutes les 5 s, le reste toutes les 15 s en priorité basse. FPS lus par PresentMon (Intel). Rien n’est envoyé en ligne.</div>';
+  }
+  /* ---------- suivi des FPS par jeu ---------- */
+  const dMois = t => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }), dur = ms => { const m = Math.round(ms / 60000); return m >= 60 ? Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') : m + ' min'; };
+  const sinceDay = t => { const n = Math.round((new Date().setHours(12, 0, 0, 0) - new Date(t).setHours(12, 0, 0, 0)) / 864e5); return n <= 0 ? 'aujourd’hui' : n === 1 ? 'hier' : n < 7 ? new Date(t).toLocaleDateString('fr-FR', { weekday: 'long' }) : 'le ' + new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }); };
+  const trChanges = (a, b) => TR.changes(a, b, S.history, id => !!C.byId(id));
+  /* Baisse à signaler, sauf si elle a déjà été fermée par la croix. */
+  const trDrop = g => { const d = TR.drop(g.list); return d && ((S.settings.trendOk || {})[g.key] || 0) !== d.since ? d : null; };
+  function trendHtml() {
+    const G = TR.games(S.trend).slice(0, 6); if (!G.length) return '';
+    const g = G.find(x => x.key === S.trGame) || G[0], L = g.list.slice(-TR.SHOWN), n = L.length, d = trDrop(g);
+    let h = '<section class="card trend"><div class="tr-h"><b class="t">Suivi par jeu</b>' + G.map(x => '<button class="chipt' + (x === g ? ' on' : '') + '" data-trg="' + esc(x.key) + '" aria-pressed="' + (x === g) + '">' + esc(x.name) + (x !== g && trDrop(x) ? '<i class="dot" title="Baisse constatée"></i>' : '') + '</button>').join('') + '<span class="grow"></span><span class="tr-n">' + (g.list.length > n ? n + ' dernières parties' : n + ' partie' + (n > 1 ? 's' : '')) + '</span></div>';
+    if (d) {
+      const ch = trChanges(d.a, d.b), drv = ch.find(x => x.k === 'drv'), v = x => nvDrv(x.gn, x.gv);
+      h += '<div class="tr-a"><span class="ri">' + icon('fall') + '</span><div class="tx"><b>' + d.pct + (d.k === 'avg' ? ' % d’images en moins depuis ' : ' % de moins dans les pires moments depuis ') + sinceDay(d.since) + '</b><span>' + d.was + (d.k === 'avg' ? ' FPS en moyenne' : ' FPS (1% low)') + ' avant, ' + d.now + ' depuis, sur ' + d.n + ' parties. ' +
+        (ch.length ? 'Changé entre-temps : ' + ch.map(x => '<b>' + esc(x.t) + '</b>' + (x === drv ? ' (' + esc(v(d.a)) + ' → ' + esc(v(d.b)) + ')' : '')).join(', ') + '.' : 'Aucun changement relevé sur le PC : voyez les réglages graphiques du jeu ou sa dernière mise à jour.') + '</span></div>' + (drv ? '<button class="btn out" data-go="entretien:pilotes">Voir les pilotes</button>' : '') + '<button class="tr-x" data-trok="' + esc(g.key) + '" data-at="' + d.since + '" title="Ne plus signaler cette baisse" aria-label="Ne plus signaler cette baisse">' + icon('x') + '</button></div>';
+    }
+    if (n < 3) return h + '<div class="tr-few">Encore ' + (3 - n) + ' partie' + (n < 2 ? 's' : '') + ' de ' + esc(g.name) + ' avec le rapport activé pour voir la courbe.</div></section>';
+    const top = Math.max(...L.map(r => r.f)) * 1.16, x = i => i * 100 / (n - 1), y = v => 100 - v / top * 100, grid = niceTop(top), step = Math.max(1, Math.ceil((n - 1) / 7));
+    const line = (k, c) => '<path class="' + c + '" d="M' + L.map((r, i) => (x(i) * 10).toFixed(1) + ' ' + (y(r[k]) * 1.78).toFixed(1)).join('L') + '"/>', dots = (k, c) => L.map((r, i) => '<i class="' + c + '" style="left:' + x(i).toFixed(2) + '%;top:' + y(r[k]).toFixed(2) + '%"></i>').join('');
+    let last = -99; const marks = L.slice(1).map((r, i) => { const c = trChanges(L[i], r); if (!c.length) return ''; const at = x(i + 0.5), warn = !!d && r.at === d.since, show = at - last > 17 || warn; if (show) last = at;
+      return '<div class="mk' + (warn ? ' w' : '') + (at > 82 ? ' r' : '') + '" style="left:' + at.toFixed(2) + '%" title="' + esc(c.map(q => q.t).join(', ')) + '">' + (show ? '<em>' + esc(c[0].s) + (c.length > 1 ? ' +' + (c.length - 1) : '') + '</em>' : '') + '</div>'; }).join('');
+    let ld = ''; const dates = L.map((r, i) => { const t = dMois(r.at), on = t !== ld && (i % step === 0 || i === n - 1) && !(i !== n - 1 && n - 1 - i < step * 0.7); if (on) ld = t; return on ? '<span class="x" style="left:' + x(i).toFixed(2) + '%">' + t + '</span>' : ''; }).join('');
+    return h + '<div class="ch" data-trend="' + esc(g.key) + '" role="img" aria-label="' + esc(g.name) + ' : ' + n + ' parties, de ' + L[0].f + ' à ' + L[n - 1].f + ' FPS en moyenne, 1% low de ' + L[0].l + ' à ' + L[n - 1].l + '"><svg viewBox="0 0 1000 178" preserveAspectRatio="none">' + [grid, grid / 2].map(v => '<path class="gr" d="M0 ' + (y(v) * 1.78).toFixed(1) + 'H1000"/>').join('') + line('l', 'lo') + line('f', 'av') + '</svg>' + marks +
+      [grid, grid / 2].map(v => '<span class="y" style="top:' + y(v).toFixed(2) + '%">' + v + '</span>').join('') + dots('l', 'lo') + dots('f', 'av') + dates + '<u hidden></u><strong hidden></strong></div><div class="lg"><span><s class="av"></s>FPS moyen</span><span><s class="lo"></s>1% low (les pires moments)</span></div></section>';
+  }
+  /* ---------- test du Boost ---------- */
+  const everyT = r => { if (!r.s) return 'aucune'; const s = r.d / 1000 / r.s; return '1 / ' + (s < 90 ? Math.max(1, Math.round(s)) + ' s' : Math.round(s / 60) + ' min'); };
+  const pcLine = () => { try { const p = S.sys && sysParts(); return p ? [String(p.gpu.name || '').replace(/\((R|TM)\)/gi, '').replace(/^NVIDIA (GeForce )?|^AMD (?=Radeon)/i, '').trim(), cpuName(p.s).replace(/^(AMD|Intel) (Core )?/i, '').replace(/ CPU.*$/i, ''), p.s.ram ? Math.round(p.s.ram / GB) + ' Go' + (p.rt ? ' ' + p.rt : '') : ''].filter(Boolean) : []; } catch (e) { return []; } };
+  async function copyCard(f) { let ok = false; try { ok = await api('copyImage', await f()); } catch (e) {} toast(ok ? 'Image copiée' : 'Copie impossible', ok ? 'Collez-la dans Discord ou un message (Ctrl+V). Elle ne contient ni votre nom ni celui du PC.' : 'Réessayez dans un instant.', ok ? '' : 'warn'); }
+  const jourMois = t => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+  const copyReport = r => copyCard(() => CARD.report({ game: r.game || 'Partie', sub: jourMois(r.at) + ', ' + dur(r.dur) + ' de jeu', fps: r.fps.fps, low1: r.fps.low1, every: everyT({ s: r.fps.long || 0, d: r.dur }), curve: r.c && r.c.f, pc: pcLine() }));
+  function copyTest(T, R) {
+    const g = R.id === 'gain', a = T.off, b = T.on, m = r => r.d / 60000 / r.s, both = a.s && b.s, min = both && m(a) >= 1.5 && m(b) >= 1.5, u = r => String(Math.max(1, Math.round(m(r) * (min ? 1 : 60))));
+    return copyCard(() => CARD.test({ game: T.name, sub: 'Test du Boost, ' + jourMois(b.at), big: g ? '+' + R.pct + ' %' : '', line: g ? (R.main === 'low' ? 'd’images dans les pires moments' : 'd’images en moyenne') : R.t, note: 'avec le Boost, sur le même jeu et le même PC', pc: pcLine(),
+      rows: [['1% low', String(b.l), String(a.l)], ['FPS moyen', String(b.f), String(a.f)], both ? ['Une saccade toutes les', u(b) + (min ? ' min' : ' s'), u(a)] : ['Saccades', String(b.s), String(a.s)]] }));
+  }
+  const btLoad = () => api('boostTest').then(t => { S.btest = t || null; }).catch(() => {});
+  async function boostTestDlg() {
+    await btLoad(); if (!S.games) await getGames();
+    if (!fpsOk() && !(S.btest && S.btest.step === 'done')) {
+      if (await modal('Relancer en administrateur ?', '<p class="row-d" style="margin:0">Le test compare vos images par seconde. Windows réserve leur lecture au mode administrateur.</p>' + (S.fpsTask && S.fpsTask.on === false ? '' : '<p class="row-d" style="margin:10px 0 0">' + ONCE + '</p>'), [{ label: 'Pas maintenant', value: false, cls: 'ghost' }, { label: 'Relancer en admin', value: true, cls: 'pri' }])) relaunch();
+      return;
+    }
+    for (;;) {
+      const T = S.btest; render();
+      if (T && T.step === 'done') {
+        const R = TR.result(T.off, T.on), a = T.off, b = T.on, au = S.settings.autoBoost && !noAuto().includes(T.key), sure = R.id === 'gain' || R.id === 'loss', pc = (v, min) => '<td class="' + (!sure ? '' : v >= min ? 'up' : v <= -min ? 'down' : '') + '">' + (Math.abs(v) < min ? 'stable' : (v > 0 ? '+' : '−') + Math.abs(v) + ' %') + '</td>', f = v => String(v).replace('.', ',');
+        const rt = R.ratio === 99 ? ['up', 'plus aucune'] : R.ratio >= 1.25 ? ['up', f(R.ratio) + ' fois moins'] : R.ratio <= -1.25 ? ['down', R.ratio === -99 ? 'en plus' : f(-R.ratio) + ' fois plus'] : ['', 'stable'];
+        const v = await modal('Résultat : ' + T.name, '<div class="res r-' + R.id + '">' + (R.id === 'gain' ? '<span class="big">+' + R.pct + ' %</span><div><b>' + (R.main === 'low' ? 'd’images dans les pires moments (1% low)' : 'd’images par seconde en moyenne') + '</b><span>' + esc(R.t) + '. ' + esc(R.d) + '</span></div>' : '<span class="ri">' + icon(R.id === 'loss' ? 'fall' : R.id === 'cap' ? 'screen' : 'scale') + '</span><div><b>' + esc(R.t) + '</b><span>' + esc(R.d) + '</span></div>') + '</div>' +
+          '<table class="tb"><tr><th></th><th>Sans Boost</th><th>Avec Boost</th><th>Écart</th></tr><tr><td>1% low</td><td>' + a.l + '</td><td><b>' + b.l + '</b></td>' + pc(R.low, 3) + '</tr><tr><td>FPS moyen</td><td>' + a.f + '</td><td><b>' + b.f + '</b></td>' + pc(R.avg, 3) + '</tr><tr><td>Saccades</td><td>' + everyT(a) + '</td><td><b>' + everyT(b) + '</b></td><td class="' + (sure ? rt[0] : '') + '">' + rt[1] + '</td></tr></table>' +
+          '<div class="nt">Parties de ' + dur(a.d) + ' et ' + dur(b.d) + '. Deux parties ne sont jamais identiques : si l’écart est trop faible, ZeroLag affiche « Aucun gain mesurable ».</div>',
+          [{ label: 'Refaire le test', value: 'again', cls: 'ghost' }, { label: icon('image') + 'Copier en image', value: 'copy', cls: 'out' }, R.id === 'gain' && !au ? { label: icon('bolt') + 'Activer le Boost automatique', value: 'auto', cls: 'pri' } : { label: 'Fermer', value: null, cls: 'pri' }]);
+        if (v === 'copy') { await copyTest(T, R); return; }
+        if (v === 'auto') { S.settings = await api('settings', { autoBoost: true, noAuto: noAuto().filter(k => k !== T.key) }); toast('Boost automatique activé', 'Il démarre et s’arrête avec vos jeux.'); return render(); }
+        if (v === 'again') { S.btest = await api('boostTestStart', T.exe); if (S.btest) continue; toast('Test impossible', 'Ce jeu n’est plus dans votre liste.', 'warn'); }
+        return render();
+      }
+      const L = (S.games || []).slice().sort((a, b) => ((S.settings.played || {})[b.exe] || 0) - ((S.settings.played || {})[a.exe] || 0) || a.name.localeCompare(b.name, 'fr')), on = T && T.step === 'on', run = !!T && T.run; if (!T && !L.length) { toast('Aucun jeu dans votre liste', 'Ajoutez-en un dans Jeux › Mes jeux.', 'warn'); return; }
+      if (!L.some(g => g.exe === S.btGame)) S.btGame = (L[0] || {}).exe;
+      const play = run ? '<span class="st-r">' + icon('clock') + 'Mesure en cours</span>' : '<button class="btn pri" data-mv="play">' + icon('play') + 'Jouer</button>', step = (k, t, x, right, cl) => '<div class="st' + cl + '"><span class="nb">' + k + '</span><div class="tx"><b>' + t + '</b><span>' + x + '</span></div>' + right + '</div>';
+      const v = await modal('Le Boost sert-il vraiment sur votre PC ?', '<p class="bt-i">Deux parties du même jeu, une sans et une avec. ZeroLag mesure, puis compare.</p>' + (T ? '' : '<div class="chips bt-g" role="group" aria-label="Jeu à tester">' + L.map(g => '<button class="chipt' + (g.exe === S.btGame ? ' on' : '') + '" data-btg="' + esc(g.exe) + '">' + esc(g.name) + '</button>').join('') + '</div>') +
+        (on ? step(icon('ok'), 'Partie sans Boost', esc(T.name) + ', ' + dur(T.off.d), '<div class="r"><b>' + T.off.f + '</b> FPS<br>1% low ' + T.off.l + '</div>', ' ok') : step('1', 'Partie sans Boost', (T ? esc(T.name) + ' : jouez' : 'Jouez') + ' au moins 10 minutes. Le Boost automatique attend, pour ce jeu seulement.', play, ' cur')) +
+        step('2', 'Partie avec Boost', on ? 'Jouez au moins 10 minutes. ZeroLag active le Boost pour vous.' : 'Même jeu, au moins 10 minutes. ZeroLag active le Boost pour vous.', on ? play : '', on ? ' cur' : ' wait') +
+        '<div class="nt">Gardez le même mode, la même carte et les mêmes réglages graphiques. Vous pouvez faire la deuxième partie plus tard, même demain.</div>', (T ? [{ label: 'Abandonner le test', value: 'stop', cls: 'ghost' }] : []).concat({ label: 'Fermer', value: null }), 'bt');
+      if (v === 'stop') { await api('boostTestStop'); S.btest = null; toast('Test abandonné', 'Rien n’est gardé.'); return render(); }
+      if (v !== 'play') return render();
+      if (!T) { S.btest = await api('boostTestStart', S.btGame); if (!S.btest) { toast('Test impossible', 'Ce jeu n’est plus dans votre liste.', 'warn'); return render(); } }
+      const r = await api('boostTestPlay'); S.boost = await api('boostState'); render();
+      if (r && r.ok) toast('Lancement de ' + S.btest.name, on ? 'Avec le Boost. Jouez au moins 10 minutes.' : 'Sans Boost. Jouez au moins 10 minutes.'); else toast('Lancement impossible', ((r && r.msg) || '') + ' Vous pouvez aussi lancer le jeu vous-même : ZeroLag le détecte.', 'warn');
+      return;
+    }
   }
   /* Carte NVIDIA présente ? undefined tant que le matériel n'est pas lu : textes NVIDIA gardés. */
   const hasNv = () => S.sys && (S.sys.gpus || []).length ? S.sys.gpus.some(g => /nvidia|geforce/i.test(g.name || '')) : undefined;
@@ -1375,7 +1463,6 @@
   const niceTop = m => { const L = [30, 60, 80, 100, 120, 144, 160, 200, 240, 300, 360, 400, 500, 600, 800, 1000]; return L.filter(v => v <= m).pop() || 20; };
   const VI = { gpu: 'gpu', cpu: 'chip', ram: 'ram', vram: 'ram', thr: 'gauge', net: 'net', dl: 'dl', stutter: 'chart', cul: 'appx', bg: 'appx', cap: 'screen', gtemp: 'temp', ok: 'ok', nogpu: 'gpu', bat: 'battery', chip: 'gpu' };
   function sessionsHtml(L) {
-    const dur = ms => { const m = Math.round(ms / 60000); return m >= 60 ? Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') : m + ' min'; };
     const when = t => { const d = new Date(t); return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); };
     const why = { admin: 'FPS non mesurés : ouvrez ZeroLag en administrateur', missing: 'FPS non mesurés : composant PresentMon absent', start: 'FPS non mesurés : lecture impossible pour ce jeu' };
     const num = v => v !== null && v !== undefined, open = S.sessOpen === undefined ? (L[0] || {}).at : S.sessOpen;
@@ -1384,8 +1471,9 @@
     return '<div class="sess-list">' + L.map((r, i) => {
       const v = r.verdicts || [], main = v[0] || {}, F = r.fps, T = r.thr, N = r.net, isO = r.at === open;
       const g = (S.games || []).find(x => gkey(x.exe) === gkey(r.exe) || x.name === r.game), ic = g && S.icons[g.exe];
-      const head = '<span class="game-ic"' + (ic ? ' style="background-image:url(' + ic + ')"' : '') + '>' + (ic ? '' : esc((r.game || 'P')[0])) + '</span><div><b>' + esc(r.game || 'Partie') + '</b><span>' + when(r.at) + ' · ' + dur(r.dur) + '</span></div>' +
-        (isO ? '' : '<span class="sess-q">' + (F ? '<b>' + F.fps + '</b> FPS<i></i>1% low <b>' + F.low1 + '</b>' : '') + '</span>') + (main.t ? '<em class="sess-m v-' + main.id + '">' + icon(VI[main.id] || 'chart') + esc(main.t) + '</em>' : '') + icon('down');
+      const end = (main.t ? '<em class="sess-m v-' + main.id + '">' + icon(VI[main.id] || 'chart') + esc(main.t) + '</em>' : '') + icon('down');
+      const who = '<span class="game-ic"' + (ic ? ' style="background-image:url(' + ic + ')"' : '') + '>' + (ic ? '' : esc((r.game || 'P')[0])) + '</span><div><b>' + esc(r.game || 'Partie') + '</b><span>' + when(r.at) + ' · ' + dur(r.dur) + '</span></div>',
+        head = who + '<span class="sess-q">' + (F ? '<b>' + F.fps + '</b> FPS<i></i>1% low <b>' + F.low1 + '</b>' : '') + '</span>' + end;
       if (!isO) return '<article class="card sess fold"><button class="sess-h" data-sess="' + r.at + '">' + head + '</button></article>';
       const p = sessPrev(L, i), P = p && p.fps && p.v === r.v ? p.fps : null, tips = TIPS.forReport(r, 2, hasNv());
       /* Écart de moins de 3 % : même résultat, une partie n'est jamais identique à la suivante. */
@@ -1394,7 +1482,7 @@
       const kpi = (l, a, s) => '<div class="kpi"><span>' + l + '</span><b>' + a + '</b>' + (s || '') + '</div>';
       const bar = (l, x, hot, prev) => { const d = num(prev) && num(x) ? x - prev : null; return '<div class="ub' + (hot ? ' hot' : '') + '"><span>' + l + '</span><i><i style="width:' + Math.min(100, x || 0) + '%"></i></i><b>' + (num(x) ? x + ' %' : '–') + '</b><small>' + (d ? (d > 0 ? '+' : '−') + Math.abs(d) + ' pt' : '') + '</small></div>'; };
       const fact = (l, t, hot) => '<span class="fact' + (hot ? ' hot' : '') + '">' + l + ' <b>' + t + '</b></span>', has = id => v.some(x => x.id === id), ch = p ? histBetween(p.at, r.at) : [];
-      return '<article class="card sess open"><button class="sess-h" data-sess="' + r.at + '">' + head + '</button>' +
+      return '<article class="card sess open"><div class="sess-h"><button class="sess-t" data-sess="' + r.at + '" aria-expanded="true">' + who + '</button>' + (F ? '<button class="btn out sm" data-img="' + r.at + '">' + icon('image') + 'Copier en image</button>' : '') + '<button class="sess-e" data-sess="' + r.at + '" tabindex="-1" aria-label="Replier ce rapport">' + end + '</button></div>' +
         '<div class="sess-g"><div class="kpis">' + (F ? kpi('FPS moyen', F.fps, cmp(F.fps, P && P.fps)) + kpi('1% low', F.low1, cmp(F.low1, P && P.low1)) + kpi('Saccades', F.long || 0, '<small class="' + (sr < 0.8 ? 'up' : sr > 1.25 ? 'down' : '') + '">' + every(r) + (P ? ' <i>avant : ' + every(p) + '</i>' : '') + '</small>') : '<div class="sess-why">' + esc(why[r.fpsWhy] || 'FPS non mesurés') + '</div>') + '</div>' +
           '<div class="ubs">' + bar('Processeur', r.cpu, false, p && p.cpu) + bar('Carte graphique', r.gpu, false, p && p.gpu) + bar('Mémoire max', r.ram, has('ram'), p && p.ram) + (num(r.vram) ? bar('Mémoire vidéo max', r.vram, has('vram'), p && p.vram) : '') + '</div></div>' + sessCurve(r) +
         '<div class="facts">' + (T ? fact('Bridage du processeur', T.pct ? T.pct + ' % du temps' : 'aucun', has('thr')) : '') + (N && num(N.avg) ? fact('Ping de la box', N.avg + ' ms' + (N.loss ? ' · ' + N.loss + ' % perdus' : ''), has('net')) : '') + (r.dl ? fact(r.dl.up ? 'Envoi en fond' : 'Téléchargement en fond', r.dl.mb + ' Mb/s · ' + r.dl.min + ' min', true) : '') + (r.gtemp ? fact('Carte graphique', r.gtemp.avg + ' °C, max ' + r.gtemp.max + ' °C', has('gtemp')) : '') +
@@ -1679,7 +1767,7 @@
       '<div class="group" style="margin-top:24px">Arrière-plan</div>' +
       opt('tray', 'Rester dans la zone de notification', 'Fermer la fenêtre libère sa mémoire ; ZeroLag Hub reste disponible près de l’horloge (clic droit : Boost, jeux, nettoyage rapide).') +
       opt('autoBoost', 'Boost automatique au lancement d’un jeu', 'Un jeu de la liste « Jeux » démarre → Boost ; il se ferme → tout est rétabli. Contrôle léger toutes les 8 s.') +
-      opt('boostNotify', 'Notification au lancement du Boost', 'Petite fenêtre ZeroLag quelques secondes en bas à droite : ce qui a été fait et la mémoire libérée.') +
+      opt('boostNotify', 'Notifications du Boost', 'Au lancement et à l’arrêt : petite fenêtre en bas à droite, quelques secondes. Ce qui a été fait et la mémoire libérée.') +
       opt('bgAlert', 'Alerte des applications gourmandes pendant le jeu', 'Pendant un Boost, une mesure toutes les 30 s environ : prévient si une application dépasse 10 % du processeur.') +
       opt('autostart', 'Lancer avec Windows', 'Démarre discrètement dans la zone de notification, sans fenêtre.') +
       '<div class="group" style="margin-top:24px">Mises à jour</div>' + updRow() +
@@ -1689,7 +1777,7 @@
   const SEARCH_PAGES = [
     { go: 'jeux:jeux', t: 'Mes jeux', k: 'jeux steam epic ea ubisoft gog battle.net xbox riot valorant league of legends rockstar gta hoyoverse genshin roblox minecraft masquer renommer boost auto gpu dédié plein écran ajouter lancer jouer conseils', d: 'Liste des jeux, réglages par jeu et Boost automatique.' },
     { go: 'jeux:boost', t: 'Boost', k: 'boost jeu automatique fermer applications performances ultimes nvidia amd mise à jour pause écran veille manette indexation limite images fps gsync freesync vsync resizable bar', d: 'Ce que le Boost fait pendant vos parties.' },
-    { go: 'jeux:rapports', t: 'Rapports de partie', k: 'rapport jeu partie fps historique comparaison avant après saccade lag rame ralentit ping température goulot limite', d: 'Bilan de chaque partie : ce qui a limité votre PC, FPS, saccades, température, ping de la box.' },
+    { go: 'jeux:rapports', t: 'Rapports de partie', k: 'rapport suivi courbe baisse perte images test boost utile gain partager copier image jeu partie fps historique comparaison avant après saccade lag rame ralentit ping température goulot limite', d: 'Bilan de chaque partie : ce qui a limité votre PC, FPS, saccades, température, ping de la box.' },
     { go: 'jeux:surcouche', t: 'Compteur FPS', k: 'fps surcouche température images par seconde overlay superposition 1% low saccades frame time durée d’image opacité afficher discord steam game bar', d: 'FPS, 1% low et courbe des durées d’image par-dessus le jeu ; position, taille, opacité.' },
     { go: 'optim:windows', t: 'Réglages Windows', k: 'optimiser optimisation performances latence souris clavier touches rémanentes alimentation énergie visuel affichage réseau dns arrière-plan', d: 'Les ' + C.TWEAKS.filter(t => isSec(t.sub)).length + ' réglages de Windows utiles au jeu, en ' + C.SECS.length + ' sections.' },
     { go: 'optim:reseau', t: 'Connexion : Wi-Fi et Ethernet', k: 'wifi wi-fi ethernet câble connexion internet ping latence lag signal débit box réseau vitesse coupure 5 ghz bande vpn', d: 'Mesurer la liaison avec la box, corriger ce qui la ralentit, régler la carte réseau.' },
@@ -1752,6 +1840,7 @@
       if (S.sub === 'infos' || S.sub === 'boost') jobs.push(loadRebar());
       if (S.tab === 'accueil') miniLoop();
       if (S.tab === 'jeux' || S.tab === 'accueil') jobs.push(api('sessions').then(r => { S.sessions = r || []; render(); }).catch(() => {}));
+      if (S.tab === 'jeux') jobs.push(Promise.all([api('trend').then(r => { S.trend = r || []; }), btLoad()]).then(() => { if (S.sub === 'rapports') render(); }).catch(() => {}));
       if (S.sub === 'surcouche') jobs.push(api('ovApps').then(r => { S.ovRun = r || []; render(false, true); }).catch(() => {}), api('fpsDiag').then(r => { S.fpsDiag = r || null; render(); }).catch(() => {}));
       if (S.sub === 'rapports') jobs.push(api('history').then(r => { S.history = r || []; render(); }).catch(() => {}));
       if (S.tab === 'jeux' && S.sub !== 'jeux') jobs.push(getCands().then(() => render())); // liste affichée tout de suite si préchargée, puis remise à jour
@@ -1801,7 +1890,7 @@
     if (value === S.states[t.id]) delete S.pending[t.id]; else S.pending[t.id] = value;
     render();
   }
-  async function applyPending() {
+  async function applyPending(label) {
     const changes = Object.keys(S.pending).map(id => ({ id, value: S.pending[id] }));
     if (!changes.length || S.applying) return;
     const cut = changes.map(c => C.byId(c.id)).filter(t => t && t.cut);
@@ -1815,7 +1904,7 @@
         S.settings = await api('settings', { rpAt: Date.now() });
         if (r && r.ok === false && r.code !== 'LIMIT') toast('Point de restauration non créé', r.msg || '', 'warn');
       }
-      const res = await api('apply', changes);
+      const res = await api('apply', changes, label);
       const ok = res.filter(r => r.ok), ko = res.filter(r => !r.ok);
       S.pending = {};
       await refreshStates(changes.some(c => String(c.id).startsWith('svc_')));
@@ -1825,7 +1914,7 @@
       if (ok.some(r => r.net === 'wait')) toast('Internet n’est pas encore revenu', 'Reconnectez le Wi-Fi depuis la barre des tâches, ou attendez quelques secondes. Le réglage est bien enregistré.', 'warn');
       if (ko.length) toast(ko.length + (ko.length > 1 ? ' échecs' : ' échec'), ko.map(r => (C.byId(r.id) || {}).title + ' : ' + r.err).join(' · '), 'bad');
     } catch (e) { toast('Échec', e.message, 'bad'); }
-    S.applying = false;
+    S.applying = false; driftLoad();
     $('#cta').classList.remove('busy');
     render();
   }
@@ -1965,10 +2054,19 @@
     const q = b.getBoundingClientRect(), i = Math.max(0, Math.min(c.f.length - 1, Math.round((e.clientX - q.left) / q.width * (c.f.length - 1)))), u = b.querySelector('u'), t = b.querySelector('em'), px = i * 100 / (c.f.length - 1);
     b.classList.add('ho'); u.hidden = t.hidden = false; u.style.left = t.style.left = px + '%'; t.classList.toggle('r', px > 80); t.textContent = c.f[i] + ' FPS' + (c.s[i] ? ' · ' + c.s[i] + ' saccade' + (c.s[i] > 1 ? 's' : '') : '') + ' · ' + Math.round(i * c.d / 60000) + ' min';
   });
+  document.addEventListener('pointermove', e => { // suivi par jeu : partie sous le curseur
+    const b = e.target.closest && e.target.closest('.ch[data-trend]'), old = document.querySelector('.ch.ho'); if (old && old !== b) { old.classList.remove('ho'); old.querySelector('u').hidden = old.querySelector('strong').hidden = true; }
+    if (!b) return; const g = TR.games(S.trend).find(x => x.key === b.dataset.trend); if (!g) return; const L = g.list.slice(-TR.SHOWN), q = b.getBoundingClientRect(), i = Math.max(0, Math.min(L.length - 1, Math.round((e.clientX - q.left) / q.width * (L.length - 1)))), px = i * 100 / (L.length - 1), u = b.querySelector('u'), t = b.querySelector('strong');
+    b.classList.add('ho'); u.hidden = t.hidden = false; u.style.left = t.style.left = px + '%'; t.classList.toggle('r', px > 70); t.textContent = dMois(L[i].at) + ' : ' + L[i].f + ' FPS, 1% low ' + L[i].l + ' · ' + dur(L[i].d);
+  });
   document.addEventListener('click', async e => {
     const el = e.target.closest('button, [data-go]');
     if (!el) return;
     const d = el.dataset;
+    if (d.trg !== undefined) { S.trGame = d.trg; return render(); }
+    if (d.trok !== undefined) { S.settings = await api('settings', { trendOk: Object.assign({}, S.settings.trendOk, { [d.trok]: +d.at }) }); return render(); }
+    if (d.btg) { S.btGame = d.btg; for (const x of document.querySelectorAll('[data-btg]')) x.classList.toggle('on', x === el); return; }
+    if (d.img) { const r = (S.sessions || []).find(x => x.at === +d.img); return r && r.fps ? copyReport(r) : null; }
     if (d.win) return window.zlBridge && window.zlBridge.win(d.win);
     if (d.tab) return go(d.tab);
     if (d.sub && !d.act) { if (S.search) return; S.sub = d.sub; render(true); return loadFor(); }
@@ -2081,6 +2179,9 @@
       case 'anChips': S.anOpen = !S.anOpen; return render();
       case 'backAn': S.fromAn = false; go('accueil'); return anDetail();
       case 'relaunch': return relaunch();
+      case 'boostTest': return boostTestDlg();
+      case 'driftFix': return driftFix();
+      case 'driftKeep': { const ids = (S.drift || []).map(x => x.id); S.drift = []; render(); await api('driftKeep', ids); return toast('C’est noté', 'Ces réglages restent comme ils sont. Vous pouvez les remettre dans Optimisation.'); }
       case 'diff': return showDiff();
       case 'cancelPending': S.pending = {}; return render();
       case 'resetSub': {
@@ -2173,12 +2274,12 @@
     if (st !== 'show' || !S.info || Date.now() - backAt < 1500) return; backAt = Date.now(); // « réaffichée » et « restaurée » peuvent arriver ensemble
     S.appsAt = S.startupAt = S.volsAt = 0;
     try { [S.settings, S.boost, S.boostCfg] = await Promise.all([api('settings'), api('boostState'), api('boostConfig')]); render(); } catch (e) {} // changés depuis l'icône près de l'horloge
-    loadFor(); refreshStates().then(() => render()).catch(() => {}); // retour dans l'app : tout ce qui a pu changer dehors est relu
+    loadFor(); refreshStates().then(() => { render(); driftLoad(); }).catch(() => {}); // retour dans l'app : tout ce qui a pu changer dehors est relu
   };
   if (window.zlBridge) window.zlBridge.onWin(back);
   const onUpd = u => { const st = S.upd && S.upd.status; S.upd = u || {}; if (S.upd.status === 'downloading' && st === 'downloading' && S.tab !== 'reglages') return renderBottom(); render(false, true); }; // mise à jour en place : pas de page redessinée à chaque pourcentage
   if (window.zlBridge && window.zlBridge.onUpd) window.zlBridge.onUpd(onUpd); else if (window.zlMock && window.zlMock.onUpd) window.zlMock.onUpd(onUpd);
-  if (window.zlBridge && window.zlBridge.onRefresh) window.zlBridge.onRefresh(async what => { if (what === 'games') { S.gamesAt = Date.now(); S.games = await api('gamesKnown'); await Promise.all(S.games.filter(g => !S.gst[g.exe]).map(gstLoad)); return render(); } api('fpsTask').then(f => { S.fpsTask = f || null; if (S.tab === 'jeux') render(); }).catch(() => {}); try { S.sessions = await api('sessions'); } catch (e) {} S.boost = await api('boostState'); S.settings = await api('settings'); await refreshStates(); render(); });
+  if (window.zlBridge && window.zlBridge.onRefresh) window.zlBridge.onRefresh(async what => { if (what === 'games') { S.gamesAt = Date.now(); S.games = await api('gamesKnown'); await Promise.all(S.games.filter(g => !S.gst[g.exe]).map(gstLoad)); return render(); } api('fpsTask').then(f => { S.fpsTask = f || null; if (S.tab === 'jeux') render(); }).catch(() => {}); try { S.sessions = await api('sessions'); S.trend = await api('trend'); await btLoad(); } catch (e) {} S.boost = await api('boostState'); S.settings = await api('settings'); await refreshStates(); render(); });
 
   /* ---------- démarrage + intro ---------- */
   // Réouverture : l'intro est masquée tout de suite (avant même la lecture des réglages), sans fondu.
@@ -2204,7 +2305,7 @@
       S.boost = await api('boostState'); S.boostCfg = await api('boostConfig');
       render(true); document.documentElement.dataset.ready = '1';
       setTimeout(loadFor, 300); setTimeout(prefetch, 2500); setTimeout(retiredCheck, 900);
-      refreshStates().then(() => render()).catch(() => {});
+      refreshStates().then(() => { render(); driftLoad(); }).catch(() => {});
       if (!S.sys) api('sysinfo').then(r => { S.sys = r; render(); }).catch(() => {});
       return;
     }
@@ -2228,7 +2329,7 @@
     // Animation (1,6 s) puis logo complet visible au moins 1,8 s ; relance en administrateur : l'animation va au bout, sans attente de plus
     const wait = nointro || quiet || (reload && !S.settings.intro) ? 0 : Math.max(0, (reload ? 1900 : 3400) - (Date.now() - t0));
     setTimeout(() => intro.classList.add('out'), wait); setTimeout(() => intro.remove(), wait + 1500); // images et animations libérées
-    setTimeout(retiredCheck, wait + 900);
+    setTimeout(retiredCheck, wait + 900); setTimeout(driftLoad, 300);
     document.documentElement.dataset.ready = '1';
   }
   boot().catch(e => { document.body.insertAdjacentHTML('beforeend', '<div class="toast bad" style="position:fixed;left:30px;bottom:30px">Démarrage impossible : ' + esc(e.message) + '</div>'); });

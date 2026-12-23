@@ -684,15 +684,15 @@
     const fmtSz = v => v >= 1073741824 ? (v / 1073741824).toFixed(1).replace('.', ',') + ' Go' : Math.round(v / 1048576) + ' Mo';
     /* Résumé court pour la notification de Boost : seulement ce qui a vraiment été fait / mesuré. */
     function boostSummary(ns, cfg, steps) {
-      const out = [];
+      const out = steps.filter(x => /^(Mémoire faible|Mémoire vidéo|Économiseur)/.test(x)); // ce qui demande votre attention d'abord : la fin d'un long message est coupée
       if (cfg.plan && ns.pw && ns.pw !== 'Équilibré') out.push(ns.pw);
       if (ns.closed.length) out.push(ns.closed.length + ' appli' + (ns.closed.length > 1 ? 's' : '') + ' fermée' + (ns.closed.length > 1 ? 's' : ''));
       if (ns.freed && (ns.freed.ram > 50 * 1048576 || ns.freed.vram > 50 * 1048576)) out.push(fmtSz(ns.freed.ram) + ' RAM' + (ns.freed.vram > 50 * 1048576 ? ' et ' + fmtSz(ns.freed.vram) + ' VRAM' : '') + ' libérés');
-      if (ns.paused.length) out.push('indexation/mises à jour en pause');
+      if (ns.paused.length) out.push('mises à jour en pause');
       if (ns.back && ns.back.c) out.push(ns.back.c + ' programme' + (ns.back.c > 1 ? 's' : '') + ' en retrait');
       if (ns.net && ns.net.on) out.push('réseau prioritaire');
-      for (const x of steps) if (/^(Mémoire faible|Mémoire vidéo|Économiseur)/.test(x)) out.push(x);
-      return out.join(' · ') || 'PC en configuration jeu';
+      let t = ''; for (const x of out) { if (t && (t + x).length > 125) break; t += (t ? ' · ' : '') + x; } // trois lignes au plus dans la notification
+      return t || 'PC en configuration jeu';
     }
     async function svcState(n) {
       const r = await b.run('sc.exe', ['query', n]);
@@ -1025,9 +1025,9 @@
     /* Rapports de partie (gardés sur le PC, 20 derniers) et suivi des FPS par jeu (quelques nombres par partie, gardés plus longtemps).
      * Renvoie la baisse durable qui vient d'apparaître pour ce jeu (dite une seule fois), sinon null. */
     function addSession(r) {
-      const l = S.get('sessions') || []; l.unshift(r); S.set('sessions', l.slice(0, 20)); log('session', 'Rapport de partie', (r.verdicts[0] || {}).t || '');
+      const had = trend(), l = S.get('sessions') || []; l.unshift(r); S.set('sessions', l.slice(0, 20)); log('session', 'Rapport de partie', (r.verdicts[0] || {}).t || '');
       const o = TR.rec(r); if (!o) return null;
-      const T = TR.add(trend(), o); S.set('trend', T);
+      const T = TR.add(had, o); S.set('trend', T);
       const g = TR.games(T).find(x => x.key === o.g.toLowerCase()), d = g && TR.drop(g.list), told = S.get('trendTold') || {}; if (!d || told[g.key] === d.since) return null;
       told[g.key] = d.since; S.set('trendTold', told); return d;
     }

@@ -187,9 +187,6 @@ async function doQuit() {
   if (again) { app.relaunch({ args: (app.isPackaged ? [] : process.argv.slice(1, 2)).concat(again) }); again = null; } // fermée puis rouverte aussitôt : la nouvelle ouverture n'est pas perdue
   app.quit();
 }
-/* Notification de l'app (pas celle de Windows) : petite fenêtre sans cadre en bas à droite, au-dessus du jeu
- * (fenêtré / plein écran sans bordure), sans prendre le focus ; détruite après quelques secondes → rien ne reste en mémoire. */
-let toastWin = null;
 const cpuTimes = () => require('os').cpus().reduce((a, c) => { const x = c.times; a.idle += x.idle; a.all += x.user + x.nice + x.sys + x.idle + x.irq; return a; }, { idle: 0, all: 0 });
 let quickPrev = cpuTimes(), quickAt = 0;
 /* Carte graphique pour l'Accueil : un PowerShell continu (priorité basse) tant que l'Accueil la demande, arrêté 20 s après la dernière demande. */
@@ -202,28 +199,14 @@ function gpuLiveTouch() {
   clearTimeout(gpuLive.idle); gpuLive.idle = setTimeout(gpuLiveStop, 20000);
   return gpuLive.last;
 }
-function notify(title, body, kind) {
-  try {
-    if (toastWin && !toastWin.isDestroyed()) toastWin.destroy();
-    const { screen } = require('electron');
-    const wa = screen.getPrimaryDisplay().workArea, W = 400, H = 118;
-    toastWin = new BrowserWindow({ width: W, height: H, x: wa.x + wa.width - W - 12, y: wa.y + wa.height - H - 12, frame: false, transparent: true, resizable: false, movable: false,
-      focusable: false, skipTaskbar: true, alwaysOnTop: true, show: false, hasShadow: false, backgroundColor: '#00000000',
-      webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false } });
-    toastWin.setAlwaysOnTop(true, 'screen-saver');
-    toastWin.setIgnoreMouseEvents(true);
-    const ms = kind === 'warn' ? 9000 : 6500;
-    toastWin.loadFile(path.join(__dirname, '..', 'renderer', 'toast.html'), { hash: new URLSearchParams({ title, body: body || '', kind: kind || '', ms }).toString() });
-    toastWin.once('ready-to-show', () => { if (toastWin && !toastWin.isDestroyed()) toastWin.showInactive(); });
-    const w = toastWin; setTimeout(() => { if (!w.isDestroyed()) w.destroy(); }, ms + 800);
-    toastWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    toastWin.webContents.on('will-navigate', e => e.preventDefault());
-  } catch (e) { try { new Notification({ title, body, icon: ICON, silent: true }).show(); } catch (e2) {} }
-}
+const NOTES = require('./notes');
+const notes = NOTES.create({ open: NOTES.opener({ BrowserWindow, screen: () => require('electron').screen }), fallback: n => new Notification({ title: n.title, body: n.body, icon: ICON, silent: true }).show() });
+function notify(title, body, kind) { if (!quitting) notes.notify(title, body, kind); }
 function boostNote(name, r) {
   if (!r || r.already || engine.settings().boostNotify === false) return;
   notify(name ? 'Boost : ' + name : 'Boost activé', r.summary || (r.steps || []).join(' · '), 'boost');
 }
+const boostEnd = name => { if (engine.settings().boostNotify !== false) notify('Boost arrêté', name ? name + ' est fermé : tout est rétabli.' : 'Tout est rétabli.', 'boost'); };
 /* Test du Boost : partie repérée (r absent) ou terminée. Renvoie true si la partie comptait pour le test. */
 function testStep(r, o) {
   if (!r) { notify('Test du Boost : ' + o.game, (o.boost ? 'Partie avec le Boost' : 'Partie sans Boost') + ' en cours de mesure. Jouez au moins 10 minutes.'); return false; }
@@ -241,7 +224,7 @@ function refreshUi() { if (win) win.webContents.send('zl:refresh'); buildTray();
 async function toggleBoost() {
   const on = !engine.boostState();
   const r = await engine.boost(on);
-  if (on) boostNote(null, r); else notify('Boost arrêté', (r.steps || []).join(' · ') || 'Réglages rétablis.');
+  if (on) boostNote(null, r); else boostEnd('');
   applySettings(); refreshUi();
 }
 async function quickClean() {
@@ -250,7 +233,8 @@ async function quickClean() {
   const sel = (engine.settings().cleanSel || CAT.CLEAN_DEF).filter(id => { const a = CAT.ACTIONS.find(x => x.id === id) || {}; return a.scan && !a.repairOnly && (backend.isAdmin() || !a.admin); }); // shaders : dépannage seulement
   // Nettoyage rapide (sans confirmation) : les nettoyages cochés ; navigateurs = cache seulement
   for (const id of sel) { try { const r = await engine.action(id, 'run'); freed += (r && r.freed) || 0; if (r && r.hold) hold = r.msg; } catch (e) {} }
-  notify('Nettoyage rapide', (freed / 1048576 >= 1024 ? (freed / 1073741824).toFixed(1).replace('.', ',') + ' Go' : Math.round(freed / 1048576) + ' Mo') + ' libérés.' + (hold ? ' Windows Update ignoré. ' + hold : ''));
+  const mo = Math.round(freed / 1048576);
+  notify('Nettoyage rapide', (!sel.length ? 'Aucun nettoyage coché : choisissez-les dans Entretien › Nettoyage.' : mo < 1 ? 'Rien à nettoyer, votre PC est déjà propre.' : (mo >= 1024 ? (freed / 1073741824).toFixed(1).replace('.', ',') + ' Go' : mo + ' Mo') + ' libérés.') + (hold ? ' Windows Update ignoré. ' + hold : ''));
   refreshUi();
 }
 /* Jeux Xbox (Microsoft Store) : lancés par Windows avec leur identifiant d'application (sinon le jeu refuse de démarrer). */
@@ -504,20 +488,20 @@ app.whenReady().then(async () => {
   retireP = engine.retireOld().catch(() => {});
   // Boost resté actif après un plantage ou un arrêt du PC : on rétablit tout au démarrage.
   if (engine.boostState() && !process.argv.includes('--boost') && !process.argv.includes('--keep-boost')) {
-    try { const r = await engine.boost(false); setTimeout(() => notify('Boost interrompu', 'ZeroLag Hub avait été fermé pendant un Boost : réglages rétablis.' + ((r.steps || []).length ? ' ' + r.steps.join(' · ') : '')), 1500); } catch (e) {}
+    try { const r = await engine.boost(false); setTimeout(() => notify('Boost interrompu', 'ZeroLag Hub avait été fermé pendant un Boost : tout est rétabli.'), 1500); } catch (e) {}
   }
   // Mesure des FPS sans mode admin : vérifiée au démarrage ; installée d'office dès que ZeroLag tourne en admin (option activée par défaut)
   fpsTaskCheck().then(async ok => {
     if (!backend.isAdmin()) return;
     if (process.argv.includes('--fpstask-off')) { engine.settings({ fpsTask: false }); if (ok) await fpsTaskRemove(); refreshUi(); return; }
     if (ok && fpsTaskOld && engine.settings().fpsTask !== false) { await fpsTaskInstall(); refreshUi(); return; } // mise à niveau discrète
-    if (!ok && engine.settings().fpsTask !== false) { const r = await fpsTaskInstall(); if (r.ok) notify('FPS sans mode administrateur', 'Autorisé une fois pour toutes : le compteur FPS et le rapport afficheront les FPS sans relancer ZeroLag en admin.'); refreshUi(); }
+    if (!ok && engine.settings().fpsTask !== false) { const r = await fpsTaskInstall(); if (r.ok) notify('FPS sans mode administrateur', 'Autorisé une fois pour toutes : compteur et rapports liront les FPS sans relancer ZeroLag en administrateur.'); refreshUi(); }
   }).catch(() => {});
   // Relance en administrateur depuis « Jouer » : le jeu demandé est lancé avec le Boost dès que tout est prêt
   const playArg = process.argv.find(a => a.startsWith('--play='));
   if (playArg) setTimeout(() => { try { const exe = decodeURIComponent(playArg.slice(7)), g = (engine.cachedGames() || []).find(x => x.exe === exe); if (g) playGame(g); } catch (e) {} }, 2500);
   awake = require('./awake').create(require('electron').powerSaveBlocker);
-  watcher = watcherMod.create({ engine, run: backendWin.run, notify, onTick: keepAwake, onBoost: boostNote, onChange: () => { applySettings(); refreshUi(); } });
+  watcher = watcherMod.create({ engine, run: backendWin.run, notify, onTick: keepAwake, onBoost: boostNote, onEnd: boostEnd, onChange: () => { applySettings(); refreshUi(); } });
   // Rapport de partie : mesures légères pendant le Boost, verdict à la fin (rien n'est envoyé en ligne)
   sessionRec = require('./session').create({ engine, gpuTemp: require('./gputemp').create(), ps: backend.ps, stream: (n, p, d, e) => backend.psStream(n, p, d, e, { low: true }),
     gameName: () => { const c = watcher && (watcher.current() || watcher.playing()); return c ? c.name : ''; }, // seulement un jeu en cours

@@ -8,7 +8,7 @@ function parseTasklist(out) {
   return names;
 }
 
-function create({ engine, run, notify, onChange, onBoost, onTick, intervalMs, minRunMs }) {
+function create({ engine, run, notify, onChange, onBoost, onEnd, onTick, intervalMs, minRunMs }) {
   const MIN_RUN = minRunMs === undefined ? 60000 : minRunMs;
   let timer = null, games = [], gamesAt = 0, current = null, playing = null, busy = false, n = 0;
   let hot = {}, told = {}; // alertes : application gourmande sur 2 mesures de suite, une seule notification par Boost
@@ -52,16 +52,19 @@ function create({ engine, run, notify, onChange, onBoost, onTick, intervalMs, mi
     const apps = engine.procCpu ? await engine.procCpu() : ((await engine.monitor()) || {}).apps; if (!apps) return; // lecture légère en priorité basse
     const mine = new Set([current, playing].filter(Boolean).map(g => g.exe.replace(/\.exe$/, '')));
     if (tell && playing) { const busy = apps.rx >= RX; if (busy && rxHot && !rxTold) { rxTold = true; notify('Connexion occupée', 'Un téléchargement ou une vidéo prend ' + Math.round(apps.rx) + ' Mb/s pendant la partie : mettez-le en pause pour éviter les pics de ping.', 'warn'); } rxHot = busy; }
-    const now = {};
+    const now = {}, heavy = [];
     for (const a of apps) {
       const k = a.name.toLowerCase();
       if (a.sys || a.self || mine.has(k) || a.cpu < ALERT_CPU) continue;
       now[k] = 1;
 if (!hot[k] || told[k]) continue; told[k] = 1;
       const low = playing && engine.backAdd ? await engine.backAdd(a.name).catch(() => false) : false; // gourmand deux fois de suite : il passe après le jeu
-      if (tell) notify('Application gourmande', a.name + ' utilise ' + Math.round(a.cpu) + ' % du processeur pendant le jeu. ' + (low ? 'ZeroLag la fait passer après le jeu jusqu’à la fin de la partie.' : 'Mon PC › Moniteur pour la fermer.'), 'warn');
+      heavy.push({ t: a.name + ' (' + Math.round(a.cpu) + ' %)', low });
     }
     hot = now;
+    // Plusieurs applications à la fois : un seul message pendant la partie
+    if (tell && heavy.length) { const L = heavy.slice(0, 3), one = L.length === 1, names = L.map(x => x.t).join(', ').replace(/, ([^,]*)$/, ' et $1'), low = L.every(x => x.low);
+      notify(one ? 'Application gourmande' : 'Applications gourmandes', names + (one ? ' charge' : ' chargent') + ' le processeur. ' + (low ? 'ZeroLag ' + (one ? 'la' : 'les') + ' fait passer après le jeu jusqu’à la fin de la partie.' : 'Mon PC › Moniteur pour ' + (one ? 'la' : 'les') + ' fermer.'), 'warn'); }
   }
   async function detect() {
       if (Date.now() - gamesAt > 60000) { games = engine.cachedGames(); gamesAt = Date.now(); } // liste en cache : aucune analyse disque en arrière-plan
@@ -93,7 +96,7 @@ if (!hot[k] || told[k]) continue; told[k] = 1;
         const was = current; current = null;
         // Disparu en moins d'une minute = simple lanceur (le vrai jeu tourne sous un autre nom) : le Boost reste actif, en manuel.
         if (Date.now() - was.at < MIN_RUN) { if (engine.boostState()) engine.clearGame(); return; }
-        if (was.auto && engine.boostState()) { await engine.boost(false); notify('Boost arrêté', was.name + ' fermé : réglages rétablis.'); onChange(); }
+        if (was.auto && engine.boostState()) { await engine.boost(false); if (onEnd) onEnd(was.name); else notify('Boost arrêté', was.name + ' fermé : réglages rétablis.'); onChange(); }
       }
   }
   return {
