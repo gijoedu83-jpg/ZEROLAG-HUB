@@ -392,8 +392,6 @@
       (absent ? '<div class="foot-n">' + absent + ' service' + (absent > 1 ? 's' : '') + ' absent' + (absent > 1 ? 's' : '') + ' de ce PC (non affiché' + (absent > 1 ? 's' : '') + ').</div>' : '') +
       '</div><aside class="side">' + svcSide() + '</aside></div>';
   }
-  /* Optimisation guidée des services : conseillée avec tout profil sauf Windows (réglages d'origine), tant qu'elle n'a pas été menée au bout. */
-  async function svcWizDone() { try { S.settings = await api('settings', { svcWizAt: Date.now() }); } catch (e) {} }
   function svcSide() {
     const n = Object.keys(S.pending).length, list = S.svc ? svcPresent() : [];
     const off = list.filter(t => S.states[t.id] === true).length, run = list.filter(t => S.svc[t.id].run).length;
@@ -416,7 +414,7 @@
     }
     // Seulement ce qui tourne ou se lance avec Windows : couper un service déjà à l'arrêt ne change rien
     const live = t => S.svc[t.id].run || /auto/.test(S.svc[t.id].start), qs = Object.keys(C.SVC_Q).map(k => ({ k, q: C.SVC_Q[k], tw: svcPresent().filter(t => t.q === k && eff(t.id) === false && live(t)) })).filter(x => x.tw.length);
-    if (!qs.length) { await svcWizDone(); render(); toast('Rien à couper', 'Les services facultatifs de ce PC sont déjà à l’arrêt.'); return; }
+    if (!qs.length) { render(); toast('Rien à couper', 'Les services facultatifs de ce PC sont déjà à l’arrêt.'); return; }
     const hint = x => { const n = x.q.hw && S.hw ? S.hw[x.q.hw] : undefined; return n === undefined ? '' : '<span class="wz-h' + (n ? ' ok' : '') + '">' + (n ? n + ' ' + x.q.one + (n > 1 ? 's' : '') + ' détecté' + (x.q.f ? 'e' : '') + (n > 1 ? 's' : '') : (x.q.f ? 'Aucune ' : 'Aucun ') + x.q.one + ' détecté' + (x.q.f ? 'e' : '')) + '</span>'; };
     const cut = x => !!(x.q.hw && S.hw && S.hw[x.q.hw] === 0 && !x.q.keep); // matériel absent : proposé à couper d'office
     const lbl = n => (n ? 'Couper ' + n + ' service' + (n > 1 ? 's' : '') : 'Tout garder');
@@ -426,9 +424,9 @@
       [{ label: 'Annuler', value: null, cls: 'ghost' }, { label: lbl(n0), value: m => [...m.querySelectorAll('.wz-r .sw:not(.on)')].map(b => +b.dataset.wz), cls: 'pri' }], 'wz');
     const m = $('#modal'); m.querySelector('.wz-l').onclick = e => { const b = e.target.closest('.sw'); if (!b) return; b.classList.toggle('on'); b.setAttribute('aria-checked', b.classList.contains('on')); m.querySelector('.dlg-f .pri').textContent = lbl(nCut(m)); };
     const r = await p; if (!r) return; const off = r.flatMap(i => qs[i].tw);
-    if (!off.length) { await svcWizDone(); render(); toast('Aucun service coupé', 'Tout ce que vous utilisez reste actif.'); return; }
+    if (!off.length) { render(); toast('Aucun service coupé', 'Tout ce que vous utilisez reste actif.'); return; }
     for (const t of off) S.pending[t.id] = true;
-    await svcWizDone(); await applyPending();
+    await applyPending();
   }
   /* Noms lisibles des programmes de démarrage courants (le nom technique reste au survol). */
   const ST_NAMES = { securityhealth: 'Sécurité Windows', rtkauduservice: 'Audio Realtek', rthdvcpl: 'Audio Realtek', wavessvc: 'Audio Waves', igfxtray: 'Graphiques Intel', iastoricon: 'Intel Rapid Storage',
