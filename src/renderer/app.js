@@ -769,6 +769,13 @@
     if (S.sessions) S.sessions = (await api('sessions').catch(() => null)) || S.sessions; await gamesNow(); toast('Jeu renommé', r.name);
   }
   /* Liste gardée par l'app, sans refaire la recherche sur les disques. */
+  const getSeen = () => api('gamesSeen').then(l => { const was = JSON.stringify(S.gSeen || []); S.gSeen = l || []; if (S.tab === 'jeux' && S.sub === 'jeux' && JSON.stringify(S.gSeen) !== was) render(); }).catch(() => {});
+  /* Jeu reconnu à l'écran pendant un Boost mais absent de la liste : ajouté en un clic, ou ignoré pour de bon. */
+  function seenHtml() {
+    const g = (S.gSeen || [])[0]; if (!g) return '';
+    return '<div class="card lost seen"><span class="ri">' + icon('pad') + '</span><div class="tx"><b>' + esc(g.name) + ' n’est pas dans votre liste</b><small title="' + esc(g.exe) + '">ZeroLag l’a reconnu pendant un Boost. Ajoutez-le pour profiter du Boost automatique, du compteur FPS et des rapports.</small></div>' +
+      '<div class="home-btns"><button class="btn out" data-act="seenNo" title="Ne plus proposer ce programme">Ignorer</button><button class="btn pri" data-act="seenAdd">' + icon('plus') + 'Ajouter</button></div></div>';
+  }
   async function gamesNow() { S.games = await api('gamesKnown'); await Promise.all([getHidden()].concat(S.games.filter(g => !S.gst[g.exe]).map(gstLoad))); render(); loadIcons(); }
   function vGames() {
     let h = '<div class="bar-top"><h1 class="h1">Vos <em>jeux</em></h1><span class="grow"></span><button class="btn" data-act="addGameProc" title="Lancez le jeu, puis choisissez-le parmi les applications ouvertes">' + icon('plus') + 'Jeu ouvert</button><button class="btn out" data-act="addGame" title="Choisir le fichier .exe du jeu">' + icon('plus') + 'Fichier du jeu…</button></div>';
@@ -780,6 +787,7 @@
       '<div><b>' + icon('image') + 'Plein écran classique</b><span>Désactive les « optimisations plein écran » de Windows pour ce jeu : à essayer si l’image saccade ou si le jeu se fige en Alt+Tab.</span></div>' +
       '<div><b>' + icon('bolt') + 'Boost auto</b><span>Le Boost s’active tout seul au lancement de ce jeu. « Jouer » le lance toujours.</span></div>' +
       '<div><b>' + icon('screen') + 'Compteur FPS</b><span>Affiche le compteur pendant ce jeu, s’il est activé dans Jeux › Compteur FPS.</span></div></div>';
+    h += seenHtml();
     if (!S.games) return h + '<div class="empty">Recherche des jeux installés…</div>';
     if (!S.games.length) return h + '<div class="empty">Aucun jeu trouvé. Ajoutez le .exe de votre jeu.</div>' + hiddenLine();
     const anyTips = S.games.some(g => gTips(g));
@@ -1920,6 +1928,7 @@
       if (S.sub === 'detectees' && !S.unBusy && (!S.un || old('unAt'))) jobs.push(unLoad());
       if ((S.tab === 'jeux' || S.sub === 'detectees') && (!S.apps || old('appsAt'))) S.appsAt = Date.now(), jobs.push(getApps(true).then(() => render()));
       if (S.tab === 'jeux' || S.tab === 'accueil') jobs.push(getGames().then(() => S.tab === 'jeux' && S.sub === 'jeux' && !S.boost && Date.now() - (S.gamesAt || 0) > 300000 ? (render(), gamesAgain()) : null).then(() => render()));
+      if (S.tab === 'jeux' && S.sub === 'jeux') jobs.push(getSeen());
       if (S.tab === 'jeux') jobs.push(api('gameCfgs').then(r => { S.gameCfgs = r || {}; render(false, true); }).catch(() => {}));
       if (S.sub === 'moniteur') monLoop();
       if (S.sub === 'infos' || S.sub === 'boost') jobs.push(loadRebar());
@@ -2301,6 +2310,8 @@
         return gameAdded(await api('addGameProc', L[pick].exe));
       }
       case 'addGame': return gameAdded(await api('addGame'));
+      case 'seenAdd': { const g = (S.gSeen || [])[0]; if (!g) return; S.gSeen = S.gSeen.slice(1); render(); const r = await api('seenAdd', g.exe); await gameAdded(r); return getSeen(); }
+      case 'seenNo': { const g = (S.gSeen || [])[0]; if (!g) return; S.gSeen = S.gSeen.slice(1); render(); await api('seenIgnore', g.exe); return toast('C’est noté', g.name + ' ne sera plus proposé.'); }
       case 'hiddenGames': return hiddenDlg();
       case 'boost': return toggleBoost();
       case 'analyze': return analyze();
@@ -2371,7 +2382,7 @@
   if (window.zlBridge) window.zlBridge.onWin(back);
   const onUpd = u => { const st = S.upd && S.upd.status; S.upd = u || {}; if (S.upd.status === 'downloading' && st === 'downloading' && S.tab !== 'reglages') return renderBottom(); render(false, true); }; // mise à jour en place : pas de page redessinée à chaque pourcentage
   if (window.zlBridge && window.zlBridge.onUpd) window.zlBridge.onUpd(onUpd); else if (window.zlMock && window.zlMock.onUpd) window.zlMock.onUpd(onUpd);
-  if (window.zlBridge && window.zlBridge.onRefresh) window.zlBridge.onRefresh(async what => { if (what === 'games') { S.gamesAt = Date.now(); S.games = await api('gamesKnown'); await Promise.all(S.games.filter(g => !S.gst[g.exe]).map(gstLoad)); return render(); } api('fpsTask').then(f => { S.fpsTask = f || null; if (S.tab === 'jeux') render(); }).catch(() => {}); try { S.sessions = await api('sessions'); S.trend = await api('trend'); await btLoad(); } catch (e) {} S.boost = await api('boostState'); S.settings = await api('settings'); await refreshStates(); render(); });
+  if (window.zlBridge && window.zlBridge.onRefresh) window.zlBridge.onRefresh(async what => { if (S.tab === 'jeux' && S.sub === 'jeux') getSeen(); if (what === 'games') { S.gamesAt = Date.now(); S.games = await api('gamesKnown'); await Promise.all(S.games.filter(g => !S.gst[g.exe]).map(gstLoad)); return render(); } api('fpsTask').then(f => { S.fpsTask = f || null; if (S.tab === 'jeux') render(); }).catch(() => {}); try { S.sessions = await api('sessions'); S.trend = await api('trend'); await btLoad(); } catch (e) {} S.boost = await api('boostState'); S.settings = await api('settings'); await refreshStates(); render(); });
 
   /* ---------- démarrage + intro ---------- */
   // Réouverture : l'intro est masquée tout de suite (avant même la lecture des réglages), sans fondu.

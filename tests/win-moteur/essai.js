@@ -207,6 +207,9 @@ const plan = async () => ((await run('powercfg.exe', ['/getactivescheme'])).out.
     const c1 = lance(path.join(g, 'zlvraijeu.exe')); await later(1500); let r = await passe({ top: null }); ok(!r.notes.length && !r.bas.length && !r.lu, 'jeu lancé depuis un dossier de jeux, absent de la liste : aucun avertissement', r); c1.kill();
     const c2 = lance(path.join(T, 'zlhorsliste.exe')); await later(1500); r = await passe({ top: 'zlhorsliste' }); ok(!r.notes.length && !r.bas.length && r.lu === 1, 'jeu hors des dossiers connus, qui dessine à l’écran : aucun avertissement', r);
     r = await passe({ top: 'autrejeu' }); ok(r.notes.length === 1 && /zlhorsliste \(\d+ %\)/.test(r.notes[0]), 'le même programme derrière un vrai jeu : signalé une fois', r); c2.kill();
+    const f2 = path.join(T, 'Mes jeux', 'zlhorsliste.exe'); fs.mkdirSync(path.dirname(f2), { recursive: true }); fs.copyFileSync(path.join(T, 'fenetre.exe'), f2);
+    ok(E.gameSeen(f2) && !E.gameSeen(f2), 'jeu reconnu : retenu une fois'); let L = await E.gamesSeen(); ok(L.length === 1 && L[0].name === 'zlhorsliste', 'proposé dans la page Jeux', L); r = await E.seenAdd(f2); ok(r.ok && !(await E.gamesSeen()).length && (await E.games()).some(x => x.exe === f2), 'ajouté à la liste des jeux', r); await E.removeGame(f2);
+    const f3 = path.join(T, 'Mes jeux', 'zlparti.exe'); ok(E.gameSeen(f3) && !(await E.gamesSeen()).length, 'fichier absent : pas proposé'); E.seenIgnore(f3); ok(!E.gameSeen(f3), 'ignoré : plus jamais proposé');
   });
   await part('Priorité réseau pendant le Boost : étiquette lue sur les vrais paquets', async () => {
     const exe = path.join(T, 'zlnet jeu.exe'), js = path.join(T, 'envoi.js'), gw = ((await run('powershell.exe', ['-NoProfile', '-Command', "(Get-NetRoute -DestinationPrefix '0.0.0.0/0' | Sort-Object RouteMetric | Select-Object -First 1).NextHop"])).out.match(/[\d.]+/) || ['8.8.8.8'])[0];

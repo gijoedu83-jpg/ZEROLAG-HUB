@@ -584,6 +584,22 @@
       const custom = S.get('customGames') || []; custom.push({ exe, name }); S.set('customGames', custom);
       return { ok: true, name, launcher: /launch/i.test(nm) };
     }
+    /* Jeu reconnu à l'écran pendant un Boost mais absent de la liste : proposé dans la page Jeux, gardé sur ce PC seulement. « Ignorer » : plus jamais proposé. */
+    const seenOk = exe => { const f = bname(exe), nm = f.replace(/\.exe$/, '');
+      return /^[a-z]:\\.+\.exe$/i.test(exe) && !isSysProc(nm, exe) && !notGame(exe) && !INSTALLER.test(f) && !HELPER.test(nm) && (!/^javaw?$/.test(nm) || mcJava(exe)) &&
+        ![].concat(S.get('gamesCache') || [], S.get('customGames') || [], S.get('gamesHidden') || [], S.get('seenNo') || []).some(g => sameGame(g, exe)); };
+    function gameSeen(exe) {
+      exe = String(exe || ''); const l = S.get('gamesSeen') || []; if (!seenOk(exe) || l.some(g => sameGame(g, exe))) return false;
+      S.set('gamesSeen', l.concat({ exe }).slice(-5)); return true;
+    }
+    async function gamesSeen() {
+      const l = S.get('gamesSeen') || [], out = [];
+      for (const g of l) { if (!seenOk(g.exe)) continue; // ajouté, masqué ou trouvé depuis
+        const i = await b.ps('exeInfo', { exe: g.exe }).catch(() => null); if (i) out.push({ exe: g.exe, name: gameName(g.exe, i.desc, i.prod) }); } // sans réponse : fichier supprimé ou disque débranché
+      if (l.length) S.set('gamesSeen', (S.get('gamesSeen') || []).filter(g => seenOk(g.exe)));
+      return out.reverse(); // le dernier joué d'abord
+    }
+    function seenIgnore(exe) { S.set('gamesSeen', (S.get('gamesSeen') || []).filter(g => low(g.exe) !== low(exe))); S.set('seenNo', (S.get('seenNo') || []).concat({ exe: String(exe) }).slice(-50)); return true; }
     /* Réglages Windows posés par ZeroLag sur ce programme (plein écran classique, GPU dédié). */
     async function ownTweaks(exe) { const st = await exeStates(exe); return Object.keys(st).filter(id => st[id] === true && backups()[id]); }
     /* Retiré (jeu ajouté) ou masqué (jeu trouvé tout seul, il reviendrait à la recherche suivante) : ses réglages Windows sont remis comme avant. */
@@ -1063,7 +1079,7 @@
     const sessions = () => (S.get('sessions') || []).filter(r => ((r.verdicts || [])[0] || {}).id !== 'short'); // anciens rapports de moins de 2 minutes : plus affichés
 
     return { retireOld: serial(retireOld), retired, addSession, sessions, trend, boostTest, boostTestStart, boostTestStop, boostTestAdd, drift: serial(drift), driftKeep, winVer, health, netInfo, netPrio, backAdd, backCan, openProcs, ovApps, addGameProc, hiddenGames, unhideGame, renameGame, procWin, svcList, svcHw, volumes, volAction, volCare, idxState, uninstallApp, snapshot, restoreOriginal: serial(restoreOriginal), windowsDefaults: serial(windowsDefaults), original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, mine: () => Object.keys(backups()).filter(id => !id.startsWith('exe:')), states, apply: serial(apply), action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame: serial(removeGame), exeStates,
-      cachedGames: () => S.get('gamesCache') || [], boost, gameCfg, gameCfgs, effConfig, markGame, clearGame, boostConfig, closeCandidates, setClose, addCloseExe, monitor, monStop, procCpu, drawing, knownApp, killProc, isSysProc, boostState: () => S.get('boostState') || null,
+      cachedGames: () => S.get('gamesCache') || [], boost, gameCfg, gameCfgs, effConfig, markGame, clearGame, boostConfig, closeCandidates, setClose, addCloseExe, monitor, monStop, procCpu, drawing, knownApp, gameSeen, gamesSeen, seenIgnore, seenAdd: async exe => { const g = (S.get('gamesSeen') || []).find(x => low(x.exe) === low(exe)); return g ? addGame(g.exe) : { ok: false, msg: 'Ce jeu n’est plus proposé.' }; }, killProc, isSysProc, boostState: () => S.get('boostState') || null,
       history: () => S.get('history') || [], note: log, backups,
       settings(p) { if (p) S.set('settings', Object.assign({}, S.get('settings'), p)); return Object.assign({ intro: true, restoreFirst: true, tray: true, autoBoost: false, autostart: false, bgAlert: true, boostNotify: true, updCheck: true, homeBars: false }, S.get('settings')); },
       sysinfo, holdPause, isAdmin: () => b.isAdmin(), _H: H };

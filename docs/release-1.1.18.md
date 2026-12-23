@@ -34,6 +34,9 @@ Page **Optimisation › Applications**, onglet « Toutes ».
 - Une partie sans Boost, une partie avec, et ZeroLag compare.
 - Réponse honnête : si l'écart est trop faible, il affiche « Aucun gain mesurable ».
 
+### Vos jeux ajoutés plus facilement
+- **Jeu absent de la liste ?** S'il est reconnu pendant un Boost, la page Jeux propose de l'ajouter en un clic, ou de l'ignorer pour de bon.
+
 ### Réglages annulés par Windows
 - Une mise à jour de Windows a remis certains réglages comme avant ? L'Accueil le dit, avec la date, et les remet d'un clic. Ou garde le choix de Windows.
 

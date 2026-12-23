@@ -375,6 +375,7 @@ app.whenReady().then(async () => {
     games: async () => { const g = await engine.games(); watcher.refreshGames(); buildTray(); engine.settings({ gamesScanVer: app.getVersion(), gamesScanAt: Date.now() }); return g; },
     removeGame: async exe => { const r = await engine.removeGame(exe); gamesChanged(); return r; }, hiddenGames: () => engine.hiddenGames(),
     unhideGame: exe => { const r = engine.unhideGame(exe); gamesChanged(); return r; }, renameGame: (exe, name) => { const r = engine.renameGame(exe, name); gamesChanged(); return r; },
+    gamesSeen: () => engine.gamesSeen(), seenIgnore: exe => engine.seenIgnore(exe), seenAdd: async exe => { const r = await engine.seenAdd(exe); gamesChanged(); return r; }, // jeu reconnu pendant un Boost, absent de la liste
     gamesKnown: () => engine.cachedGames(),
     exeStates: exe => engine.exeStates(exe),
     sessions: () => engine.sessions(), trend: () => engine.trend(),
