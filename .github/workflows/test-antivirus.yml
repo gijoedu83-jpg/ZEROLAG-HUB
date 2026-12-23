@@ -4,15 +4,17 @@ on:
   workflow_dispatch:
   push:
     branches: ['claude/**']
-    paths: ['.github/workflows/test-antivirus.yml']
+    paths: ['.github/workflows/test-antivirus.yml', 'tests/win-publie/pouls.js']
 permissions:
   contents: read
   actions: read
+  statuses: write # relevé de la machine toutes les 10 s, lisible même si elle se fige (tests/win-publie/pouls.js)
 env:
   RUN: '51292025731'
 jobs:
   temoin:
-    runs-on: windows-11-arm
+    runs-on: ${{ matrix.os }}
+    strategy: { fail-fast: false, matrix: { os: [windows-11-arm, windows-latest] } }
     continue-on-error: ${{ startsWith(github.ref, 'refs/heads/claude/') }}
     timeout-minutes: 20
     defaults: { run: { shell: pwsh } }
@@ -21,9 +23,13 @@ jobs:
       - name: Seuls les programmes de GitHub ignorés
         run: |
           # Surveiller aussi les programmes de GitHub fige la machine d'essai, même sans ZeroLag : eux seuls restent ignorés
+          Set-MpPreference -DisableRealtimeMonitoring $false -DisableBehaviorMonitoring $false -DisableIOAVProtection $false # éteinte d'origine sur certaines machines de GitHub
           $r = Split-Path (Split-Path (Get-Process Runner.Worker | Select-Object -First 1).Path); Add-MpPreference -ExclusionPath $r, $env:RUNNER_TOOL_CACHE
           foreach ($x in (Get-MpPreference).ExclusionPath) { if ($x -ne $r -and $x -ne $env:RUNNER_TOOL_CACHE) { Remove-MpPreference -ExclusionPath $x } }
           Start-Sleep 3; "ignorés : " + ((Get-MpPreference).ExclusionPath -join ', '); Get-MpComputerStatus | Format-List AntivirusEnabled,RealTimeProtectionEnabled,AntivirusSignatureVersion
+      - name: Relevé de la machine
+        run: Start-Process node -ArgumentList 'tests/win-publie/pouls.js' -WindowStyle Hidden
+        env: { NOM: 'temoin ${{ matrix.os }}', GH_TOKEN: '${{ github.token }}' }
       - name: Travail ordinaire, 4 minutes
         timeout-minutes: 7
         run: |
@@ -34,7 +40,8 @@ jobs:
           $p = "$env:RUNNER_TEMP/temoin.txt"; try { [IO.File]::WriteAllText($p, ('X5O!P%@AP[4' + '\PZX54(P^)7CC)7}$' + 'EICAR-STANDARD-ANTIVIRUS' + '-TEST-FILE!$H+H*')) } catch { 'écriture refusée' }; Start-Sleep 6
           $r = 'lu'; try { [IO.File]::ReadAllText($p) | Out-Null } catch { $r = 'bloqué' }; "témoin : $r, détections : " + @(Get-MpThreatDetection).Count; if ($r -eq 'lu' -and -not @(Get-MpThreatDetection).Count) { exit 1 }
   zerolag:
-    runs-on: windows-11-arm
+    runs-on: ${{ matrix.os }}
+    strategy: { fail-fast: false, matrix: { os: [windows-11-arm, windows-latest] } }
     continue-on-error: ${{ startsWith(github.ref, 'refs/heads/claude/') }}
     timeout-minutes: 60
     defaults: { run: { shell: pwsh } }
@@ -46,9 +53,13 @@ jobs:
       - name: Seuls les programmes de GitHub ignorés
         run: |
           # Surveiller aussi les programmes de GitHub fige la machine d'essai, même sans ZeroLag : eux seuls restent ignorés
+          Set-MpPreference -DisableRealtimeMonitoring $false -DisableBehaviorMonitoring $false -DisableIOAVProtection $false # éteinte d'origine sur certaines machines de GitHub
           $r = Split-Path (Split-Path (Get-Process Runner.Worker | Select-Object -First 1).Path); Add-MpPreference -ExclusionPath $r, $env:RUNNER_TOOL_CACHE
           foreach ($x in (Get-MpPreference).ExclusionPath) { if ($x -ne $r -and $x -ne $env:RUNNER_TOOL_CACHE) { Remove-MpPreference -ExclusionPath $x } }
           Start-Sleep 3; "ignorés : " + ((Get-MpPreference).ExclusionPath -join ', '); Get-MpComputerStatus | Format-List AntivirusEnabled,RealTimeProtectionEnabled,AntivirusSignatureVersion
+      - name: Relevé de la machine
+        run: Start-Process node -ArgumentList 'tests/win-publie/pouls.js' -WindowStyle Hidden
+        env: { NOM: 'zerolag ${{ matrix.os }}', GH_TOKEN: '${{ github.token }}' }
       - name: Fichiers compilés récupérés
         timeout-minutes: 8
         uses: actions/download-artifact@v4
@@ -120,4 +131,4 @@ jobs:
           $r = 'lu'; try { [IO.File]::ReadAllText($p) | Out-Null } catch { $r = 'bloqué' }; "témoin : $r, détections : " + @(Get-MpThreatDetection).Count; if ($r -eq 'lu' -and -not @(Get-MpThreatDetection).Count) { exit 1 }
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: antivirus, path: '${{ runner.temp }}/zlp/img', if-no-files-found: ignore }
+        with: { name: 'antivirus-${{ matrix.os }}', path: '${{ runner.temp }}/zlp/img', if-no-files-found: ignore }
