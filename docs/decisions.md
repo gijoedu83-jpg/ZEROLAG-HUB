@@ -1,5 +1,7 @@
 # Décisions (la plus récente en haut)
 
+- **23/12, serveur Discord** : noms de salons en lettres simples (retrouvés en tapant leur nom), thème taverne de pirates. Le bot n'a que les droits utiles au salon : pas de gestion des rôles ni du serveur.
+
 - **23/12** : Vignettes (accord « Applique tout ») : bleu à faire, vert en marche, orange à surveiller, gris information. « Actif » seulement sur les listes de choix. « Après redémarrage » et « Prochaine session » (jamais « Reconnexion ») en gris, masquées une fois le réglage fait. Droits administrateur : écusson gris quand l'app les a. Version d'une application en petit texte. Bulle d'onglet seulement pour de vrais réglages conseillés.
 - **23/12** : Services (même accord) : « Tri guidé des services », une seule page d'usages, seulement les services en marche ou lancés avec Windows ; matériel absent coupé d'office sauf impression et Bluetooth. Plus de vignette ni de filtre « Conseillés seulement » sur cette page ; rapports d'erreurs hors du tri (rien à gagner). Ne jamais annoncer de gain de FPS.
 - **23/12** : Recherche et menus ouverts : la zone de déplacement de la fenêtre est retirée tant que la liste est affichée (Windows garde les clics de cette zone), pour qu'un clic en haut la ferme.
