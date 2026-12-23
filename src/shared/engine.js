@@ -437,7 +437,7 @@
       return String(exe).split(/[\\/]/).slice(0, -1).reverse().find(d => d && !/^(bin(aries)?|win(64|32|gdk)|x64|x86|64bit|32bit|content|game|client|release|[a-z]:)$/i.test(d)) || n || 'Jeu';
     }
     const gameOut = g => Object.assign({ name: g.name, exe: g.exe }, g.app ? { app: g.app } : {}, g.run ? { run: g.run } : {}, g.arg ? { arg: g.arg } : {}, g.hold ? { hold: g.hold } : {}, g.store ? { store: g.store } : {}, g.uri ? { uri: g.uri } : {}, g.real ? { real: g.real } : {}, g.gone ? { gone: true } : {},
-      ...['alt', 'also'].map(k => { const l = [].concat(g[k] || []).filter(Boolean).slice(0, 5); return l.length ? { [k]: l } : {}; }));
+      ...['alt', 'also'].map(k => { const l = [].concat(g[k] || []).filter(x => x && typeof x === 'string').slice(0, 5); return l.length ? { [k]: l } : {}; }));
     /* Jeu trouvé : son nom d'origine (orig) sert de repère, même si l'utilisateur l'a renommé ou si une mise à jour a changé son dossier. */
     const gid = g => low((g.store || '') + '|' + (g.orig || g.name));
     const isHidden = g => (S.get('gamesHidden') || []).some(h => low(h.exe) === low(g.exe) || gid(h) === gid(g));
