@@ -13,11 +13,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { phase: maj, os: windows-latest }
-          - { phase: maj, os: windows-11-arm }
-          - { phase: virus, os: windows-latest }
-          - { phase: virus, os: windows-11-arm }
+        # Antivirus : Windows 11 seulement (le remettre en marche sur windows-latest fige la machine d'essai). « publié antivirus » : lui seul.
+        include: ${{ fromJSON(contains(github.event.head_commit.message, 'publié antivirus') && '[{"phase":"virus","os":"windows-11-arm"}]' || '[{"phase":"maj","os":"windows-latest"},{"phase":"maj","os":"windows-11-arm"},{"phase":"virus","os":"windows-11-arm"}]') }}
     runs-on: ${{ matrix.os }}
     continue-on-error: ${{ startsWith(github.ref, 'refs/heads/claude/') }}
     timeout-minutes: 35
