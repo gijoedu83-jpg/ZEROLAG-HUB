@@ -43,7 +43,7 @@ const t = async (name, fn, check) => {
   { const { spawn } = require('child_process'), W = [1, 2].map(() => spawn(process.execPath, ['-e', 'const t=Date.now();while(Date.now()-t<60000);'], { stdio: 'ignore' })); // deux programmes qui calculent : ils doivent être trouvés
     await t('procCpu (alertes en jeu, priorité basse) : programme gourmand trouvé', () => B.ps('procCpu', undefined, { low: true }), r => r && typeof r.rx === 'number' && r.rx >= 0 && [].concat(r.l).some(x => x && /^node$/i.test(x.n) && x.c >= 10 && x.c <= 100 && x.p)); W.forEach(c => c.kill()); }
   await t('moniteur continu : 1re mesure puis 2e sans nouveau PowerShell', () => new Promise(res => {
-    const at = []; const s = B.psStream('monitorLoop', { pp: process.pid }, r => { at.push({ ms: Date.now() - t0, ok: !!(r && r.ramTotal > 0 && Array.isArray(r.procs)) }); if (at.length === 2) { s.stop(); res(at); } }, () => res(at));
+    const at = []; const s = B.psStream('monitorLoop', { pp: process.pid, rt: B.ramTotal() }, r => { at.push({ ms: Date.now() - t0, ok: !!(r && r.ramTotal > 0 && Array.isArray(r.procs)) }); if (at.length === 2) { s.stop(); res(at); } }, () => res(at));
     const t0 = Date.now(); setTimeout(() => { s.stop(); res(at); }, 30000);
   }), r => r.length === 2 && r.every(x => x.ok));
   await t('rapport : carte graphique en lecture continue (priorité basse)', () => new Promise(res => {
