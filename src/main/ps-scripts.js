@@ -8,6 +8,8 @@
 'use strict';
 
 const PRE = [
+  // Seulement les modules de Windows : sinon PowerShell fouille à chaque lecture tous ceux installés sur le PC (mesuré : 22 s au lieu de moins d'une seconde quand il y en a beaucoup)
+  "$env:PSModulePath=$PSHOME+'\\Modules'",
   "$ErrorActionPreference='SilentlyContinue'; $ProgressPreference='SilentlyContinue'",
   '[Console]::OutputEncoding=[Text.Encoding]::UTF8',
   'function J($o){ ConvertTo-Json -InputObject $o -Compress -Depth 6 }',

@@ -22,6 +22,8 @@ const plan = async () => ((await run('powercfg.exe', ['/getactivescheme'])).out.
   // Vitesse de la machine : lancement d'un programme et d'un PowerShell ; toute lecture de plus de 4 s est affichée
   const chrono = (f, a) => { const t = Date.now(); try { execFileSync(f, a, { stdio: 'ignore' }); } catch (e) {} return Date.now() - t; };
   console.log('      lancements (ms) : programme ' + [1, 2, 3].map(() => chrono('cmd.exe', ['/c', 'exit'])).join(', ') + ' · PowerShell ' + [1, 2, 3].map(() => chrono('powershell.exe', ['-NoProfile', '-Command', '1'])).join(', '));
+  { const l = []; for (let i = 0; i < 3; i++) { const t = Date.now(); await be.ps('memFree'); l.push(Date.now() - t); } ok(Math.min(...l) < 3000, 'une lecture simple est rapide, quels que soient les modules PowerShell du PC (ms)', l); }
+  if (process.env.ZLPART === 'boost') console.log('      sans se limiter aux modules de Windows : ' + chrono('powershell.exe', ['-NoProfile', '-Command', 'ConvertTo-Json 1']) + ' ms');
   for (const [o, k] of [[be, 'ps'], [B, 'ps'], [be, 'run']]) { const f = o[k]; o[k] = async (...a) => { const t = Date.now(); try { return await f(...a); } finally { if (Date.now() - t > 4000) console.log('      ' + (Date.now() - t) + ' ms : ' + a[0] + (k === 'run' ? ' ' + a[1].join(' ').slice(0, 60) : '')); } }; }
   const E = createEngine(be); await E.snapshot();
 
