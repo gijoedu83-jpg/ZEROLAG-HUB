@@ -906,7 +906,7 @@
             if (r.left.length) { steps.push('Laissé ouvert (attend une réponse de votre part) : ' + ns.closed.filter(c => r.left.includes(c.id)).map(c => c.name).join(', ')); ns.closed = ns.closed.filter(c => !r.left.includes(c.id)); }
           }
           if (kept.length) steps.push('Laissé ouvert (nécessaire au jeu) : ' + kept.join(', '));
-          if (ns.closed.length) steps.push(ns.closed.length + ' application(s) fermée(s)');
+          if (ns.closed.length) steps.push(ns.closed.length > 1 ? ns.closed.length + ' applications fermées' : '1 application fermée');
           // Libéré = consommation mesurée juste avant la fermeture (chiffre réel, pas une estimation)
           if (pre && ns.closed.length) {
             const names = new Set(); for (const c of ns.closed) for (const n of (closeEntry(c.id) || { procs: [] }).procs) names.add(n.toLowerCase().replace(/\.exe$/, ''));
@@ -923,7 +923,7 @@
             else { const q = await svcPause(['wuauserv', 'UsoSvc', 'DoSvc']); ns.paused.push(...q); ns.hold = true; keep(); if (q.length) steps.push('Windows Update en pause'); }
           }
         }
-        if (back) { await back; if (ns.back && ns.back.c) steps.push(ns.back.c + ' programme(s) de fond en retrait'); }
+        if (back) { await back; if (ns.back && ns.back.c) steps.push(ns.back.c + (ns.back.c > 1 ? ' programmes de fond en retrait' : ' programme de fond en retrait')); }
         if (prio) { ns.net = await prio; keep(); if (ns.net.on) steps.push('Priorité réseau au jeu'); }
         if (cfg.memCheck || cfg.plan) {
           try {

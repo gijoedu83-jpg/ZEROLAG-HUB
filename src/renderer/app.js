@@ -950,17 +950,21 @@
     }
     if (H.net && H.net.list.length) { // mêmes conseils que la page Réseau
       const K = NET.link(H.net), P = NET.ping(H.net.pg), T = NET.tips(H.net);
-      for (const x of T) L.push(Object.assign({ id: x.id, ok: !x.bad, info: !x.bad, icon: K.wifi ? 'wifi' : 'net', t: x.t, d: x.d, w: x.w || 0 }, x.run ? { run: x.run } : { go: 'optim:reseau' }));
+      for (const x of T) L.push(Object.assign({ id: x.id, ok: !x.bad, info: !x.bad, icon: K.wifi ? 'wifi' : 'net', t: x.t, d: x.d, w: x.w || 0, jeu: true }, x.run ? { run: x.run } : { go: 'optim:reseau' }));
       if (!T.some(x => x.bad)) L.push({ id: 'net', ok: true, icon: 'net', t: 'Connexion locale', d: K.title + (K.signal !== null ? ', signal ' + K.signal + ' %' : '') + (P && P.avg !== null ? ' · box à ' + P.avg + ' ms, stable' : '') });
     }
   }
+  /* Bilan rangé par utilité : ce qui menace les données, ce qui freine les jeux, la santé du PC, le ménage ; puis ce qui va bien. */
+  const AN_G = ['À traiter d’abord', 'Ce qui freine vos jeux', 'Santé du PC', 'Entretien', 'Bon à savoir', 'En ordre', 'Ignorés'];
+  const AN_JEU = /^(igpu|pcie|hz|saver|bat$|chan|xmp|ramsat|lowram|hdd|ghdd|pf|drv)/, anGrp = x => (x.ignored ? 6 : x.ok ? (x.info ? 4 : 5) : /^(health|rerr|wear)/.test(x.id) ? 0 : x.jeu || AN_JEU.test(x.id) ? 1 : /^(clean|startup|uptime|disk|admin)/.test(x.id) ? 3 : 2);
   function checksHtml(L) {
-    return '<div class="checks one">' + L.map(x => '<div class="card chk' + (x.info ? ' info' : x.ok ? ' ok' : ' warn') + '"><span class="chk-ic">' + icon(x.ok && !x.info ? 'ok' : x.icon) + '</span><div class="chk-t"><b>' + esc(x.t) + (x.ignored ? ' <em class="chk-ign">ignoré</em>' : '') + '</b><small>' + esc(x.d) + '</small></div>' +
+    let g = -1; const tt = x => { const n = anGrp(x); if (n === g) return ''; g = n; return '<div class="group">' + AN_G[n] + '</div>'; };
+    return '<div class="checks one">' + L.map(x => tt(x) + '<div class="card chk' + (x.info ? ' info' : x.ok ? ' ok' : ' warn') + '"><span class="chk-ic">' + icon(x.ok && !x.info ? 'ok' : x.icon) + '</span><div class="chk-t"><b>' + esc(x.t) + (x.ignored ? ' <em class="chk-ign">ignoré</em>' : '') + '</b><small>' + esc(x.d) + '</small></div>' +
       (x.ignored ? '<button class="btn ghost sm" data-act="anIgn" data-id="' + esc(x.id) + '" title="Compter à nouveau ce point">Rétablir</button>' : '') +
       (x.canIgn ? '<button class="btn ghost sm" data-act="anIgn" data-id="' + esc(x.id) + '" title="Ne plus compter ce point (matériel que vous ne changerez pas, choix personnel)">Ignorer</button>' : '') +
       (x.ok ? '' : x.run ? '<button class="btn out sm" data-run="' + x.run + '">' + (x.run === 'trimOn' ? 'Réactiver' : /^net(Tcp|Speed)$/.test(x.run) ? 'Corriger' : x.run === 'displaySettings' ? 'Régler' : 'Ouvrir') + '</button>' : x.act ? '<button class="btn out sm" data-act="' + x.act + '">Relancer</button>' : x.go ? '<button class="btn out sm" data-go="' + x.go + '">Voir</button>' : '') + '</div>').join('') + '</div>';
   }
-  function anSorted() { const L = checks(), order = x => (x.ok ? (x.ignored ? 3 : x.info ? 1 : 2) : 0); return L.sort((a, b) => order(a) - order(b)); }
+  function anSorted() { return checks().sort((a, b) => anGrp(a) - anGrp(b) || (b.w || 0) - (a.w || 0)); }
   async function anIgn(id) {
     const ign = new Set(S.settings.anIgnore || []); ign.has(id) ? ign.delete(id) : ign.add(id);
     S.settings = await api('settings', { anIgnore: [...ign] });
@@ -970,7 +974,7 @@
   async function anDetail() {
     const L = anSorted();
     const clean = L.find(x => x.id === 'clean'), can = clean && !clean.ok;
-    const r = await modal('Bilan de santé du PC', '<p class="an-sub">' + new Date(S.analysis).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + ' · lecture seule, rien n’a été modifié. Les réglages de Windows se choisissent avec les profils.</p>' + checksHtml(L),
+    const r = await modal('Bilan de santé du PC', '<p class="an-sub">' + new Date(S.analysis).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + ' · lecture seule, rien n’a été modifié. ' + (L.some(x => anGrp(x) === 1) ? '' : 'Rien ne freine vos jeux sur ce PC. ') + 'Les réglages de Windows se choisissent avec les profils.</p>' + checksHtml(L),
       [{ label: 'Fermer', value: 0, cls: 'ghost' }].concat(can ? [{ label: icon('bolt') + 'Tout entretenir', value: 1, cls: 'pri' }] : []), 'wide an');
     if (r === 1) optimizeAll();
   }
@@ -986,7 +990,7 @@
     requestAnimationFrame(f);
   }
   function vHome() {
-    const done = !!S.analysis, L = done ? checks() : [];
+    const done = !!S.analysis, L = done ? anSorted() : [];
     const sc = done ? Math.round(100 * Math.exp(-L.reduce((t, x) => t + (x.w || 0), 0) / 70)) : null; // décroissance douce : plus de vérifications sans score écrasé
     const todo = L.filter(x => !x.ok && !x.info && x.id !== 'admin').length, cb = S.busy.cleanAll, cr = S.cleanRes && Date.now() - S.cleanRes.at < 15 * 60e3 ? S.cleanRes : null;
     const clean = L.find(x => x.id === 'clean');
@@ -1807,7 +1811,7 @@
       const rb = ok.map(r => C.byId(r.id)).filter(t => t && (t.reboot || t.session));
       toast(ok.length + ' modification' + (ok.length > 1 ? 's' : '') + ' appliquée' + (ok.length > 1 ? 's' : ''), rb.length ? 'Effet complet après redémarrage ou reconnexion : ' + rb.map(t => t.title).join(', ') : 'Effet immédiat.');
       if (ok.some(r => r.net === 'wait')) toast('Internet n’est pas encore revenu', 'Reconnectez le Wi-Fi depuis la barre des tâches, ou attendez quelques secondes. Le réglage est bien enregistré.', 'warn');
-      if (ko.length) toast(ko.length + ' échec(s)', ko.map(r => (C.byId(r.id) || {}).title + ' : ' + r.err).join(' · '), 'bad');
+      if (ko.length) toast(ko.length + (ko.length > 1 ? ' échecs' : ' échec'), ko.map(r => (C.byId(r.id) || {}).title + ' : ' + r.err).join(' · '), 'bad');
     } catch (e) { toast('Échec', e.message, 'bad'); }
     S.applying = false;
     $('#cta').classList.remove('busy');
@@ -1959,7 +1963,7 @@
       const p = C.PRESETS.find(x => x.id === d.preset); const skipped = presetPending(p);
       render();
       const n = Object.keys(S.pending).length;
-      toast('Profil ' + p.label + ' : ' + n + ' modification' + (n > 1 ? 's' : '') + ' prête' + (n > 1 ? 's' : ''), (skipped ? skipped + ' réglage(s) demandent les droits administrateur. ' : '') + 'Cliquez sur APPLIQUER pour valider.');
+      toast('Profil ' + p.label + ' : ' + n + ' modification' + (n > 1 ? 's' : '') + ' prête' + (n > 1 ? 's' : ''), (skipped ? skipped + (skipped > 1 ? ' réglages demandent' : ' réglage demande') + ' les droits administrateur. ' : '') + 'Cliquez sur APPLIQUER pour valider.');
       return;
     }
     if (d.nettw) { if (!S.info.admin) return needAdmin(); setPending(C.byId(d.nettw), true); return toast('Réglage prêt', 'Cliquez sur APPLIQUER pour valider.'); }
@@ -2113,7 +2117,7 @@
         el.classList.add('busy');
         const r = await api(d.act);
         S.pending = {}; await refreshStates(true); S.startup = null; el.classList.remove('busy'); render();
-        if (r.partial) toast('Restauration partielle', r.skipped + ' réglage(s) système demandent les droits administrateur : relancez en admin puis recommencez.', 'warn');
+        if (r.partial) toast('Restauration partielle', r.skipped + (r.skipped > 1 ? ' réglages système demandent' : ' réglage système demande') + ' les droits administrateur : relancez en admin puis recommencez.', 'warn');
         else toast(orig ? 'PC d’origine restauré' : 'Valeurs Windows rétablies', 'Redémarrez le PC pour que tout soit pris en compte.' + (r.errs && r.errs.length ? ' Erreurs : ' + r.errs.join(' · ') : ''), r.ok ? '' : 'warn');
         return;
       }

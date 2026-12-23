@@ -1,6 +1,6 @@
 <p align="center"><img src="https://raw.githubusercontent.com/gijoedu83-jpg/ZEROLAG-HUB/main/build/icon.png" width="96" alt="ZeroLag Hub"></p>
 
-**ZeroLag Hub 1.1.16** : votre connexion passe à la loupe. L'app mesure la liaison avec votre box, dit ce qui la ralentit, et règle votre carte Wi-Fi ou Ethernet pour jouer.
+**ZeroLag Hub 1.1.16** : un Boost qui rend vraiment au jeu la puissance prise par les autres programmes, votre connexion passée à la loupe, et une analyse qui commence par ce qui freine vos jeux.
 
 <p align="center"><img src="https://raw.githubusercontent.com/gijoedu83-jpg/ZEROLAG-HUB/main/docs/images/connexion-1.1.16.png" width="820" alt="Page Réseau de ZeroLag Hub 1.1.16 (données d'exemple)"></p>
 
@@ -11,6 +11,29 @@
 Déjà installé : cliquez sur le bouton de version en bas à gauche pour mettre à jour. Vos réglages, vos jeux et vos rapports sont gardés.
 
 ## Nouveautés
+
+### Un Boost bien plus efficace
+- **Programmes de fond après le jeu** : navigateur, synchronisation, bureautique, mises à jour d'applications… passent en priorité basse pendant la partie. Le processeur sert d'abord le jeu. Un programme qui se met à tirer dessus en pleine partie y passe à son tour.
+- Jamais ralentis : le jeu, les lanceurs, Discord et les autres logiciels de voix, le son, la capture, la souris et le clavier, l'antivirus, l'anti-triche.
+- **Alimentation adaptée à votre PC** : Performances ultimes sur un PC fixe, le mode « Meilleures performances » de Windows sur un portable branché, Équilibré sur les Ryzen X3D à deux blocs de cœurs (le pilote AMD en a besoin), rien de changé sur batterie.
+- **Pause de Windows Update qui tient** : si Windows relance ses mises à jour en pleine partie, elles sont remises en pause. Jamais pendant une installation.
+- **Mémoire** : quand elle manque, le Boost dit quelles applications fermer. Même chose pour la mémoire vidéo des cartes de 8 Go ou moins.
+- **Alertes utiles** : économiseur d'énergie de Windows resté actif, téléchargement qui occupe la connexion pendant que vous jouez.
+- Chaque point se coupe, pour tous les jeux ou jeu par jeu. Tout est rendu à l'arrêt.
+
+Mesuré sur un vrai Windows, avec un programme de test à la place du jeu et un processeur à 4 cœurs :
+
+| | Images par seconde | 1 % low |
+|---|---|---|
+| Jeu seul | 183 | 99 |
+| Avec des programmes de fond qui travaillent | 138 | 52 |
+| Les mêmes, Boost activé | **182** | **105** |
+
+Le gain dépend de ce qui tourne chez vous : important si le processeur est chargé, faible si rien ne tourne à côté.
+
+### Une analyse qui parle d'abord de vos jeux
+- Le bilan est rangé : à traiter d'abord, **ce qui freine vos jeux**, santé du PC, entretien.
+- Nouveau : économiseur d'énergie actif sur secteur, et carte graphique NVIDIA bridée par son port (mal enfoncée ou dans le mauvais emplacement).
 
 ### Votre connexion en un coup d'œil
 Page **Optimisation › Réglages Windows › Réseau** :
@@ -36,6 +59,8 @@ Internet se coupe quelques secondes au moment d'appliquer : l'app prévient touj
 - Un téléchargement ou un envoi qui a occupé la connexion pendant la partie est signalé, avec son débit et sa durée.
 
 ## Corrections
+- Un PC fixe branché sur un onduleur n'est plus pris pour un portable.
+- L'analyse ne peut plus ouvrir une fenêtre d'outil Windows : elle lit, c'est tout.
 - Analyse du PC : le conseil « Connexion à la box instable » ne pouvait jamais s'afficher.
 - Une box qui ne répond pas au ping n'est plus déclarée instable, dans l'analyse comme dans les rapports.
 - Une carte réseau limitée à 100 Mb/s n'est plus signalée comme un problème de câble.
