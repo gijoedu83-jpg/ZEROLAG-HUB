@@ -720,7 +720,7 @@
       if (ns.paused.length) out.push('mises à jour en pause');
       if (ns.back && ns.back.c) out.push(ns.back.c + ' programme' + (ns.back.c > 1 ? 's' : '') + ' en retrait');
       if (ns.net && ns.net.on) out.push('réseau prioritaire');
-      let t = ''; for (const x of out) { if (t && (t + x).length > 125) break; t += (t ? ' · ' : '') + x; } // trois lignes au plus dans la notification
+      let t = ''; for (const x of out) { if (t && (t + x).length > 80) break; t += (t ? ', ' : '') + (t ? x.charAt(0).toLowerCase() + x.slice(1) : x); } // deux lignes au plus dans la notification
       return t || 'PC en configuration jeu';
     }
     async function svcState(n) {

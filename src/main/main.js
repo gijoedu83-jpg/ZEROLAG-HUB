@@ -83,7 +83,7 @@ function updAuto(open) {
 function updFound(st) {
   if (win && !win.isDestroyed()) win.webContents.send('zl:upd', Object.assign(updater ? updater.state() : {}, st));
   if (st.status !== 'available' && st.status !== 'ready') return;
-  if (st.status === 'available' && backend && backend.store.get('updSeen') !== st.version) { backend.store.set('updSeen', st.version); if (!winSeen()) notify('Version ' + st.version + ' disponible', 'Ouvrez ZeroLag Hub pour la télécharger, quand vous voulez.'); }
+  if (st.status === 'available' && backend && backend.store.get('updSeen') !== st.version) { backend.store.set('updSeen', st.version); if (!winSeen()) notify('Version ' + st.version + ' disponible', 'À télécharger dans ZeroLag Hub, quand vous voulez.'); }
   buildTray();
 }
 let updater = null, drivers = null, uninst = null, sessionRec = null, overlay = null, awake = null, win = null, engine = null, backend = null, tray = null, watcher = null, quitting = false, opened = 0;
@@ -204,7 +204,7 @@ const notes = NOTES.create({ open: NOTES.opener({ BrowserWindow, screen: () => r
 function notify(title, body, kind, acts) { if (!quitting) notes.notify(title, body, kind, acts); }
 /* Jeu reconnu pendant un Boost et absent de la liste : proposé une fois le jeu fermé, avec la réponse dans la notification. */
 function seenNote(g) {
-  notify('Nouveau jeu reconnu', g.name + ' n’est pas dans votre liste. L’ajouter ?', '', { ok: 'Ajouter', no: 'Ignorer', plain: g.name + ' n’est pas dans votre liste. Ajoutez-le depuis l’Accueil.', on: async k => {
+  notify('Ajouter ' + g.name + ' à vos jeux ?', 'Reconnu pendant un Boost.', '', { ok: 'Ajouter', no: 'Ignorer', plain: g.name + ' n’est pas dans votre liste. Ajoutez-le depuis l’Accueil.', on: async k => {
     if (k === 'no') { engine.seenIgnore(g.exe); return refreshUi(); } if (k !== 'ok') return;
     const r = await engine.seenAdd(g.exe).catch(e => ({ ok: false, msg: e.message })); if (!r.ok) { notify('Ajout impossible', r.msg, 'warn'); return refreshUi(); }
     notify('Jeu ajouté', g.name + ' est maintenant dans votre liste.');
@@ -223,10 +223,10 @@ function testStep(r, o) {
   const x = engine.boostTestAdd(r, o.boost, o.key); if (!x) return false;
   if (o.keep && r.verdicts[0].id !== 'short') engine.addSession(r);
   const R = x.s === 'done' ? require('../shared/trend').result(x.T.off, x.T.on) : null, t = 'Test du Boost : ' + x.T.name;
-  if (x.s === 'short') bilan.end(t, 'Partie trop courte pour être fiable. Refaites-la, au moins 10 minutes.', 'warn');
-  else if (x.s === 'nofps') bilan.end(t, 'Les images par seconde n’ont pas pu être mesurées. Ouvrez ZeroLag en administrateur, puis refaites cette partie.', 'warn');
-  else if (x.s === 'next') bilan.end(t, 'Partie sans Boost mesurée. Rejouez dans les mêmes conditions : ZeroLag active le Boost pour vous.');
-  else bilan.end(t, (R.id === 'gain' ? '+' + R.pct + ' % ' + (R.main === 'low' ? 'd’images dans les pires moments.' : 'd’images en moyenne.') : R.t + '.') + ' Résultat dans Jeux › Rapports de partie.');
+  if (x.s === 'short') bilan.test(t, 'Partie trop courte pour être fiable. Refaites-la, au moins 10 minutes.', 'warn');
+  else if (x.s === 'nofps') bilan.test(t, 'FPS non mesurés. Ouvrez ZeroLag en administrateur, puis refaites cette partie.', 'warn');
+  else if (x.s === 'next') bilan.test(t, 'Partie sans Boost mesurée. Rejouez de la même façon, le Boost s’activera tout seul.');
+  else bilan.test(t, (R.id === 'gain' ? '+' + R.pct + ' % ' + (R.main === 'low' ? 'd’images dans les pires moments.' : 'd’images en moyenne.') : R.t + '.') + ' Résultat dans Jeux › Rapports de partie.');
   if (!quitting) { applySettings(); refreshUi(); } return true; // ZeroLag se ferme : la partie est gardée, rien n'est relancé
 }
 function refreshUi() { if (win) win.webContents.send('zl:refresh'); buildTray(); }
@@ -514,7 +514,7 @@ app.whenReady().then(async () => {
     if (!backend.isAdmin()) return;
     if (process.argv.includes('--fpstask-off')) { engine.settings({ fpsTask: false }); if (ok) await fpsTaskRemove(); refreshUi(); return; }
     if (ok && fpsTaskOld && engine.settings().fpsTask !== false) { await fpsTaskInstall(); refreshUi(); return; } // mise à niveau discrète
-    if (!ok && engine.settings().fpsTask !== false) { const r = await fpsTaskInstall(); if (r.ok) notify('FPS sans mode administrateur', 'Autorisé une fois pour toutes : compteur et rapports liront les FPS sans relancer ZeroLag en administrateur.'); refreshUi(); }
+    if (!ok && engine.settings().fpsTask !== false) { const r = await fpsTaskInstall(); if (r.ok) notify('FPS sans mode administrateur', 'Autorisé une fois pour toutes : plus besoin de relancer ZeroLag en administrateur.'); refreshUi(); }
   }).catch(() => {});
   // Relance en administrateur depuis « Jouer » : le jeu demandé est lancé avec le Boost dès que tout est prêt
   const playArg = process.argv.find(a => a.startsWith('--play='));
@@ -530,7 +530,7 @@ app.whenReady().then(async () => {
     pcInfo: () => { const { screen } = require('electron'); return { ramGb: Math.round(require('os').totalmem() / 1073741824), hz: Math.round(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).displayFrequency || 0) }; }, // écran où se trouve la souris au lancement du jeu
     fpsStart: fpsStartFor, onBattery: () => require('electron').powerMonitor.isOnBatteryPower(),
     onTest: testStep,
-    onReport: r => { const d = engine.addSession(r), v = r.verdicts[0]; if (v) bilan.end('Rapport de partie' + (r.game ? ' : ' + r.game : ''), (d ? d.pct + (d.k === 'avg' ? ' % d’images en moins sur vos dernières parties' : ' % de moins dans les pires moments sur vos dernières parties') : v.t) + '. Détail dans Jeux › Rapports de partie.', d ? 'warn' : ''); refreshUi(); } });
+    onReport: r => { const d = engine.addSession(r), v = r.verdicts[0]; if (v) bilan.report(d ? d.pct + (d.k === 'avg' ? ' % d’images en moins sur vos dernières parties' : ' % d’images en moins dans les pires moments') : v.t, d ? 'warn' : ''); refreshUi(); } });
   sessionRec.start();
   // Surcouche en jeu (choix séparé du rapport de partie) : fenêtre transparente sur l'écran du jeu, rien d'injecté
   overlay = require('./overlay').create({ metrics: () => app.getAppMetrics(), BrowserWindow, screen: require('electron').screen, globalShortcut: require('electron').globalShortcut, engine, session: sessionRec, notify,

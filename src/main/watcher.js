@@ -65,7 +65,7 @@ function create({ engine, run, notify, onChange, onBoost, onEnd, onSeen, onTick,
   async function alerts(tell) {
     const apps = engine.procCpu ? await engine.procCpu() : ((await engine.monitor()) || {}).apps; if (!apps) return; // lecture légère en priorité basse
     const mine = new Set([].concat(...[current, playing].filter(Boolean).map(g => [g.exe, g.key || g.exe])).map(x => x.replace(/\.exe$/, '')));
-    if (tell && playing) { const busy = apps.rx >= RX; if (busy && rxHot && !rxTold) { rxTold = true; if (once('connexion', 1)) notify('Connexion occupée', 'Un téléchargement ou une vidéo prend ' + Math.round(apps.rx) + ' Mb/s pendant la partie : mettez-le en pause pour éviter les pics de ping.', 'warn'); } rxHot = busy; }
+    if (tell && playing) { const busy = apps.rx >= RX; if (busy && rxHot && !rxTold) { rxTold = true; if (once('connexion', 1)) notify('Connexion occupée', 'Téléchargement ou vidéo à ' + Math.round(apps.rx) + ' Mb/s : à mettre en pause pour éviter les pics de ping.', 'warn'); } rxHot = busy; }
     const now = {}, heavy = [], known = k => !!(engine.knownApp && engine.knownApp(k));
     // Le jeu n'est pas toujours dans la liste : dossier de jeu, ou programme qui dessine le plus à l'écran (demandé une seule fois, quand un avertissement allait partir)
     const near = a => { const d = playing && playing.dir, p = String(a.path || '').toLowerCase(); return !!p && (GAMEDIR.test(p) || (!!d && d.split('\\').length > 3 && p.startsWith(d))); };
@@ -84,13 +84,13 @@ function create({ engine, run, notify, onChange, onBoost, onEnd, onSeen, onTick,
       }
       told[k] = 1;
       const low = playing && engine.backAdd ? await engine.backAdd(a.name).catch(() => false) : false; // gourmand deux fois de suite : il passe après le jeu
-      if (!low) heavy.push({ k, t: a.name + ' (' + Math.round(a.cpu) + ' %)' }); // déjà mise en retrait par ZeroLag : rien à faire pour le joueur, donc rien à dire
+      if (!low) heavy.push({ k, n: a.name, c: Math.round(a.cpu) }); // déjà mise en retrait par ZeroLag : rien à faire pour le joueur, donc rien à dire
     }
     hot = now;
     // Une seule alerte par partie, et la même application n'est pas signalée deux fois en 7 jours
     const L = tell && !appTold ? heavy.filter(x => once(x.k, 7)).slice(0, 3) : [];
-    if (L.length) { appTold = true; const one = L.length === 1, names = L.map(x => x.t).join(', ').replace(/, ([^,]*)$/, ' et $1');
-      notify(one ? 'Application gourmande' : 'Applications gourmandes', names + (one ? ' charge' : ' chargent') + ' le processeur. Mon PC › Moniteur pour ' + (one ? 'la' : 'les') + ' fermer.', 'warn'); }
+    if (L.length) { appTold = true; const one = L.length === 1, names = L.map(x => x.n + ' (' + x.c + ' %)').join(', ').replace(/, ([^,]*)$/, ' et $1');
+      notify(one ? L[0].n + ' utilise ' + L[0].c + ' % du processeur' : L.length + ' applications chargent le processeur', (one ? '' : names + '. ') + 'À fermer dans Mon PC › Moniteur.', 'warn'); }
   }
   async function detect() {
       if (Date.now() - gamesAt > 60000) { games = engine.cachedGames(); gamesAt = Date.now(); } // liste en cache : aucune analyse disque en arrière-plan

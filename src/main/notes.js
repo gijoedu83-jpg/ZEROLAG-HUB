@@ -4,7 +4,7 @@
 const path = require('path');
 const MIN = 4000, MAX_WAIT = 3; // temps minimum à l'écran quand une autre attend ; messages en attente gardés
 /* Temps d'affichage selon la longueur du texte (environ 18 caractères lus par seconde), alertes un peu plus longues. */
-const life = (title, body, kind) => Math.round(Math.max(kind === 'warn' ? 7500 : 5500, Math.min(11000, 2500 + 55 * (String(title).length + String(body || '').length))));
+const life = (title, body, kind) => Math.round(Math.max(kind === 'warn' ? 7000 : 4500, Math.min(11000, 2500 + 55 * (String(title).length + String(body || '').length))));
 
 /* acts (facultatif) : { ok, no : textes des boutons, on(choix) : 'ok', 'no' ou '' (croix), plain : texte sans bouton }. Affichée 20 s, et au moins 12 s si une autre attend.
  * Souris dessus : décompte en pause (une minute au plus), puis au moins 5 s après son départ. */
@@ -40,16 +40,20 @@ function create({ open, fallback, now, later }) {
 /* Fenêtre réelle (Electron). */
 function opener({ BrowserWindow, screen }) {
   return n => {
-    const wa = screen().getPrimaryDisplay().workArea, W = 400, H = n.acts ? 156 : 124;
-    const w = new BrowserWindow({ width: W, height: H, x: wa.x + wa.width - W - 12, y: wa.y + wa.height - H - 12, frame: false, transparent: true, resizable: false, movable: false,
+    const wa = screen().getPrimaryDisplay().workArea, W = 376, H = n.acts ? 120 : 85, put = h => ({ width: W, height: h, x: wa.x + wa.width - W - 12, y: wa.y + wa.height - h - 12 });
+    const w = new BrowserWindow(Object.assign(put(H), { frame: false, transparent: true, resizable: false, movable: false,
       focusable: false, skipTaskbar: true, alwaysOnTop: true, show: false, hasShadow: false, backgroundColor: '#00000000',
-      webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false } });
+      webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false } }));
     w.setAlwaysOnTop(true, 'screen-saver');
     if (!n.acts) w.setIgnoreMouseEvents(true);
     // Clic sur un bouton : la page change seulement la fin de sa propre adresse (#choix=…, #pause, #suite), lue ici ; aucun pont vers l'app
     else w.webContents.on('did-navigate-in-page', (e, url) => { const m = String(url).match(/#(?:choix=(ok|no|x)|(pause|suite))$/); if (m) setImmediate(() => m[2] ? n.hold(m[2] === 'pause') : n.pick(m[1] === 'x' ? '' : m[1])); });
     w.loadFile(path.join(__dirname, '..', 'renderer', 'toast.html'), { hash: new URLSearchParams(Object.assign({ title: n.title, body: n.body, kind: n.kind, ms: n.ms }, n.acts ? { ok: n.acts.ok, no: n.acts.no } : {})).toString() });
-    w.once('ready-to-show', () => { if (!w.isDestroyed()) w.showInactive(); });
+    // Hauteur exacte du texte : aucune zone invisible autour qui arrêterait les clics
+    w.once('ready-to-show', async () => {
+      const h = await w.webContents.executeJavaScript("document.fonts.ready.then(() => document.getElementById('t').offsetHeight)").catch(() => 0);
+      if (w.isDestroyed()) return; if (h > 20 && h < 200) w.setBounds(put(Math.ceil(h) + 16)); w.showInactive();
+    });
     w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     w.webContents.on('will-navigate', e => e.preventDefault());
     return { close: () => { if (!w.isDestroyed()) w.destroy(); } };
