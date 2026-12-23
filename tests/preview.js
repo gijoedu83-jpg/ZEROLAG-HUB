@@ -43,6 +43,19 @@ const URL = 'file://' + path.resolve(__dirname, '..', 'src', 'renderer', 'index.
         const dbl = await p.evaluate(() => [...document.querySelectorAll('.btn')].filter(b => { const o = b.className; b.classList.add('busy'); const k = b.getAnimations({ subtree: true }).filter(a => a.effect.getTiming().iterations === Infinity).length; b.className = o; return k !== 1; }).map(b => b.textContent.trim()).slice(0, 4)); if (dbl.length) errs.push('bouton en attente, un seul rond qui tourne : ' + g + ' ' + dbl); }
     } catch (e) { errs.push('clavier : ' + e.message.split('\n')[0]); } await p.close();
   })();
+  // Recherche : utilisable de nouveau juste après un choix, sur toute page et toute largeur ; un clic en haut de la fenêtre ferme les propositions (zone de déplacement retirée pendant ce temps)
+  const partRecherche = Promise.all([1000, 1240, 1500].map(async W => {
+    const p = await (await br.newContext({ viewport: { width: W, height: 860 } })).newPage(); p.setDefaultTimeout(5000); p.on('pageerror', e => errs.push(e.message)); await p.goto(URL + '?fast&nointro&admin=1'); await p.waitForTimeout(1500);
+    const er = m => errs.push('recherche (' + W + ') : ' + m), vu = () => p.waitForSelector('#wish', { timeout: 1500 }).then(() => true, () => false), parti = () => p.waitForFunction(() => !document.querySelector('#wish') && !document.querySelector('#searchBox.open'), null, { timeout: 1500 }).then(() => true, () => false);
+    const vide = c => p.evaluate(c => { const b = document.querySelector('#searchBox').getBoundingClientRect(), n = [...document.querySelectorAll('#subNav button')].pop(), g = n ? n.getBoundingClientRect().right : 100, d = document.querySelector('[data-win]').getBoundingClientRect().left; return c ? [(b.right + d) / 2, 26] : [(g + b.left) / 2, 26]; }, c);
+    try {
+      for (const g of ['entretien:reparation', 'optim:reseau', 'optim:demarrage', 'optim:reseau']) { await p.click('#searchBox'); if (!await vu()) { er('ne se rouvre pas avant ' + g); break; } await p.click('#wish [data-go="' + g + '"]'); if (!await parti()) er('propositions encore ouvertes après ' + g); }
+      for (const c of [0, 1]) { await p.click('#searchBox'); if (!await vu()) er('ne se rouvre pas'); const z = await p.evaluate(() => [getComputedStyle(document.querySelector('.tb-drag')).display, getComputedStyle(document.querySelector('.winbar')).webkitAppRegion].join()); if (z !== 'none,no-drag') er('zone de déplacement encore là : ' + z); await p.mouse.click(...await vide(c)); if (!await parti()) er('clic en haut à ' + (c ? 'droite' : 'gauche') + ' sans effet'); }
+      if (await p.evaluate(() => getComputedStyle(document.querySelector('.tb-drag')).display) === 'none') er('fenêtre impossible à déplacer ensuite');
+      await p.keyboard.press('Control+f'); if (!await vu()) er('Ctrl+F sans effet'); await p.keyboard.press('Tab'); await p.waitForTimeout(300); if (!await p.evaluate(() => !!document.activeElement.closest('#wish'))) er('propositions hors d’atteinte au clavier'); await p.keyboard.press('Escape'); if (!await parti()) er('Échap sans effet');
+      await p.click('#searchBox'); await p.keyboard.type('souris'); await p.waitForTimeout(200); await p.click('#view [data-go]'); if (!await parti()) er('résultat choisi, champ encore ouvert'); await p.click('#searchBox'); if (!await vu()) er('ne se rouvre pas après un résultat');
+    } catch (e) { er(e.message.split('\n')[0]); } await p.close();
+  }));
   // Nettoyage : sélection d'origine, refus de Windows Update affiché partout, corbeille signalée mais jamais vidée d'office
   // Connexion : conseils, réglages de la carte appliqués après confirmation, puis rendus ; corrections ; recherche
   const partNet = Promise.all([['wifi&admin=1&tcp', async (p, go) => {
@@ -151,10 +164,12 @@ const URL = 'file://' + path.resolve(__dirname, '..', 'src', 'renderer', 'index.
     // sommaire : la section arrive en haut de la page, même pendant l'actualisation des mesures
     await page.click('.toc [data-go="optim:visuel"]'); await page.waitForTimeout(700); const d = await page.evaluate(() => Math.round(document.querySelector('#sec-visuel').getBoundingClientRect().top - document.querySelector('#view').getBoundingClientRect().top)); if (Math.abs(d - 14) > 2) errs.push('sommaire : section à ' + d + ' px du haut'); await shot('02-reglages-visuel'); }
   await page.click('[data-sub=services]'); await page.waitForSelector('[data-act=svcWizard]:not([disabled])', { timeout: 15000 }); await shot('03b-services');
-  await page.click('[data-act=svcWizard]'); await page.waitForSelector('#modal .wz-q', { timeout: 8000 }); await shot('03c-services-question');
-  await page.click('#modal [data-i="2"]'); await page.waitForTimeout(250); await page.click('#modal [data-i="3"]'); await page.waitForTimeout(250);
-  while (await page.$('#modal .wz-q')) { await page.click('#modal [data-i="1"]'); await page.waitForTimeout(200); }
-  await shot('03d-services-recap'); await page.click('#modal [data-i="1"]'); await page.waitForTimeout(2500); await shot('03e-services-applique');
+  // Tri guidé : une seule page, seulement les services en marche ; le bouton dit ce qui sera fait
+  if (await page.$('#subNav [data-sub=services] .count')) errs.push('bulle sur Services sans réglage conseillé');
+  await page.click('[data-act=svcWizard]'); await page.waitForSelector('#modal .wz-r', { timeout: 8000 }); await shot('03c-services-tri');
+  { const lib = () => page.innerText('#modal .dlg-f .pri'), n = (await page.$$('#modal .wz-r')).length, l0 = await lib(); if (n < 2 || n > 12 || l0 !== 'Tout garder') errs.push('tri des services : ' + n + ' lignes, ' + l0);
+    await page.click('#modal .wz-r .sw'); if (await lib() !== 'Couper 1 service' || await page.getAttribute('#modal .wz-r .sw', 'aria-checked') !== 'false') errs.push('tri des services : bouton ' + await lib());
+    await shot('03d-services-choix'); await page.click('#modal .dlg-f .pri'); await page.waitForTimeout(2500); if (!/Désactivé/.test(await page.innerText('#view'))) errs.push('tri des services : rien de coupé'); await shot('03e-services-applique'); }
   await page.click('[data-sub=demarrage]'); await page.waitForTimeout(600); await shot('04-demarrage');
   await page.click('[data-tab=entretien]'); await page.waitForTimeout(800); await shot('05-entretien');
   // nettoyage : « libérés » puis la nouvelle taille quelques secondes après
@@ -184,7 +199,7 @@ const URL = 'file://' + path.resolve(__dirname, '..', 'src', 'renderer', 'index.
   { const n = await page.evaluate(() => document.getAnimations().filter(a => a.animationName === 'swWave').map(a => a.effect.getTiming().iterations)); if (n.length !== 1 || n[0] !== 3) errs.push('halo Boost auto : ' + JSON.stringify(n)); }
   await page.waitForTimeout(8000); if (await page.evaluate(() => document.getAnimations().some(a => a.animationName === 'swWave' && a.playState === 'running'))) errs.push('halo Boost auto toujours actif après 8 s');
   await page.click('#searchBox'); await page.waitForTimeout(300); await page.fill('#search', 'souris'); await shot('11-recherche');
-  await part2; await partIntro; await partRelance; await partClic; await part3; await partNet; await partClavier;
+  await part2; await partIntro; await partRelance; await partClic; await part3; await partNet; await partClavier; await partRecherche;
   console.log(errs.length ? 'ERREURS : ' + errs.join(' | ') : 'aucune erreur de page');
   await br.close();
 })();

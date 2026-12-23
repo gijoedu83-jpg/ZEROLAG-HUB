@@ -154,7 +154,7 @@
     { id: 'svc_lfsvc', sub: 'services', group: 'Confidentialité', kind: 'toggle', handler: 'svc', title: 'Géolocalisation', desc: 'Donne votre position aux applications (Météo, Cartes, Localiser mon appareil).', admin: true, services: ['lfsvc'], svcDefault: { lfsvc: 'demand' }, q: 'geo', gain: { f: 0, l: 0, r: 0 } },
     { id: 'svc_PhoneSvc', sub: 'services', group: 'Confidentialité', kind: 'toggle', handler: 'svc', title: 'Téléphonie', desc: 'Appels et état du téléphone pour les applications qui le demandent.', admin: true, services: ['PhoneSvc'], svcDefault: { PhoneSvc: 'demand' }, q: 'phone', gain: { f: 0, l: 0, r: 0 } },
     { id: 'svc_WpcMonSvc', sub: 'services', group: 'Confidentialité', kind: 'toggle', handler: 'svc', title: 'Contrôle parental', desc: 'Limites de temps et filtres de Microsoft Family.', admin: true, services: ['WpcMonSvc'], svcDefault: { WpcMonSvc: 'demand' }, q: 'family', gain: { f: 0, l: 0, r: 0 } },
-    { id: 'svc_WerSvc', sub: 'services', group: 'Confidentialité', kind: 'toggle', handler: 'svc', title: 'Rapport d’erreurs Windows', desc: 'Envoie les rapports de plantage à Microsoft.', admin: true, services: ['WerSvc'], svcDefault: { WerSvc: 'demand' }, q: 'wer', gain: { f: 0, l: 0, r: 0 } },
+    { id: 'svc_WerSvc', sub: 'services', group: 'Confidentialité', kind: 'toggle', handler: 'svc', title: 'Rapport d’erreurs Windows', desc: 'Envoie les rapports de plantage à Microsoft.', admin: true, services: ['WerSvc'], svcDefault: { WerSvc: 'demand' }, gain: { f: 0, l: 0, r: 0 } },
     { id: 'svc_wisvc', sub: 'services', group: 'Confidentialité', kind: 'toggle', handler: 'svc', title: 'Programme Windows Insider', desc: 'Versions d’essai de Windows (programme Insider).', admin: true, services: ['wisvc'], svcDefault: { wisvc: 'demand' }, q: 'insider', gain: { f: 0, l: 0, r: 0 } },
     { id: 'svc_icssvc', sub: 'services', group: 'Réseau', kind: 'toggle', handler: 'svc', title: 'Point d’accès mobile', desc: 'Partage la connexion Internet du PC en Wi-Fi.', admin: true, services: ['icssvc'], svcDefault: { icssvc: 'demand' }, q: 'hotspot', gain: { f: 0, l: 0, r: 0 } },
     { id: 'svc_SensorService', sub: 'services', group: 'Capteurs', kind: 'toggle', handler: 'svc', title: 'Capteurs', desc: 'Rotation automatique de l’écran, luminosité automatique (tablettes, 2-en-1).', admin: true, services: ['SensorService'], svcDefault: { SensorService: 'demand' }, q: 'sensors', gain: { f: 0, l: 0, r: 0 } },
@@ -220,21 +220,20 @@
   ];
 
   /* Actions d'entretien. run = commande directe ; ps = script PowerShell (processus principal) ; console = fenêtre visible ; open = lien/outil Windows. */
-  /* Questions de l’assistant « Optimisation des services » : Oui = garder, Non = désactiver, Je ne sais pas = ne rien changer. hw = matériel à détecter (indice). */
+  /* Tri guidé : use = usage proposé, d = ce qui s'arrête si on le coupe, hw / one = matériel détecté, keep = gardé d'origine même sans matériel. */
   const SVC_Q = {
-    print: { q: 'Imprimez-vous depuis ce PC, y compris avec « Imprimer en PDF » ?', hw: 'printer' },
-    scan: { q: 'Utilisez-vous un scanner (ou une imprimante qui scanne) ?', hw: 'scanner' },
-    bt: { q: 'Utilisez-vous des appareils Bluetooth (casque, manette, souris, téléphone) ?', hw: 'bluetooth' },
-    bio: { q: 'Utilisez-vous Windows Hello par visage ou empreinte digitale ?', hw: 'biometric' },
-    smartcard: { q: 'Vous connectez-vous avec une carte à puce (carte d’entreprise, carte d’identité) ?', hw: 'smartcard' },
-    rdp: { q: 'Prenez-vous le contrôle de ce PC à distance avec le Bureau à distance de Microsoft ?' },
-    geo: { q: 'Des applications utilisent-elles votre position (Météo, Cartes, Localiser mon appareil) ?' },
-    phone: { q: 'Passez-vous des appels depuis ce PC avec une application de téléphonie ?' },
-    family: { q: 'Utilisez-vous le contrôle parental Microsoft Family sur ce PC ?' },
-    wer: { q: 'Voulez-vous continuer à envoyer les rapports de plantage à Microsoft ?' },
-    insider: { q: 'Participez-vous au programme Windows Insider (versions d’essai) ?' },
-    hotspot: { q: 'Partagez-vous la connexion Internet de ce PC en Wi-Fi (point d’accès mobile) ?' },
-    sensors: { q: 'Votre écran tourne-t-il ou règle-t-il sa luminosité tout seul (tablette, PC 2-en-1) ?', hw: 'sensor' }
+    print: { use: 'Imprimer', d: 'Imprimantes, et aussi « Imprimer en PDF ».', hw: 'printer', one: 'imprimante', f: true, keep: true },
+    scan: { use: 'Numériser avec un scanner', d: 'Scanners et imprimantes qui numérisent.', hw: 'scanner', one: 'scanner' },
+    bt: { use: 'Utiliser un appareil Bluetooth', d: 'Casque, manette, souris, clavier ou téléphone sans fil.', hw: 'bluetooth', one: 'appareil', keep: true },
+    bio: { use: 'Ouvrir Windows par visage ou empreinte', d: 'Windows Hello. Le code PIN et le mot de passe restent.', hw: 'biometric', one: 'lecteur' },
+    smartcard: { use: 'Utiliser une carte à puce', d: 'Carte d’entreprise ou carte d’identité.', hw: 'smartcard', one: 'lecteur' },
+    rdp: { use: 'Contrôler ce PC à distance', d: 'Bureau à distance de Microsoft seulement.' },
+    geo: { use: 'Donner ma position aux applications', d: 'Météo, Cartes, Localiser mon appareil, et l’heure de l’éclairage nocturne.' },
+    phone: { use: 'Téléphoner depuis ce PC', d: 'Appels de l’application Mobile connecté et des logiciels de téléphonie.' },
+    family: { use: 'Contrôle parental', d: 'Limites de temps et filtres de Microsoft Family.' },
+    insider: { use: 'Tester les versions d’essai de Windows', d: 'Programme Windows Insider.' },
+    hotspot: { use: 'Partager ma connexion en Wi-Fi', d: 'Point d’accès mobile de Windows.' },
+    sensors: { use: 'Écran qui tourne ou s’adapte à la lumière', d: 'Tablettes et PC 2-en-1.', hw: 'sensor', one: 'capteur' }
   };
   /* Modes du nettoyage des navigateurs (défaut : cache seul). Mots de passe, favoris, extensions : jamais. */
   const BROWSER_MODES = [

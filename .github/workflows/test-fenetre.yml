@@ -22,7 +22,7 @@ jobs:
         run: |
           set -o pipefail
           export ZLT="$RUNNER_TEMP/zlt"; mkdir -p "$ZLT"
-          PHASE=1 timeout 180 npx electron tests/win-fenetre/essai.js 2>&1 | cat
+          PHASE=1 timeout 240 npx electron tests/win-fenetre/essai.js 2>&1 | cat
           PHASE=2 timeout 180 npx electron tests/win-fenetre/essai.js 2>&1 | cat
       - uses: actions/upload-artifact@v4
         if: always()

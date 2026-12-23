@@ -130,7 +130,7 @@
     morph($('#subNav'), S.search ? '<button class="on">Résultats</button>' : tab.subs.length < 2 ? '' : tab.subs.map(s => {
       let n = '';
       // Compteur = réglages conseillés qui restent à faire (rien quand tout est fait).
-      if (S.tab === 'optim') { const c = recoList().filter(x => pageOf(x.t.sub) === s.id).length + (s.id === 'services' && svcReco() ? 1 : 0); if (c) n = '<span class="count reco" title="' + c + ' réglage' + (c > 1 ? 's' : '') + ' conseillé' + (c > 1 ? 's' : '') + ' à faire">' + c + '</span>'; }
+      if (S.tab === 'optim') { const c = recoList().filter(x => pageOf(x.t.sub) === s.id).length; if (c) n = '<span class="count reco" title="' + c + ' réglage' + (c > 1 ? 's' : '') + ' conseillé' + (c > 1 ? 's' : '') + ' à faire">' + c + '</span>'; }
       if (s.id === 'rapports' && sessNew()) n = '<span class="count" title="Nouveau rapport">' + sessNew() + '</span>';
       return '<button data-sub="' + s.id + '" class="' + (S.sub === s.id ? 'on' : '') + '">' + esc(s.label) + n + '</button>';
     }).join(''));
@@ -181,8 +181,8 @@
     const step = () => { const e = document.getElementById('sec-' + id); if (!e || S.sub !== 'windows') return; const k = ms ? Math.min(1, (performance.now() - t0) / ms) : 1, y = v.scrollTop + e.getBoundingClientRect().top - v.getBoundingClientRect().top - 14; v.scrollTop = y0 + (y - y0) * (1 - Math.pow(1 - k, 3)); if (k < 1) return requestAnimationFrame(step); e.classList.add('flash'); setTimeout(() => e.classList.remove('flash'), 1200); };
     step(); };
   function go(tab, sub) {
-    if (sub && isSec(sub)) { if (S.sub === 'windows' && !S.search) return toSec(sub, true); setTimeout(() => toSec(sub), 60); }
-    const T = C.TABS.find(t => t.id === tab); S.sub = pageOf(sub || (T ? T.subs[0].id : tab)); S.tab = tabOf(S.sub); S.search = ''; $('#search').value = ''; closeSearch();
+    if (sub && isSec(sub)) { if (S.sub === 'windows' && !S.search) { leaveSearch(); closeSearch(); return toSec(sub, true); } setTimeout(() => toSec(sub), 60); }
+    const T = C.TABS.find(t => t.id === tab); S.sub = pageOf(sub || (T ? T.subs[0].id : tab)); S.tab = tabOf(S.sub); S.search = ''; $('#search').value = ''; leaveSearch(); closeSearch();
     render(true); loadFor();
   }
 
@@ -260,14 +260,15 @@
   function rowHtml(t) {
     const v = eff(t.id), pend = t.id in S.pending;
     const b = [];
-    if (t.sub !== 'services' && valOk(S.states[t.id]) && isOn(t, v)) b.push('<span class="badge bact">Actif</span>');
+    const done = valOk(S.states[t.id]) && isOn(t, v), todo = !done || pend; // réglage déjà fait : l'interrupteur le dit, plus de « Redémarrage » à annoncer
+    if (t.kind === 'choice' && done) b.push('<span class="badge bact">Actif</span>');
     if (recoIds().has(t.id)) b.push('<span class="badge reco" title="Le profil ' + esc(homePreset().label) + ' modifierait ce réglage">Conseillé</span>');
     if (t.sub === 'services' && S.svc && S.svc[t.id] && S.svc[t.id].start) b.push(svcBadge(S.svc[t.id]));
     if (t.comfort) b.push('<span class="badge comf" title="Confort de Windows : aucun effet sur les performances en jeu">Confort</span>');
     if (t.admin && t.sub !== 'services') b.push(admB());
-    if (t.reboot) b.push('<span class="badge rb">Redémarrage</span>');
-    if (t.cut) b.push('<span class="badge rb" title="La carte réseau redémarre : Internet se coupe quelques secondes au moment d’appliquer">Courte coupure</span>');
-    if (t.session) b.push('<span class="badge rb">Reconnexion</span>');
+    if (t.reboot && todo) b.push('<span class="badge rb" title="Prend effet au prochain redémarrage du PC">Après redémarrage</span>');
+    if (t.cut && todo) b.push('<span class="badge rb" title="La carte réseau redémarre : Internet se coupe quelques secondes au moment d’appliquer">Courte coupure</span>');
+    if (t.session && todo) b.push('<span class="badge rb" title="Prend effet à la prochaine ouverture de votre session Windows">Prochaine session</span>');
     if (pend) b.push('<span class="badge pend">En attente</span>');
     return '<div class="row' + (pend ? ' pending' : '') + '" id="row-' + t.id + '"><div><div class="row-t">' + esc(t.title) + b.join('') + '</div><div class="row-d">' + esc(t.desc) + '</div>' + (t.warn ? '<div class="row-warn">' + icon('x') + esc(t.warn) + '</div>' : '') + '</div>' + control(t) + '</div>';
   }
@@ -320,7 +321,7 @@
     if (n) h += '<button class="btn out warn" data-act="cancelPending">' + icon('x') + 'Annuler les modifications en attente</button>';
     return h + '</div>';
   }
-  /* Filtre Tout / Conseillés seulement : commun à toutes les catégories d'Optimisation (Services compris). */
+  /* Filtre Tout / Conseillés seulement de la page Réglages Windows. */
   function recoFilter(n) {
     return '<div class="bmodes rf"><button class="' + (S.recoOnly ? '' : 'on') + '" data-act="recoAll">Tout</button><button class="' + (S.recoOnly ? 'on' : '') + '" data-act="recoOnly">Conseillés seulement' + (n ? ' (' + n + ')' : '') + '</button></div>';
   }
@@ -355,7 +356,7 @@
     const ri = recoIds(), all = C.TWEAKS.filter(t => isSec(t.sub) && lazyOk(t)), act = presetActive(), pl = act === 'custom' ? 'Personnalisé' : (C.PRESETS.find(p => p.id === act) || {}).label;
     const nr = all.filter(t => ri.has(t.id)).length, hp = homePreset().label, ok = recoList().filter(x => isSec(x.t.sub) && !x.lock);
     const bar = '<div class="hint-bar">' + icon('sliders') + '<span>Profil actuel : <b>' + esc(pl) + '</b>. ' + (nr ? '<b class="c-reco">' + nr + ' réglage' + (nr > 1 ? 's' : '') + ' conseillé' + (nr > 1 ? 's' : '') + '</b> ici pour le profil ' + esc(hp) + '.' : 'Rien de conseillé ici pour le profil ' + esc(hp) + '.') +
-      ' <span class="legend-i"><span class="badge bact">Actif</span> optimisé sur ce PC · <span class="badge reco">Conseillé</span> le profil le modifierait</span></span>' + '<button class="btn out sm" data-go="accueil">Changer de profil</button></div>';
+      ' <span class="legend-i"><span class="badge reco">Conseillé</span> le profil le modifierait</span></span>' + '<button class="btn out sm" data-go="accueil">Changer de profil</button></div>';
     const secs = C.SECS.map(x => { const l = all.filter(t => t.sub === x.id), v = S.recoOnly ? l.filter(t => ri.has(t.id)) : l, n = l.filter(t => valOk(S.states[t.id]) && isOn(t, S.states[t.id])).length, k = ok.filter(y => y.t.sub === x.id).length; if (!v.length) return '';
       return '<section class="pan" id="sec-' + x.id + '"><header class="pan-h">' + icon(x.icon) + '<h2>' + esc(x.label) + '<span class="pan-n' + (n ? ' on' : '') + '">' + n + ' / ' + l.length + ' actif' + (n > 1 ? 's' : '') + '</span></h2>' +
         (S.recoOnly ? (k ? '<button class="btn sm pan-b1" data-act="applyRecoSub" data-sub="' + x.id + '">' + icon('ok') + 'Appliquer (' + k + ')</button>' : '') : '') + '<button class="pan-r" data-act="resetSub" data-sub="' + x.id + '" title="Rétablir Windows pour cette section : ' + esc(x.label) + '" aria-label="Rétablir Windows pour cette section">' + icon('undo') + '</button></header>' + (x.id === 'reseau' && !S.recoOnly ? netCard() : '') + v.map(t => S.recoOnly ? recoRow(t) : rowHtml(t)).join('') + '</section>'; }).join('');
@@ -366,7 +367,7 @@
   const SVC_ST = { auto: 'Automatique', 'delayed-auto': 'Automatique (différé)', demand: 'Manuel', disabled: 'Désactivé', boot: 'Démarrage', system: 'Système' };
   function svcBadge(x) {
     if (x.start === 'disabled') return '<span class="badge sv off">Désactivé</span>';
-    return '<span class="badge sv' + (x.run ? ' run' : '') + '" title="Type de démarrage : ' + esc(SVC_ST[x.start] || x.start) + '">' + (x.run ? 'En cours · ' : '') + esc(SVC_ST[x.start] || x.start) + '</span>';
+    return '<span class="badge sv' + (x.run ? ' run' : '') + '" title="Type de démarrage : ' + esc(SVC_ST[x.start] || x.start) + '">' + (x.run ? 'En cours' : 'À l’arrêt') + '</span>';
   }
   async function loadSvc() {
     S.svcLoading = true;
@@ -379,10 +380,9 @@
   function ensureSvc() { if (S.info.admin && !S.hw && !S.hwP) S.hwP = api('svcHw').then(r => (S.hw = r)).catch(() => null); if (!S.svc && !S.svcLoading) loadSvc().then(() => render()).catch(e => toast('Lecture des services impossible', e.message, 'bad')); }
   const svcPresent = () => C.TWEAKS.filter(t => t.sub === 'services' && S.svc && S.svc[t.id] && S.svc[t.id].start !== null);
   function vServices() {
-    let h = '<div class="bar-top"><h1 class="h1">Services <em>Windows</em></h1><span class="grow"></span>' + recoFilter(0) + '</div><p class="lead">Chaque service est expliqué. Interrupteur allumé = service actif ; éteint = service désactivé : il ne démarre plus et ne consomme plus rien. Son réglage d’avant est enregistré et rétabli à l’identique quand vous le rallumez. Les services essentiels ou sensibles de Windows ne sont jamais proposés.</p>';
+    let h = '<div class="bar-top"><h1 class="h1">Services <em>Windows</em></h1></div><p class="lead">Chaque service est expliqué. Interrupteur allumé = service actif ; éteint = service désactivé : il ne démarre plus et ne consomme plus rien. Son réglage d’avant est enregistré et rétabli à l’identique quand vous le rallumez. Les services essentiels ou sensibles de Windows ne sont jamais proposés.</p>';
     if (!S.info.admin) h += '<div class="row ov-need"><div><div class="row-t">' + icon('lock') + 'Services en lecture seule</div><div class="row-d">Windows demande les droits administrateur pour activer ou désactiver un service.</div></div><button class="btn pri" data-act="relaunch">' + icon('shield') + 'Relancer en admin</button></div>';
     if (!S.svc) { ensureSvc(); return h + '<div class="cols"><div><div class="card"><div class="sub" style="margin:0">Lecture des services de ce PC…</div></div></div><aside class="side">' + svcSide() + '</aside></div>'; }
-    if (S.recoOnly) return h + '<div class="cols"><div><div class="empty">Les services ne font partie d’aucun profil : chacun dépend de votre usage. Utilisez l’optimisation guidée à droite.</div></div><aside class="side">' + svcSide() + '</aside></div>';
     // Un service « Manuel » déjà à l'arrêt ne consomme rien : replié. Restent visibles : en cours, désactivés, modifiés pendant cette visite.
     const all = svcPresent(), keep = S.svcKeep = S.svcKeep || new Set(); for (const t of all) if (S.svc[t.id].run || S.svc[t.id].start === 'disabled' || t.id in S.pending) keep.add(t.id);
     const idle = all.filter(t => !keep.has(t.id)), list = S.svcAll ? all : all.filter(t => keep.has(t.id)), groups = [...new Set(list.map(t => t.group))];
@@ -393,12 +393,11 @@
       '</div><aside class="side">' + svcSide() + '</aside></div>';
   }
   /* Optimisation guidée des services : conseillée avec tout profil sauf Windows (réglages d'origine), tant qu'elle n'a pas été menée au bout. */
-  const svcReco = () => !(S.settings && S.settings.svcWizAt) && homePreset().id !== 'eco';
   async function svcWizDone() { try { S.settings = await api('settings', { svcWizAt: Date.now() }); } catch (e) {} }
   function svcSide() {
     const n = Object.keys(S.pending).length, list = S.svc ? svcPresent() : [];
     const off = list.filter(t => S.states[t.id] === true).length, run = list.filter(t => S.svc[t.id].run).length;
-    let h = '<div class="card wiz"><h3>' + icon('bolt') + 'Optimisation des services guidée' + (svcReco() ? ' <span class="badge reco" title="Conseillé avec tout profil sauf Windows">Conseillé</span>' : '') + '</h3><div class="sub">Quelques questions sur votre usage (Oui / Non / Je ne sais pas). Seuls les services inutiles pour vous sont désactivés ; « Je ne sais pas » ne change rien.</div>' +
+    let h = '<div class="card wiz"><h3>' + icon('bolt') + 'Tri guidé des services</h3><div class="sub">Une seule page : gardez ce que vous utilisez, le reste est coupé. Seuls les services qui tournent sur ce PC sont proposés. Gain : un peu de mémoire, pas d’images par seconde.</div>' +
       (S.hwBusy ? '<button class="btn pri busy" disabled>' + icon('refresh') + 'Détection de votre matériel…</button>' : '<button class="btn pri" data-act="svcWizard"' + (S.svc ? '' : ' disabled') + '>Commencer</button>') + (S.info.admin ? '' : '<div class="sub" style="margin:8px 0 0">🔒 Droits administrateur requis.</div>') + '</div>';
     h += '<div class="card"><h3>Ce PC</h3><div class="kv"><span>Services listés</span><b>' + (S.svc ? list.length : '…') + '</b></div><div class="kv"><span>En cours</span><b>' + (S.svc ? run : '…') + '</b></div><div class="kv"><span>Désactivés par vous</span><b>' + (S.svc ? off : '…') + '</b></div></div>';
     h += '<div class="side-btns">';
@@ -415,22 +414,19 @@
       S.hwBusy = true; render();
       try { if (!S.svc) await loadSvc(); if (!S.hw) S.hw = await (S.hwP || api('svcHw')); } catch (e) { S.hw = null; } finally { S.hwBusy = false; render(); }
     }
-    const qs = Object.keys(C.SVC_Q).map(k => ({ k, q: C.SVC_Q[k], tw: svcPresent().filter(t => t.q === k && eff(t.id) === false) })).filter(x => x.tw.length);
-    if (!qs.length) { await svcWizDone(); render(); toast('Rien à optimiser', 'Les services concernés sont déjà désactivés ou absents de ce PC.'); return; }
-    const off = [], keep = [];
-    for (let i = 0; i < qs.length; i++) {
-      const x = qs[i], hw = x.q.hw && S.hw ? S.hw[x.q.hw] : undefined;
-      const hint = hw === undefined ? '' : '<div class="wz-hint' + (hw ? ' ok' : '') + '">' + (hw ? hw + ' appareil' + (hw > 1 ? 's' : '') + ' de ce type détecté' + (hw > 1 ? 's' : '') + ' sur ce PC.' : 'Aucun appareil de ce type détecté sur ce PC.') + '</div>';
-      const body = '<div class="wz-prog"><span>Question ' + (i + 1) + ' / ' + qs.length + '</span><i style="width:' + Math.round((i + 1) / qs.length * 100) + '%"></i></div><p class="wz-q">' + esc(x.q.q) + '</p>' + hint +
-        '<div class="wz-svc">' + x.tw.map(t => '<div><b>' + esc(t.title) + '</b>' + (S.svc[t.id].run ? ' <span class="badge sv run">En cours</span>' : '') + '<small>' + esc(t.desc) + '</small></div>').join('') + '</div>';
-      const r = await modal('Optimisation des services guidée', body, [{ label: 'Arrêter', value: 'stop', cls: 'ghost' }, { label: 'Je ne sais pas', value: 'skip', cls: 'out' }, { label: 'Non, désactiver', value: 'no', cls: 'out' }, { label: 'Oui, garder', value: 'yes', cls: 'pri' }]);
-      if (r === 'stop' || r === null) return;
-      if (r === 'no') off.push(...x.tw); else if (r === 'yes') keep.push(...x.tw);
-    }
-    if (!off.length) { await svcWizDone(); render(); toast('Aucun service désactivé', 'Vos réponses ne demandent aucun changement.'); return; }
-    const ok = await modal('Récapitulatif', '<p>Ces services seront arrêtés et désactivés. Leur réglage actuel est enregistré : vous pourrez les réactiver à l’identique dans cet onglet.</p><div class="wz-svc">' + off.map(t => '<div><b>' + esc(t.title) + '</b><small>' + esc(t.group) + '</small></div>').join('') + '</div>',
-      [{ label: 'Annuler', value: false, cls: 'ghost' }, { label: 'Désactiver ' + off.length + ' service' + (off.length > 1 ? 's' : ''), value: true, cls: 'pri' }]);
-    if (!ok) return;
+    // Seulement ce qui tourne ou se lance avec Windows : couper un service déjà à l'arrêt ne change rien
+    const live = t => S.svc[t.id].run || /auto/.test(S.svc[t.id].start), qs = Object.keys(C.SVC_Q).map(k => ({ k, q: C.SVC_Q[k], tw: svcPresent().filter(t => t.q === k && eff(t.id) === false && live(t)) })).filter(x => x.tw.length);
+    if (!qs.length) { await svcWizDone(); render(); toast('Rien à couper', 'Les services facultatifs de ce PC sont déjà à l’arrêt.'); return; }
+    const hint = x => { const n = x.q.hw && S.hw ? S.hw[x.q.hw] : undefined; return n === undefined ? '' : '<span class="wz-h' + (n ? ' ok' : '') + '">' + (n ? n + ' ' + x.q.one + (n > 1 ? 's' : '') + ' détecté' + (x.q.f ? 'e' : '') + (n > 1 ? 's' : '') : (x.q.f ? 'Aucune ' : 'Aucun ') + x.q.one + ' détecté' + (x.q.f ? 'e' : '')) + '</span>'; };
+    const cut = x => !!(x.q.hw && S.hw && S.hw[x.q.hw] === 0 && !x.q.keep); // matériel absent : proposé à couper d'office
+    const lbl = n => (n ? 'Couper ' + n + ' service' + (n > 1 ? 's' : '') : 'Tout garder');
+    const nCut = m => [...m.querySelectorAll('.wz-r .sw:not(.on)')].reduce((a, b) => a + qs[+b.dataset.wz].tw.length, 0), n0 = qs.filter(cut).reduce((a, x) => a + x.tw.length, 0);
+    const p = modal('Que faites-vous avec ce PC ?', '<p class="row-d" style="margin:0 0 12px">Laissez allumé ce que vous utilisez. Chaque service coupé se rallume d’un clic sur cette page.</p><div class="wz-l">' +
+      qs.map((x, i) => '<div class="wz-r"><div><b>' + esc(x.q.use) + '</b>' + hint(x) + '<small>' + esc(x.q.d) + '</small></div><button class="sw' + (cut(x) ? '' : ' on') + '" data-wz="' + i + '" role="switch" aria-checked="' + !cut(x) + '" aria-label="' + esc(x.q.use) + '"></button></div>').join('') + '</div>',
+      [{ label: 'Annuler', value: null, cls: 'ghost' }, { label: lbl(n0), value: m => [...m.querySelectorAll('.wz-r .sw:not(.on)')].map(b => +b.dataset.wz), cls: 'pri' }], 'wz');
+    const m = $('#modal'); m.querySelector('.wz-l').onclick = e => { const b = e.target.closest('.sw'); if (!b) return; b.classList.toggle('on'); b.setAttribute('aria-checked', b.classList.contains('on')); m.querySelector('.dlg-f .pri').textContent = lbl(nCut(m)); };
+    const r = await p; if (!r) return; const off = r.flatMap(i => qs[i].tw);
+    if (!off.length) { await svcWizDone(); render(); toast('Aucun service coupé', 'Tout ce que vous utilisez reste actif.'); return; }
     for (const t of off) S.pending[t.id] = true;
     await svcWizDone(); await applyPending();
   }
@@ -451,7 +447,7 @@
     const t = C.byId('startupDelay');
     let h = '<div class="bar-top"><h1 class="h1">Applications au <em>démarrage</em></h1><span class="grow"></span><button class="btn" data-act="reloadStartup">' + icon('refresh') + 'Actualiser</button></div>';
     h += '<p class="lead">Moins de programmes au démarrage = Windows prêt plus vite et plus de mémoire libre pour vos jeux. Rien n’est supprimé : un programme désactivé peut être réactivé à tout moment.</p>';
-    let b = '';
+    const own = '<div class="group">Ouverture de session</div>' + rowHtml(t), top = recoIds().has(t.id); let b = top ? own : ''; // conseillé : en haut, visible tout de suite
     if (!S.startup) b += '<div class="empty">Lecture des programmes de démarrage…</div>';
     else if (!S.startup.length) b += '<div class="empty">Aucun programme au démarrage.</div>';
     else {
@@ -466,12 +462,12 @@
           '</div><div class="cmd" title="' + esc(s.cmd) + '">' + esc(cmdFile(s.cmd)) + '</div></div><button class="sw' + (s.enabled ? ' on' : '') + (lock ? ' locked' : '') + '" data-st="' + i + '"></button></div>';
       }).join('');
     }
-    b += '<div class="group">Ouverture de session</div>' + rowHtml(t);
+    if (!top) b += own;
     return h + '<div class="cols"><div>' + pans(b) + '</div><aside class="side"><div class="card"><h3>Conseil</h3><div class="sub" style="margin:0">Gardez actifs l’antivirus, les pilotes audio et graphiques (« Système / pilote »). Les lanceurs de jeux, Discord ou Spotify peuvent être ouverts à la demande.</div></div></aside></div>';
   }
 
   /* Nettoyages cochés pour « Tout nettoyer » / « Nettoyage rapide » (choix conservés). */
-  const actTags = a => (a.admin ? '<span class="badge adm">' + (S.info.admin ? 'Admin' : '🔒 Admin') + '</span>' : '') + (a.reboot ? '<span class="badge rb">Redémarrage</span>' : '') + (a.console ? '<span class="badge">Fenêtre séparée</span>' : '') + (a.ext ? '<span class="badge">Outil Windows</span>' : '');
+  const actTags = a => (a.admin ? admB() : '') + (a.reboot ? '<span class="badge rb">Redémarrage</span>' : '') + (a.console ? '<span class="badge">Fenêtre séparée</span>' : '') + (a.ext ? '<span class="badge">Outil Windows</span>' : '');
   const cleanAct = id => C.ACTIONS.find(a => a.id === id) || {}, scanB = id => (S.scans[id] && S.scans[id].bytes) || 0;
   const cleanSel = () => (S.settings.cleanSel || C.CLEAN_DEF).filter(id => { const a = C.ACTIONS.find(x => x.id === id) || {}; return a.scan && !a.repairOnly && (S.info.admin || !a.admin); }); // dépannage (shaders) : jamais dans « Tout nettoyer »
   const bMode = () => C.BROWSER_MODES.find(m => m.id === (S.settings.browserMode || 'cache')) || C.BROWSER_MODES[0];
@@ -606,8 +602,8 @@
     if (!S.apps.length) return h + '<div class="empty">Aucune application connue détectée.</div>';
     return h + '<div class="grid apps-g">' + S.apps.map(a => {
       const st = a.startup || [];
-      return '<div class="card app-card"><div class="app-h"><span class="app-logo">' + esc(a.name[0]) + '</span><div><h4>' + esc(a.name) + '</h4><div class="meta"><span class="badge">' + esc(a.cat) + '</span>' +
-        (a.running ? '<span class="badge live">En cours</span>' : '') + (a.heavy ? '<span class="badge adm">Gourmand</span>' : '') + (a.version ? '<span class="badge">v' + esc(a.version) + '</span>' : '') + '</div></div></div>' +
+      return '<div class="card app-card"><div class="app-h"><span class="app-logo">' + esc(a.name[0]) + '</span><div><h4>' + esc(a.name) + (a.version ? '<span class="app-v">v' + esc(a.version) + '</span>' : '') + '</h4><div class="meta"><span class="badge">' + esc(a.cat) + '</span>' +
+        (a.running ? '<span class="badge live">En cours</span>' : '') + (a.heavy ? '<span class="badge adm">Gourmand</span>' : '') + '</div></div></div>' +
         st.map(s => { const i = (S.startup || []).findIndex(x => x.name === s.name && x.hive === s.hive && x.src === s.src); return '<div class="opt"><span>Lancement avec Windows<small title="' + esc(s.name + ' — ' + s.cmd) + '">' + esc(/^[\w.-]*[0-9A-F]{16,}/i.test(s.name) ? (s.cmd.split(/[\\/]/).pop().replace(/"/g, '').split(' ')[0] || 'Entrée de démarrage') : s.name) + '</small></span><button class="sw sm' + (s.enabled ? ' on' : '') + '" data-st="' + i + '" data-apps="1"></button></div>'; }).join('') +
         '<div class="opt"><span>Fermer pendant le Boost</span><button class="sw sm' + (a.boostClose ? ' on' : '') + '" data-bclose="' + a.id + '"></button></div>' +
         (a.tips.length ? '<button class="lk ap-t" data-atips="' + a.id + '">' + a.tips.length + ' conseil' + (a.tips.length > 1 ? 's' : '') + ' ›</button>' : '') +
@@ -1701,7 +1697,7 @@
     { go: 'optim:reseau', t: 'Connexion : Wi-Fi et Ethernet', k: 'wifi wi-fi ethernet câble connexion internet ping latence lag signal débit box réseau vitesse coupure 5 ghz bande vpn', d: 'Mesurer la liaison avec la box, corriger ce qui la ralentit, régler la carte réseau.' },
     { go: 'optim:demarrage', t: 'Applications au démarrage', k: 'démarrage lent boot allumage ouverture session programmes automatique', d: 'Choisir les programmes lancés avec Windows.' },
     { go: 'optim:detectees', t: 'Applications détectées', k: 'désinstaller supprimer application logiciel discord steam fermer gourmand', d: 'Désinstaller, fermer pendant le jeu, bons réglages de chaque application.' },
-    { go: 'optim:services', t: 'Services Windows', k: 'services arrière-plan imprimante bluetooth désactiver', d: 'Services facultatifs, expliqués un par un ; optimisation guidée.' },
+    { go: 'optim:services', t: 'Services Windows', k: 'services arrière-plan imprimante bluetooth désactiver', d: 'Services facultatifs, expliqués un par un ; tri guidé.' },
     { go: 'entretien:nettoyage', t: 'Nettoyage', k: 'nettoyer libérer place espace disque plein cache temporaires corbeille shaders navigateur', d: 'Libérer de la place : fichiers temporaires, caches, corbeille.' },
     { go: 'entretien:disques', t: 'Disques', k: 'disque ssd hdd trim défragmenter chkdsk erreurs espace stockage indexation', d: 'Espace libre, TRIM, défragmentation, vérification.' },
     { go: 'entretien:reparation', t: 'Réparation', k: 'réparer panne bug erreur internet connexion dns winsock tcp ip icônes miniatures blanches sfc dism son audio casque micro muet barre des tâches explorateur bloqué point de restauration revenir', d: 'Réparer Windows, le son, le bureau ou la connexion.' },
@@ -2147,9 +2143,12 @@
   $('#cta').addEventListener('click', () => (Object.keys(S.pending).length ? applyPending() : toggleBoost()));
   $('#ctaMore').addEventListener('click', e => { e.stopPropagation(); playMenu(); });
   $('#search').addEventListener('input', e => { S.search = e.target.value; render(); wishes(true); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#modal').hidden) { if ($('#modal').cancel) $('#modal').cancel(); } else if (S.search || document.activeElement === $('#search')) { S.search = ''; $('#search').value = ''; $('#search').blur(); closeSearch(); render(); } } if (e.ctrlKey && e.key === 'f') { e.preventDefault(); openSearch(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#modal').hidden) { if ($('#modal').cancel) $('#modal').cancel(); } else if (S.search || inSearch()) { S.search = ''; $('#search').value = ''; leaveSearch(); closeSearch(); render(); } } if (e.ctrlKey && e.key === 'f') { e.preventDefault(); openSearch(); } });
   /* Recherche : loupe à droite des onglets, ouverte au clic ou par Ctrl+F ; en petite fenêtre, le champ prend la ligne des sous-onglets. */
   const NARROW = 1240;
+  /* La sélection quitte la barre après un choix : sans cela, un nouveau clic n'y provoquait plus rien. */
+  const inSearch = () => $('#searchBox').contains(document.activeElement);
+  function leaveSearch() { if (inSearch()) document.activeElement.blur(); }
   function openSearch() {
     const box = $('#searchBox'); box.classList.add('open');
     if (innerWidth < NARROW && box.parentNode !== $('.subbar')) { document.body.classList.add('srch'); $('.subbar').append(box); }
@@ -2163,7 +2162,8 @@
     if (box.parentNode !== $('.top')) $('.top').insertBefore(box, $('#topRight'));
   }
   $('#search').addEventListener('focus', openSearch);
-  $('#search').addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== $('#search')) closeSearch(); }, 150));
+  $('#searchBox').addEventListener('click', e => { if (!e.target.closest('#wish')) openSearch(); });
+  $('#searchBox').addEventListener('focusout', () => setTimeout(() => { if (!inSearch()) closeSearch(); }, 150));
   { let e = null, q = 0; document.addEventListener('pointermove', x => { e = x; if (!q) q = requestAnimationFrame(() => { q = 0; const c = e.target.closest && e.target.closest('.card, .pan, .games'); if (!c) return; const b = c.getBoundingClientRect(); c.style.setProperty('--mx', Math.round(e.clientX - b.left) + 'px'); c.style.setProperty('--my', Math.round(e.clientY - b.top) + 'px'); }); }, { passive: true }); }
   addEventListener('resize', () => { if ($('#searchBox').classList.contains('open')) { const f = document.activeElement === $('#search'); const box = $('#searchBox');
     if (innerWidth < NARROW && box.parentNode === $('.top')) { document.body.classList.add('srch'); $('.subbar').append(box); }
