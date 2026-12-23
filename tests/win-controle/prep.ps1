@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'; $T = $env:ZLC; New-Item -ItemType Directory -Fo
 $src = "$env:windir\schemas\CodeIntegrity\ExamplePolicies\SmartAppControl.xml"
 "Windows : " + (Get-CimInstance Win32_OperatingSystem).Caption + ' ' + [Environment]::OSVersion.Version
 "état d'origine : " + (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy' -ErrorAction SilentlyContinue).VerifiedAndReputablePolicyState
-if (-not (Test-Path $src)) { 'exemples présents : ' + ((Get-ChildItem (Split-Path $src)).Name -join ', '); throw 'règle d’exemple absente' }
+if (-not (Test-Path $src)) { 'exemples présents : ' + ((Get-ChildItem (Split-Path $src)).Name -join ', '); throw "règle d'exemple absente" }
 $x = [xml](Get-Content $src); "options d'origine : " + (($x.SiPolicy.Rules.Rule | ForEach-Object { $_.Option }) -join ' | ')
 # Seule modification demandée par Microsoft : l'option réservée à la vraie fonction. Le mode observation est retiré s'il est présent.
 foreach ($r in @($x.SiPolicy.Rules.Rule)) { if ($r.Option -match 'Conditional Windows Lockdown|Audit Mode') { [void]$r.ParentNode.RemoveChild($r) } }
