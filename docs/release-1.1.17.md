@@ -19,6 +19,16 @@ Déjà installé : cliquez sur le bouton de version en bas à gauche pour mettre
 - Rien ne change en 1080p, ni dans une fenêtre de taille ordinaire. Le compteur FPS en jeu garde sa propre taille.
 - Les pages Disques et Réparation utilisent toute la largeur.
 
+### Moniteur : données presque immédiates, actualisées chaque seconde
+- Processeur, mémoire, carte graphique, disques, réseau et applications arrivent en une à deux secondes, même sur un PC chargé, au lieu de dix.
+- Les valeurs avancent ensuite **chaque seconde**, sans arrêt entre deux mesures.
+- La liste ne bouge plus quand la souris est dessus : le bouton « Fermer » visé reste en place.
+- La carte graphique de l'Accueil profite de la même lecture, plus légère pour le PC.
+
+### Icônes plus nettes
+- Barre des tâches et zone près de l'horloge : le Z et l'éclair, lisibles même en tout petit.
+- Notifications : l'emblème seul, sans le nom répété.
+
 ### Petits écrans et écrans agrandis par Windows
 - La fenêtre tient toujours entièrement dans l'écran, même en 1080p affiché à 200 % ou sur un portable 1366 × 768 à 150 %.
 - Plus de textes ni de boutons qui se chevauchent quand la place manque.
@@ -42,6 +52,8 @@ Vos réglages et sauvegardes sont conservés, au cas où vous réinstalleriez. P
 - L'installateur téléchargé à chaque mise à jour (près de 120 Mo) est effacé une fois la mise à jour faite.
 
 ## Corrections
+- Relance en administrateur : l'app s'ouvre directement sur l'intro. L'Accueil ne se voit plus avant elle.
+- Boutons en attente (« Mesure… » par exemple) : un seul rond tourne, au lieu de deux.
 - Texte sous le bouton BOOST et pastille rouge des rapports : plus lisibles.
 - Serveur DNS : la description rappelle son utilité quand un site est bloqué ou en panne chez votre fournisseur d'accès. Sans effet sur le ping en jeu.
 - Outils de fabrication de l'app mis à jour : plus aucune alerte de sécurité connue. L'app livrée n'était pas concernée.

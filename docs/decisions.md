@@ -1,5 +1,9 @@
 # Décisions (la plus récente en haut)
 
+- **23/12** : Moniteur et carte graphique de l'Accueil : compteurs de Windows lus directement (.NET, `PerformanceCounterCategory`), plus par WMI qui prend deux mesures à 250 ms pour chaque famille (3,5 à 6 s par lecture, 9 s pour la première sur un PC chargé). WMI reste en secours si les compteurs sont illisibles. Une mesure par seconde ; la pause dure au moins trois fois la lecture (`turn` dans `ps-scripts.js`).
+- **23/12** : Relance en administrateur : l'intro est la première image et son animation va au bout (1,9 s au moins). Une ouverture sans intro est réservée au cas où les données sont déjà en mémoire (`q` dans `createWindow`).
+- **23/12** : Bouton en attente (`.btn.busy`) : le rond d'attente remplace l'icône, jamais les deux.
+- **23/12** : Icônes (accord « Applique les icônes ») : Z et éclair seuls en 16 à 24 px (`icon.ico`) et à toutes les tailles près de l'horloge (`tray.ico`) ; emblème seul dans les notifications (`embleme.png`).
 - **23/12** : Grands écrans (accord « Oui ») : l'interface grandit avec la fenêtre au-delà du 1080p, par pas de 5 %, 25 % en 1440p et 75 % au plus en 4K (`zoomFor` dans `main.js`).
 - **23/12** : Désinstallation : ZeroLag rend un Boost actif, se retire du démarrage de Windows et efface ses copies d'installateurs (`--menage`, `build/installer.nsh`). La mesure des FPS (tâches et dossier protégés) est retirée avec l'accord de Windows. Réglages et sauvegardes conservés, réglages de Windows laissés tels quels (« Restaurer mon PC d'origine » avant de désinstaller).
 - **23/12** : Petit écran agrandi par Windows (moins de 1000 × 600 utiles) : fenêtre limitée à l'écran et interface réduite d'autant (`fitZoom`), plutôt qu'une mise en page de plus.

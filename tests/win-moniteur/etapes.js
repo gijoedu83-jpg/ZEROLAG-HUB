@@ -1,0 +1,7 @@
+/* Durée de chaque étape de la lecture directe, tour après tour, avec une seconde entre deux tours. */
+'use strict';
+const { execFile } = require('child_process');
+const N = ['Process', 'GPU Engine', 'GPU Process Memory', 'GPU Adapter Memory', 'Processor', 'Memory', 'LogicalDisk', 'Network Interface'];
+const c = "$ErrorActionPreference='SilentlyContinue'; $cat=@{}; for($t=1;$t -le 5;$t++){ $l='tour '+$t+' :'; $w=[Diagnostics.Stopwatch]::StartNew(); foreach($n in '" + N.join("','") + "'){ $w.Restart(); if(-not $cat[$n]){ $cat[$n]=New-Object System.Diagnostics.PerformanceCounterCategory $n }; $d=$cat[$n].ReadCategory(); $l+=' '+$n+' '+$w.ElapsedMilliseconds+' ;' }; $w.Restart(); $x=Get-Process -Id $PID; $l+=' Get-Process '+$w.ElapsedMilliseconds; $w.Restart(); $j=ConvertTo-Json -InputObject @{a=1} -Compress; $l+=' ; Json '+$w.ElapsedMilliseconds; $l; Start-Sleep -Milliseconds 1000 }";
+const run = (n, c) => new Promise(r => execFile('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', c], { encoding: 'utf8', timeout: 60000 }, (e, o, x) => { console.log('== mesure ' + n + '\n' + String(o).replace(/^/gm, 'mesure ') + String(x || '').slice(0, 400)); r(); }));
+(async () => { await run('ordre 1', c); await run('Memory seul', "$m=New-Object System.Diagnostics.PerformanceCounterCategory 'Memory'; for($t=1;$t -le 4;$t++){ $w=[Diagnostics.Stopwatch]::StartNew(); $d=$m.ReadCategory(); 'Memory '+$w.ElapsedMilliseconds; Start-Sleep -Milliseconds 1000 }"); })();
