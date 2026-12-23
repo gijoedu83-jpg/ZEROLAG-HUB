@@ -1,7 +1,8 @@
 /* Bot du salon Discord de ZeroLag Hub (service Cloudflare Workers, sans serveur à laisser allumé).
  * Réponses aux boutons et menus, et mise à jour du salon à chaque nouvelle version (scheduled).
  * Réglages du service : CLE (clé publique de l'application), HOOK (adresse d'envoi du salon, secrète),
- * AVIS (adresse d'envoi du salon privé, secrète), KV (version affichée et numéro du message). */
+ * AVIS (adresse d'envoi du salon privé, secrète), KV (version affichée et numéro du message). L'animation du serveur est dans taverne.js. */
+import { taverne, entretien } from './taverne.js';
 const DEPOT = 'gijoedu83-jpg/ZEROLAG-HUB', SITE = 'https://github.com/' + DEPOT, BRUT = 'https://raw.githubusercontent.com/' + DEPOT + '/main/';
 const V2 = 1 << 15, PRIVE = 1 << 6, CYAN = 0x12d2ff, VERT = 0x2cff8c, ORANGE = 0xffb020;
 const txt = content => ({ type: 10, content });
@@ -110,8 +111,9 @@ async function avis(i, env) {
   return mot('## Merci !\nVotre message est arrivé. Il n’est visible que par l’équipe du serveur.');
 }
 
-export async function repond(i, env) {
+export async function repond(i, env, ctx) {
   if (i.type === 1) return Response.json({ type: 1 });
+  if (i.type === 2 ? i.data.name === 'taverne' : String((i.data && i.data.custom_id) || '').startsWith('t:')) return taverne(i, env, ctx);
   const e = await etat(env);
   if (i.type === 2) { const p = panneau(e.v, e.titres); return rep(4, { ...p, flags: p.flags | PRIVE }); }
   if (i.type === 5) return rep(4, await avis(i, env));
@@ -124,6 +126,8 @@ export async function repond(i, env) {
   return rep(4, mot('Ce bouton n’existe plus. Utilisez le dernier message du salon.', ORANGE));
 }
 
+/* Nouvelle version seulement : le rôle choisi par les membres intéressés est prévenu. */
+const previent = (env, m) => { let r; try { r = JSON.parse(env.TAVERNE).zerolag; } catch {} return r ? { ...m, allowed_mentions: { parse: [], roles: [r] }, components: [txt('<@&' + r + '> une nouvelle version est arrivée.'), ...m.components] } : m; };
 const num = v => String(v).split('.').reduce((n, x) => n * 1000 + (+x || 0), 0);
 /* Toutes les 15 minutes : nouvelle version publiée, ou message effacé par erreur → message complet renvoyé en bas du salon, l'ancien est retiré. */
 export async function veille(env) {
@@ -133,7 +137,7 @@ export async function veille(env) {
   if (e.v && num(v) < num(e.v)) return 'version plus ancienne, ignorée';
   if (e.v === v && e.id) { const r = await fetch(env.HOOK + '/messages/' + e.id); if (r.status !== 404) return 'à jour'; }
   const d = await fetch(BRUT + 'docs/release-' + v + '.md'), n = d.ok ? resume(await d.text()) : { titres: [], texte: '' };
-  const r = await fetch(env.HOOK + '?wait=true&with_components=true', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(panneau(v, n.titres)) });
+  const r = await fetch(env.HOOK + '?wait=true&with_components=true', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(e.v && e.v !== v ? previent(env, panneau(v, n.titres)) : panneau(v, n.titres)) });
   if (!r.ok) return 'envoi refusé ' + r.status + ' ' + (await r.text()).slice(0, 300);
   const m = await r.json(); await env.KV.put('etat', JSON.stringify({ v, id: m.id, titres: n.titres, texte: n.texte }));
   if (e.id) await fetch(env.HOOK + '/messages/' + e.id, { method: 'DELETE' });
@@ -141,10 +145,10 @@ export async function veille(env) {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     if (req.method !== 'POST') return new Response('ZeroLag Hub', { status: 200 });
     const corps = await req.text(); if (!await signe(req, corps, env.CLE)) return new Response('signature refusée', { status: 401 });
-    return repond(JSON.parse(corps), env);
+    return repond(JSON.parse(corps), env, ctx);
   },
-  async scheduled(ev, env, ctx) { ctx.waitUntil(veille(env).then(m => console.log(m))); }
+  async scheduled(ev, env, ctx) { ctx.waitUntil(Promise.allSettled([veille(env), entretien(env)]).then(l => console.log(l.map(x => x.value || String(x.reason)).join(' | ')))); }
 };

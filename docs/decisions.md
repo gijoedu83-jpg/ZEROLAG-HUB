@@ -1,5 +1,7 @@
 # Décisions (la plus récente en haut)
 
+- **23/12, bot Discord** (accord « Applique tout ») : pas de bot tiers ajouté, le bot existant anime le serveur sous le nom « Le Tavernier ». Votes et équipes dans un objet durable, jamais dans KV (lecture retardée possible). Textes des membres toujours neutralisés, seul le rôle du jeu choisi est prévenu.
+
 - **23/12, serveur Discord** : noms de salons en lettres simples (retrouvés en tapant leur nom), thème taverne de pirates. Le bot n'a que les droits utiles au salon : pas de gestion des rôles ni du serveur.
 
 - **23/12** : Vignettes (accord « Applique tout ») : bleu à faire, vert en marche, orange à surveiller, gris information. « Actif » seulement sur les listes de choix. « Après redémarrage » et « Prochaine session » (jamais « Reconnexion ») en gris, masquées une fois le réglage fait. Droits administrateur : écusson gris quand l'app les a. Version d'une application en petit texte. Bulle d'onglet seulement pour de vrais réglages conseillés.
