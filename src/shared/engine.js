@@ -531,6 +531,10 @@
     const APP_EXE = new Set([].concat(...C.APPS.map(a => a.procs.map(x => x.toLowerCase())), ['wallpaper32.exe', 'wallpaper64.exe']));
     const NOT_GAME = /^(firefox|brave|vivaldi|opera|claude|chatgpt|cursor|code|slack|whatsapp(\.root)?|telegram|notepad(\+\+)?|vlc|mpc-hc64|winrar|7zfm|winword|excel|powerpnt|outlook|olk|onenote|taskmgr|mmc|regedit|cmd|windowsterminal|obs32|msiafterburner|rtss|hwinfo64|cpuz(_x64)?|gpu-z|nvidia.*|radeonsoftware|eabackgroundservice|playnite.*|rockstar-games-launcher|hyp|discordptb|discordcanary)\.exe$/i;
     const notGame = exe => APP_EXE.has(bname(exe)) || NOT_GAME.test(bname(exe));
+    /* Logiciels qui dessinent beaucoup à l'écran sans être des jeux : 3D, montage, photo, dessin technique, impression 3D, lecteurs vidéo, tests de performances. Jamais pris pour le jeu en cours. */
+    const TOOL = /^(blender\w*|maya|3dsmax|cinema 4d|c4d|zbrush\w*|houdini\w*|substance.*|adobe .*|photoshop|illustrator|indesign|lightroom\w*|afterfx|premiere.*|audition|resolve|fusion360|vegas\d*|capcut|jianyingpro|filmora.*|wondershare.*|handbrake|topaz.*|shotcut|kdenlive|olive-editor|movavi.*|unity|unity hub|unrealeditor|ue4editor|godot.*|lumion|twinmotion|enscape.*|sketchup|revit|acad|sldworks|inventor|rhino|freecad|qgis.*|googleearth|ultimaker.*|cura|bambu-studio|prusa-slicer|orca-slicer|mpv(net)?|mpc-(be|hc)(64)?|potplayer\w*|kodi|plex.*|stremio.*|jellyfin.*|figma|krita|gimp.*|inkscape|affinity.*|photo|designer|publisher|losslessscaling|furmark.*|3dmark.*|cinebench|occt|superposition|heaven|valley|unigine.*|passmark.*|performancetest\w*|aida64|geekbench.*|v-ray.*|octane.*|keyshot|marmoset.*|touchdesigner|vtube ?studio|virtualbox\w*|vmware.*|vmplayer|vmconnect|mstsc|electron)$/i;
+    /* Autour du jeu : lanceurs, voix, musique, capture, pilotes, manettes, réseau. Noms entiers, pour ne pas écarter un jeu qui contient ces lettres (« Rogue… », « …Fantasy »). */
+    const SIDE = /launcher|vpn|anti-?cheat|^(steam(webhelper|service|tours|vr\w*)?|gameoverlayui\w*|battle\.net\w*|eadesktop|ealaunchhelper|origin(webhelperservice)?|ubisoftconnect|uplay\w*|upc|galaxyclient.*|riotclient.*|socialclub\w*|hoyoplay|hyp|playnite.*|heroic|curseforge|overwolf\w*|vortex|modorganizer|multimc|xbox\w*|gamingservices\w*|gamebar\w*|discord\w*|(ms-)?teams|zoom|skype|webex\w*|teamspeak\w*|ts3client\w*|mumble|slack|whatsapp.*|telegram.*|signal|messenger|viber|spotify|deezer|tidal|itunes|applemusic|foobar2000|aimp|winamp|vlc|voicemod\w*|voicemeeter\w*|obs(32|64)?|streamlabs.*|xsplit.*|medal\w*|bandicam|action|fraps|sharex|snippingtool|nvidia.*|nvcontainer|nvsphelper\w*|amdrs\w*|amdsoftware|radeon.*|igcc.*|arccontrol|vr(server|compositor|monitor|dashboard)|oculus\w*|ovr\w*|virtualdesktop.*|parsecd?|sunshine|moonlight|anydesk|teamviewer\w*|rustdesk|exitlag|noping|lghub\w*|logi(options\w*|tune)?|razer.*|synapse\w*|icue|corsair.*|nzxt.*|cam|steelseries.*|armoury.*|asus.*|msi ?center.*|msiafterburner|rtss\w*|hwinfo\w*|throttlestop|ds4windows|rewasd\w*|joytokey|xpadder|autohotkey\w*|wootility|wacom.*|presentmon.*|beservice\w*|zerolag.*)$/i;
     const INSTALLER = /^unins|setup|^install|installer|redist|^vc_|dxsetup|crash_?(report|handl)|crashpad/i;
     /* Nom lisible : celui écrit dans le programme, sinon le fichier ou son dossier (« eldenring », « Game-Win64-Shipping » → « Game »). */
     function gameName(exe, desc, prod) {
@@ -586,7 +590,7 @@
     }
     /* Jeu reconnu à l'écran pendant un Boost mais absent de la liste : proposé dans la page Jeux, gardé sur ce PC seulement. « Ignorer » : plus jamais proposé. */
     const seenOk = exe => { const f = bname(exe), nm = f.replace(/\.exe$/, '');
-      return /^[a-z]:\\.+\.exe$/i.test(exe) && !isSysProc(nm, exe) && !notGame(exe) && !INSTALLER.test(f) && !HELPER.test(nm) && (!/^javaw?$/.test(nm) || mcJava(exe)) &&
+      return /^[a-z]:\\.+\.exe$/i.test(exe) && !isSysProc(nm, exe) && !knownApp(nm) && !SIDE.test(nm) && !INSTALLER.test(f) && !HELPER.test(nm) && (!/^javaw?$/.test(nm) || mcJava(exe)) &&
         ![].concat(S.get('gamesCache') || [], S.get('customGames') || [], S.get('gamesHidden') || [], S.get('seenNo') || []).some(g => sameGame(g, exe)); };
     function gameSeen(exe) {
       exe = String(exe || ''); const l = S.get('gamesSeen') || []; if (!seenOk(exe) || l.some(g => sameGame(g, exe))) return false;
@@ -595,7 +599,7 @@
     async function gamesSeen() {
       const l = S.get('gamesSeen') || [], out = [];
       for (const g of l) { if (!seenOk(g.exe)) continue; // ajouté, masqué ou trouvé depuis
-        const i = await b.ps('exeInfo', { exe: g.exe }).catch(() => null); if (i) out.push({ exe: g.exe, name: gameName(g.exe, i.desc, i.prod) }); } // sans réponse : fichier supprimé ou disque débranché
+        const i = await b.ps('exeInfo', { exe: g.exe }).catch(() => null); if (i && !i.none) out.push({ exe: g.exe, name: gameName(g.exe, i.desc, i.prod) }); } // absent : fichier supprimé ou disque débranché
       if (l.length) S.set('gamesSeen', (S.get('gamesSeen') || []).filter(g => seenOk(g.exe)));
       return out.reverse(); // le dernier joué d'abord
     }
@@ -662,11 +666,11 @@
     }
     /* Jeu en cours même absent de la liste : le programme qui dessine le plus à l'écran, hors Windows et applications connues.
      * first : celui qui dessine le plus, même un jeu très léger ; top : pareil, à partir de 5 % (sûr qu'un jeu tourne). Renvoie null si Windows ne donne pas ces chiffres. Lu seulement quand un avertissement allait partir. */
-    const knownApp = n => { const k = String(n || '').toLowerCase().replace(/\.exe$/, ''); return C.BACK.tree.test(k) || C.BACK.all.test(k) || notGame(k + '.exe'); };
+    const knownApp = n => { const k = String(n || '').toLowerCase().replace(/\.exe$/, ''); return C.BACK.tree.test(k) || C.BACK.all.test(k) || TOOL.test(k) || notGame(k + '.exe'); };
     async function drawing() {
       const r = await b.ps('gpuWho', undefined, { low: true }).catch(() => null), l = [].concat((r && r.l) || []).filter(x => x && x.n); if (!l.length) return null;
       const by = {}; for (const x of l) { const k = String(x.n).toLowerCase(); (by[k] = by[k] || { k, g: 0, p: x.p }).g += +x.g || 0; }
-      const t = Object.values(by).filter(x => x.g >= 1 && !isSysProc(x.k, x.p) && !SELF.test(x.k) && !knownApp(x.k) && !HELPER.test(x.k) && (!C.BACK.never.test(x.k) || /java|minecraft|roblox/.test(x.k))).sort((a, c) => c.g - a.g)[0];
+      const t = Object.values(by).filter(x => x.g >= 1 && !isSysProc(x.k, x.p) && !SELF.test(x.k) && !knownApp(x.k) && !HELPER.test(x.k) && !SIDE.test(x.k)).sort((a, c) => c.g - a.g)[0];
       return { first: t ? t.k : null, top: t && t.g >= 5 ? t.k : null };
     }
     async function monitor(since) {

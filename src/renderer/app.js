@@ -769,7 +769,8 @@
     if (S.sessions) S.sessions = (await api('sessions').catch(() => null)) || S.sessions; await gamesNow(); toast('Jeu renommé', r.name);
   }
   /* Liste gardée par l'app, sans refaire la recherche sur les disques. */
-  const getSeen = () => api('gamesSeen').then(l => { const was = JSON.stringify(S.gSeen || []); S.gSeen = l || []; if (S.tab === 'jeux' && S.sub === 'jeux' && JSON.stringify(S.gSeen) !== was) render(); }).catch(() => {});
+  const seenPage = () => S.tab === 'accueil' || (S.tab === 'jeux' && S.sub === 'jeux');
+  const getSeen = () => api('gamesSeen').then(l => { const was = JSON.stringify(S.gSeen || []); S.gSeen = l || []; if (seenPage() && JSON.stringify(S.gSeen) !== was) render(); }).catch(() => {});
   /* Jeu reconnu à l'écran pendant un Boost mais absent de la liste : ajouté en un clic, ou ignoré pour de bon. */
   function seenHtml() {
     const g = (S.gSeen || [])[0]; if (!g) return '';
@@ -1124,7 +1125,7 @@
         '<button class="btn out ico" data-go="entretien:nettoyage" title="Modifier la sélection" aria-label="Modifier la sélection">' + icon('gear') + '</button><button class="btn out" data-act="homeClean"' + (S.busy.cleanAll || !names.length ? ' disabled' : '') + '>' + icon('trash') + (S.busy.cleanAll ? 'Nettoyage…' : 'Nettoyer') + '</button></div>'; }
     // Performances : un seul bloc de mesures, distinct de la carte d'action du nettoyage (même ligne, même hauteur)
     h += '<div class="card home-perf" data-go="pc:moniteur" title="Ouvrir le moniteur détaillé" role="link" tabindex="0"><div class="mini" id="mini">' + miniHtml() + '</div></div></div>';
-    h += homeProfiles() + driftHtml();
+    h += homeProfiles() + driftHtml() + (S.boost ? '' : seenHtml());
     const games = (S.games || []).map((g, i) => ({ g, i, at: ((S.settings.played || {})[g.exe]) || 0 })).sort((a, b) => b.at - a.at || a.g.name.localeCompare(b.g.name, 'fr'));
     h += '<div class="bar-top hsec"><div class="group" style="margin:0;padding:0">Jouer avec Boost<span class="slots-n">' + homeSlots(games).filter(Boolean).length + ' / 4 emplacements</span></div><span class="grow"></span><button class="btn out sm" data-go="jeux:jeux">' + icon('plus') + 'Gérer les jeux</button></div>';
     const slots = homeSlots(games);
@@ -1928,7 +1929,7 @@
       if (S.sub === 'detectees' && !S.unBusy && (!S.un || old('unAt'))) jobs.push(unLoad());
       if ((S.tab === 'jeux' || S.sub === 'detectees') && (!S.apps || old('appsAt'))) S.appsAt = Date.now(), jobs.push(getApps(true).then(() => render()));
       if (S.tab === 'jeux' || S.tab === 'accueil') jobs.push(getGames().then(() => S.tab === 'jeux' && S.sub === 'jeux' && !S.boost && Date.now() - (S.gamesAt || 0) > 300000 ? (render(), gamesAgain()) : null).then(() => render()));
-      if (S.tab === 'jeux' && S.sub === 'jeux') jobs.push(getSeen());
+      if (seenPage()) jobs.push(getSeen());
       if (S.tab === 'jeux') jobs.push(api('gameCfgs').then(r => { S.gameCfgs = r || {}; render(false, true); }).catch(() => {}));
       if (S.sub === 'moniteur') monLoop();
       if (S.sub === 'infos' || S.sub === 'boost') jobs.push(loadRebar());
@@ -2382,7 +2383,7 @@
   if (window.zlBridge) window.zlBridge.onWin(back);
   const onUpd = u => { const st = S.upd && S.upd.status; S.upd = u || {}; if (S.upd.status === 'downloading' && st === 'downloading' && S.tab !== 'reglages') return renderBottom(); render(false, true); }; // mise à jour en place : pas de page redessinée à chaque pourcentage
   if (window.zlBridge && window.zlBridge.onUpd) window.zlBridge.onUpd(onUpd); else if (window.zlMock && window.zlMock.onUpd) window.zlMock.onUpd(onUpd);
-  if (window.zlBridge && window.zlBridge.onRefresh) window.zlBridge.onRefresh(async what => { if (S.tab === 'jeux' && S.sub === 'jeux') getSeen(); if (what === 'games') { S.gamesAt = Date.now(); S.games = await api('gamesKnown'); await Promise.all(S.games.filter(g => !S.gst[g.exe]).map(gstLoad)); return render(); } api('fpsTask').then(f => { S.fpsTask = f || null; if (S.tab === 'jeux') render(); }).catch(() => {}); try { S.sessions = await api('sessions'); S.trend = await api('trend'); await btLoad(); } catch (e) {} S.boost = await api('boostState'); S.settings = await api('settings'); await refreshStates(); render(); });
+  if (window.zlBridge && window.zlBridge.onRefresh) window.zlBridge.onRefresh(async what => { if (seenPage()) getSeen(); if (what === 'games') { S.gamesAt = Date.now(); S.games = await api('gamesKnown'); await Promise.all(S.games.filter(g => !S.gst[g.exe]).map(gstLoad)); return render(); } api('fpsTask').then(f => { S.fpsTask = f || null; if (S.tab === 'jeux') render(); }).catch(() => {}); try { S.sessions = await api('sessions'); S.trend = await api('trend'); await btLoad(); } catch (e) {} S.boost = await api('boostState'); S.settings = await api('settings'); await refreshStates(); render(); });
 
   /* ---------- démarrage + intro ---------- */
   // Réouverture : l'intro est masquée tout de suite (avant même la lecture des réglages), sans fondu.

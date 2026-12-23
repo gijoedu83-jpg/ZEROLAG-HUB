@@ -14,6 +14,7 @@ function create({ engine, run, notify, onChange, onBoost, onEnd, onTick, interva
   let hot = {}, told = {}; // alertes : application gourmande sur 2 mesures de suite, une seule notification par Boost
   const HOLD_EVERY = 8, RX = 15; // pause de Windows Update revue toutes les ~64 s ; téléchargement signalé à partir de 15 Mb/s
   let rxHot = false, rxTold = false;
+  let left = null, runAt = -1, runSet = null; // jeu tout juste retenu : annoncé une fois fermé ; dernière liste des programmes lue
   let isGame = {}, hold = {}, askAt = 0; // programmes reconnus comme le jeu pendant ce Boost ; prochain passage où regarder qui dessine à l'écran
   /* Dossiers de jeux des magasins : ce qui s'y trouve n'est jamais « gourmand », sauf les applications connues (fond d'écran animé…). */
   const GAMEDIR = /\\(steamapps\\common|xboxgames|riot games|epic games(?!\\(launcher|epic online services))|gog games|gog galaxy\\games|ea games|origin games|ubisoft game launcher\\games|rockstar games(?!\\launcher)|hoyoplay\\games)\\/i;
@@ -47,9 +48,17 @@ function create({ engine, run, notify, onChange, onBoost, onEnd, onTick, interva
       if ((set.bgAlert !== false || back) && engine.boostState() && n % ALERT_EVERY === 0) await alerts(set.bgAlert !== false);
       else if (!engine.boostState()) { hot = {}; told = {}; isGame = {}; hold = {}; askAt = 0; rxHot = rxTold = false; }
       if (engine.boostState() && engine.holdPause && n % HOLD_EVERY === 0) await engine.holdPause();
+      if (left) await leaving();
     } catch (e) { /* silencieux : on réessaie au prochain passage */ }
     if (timer && onTick) onTick(playing);
     busy = false;
+  }
+  /* Jeu reconnu mais absent de la liste : une seule notification, une fois le jeu fermé (jamais pendant la partie). */
+  async function leaving() {
+    if (runAt !== n) { if (n % ALERT_EVERY) return; const r = await run('tasklist.exe', ['/fo', 'csv', '/nh']); if (!r.out) return; runSet = parseTasklist(r.out); }
+    if (runSet.has(base(left))) return;
+    const exe = left; left = null; const g = ((await engine.gamesSeen()) || []).find(x => x.exe === exe); if (!g) return; // ajouté ou ignoré entre-temps
+    notify('Nouveau jeu reconnu', g.name + ' n’est pas dans votre liste. Ajoutez-le depuis l’Accueil.'); onChange();
   }
   async function alerts(tell) {
     const apps = engine.procCpu ? await engine.procCpu() : ((await engine.monitor()) || {}).apps; if (!apps) return; // lecture légère en priorité basse
@@ -67,7 +76,7 @@ function create({ engine, run, notify, onChange, onBoost, onEnd, onTick, interva
       if (!known(k) && near(a)) { isGame[k] = 1; continue; }
       if (!playing || !known(k)) {
         const s = await look();
-        if (s && (s.top === k || s.first === k)) { isGame[k] = 1; if (!playing && s.top === k && engine.gameSeen && engine.gameSeen(a.path)) onChange(); continue; } // c'est le jeu : ni avertissement, ni mise en retrait
+        if (s && (s.top === k || s.first === k)) { isGame[k] = 1; if (!playing && s.top === k && engine.gameSeen && engine.gameSeen(a.path)) { left = a.path; onChange(); } continue; } // c'est le jeu : ni avertissement, ni mise en retrait
         if (!playing && !(s && s.top)) continue; // aucun jeu en vue (bureau, chargement) : rien à signaler pour l'instant
         if (s && !s.top && (hold[k] = (hold[k] || 0) + 1) < 3) continue; // partie qui charge, rien à l'écran : ce programme est peut-être le vrai jeu, on attend
       }
@@ -87,7 +96,7 @@ function create({ engine, run, notify, onChange, onBoost, onEnd, onTick, interva
       const list = games.slice(); if (linked && !list.some(g => base(g.exe) === linked)) list.push({ exe: linked, name: linked.replace(/\.exe$/, '') });
       if (!list.length) { playing = null; return; }
       const r = await run('tasklist.exe', ['/fo', 'csv', '/nh']);
-      const running = parseTasklist(r.out);
+      const running = parseTasklist(r.out); if (running.size) { runAt = n; runSet = running; } // liste vide : lecture ratée
       for (const n in PROBE) { if (running.has(n) && list.some(g => base(g.exe) === n)) await probe(n, running); else delete probes[n]; }
       // Programme du jeu en cours : celui déclaré par le magasin ou son vrai programme (alt, ex. lanceur Epic → …-Shipping.exe)
       // Le vrai programme d'abord : le lanceur reste souvent ouvert pendant la partie

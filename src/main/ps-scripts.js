@@ -317,7 +317,7 @@ if($P){ foreach($c in @($P.custom)){ if(-not $c){ continue }; $o=@{exe=[string]$
 J @($G)`,
   // Programme qui ne suffit pas à reconnaître un jeu par son nom (Java, Roblox resté près de l'horloge) : emplacement et fenêtre de chaque exemplaire ouvert
   procWin: 'J @(Get-Process -Name $P.n -ErrorAction SilentlyContinue | ForEach-Object { @{id=$_.Id; path=[string]$_.Path; win=($_.MainWindowHandle -ne 0)} })',
-  exeInfo: '$v=(Get-Item -LiteralPath $P.exe).VersionInfo; J @{desc=[string]$v.FileDescription; prod=[string]$v.ProductName}',
+  exeInfo: '$v=(Get-Item -LiteralPath $P.exe).VersionInfo; J @{desc=[string]$v.FileDescription; prod=[string]$v.ProductName; none=(-not (Test-Path -LiteralPath $P.exe))}',
 
   /* Rapport de partie : utilisation 3D de la carte graphique la plus chargée et sa mémoire vidéo (lecture seule, toutes les 15 s). */
   gpuLite: `$u=@{}; foreach($x in Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine){ if($x.Name -match 'luid_(0x[0-9A-Fa-f]+_0x[0-9A-Fa-f]+).*engtype_3D$'){ $k=$matches[1]; $u[$k]=[int]$u[$k]+[int]$x.UtilizationPercentage } }

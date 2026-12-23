@@ -35,7 +35,7 @@ Page **Optimisation › Applications**, onglet « Toutes ».
 - Réponse honnête : si l'écart est trop faible, il affiche « Aucun gain mesurable ».
 
 ### Vos jeux ajoutés plus facilement
-- **Jeu absent de la liste ?** S'il est reconnu pendant un Boost, la page Jeux propose de l'ajouter en un clic, ou de l'ignorer pour de bon.
+- **Jeu absent de la liste ?** S'il est reconnu pendant un Boost, l'Accueil et la page Jeux proposent de l'ajouter en un clic, ou de l'ignorer pour de bon. Une notification le signale une fois la partie finie, jamais pendant.
 
 ### Réglages annulés par Windows
 - Une mise à jour de Windows a remis certains réglages comme avant ? L'Accueil le dit, avec la date, et les remet d'un clic. Ou garde le choix de Windows.
