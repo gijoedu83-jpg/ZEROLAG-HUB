@@ -25,6 +25,17 @@ Déjà installé : cliquez sur le bouton de version en bas à gauche pour mettre
 - La liste ne bouge plus quand la souris est dessus : le bouton « Fermer » visé reste en place.
 - La carte graphique de l'Accueil profite de la même lecture, plus légère pour le PC.
 
+### Services Windows : un tri en une seule page
+- « Que faites-vous avec ce PC ? » remplace jusqu'à 13 questions : laissez allumé ce que vous utilisez, le reste est coupé.
+- Seuls les services qui tournent vraiment sur votre PC sont proposés, avec le matériel détecté. Le bouton dit combien de services seront coupés.
+- Gain annoncé honnêtement : un peu de mémoire, pas d'images par seconde. Chaque service se rallume d'un clic.
+
+### Des vignettes plus claires
+- Une couleur par sens : bleu à faire, vert en marche, orange à surveiller, gris pour une simple information.
+- Les chiffres des onglets ne comptent plus que de vrais réglages conseillés.
+- « Après redémarrage » et « Prochaine session » disent quand un réglage prend effet, et disparaissent une fois qu'il est fait.
+- Moins de répétitions : l'interrupteur suffit à dire qu'un réglage est actif, et l'écusson gris qu'il demande les droits administrateur.
+
 ### Icônes plus nettes
 - Barre des tâches et zone près de l'horloge : le Z et l'éclair, lisibles même en tout petit.
 - Notifications : l'emblème seul, sans le nom répété.
@@ -54,6 +65,7 @@ Vos réglages et sauvegardes sont conservés, au cas où vous réinstalleriez. P
 ## Corrections
 - Relance en administrateur : l'app s'ouvre directement sur l'intro. L'Accueil ne se voit plus avant elle.
 - Boutons en attente (« Mesure… » par exemple) : un seul rond tourne, au lieu de deux.
+- Recherche : elle s'ouvre de nouveau juste après un choix, sur toutes les pages, et se ferme d'un clic en haut de la fenêtre. Ses propositions s'atteignent aussi au clavier.
 - Texte sous le bouton BOOST et pastille rouge des rapports : plus lisibles.
 - Serveur DNS : la description rappelle son utilité quand un site est bloqué ou en panne chez votre fournisseur d'accès. Sans effet sur le ping en jeu.
 - Outils de fabrication de l'app mis à jour : plus aucune alerte de sécurité connue. L'app livrée n'était pas concernée.
@@ -61,6 +73,7 @@ Vos réglages et sauvegardes sont conservés, au cas où vous réinstalleriez. P
 ## Contrôles avant publication
 - **Antivirus de Windows** : installateur, version portable et app en marche (14 pages, analyses, nettoyage, réglages, Boost, retour à l'origine) sous surveillance active. Aucune alerte.
 - **Mise à jour réelle** par le bouton de l'app (essayée de la 1.1.15 à la 1.1.16) et réinstallation par-dessus : réglages gardés.
+- **Durée** : app ouverte trois heures, sur l'Accueil puis en jeu (essai fait sur la 1.1.16) : mémoire et processeur stables.
 - **Écrans** : 1080p, 1440p, 4K, et échelles de Windows de 125 à 200 %.
 
 ## Engagements
