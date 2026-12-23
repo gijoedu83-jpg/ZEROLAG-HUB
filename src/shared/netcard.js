@@ -45,7 +45,8 @@
 
   /* 20 pings de la box : moyenne, pointe, variation d'un ping au suivant, pertes (%). */
   function ping(pg) {
-    if (!pg || !pg.n) return null; const t = arr(pg.t).filter(x => typeof x === 'number'); let j = 0; for (let i = 1; i < t.length; i++) j += Math.abs(t[i] - t[i - 1]);
+    if (!pg || !pg.n || !pg.ok) return null; // certaines box ne répondent pas au ping : non mesuré, jamais « instable »
+    const t = arr(pg.t).filter(x => typeof x === 'number'); let j = 0; for (let i = 1; i < t.length; i++) j += Math.abs(t[i] - t[i - 1]);
     const r = { avg: t.length ? Math.round(t.reduce((a, b) => a + b, 0) / t.length) : null, max: t.length ? Math.max(...t) : null, jit: t.length > 1 ? Math.round(j / (t.length - 1)) : 0, loss: Math.round(100 * (1 - (pg.ok || 0) / pg.n)) };
     r.bad = r.loss >= 5 || r.jit >= 10 || r.max >= 60; return r;
   }
@@ -59,7 +60,7 @@
     const a = l.find(x => net.ix && x.ix === net.ix) || l.find(x => !x.wifi) || l[0];
     const sig = typeof net.signal === 'number' ? net.signal : null, bars = typeof net.bars === 'number' ? net.bars : null;
     const band = net.band || (a.wifi && a.sp > 600e6 ? '5' : null); // plus de 600 Mb/s : impossible en 2,4 GHz
-    return { wifi: !!a.wifi, name: a.n, sp: a.sp, max: maxOf(a), forced: !!a.sd && a.sd !== '0', gen: a.wifi ? GEN[lc(net.radio)] || null : null, band: a.wifi ? band : null, signal: a.wifi ? sig : null, bars: a.wifi && sig === null ? bars : null,
+    return { wifi: !!a.wifi, name: a.n, sp: a.sp, max: maxOf(a), forced: typeof a.sd === 'string' && a.sd !== '' && a.sd !== '0', gen: a.wifi ? GEN[lc(net.radio)] || null : null, band: a.wifi ? band : null, signal: a.wifi ? sig : null, bars: a.wifi && sig === null ? bars : null,
       title: a.wifi ? 'Wi-Fi' + (GEN[lc(net.radio)] ? ' ' + GEN[lc(net.radio)] : '') + (band ? ' · ' + (band === '2.4' ? '2,4' : band) + ' GHz' : '') : 'Ethernet · ' + speed(a.sp) };
   }
 
@@ -81,7 +82,7 @@
     if (net.vpn) L.push({ id: 'vpn', t: 'VPN actif', d: 'Il allonge presque toujours le trajet jusqu’aux serveurs de jeu : coupez-le pour jouer, sauf s’il vous est nécessaire.' });
     if (!K.wifi && can('nicEee')) L.push({ id: 'eee', t: 'Économies d’énergie actives sur la prise Ethernet', d: 'Sur certaines cartes, elles créent des micro-coupures et des pointes de ping.', tw: 'nicEee' });
     if (K.wifi && can('wifiPower')) L.push({ id: 'power', t: 'Le Wi-Fi peut baisser sa puissance', d: 'La carte économise l’énergie : signal et ping moins réguliers.', tw: 'wifiPower' });
-    return L;
+    return L.filter(x => x.bad).concat(L.filter(x => !x.bad)); // à corriger d'abord
   }
 
   const N = { WANT, plan, state, ping, link, tips, speed, isWifi };

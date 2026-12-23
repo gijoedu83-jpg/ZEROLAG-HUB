@@ -810,6 +810,7 @@
         const ns = { at: Date.now(), plan: null, closed: [], paused: [] };
         if (gk) ns.cfgGame = gk; // réglages propres à ce jeu
         const keep = () => { const c = S.get('boostState'); if (c && c.at === ns.at) for (const k of ['game', 'gameAt']) if (c[k] !== undefined) ns[k] = c[k]; S.set('boostState', ns); }; // enregistré à chaque étape : un arrêt brutal pendant l'activation reste réparable au démarrage
+        const prio = exe ? prioSet(exe) : null; // en même temps que le reste : le Boost n'attend pas
         const monOn = !!monS;
         let pre = null;
         try { pre = await monitor(); ns.before = sumUp(pre); } catch (e) {} // mesure avant Boost (comparaison dans le moniteur)
@@ -860,7 +861,7 @@
             else { const q = await svcPause(['wuauserv', 'UsoSvc', 'DoSvc']); ns.paused.push(...q); keep(); if (q.length) steps.push('Windows Update en pause'); }
           }
         }
-        if (exe) { ns.net = await prioSet(exe); keep(); if (ns.net.on) steps.push('Priorité réseau au jeu'); }
+        if (prio) { ns.net = await prio; keep(); if (ns.net.on) steps.push('Priorité réseau au jeu'); }
         if (cfg.memCheck) {
           try { const m = await b.ps('memFree'); if (m && m.total && m.free / m.total < LOW_MEM) { ns.lowMem = m; steps.push('Mémoire faible : ' + (m.free / 1073741824).toFixed(1) + ' Go libres, fermez des applications lourdes'); } } catch (e) {}
         }

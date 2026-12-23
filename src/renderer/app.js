@@ -1,7 +1,7 @@
 /* ZeroLag Hub — interface. Toute action système passe par api() (pont Electron, ou simulation dans un navigateur). */
 (function () {
   'use strict';
-  const C = window.ZL_CATALOG, TIPS = window.ZL_TIPS || { find: () => null, tipsFor: () => [], forReport: () => [] }, DRV = window.ZL_DRIVERS, HW = window.ZL_HW;
+  const C = window.ZL_CATALOG, TIPS = window.ZL_TIPS || { find: () => null, tipsFor: () => [], forReport: () => [] }, DRV = window.ZL_DRIVERS, HW = window.ZL_HW, NET = window.ZL_NET;
   const $ = s => document.querySelector(s);
   const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const api = (m, ...a) => (window.zlBridge ? window.zlBridge.call(m, ...a) : window.zlMock.api[m](...a));
@@ -61,6 +61,7 @@
     bt: '<path d="M7 7.500l10 9-5 4.500V3l5 4.500-10 9"/>',
     battery: '<rect x="2.500" y="7.500" width="16" height="9" rx="2"/><path d="M21.500 10.500v3M6 10.500v3M9.500 10.500v3"/>',
     appx: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8.500h18M9.700 12l4.600 4.600M14.300 12l-4.600 4.600"/>',
+    wifi: '<path d="M2.500 9a14 14 0 0 1 19 0M5.700 12.600a9.200 9.200 0 0 1 12.600 0M8.900 16.100a4.500 4.500 0 0 1 6.200 0"/><circle cx="12" cy="19.300" r="1"/>',
     net: '<rect x="8.500" y="3" width="7" height="5.500" rx="1"/><rect x="2.500" y="15.500" width="7" height="5.500" rx="1"/><rect x="14.500" y="15.500" width="7" height="5.500" rx="1"/><path d="M12 8.500V12M6 15.500V12h12v3.500"/>',
     keyb: '<rect x="2.500" y="6" width="19" height="12" rx="2"/><path d="M6.500 10h.01M10 10h.01M14 10h.01M17.500 10h.01M8 14h8"/>',
     bulb: '<path d="M9.500 18h5M10.500 21h3"/><path d="M8.700 14.800a6.200 6.200 0 1 1 6.600 0c-.5.300-.8.800-.8 1.400H9.500c0-.6-.3-1.100-.8-1.400z"/>'
@@ -220,6 +221,7 @@
     const v = eff(t.id), cur = S.states[t.id];
     const lock = t.admin && !S.info.admin;
     if (t.sub === 'services' && !S.svc) { ensureSvc(); return '<span class="badge">Lecture…</span>'; }
+    if (t.lazy && cur === undefined) { ensureNet(); return '<span class="badge">Lecture…</span>'; }
     if (!valOk(cur)) return '<span class="badge err" title="' + esc(cur && cur.err) + '">Indisponible</span>';
     if (t.kind === 'choice') {
       const i = v < 0 ? -1 : v;
@@ -250,6 +252,7 @@
     if (t.comfort) b.push('<span class="badge comf" title="Confort de Windows : aucun effet sur les performances en jeu">Confort</span>');
     if (t.admin && t.sub !== 'services') b.push(admB());
     if (t.reboot) b.push('<span class="badge rb">Redémarrage</span>');
+    if (t.cut) b.push('<span class="badge rb" title="La carte réseau redémarre : Internet se coupe quelques secondes au moment d’appliquer">Courte coupure</span>');
     if (t.session) b.push('<span class="badge rb">Reconnexion</span>');
     if (pend) b.push('<span class="badge pend">En attente</span>');
     return '<div class="row' + (pend ? ' pending' : '') + '" id="row-' + t.id + '"><div><div class="row-t">' + esc(t.title) + b.join('') + '</div><div class="row-d">' + esc(t.desc) + '</div>' + (t.warn ? '<div class="row-warn">' + icon('x') + esc(t.warn) + '</div>' : '') + '</div>' + control(t) + '</div>';
@@ -316,14 +319,32 @@
     for (const x of recoList()) if ((sec ? x.t.sub === sec : isSec(x.t.sub)) && !x.lock) S.pending[x.t.id] = pv[x.t.id];
     render();
   }
+  /* ---------- Connexion (Réglages Windows › Réseau) : mesure, conseils, réglages de la carte ---------- */
+  const lazyOk = t => !t.lazy || (S.states[t.id] !== undefined && !(S.states[t.id] || {}).none); // réglage que la carte de ce PC propose
+  function loadNet(again) {
+    if (S.netP) return S.netP; if (again) { S.netBusy = true; render(false, true); }
+    return (S.netP = api('netInfo').then(r => { S.net = (r && r.net) || { list: [] }; S.nst = (r && r.st) || {}; Object.assign(S.states, S.nst); S.netAt = Date.now(); }).catch(() => { S.net = S.net || { list: [] }; }).then(() => { S.netP = null; S.netBusy = false; render(false, true); }));
+  }
+  const ensureNet = () => { if (!S.net && !S.netP) setTimeout(() => loadNet(), 0); };
+  function netCard() {
+    const N = S.net, btn = '<button class="btn out sm' + (S.netBusy ? ' busy' : '') + '" data-act="netAgain">' + icon('refresh') + (S.netBusy ? 'Mesure…' : 'Mesurer') + '</button>';
+    if (!N) { ensureNet(); return '<div class="net-c"><div class="net-h"><span class="ri">' + icon('net') + '</span><div class="net-t"><b>Votre connexion</b><small>Mesure en cours : vitesse, signal et ping de la box…</small></div></div></div>'; }
+    const K = NET.link(N); if (!K) return '<div class="net-c"><div class="net-h"><span class="ri">' + icon('net') + '</span><div class="net-t"><b>Aucune connexion</b><small>Branchez un câble ou connectez le Wi-Fi, puis relancez la mesure.</small></div>' + btn + '</div></div>';
+    const P = NET.ping(N.pg), T = NET.tips(N, S.states), k = (l, v, bad) => '<div' + (bad ? ' class="bad"' : '') + '><span>' + l + '</span><b>' + v + '</b></div>', ms = x => (x < 1 ? '< 1' : x) + ' ms';
+    const act = x => x.tw ? (S.pending[x.tw] ? '<span class="badge pend">En attente</span>' : '<button class="btn out sm" data-nettw="' + x.tw + '">Activer</button>') : x.run ? '<button class="btn out sm' + (S.busy[x.run] ? ' busy' : '') + '" data-run="' + x.run + '">Corriger</button>' : '';
+    return '<div class="net-c"><div class="net-h"><span class="ri on">' + icon(K.wifi ? 'wifi' : 'net') + '</span><div class="net-t"><b>' + esc(K.title) + '</b><small title="' + esc(K.name) + '">' + esc(String(K.name || '').replace(/\((R|TM)\)/gi, '')) + '</small></div>' + btn + '</div>' +
+      '<div class="net-k">' + (K.wifi ? k('Signal', K.signal !== null ? K.signal + ' %' : K.bars !== null ? K.bars + ' / 5' : 'Non lu', (K.signal !== null && K.signal < 50) || (K.bars !== null && K.bars <= 2)) : '') + k('Vitesse avec la box', NET.speed(K.sp), T.some(x => x.id === 'eth')) +
+      (P ? k('Ping de la box', P.avg === null ? 'Sans réponse' : ms(P.avg), P.bad) + k('Pointe', P.max === null ? '–' : ms(P.max), P.max >= 60) + k('Pertes', P.loss + ' %', P.loss >= 5) : k('Ping de la box', 'Non mesuré')) + '</div>' +
+      (T.length ? T.map(x => '<div class="net-i' + (x.bad ? ' bad' : '') + '">' + icon(x.bad ? 'alert' : 'bulb') + '<div><b>' + esc(x.t) + '</b><small>' + esc(x.d) + '</small></div>' + act(x) + '</div>').join('') : '<div class="net-i good">' + icon('ok') + '<div><b>Rien à corriger de ce côté</b><small>La liaison entre votre PC et la box est bonne. En jeu, le reste dépend de votre fournisseur et du serveur choisi : préférez une région proche.</small></div></div>') + '</div>';
+  }
   function vOptim() {
-    const ri = recoIds(), all = C.TWEAKS.filter(t => isSec(t.sub)), act = presetActive(), pl = act === 'custom' ? 'Personnalisé' : (C.PRESETS.find(p => p.id === act) || {}).label;
+    const ri = recoIds(), all = C.TWEAKS.filter(t => isSec(t.sub) && lazyOk(t)), act = presetActive(), pl = act === 'custom' ? 'Personnalisé' : (C.PRESETS.find(p => p.id === act) || {}).label;
     const nr = all.filter(t => ri.has(t.id)).length, hp = homePreset().label, ok = recoList().filter(x => isSec(x.t.sub) && !x.lock);
     const bar = '<div class="hint-bar">' + icon('sliders') + '<span>Profil actuel : <b>' + esc(pl) + '</b>. ' + (nr ? '<b class="c-reco">' + nr + ' réglage' + (nr > 1 ? 's' : '') + ' conseillé' + (nr > 1 ? 's' : '') + '</b> ici pour le profil ' + esc(hp) + '.' : 'Rien de conseillé ici pour le profil ' + esc(hp) + '.') +
       ' <span class="legend-i"><span class="badge bact">Actif</span> optimisé sur ce PC · <span class="badge reco">Conseillé</span> le profil le modifierait</span></span>' + '<button class="btn out sm" data-go="accueil">Changer de profil</button></div>';
     const secs = C.SECS.map(x => { const l = all.filter(t => t.sub === x.id), v = S.recoOnly ? l.filter(t => ri.has(t.id)) : l, n = l.filter(t => valOk(S.states[t.id]) && isOn(t, S.states[t.id])).length, k = ok.filter(y => y.t.sub === x.id).length; if (!v.length) return '';
       return '<section class="pan" id="sec-' + x.id + '"><header class="pan-h">' + icon(x.icon) + '<h2>' + esc(x.label) + '<span class="pan-n' + (n ? ' on' : '') + '">' + n + ' / ' + l.length + ' actif' + (n > 1 ? 's' : '') + '</span></h2>' +
-        (S.recoOnly ? (k ? '<button class="btn sm pan-b1" data-act="applyRecoSub" data-sub="' + x.id + '">' + icon('ok') + 'Appliquer (' + k + ')</button>' : '') : '') + '<button class="pan-r" data-act="resetSub" data-sub="' + x.id + '" title="Rétablir Windows pour cette section : ' + esc(x.label) + '" aria-label="Rétablir Windows pour cette section">' + icon('undo') + '</button></header>' + v.map(t => S.recoOnly ? recoRow(t) : rowHtml(t)).join('') + '</section>'; }).join('');
+        (S.recoOnly ? (k ? '<button class="btn sm pan-b1" data-act="applyRecoSub" data-sub="' + x.id + '">' + icon('ok') + 'Appliquer (' + k + ')</button>' : '') : '') + '<button class="pan-r" data-act="resetSub" data-sub="' + x.id + '" title="Rétablir Windows pour cette section : ' + esc(x.label) + '" aria-label="Rétablir Windows pour cette section">' + icon('undo') + '</button></header>' + (x.id === 'reseau' && !S.recoOnly ? netCard() : '') + v.map(t => S.recoOnly ? recoRow(t) : rowHtml(t)).join('') + '</section>'; }).join('');
     return '<div class="bar-top"><h1 class="h1">' + recoTitle() + '</h1><span class="grow"></span>' + recoFilter(nr) + '</div>' + bar + '<div class="cols"><div>' + (S.recoOnly && ok.length ? '<div class="reco-apply"><button class="btn pri" data-act="applyRecoSub">' + icon('ok') + 'Appliquer ' + (ok.length > 1 ? 'ces ' + ok.length + ' réglages' : 'ce réglage') + '</button></div>' : '') +
       (secs || '<div class="empty">Rien de conseillé pour le profil ' + esc(hp) + '.</div>') + '</div><aside class="side long">' + sidePanelBody() + '</aside></div>';
   }
@@ -588,7 +609,7 @@
   const noOv = () => (S.settings && S.settings.noOv) || []; // jeux sans compteur FPS // jeux exclus du Boost automatique (« Jouer » boost toujours)
   const gcfgOf = exe => (S.gameCfgs || {})[gkey(exe)] || null;
   const gameLabel = k => { const g = (S.games || []).find(x => gkey(x.exe) === k); return g ? g.name : String(k).replace(/\.exe$/i, ''); };
-  const GC_OPTS = [['plan', 'Passer en Performances ultimes'], ['pauseUpdate', 'Mettre Windows en pause (mises à jour, indexation)'], ['sync', 'Suspendre la synchronisation cloud']];
+  const GC_OPTS = [['plan', 'Passer en Performances ultimes'], ['pauseUpdate', 'Mettre Windows en pause (mises à jour, indexation)'], ['sync', 'Suspendre la synchronisation cloud'], ['net', 'Donner la priorité réseau à ce jeu']];
   function gcfgBody() {
     const exe = S.gcfgExe, c = gcfgOf(exe), gen = S.boostCfg || {};
     let h = '<div class="row hl gc-main"><div><div class="row-t">Réglages propres à ce jeu</div><div class="row-d">' + (c ? 'Activé : ces réglages remplacent ceux de la page Boost quand ce jeu lance le Boost (bouton Jouer ou Boost automatique).' : 'Désactivé : le jeu suit les réglages généraux de la page Boost.') + '</div></div><button class="sw' + (c ? ' on' : '') + '" data-gcfg="on"></button></div>';
@@ -922,26 +943,17 @@
       const ssds = (S.vols || []).some(v => /ssd/i.test(v.media || '')) || (H.disks || []).some(d => /ssd/i.test(d.m || ''));
       if ((ssds && Y.trimOff) || Y.careOff) L.push({ id: 'trim', ok: false, icon: 'disk', t: ssds && Y.trimOff ? 'TRIM désactivé' : 'Entretien automatique des disques coupé', d: ssds && Y.trimOff ? 'Les SSD ne sont plus informés des données effacées : ils ralentissent avec le temps' : 'Windows ne fait plus le TRIM des SSD ni la défragmentation des disques durs', run: 'trimOn', w: 6 });
     }
-    if (H.net && H.net.list.length) {
-      const eth = H.net.list.filter(a => !a.wifi), wifi = H.net.list.filter(a => a.wifi);
-      const slow = eth.filter(a => a.sp > 0 && a.sp <= 100e6);
-      if (slow.length) L.push({ id: 'eth', ok: false, icon: 'net', t: 'Ethernet à ' + Math.round(slow[0].sp / 1e6) + ' Mb/s', d: 'Au lieu de 1 Gb/s habituellement : câble abîmé ou trop ancien, ou port de la box à vérifier', run: 'netStatus', w: 4 });
-      if (wifi.length && !eth.length && H.net.signal !== null && H.net.signal !== undefined && H.net.signal < 50) L.push({ id: 'wifi', ok: false, icon: 'net', t: 'Signal Wi-Fi faible (' + H.net.signal + ' %)', d: 'Rapprochez-vous de la box ou passez en câble pour jouer : moins de latence et de coupures', run: 'netStatus', w: 3 });
-      // Ping de la box (20 pings locaux) : pertes et variations = « lag » en ligne, surtout en Wi-Fi
-      const pg = H.net.pg, tt = pg ? [].concat(pg.t || []) : [];
-      let lat = null;
-      if (pg && pg.n) { let j = 0; for (let i = 1; i < tt.length; i++) j += Math.abs(tt[i] - tt[i - 1]); const so = tt.slice().sort((a, b) => a - b);
-        lat = { avg: tt.length ? Math.round(tt.reduce((a, b) => a + b, 0) / tt.length) : null, max: so.length ? so[so.length - 1] : null, jit: tt.length > 1 ? Math.round(j / (tt.length - 1)) : 0, loss: Math.round(100 * (1 - (pg.ok || 0) / pg.n)) }; }
-      const latBad = lat && (lat.loss >= 5 || lat.jit >= 10 || lat.max >= 60);
-      if (latBad) L.push({ id: 'lat', ok: false, icon: 'net', t: 'Connexion à la box instable', d: 'Ping de la box : ' + (lat.avg !== null ? lat.avg + ' ms en moyenne, pointes à ' + lat.max + ' ms, variation ' + lat.jit + ' ms' : 'aucune réponse') + (lat.loss ? ', ' + lat.loss + ' % de pertes' : '') + (wifi.length && !eth.length ? ' : en Wi-Fi, rapprochez-vous de la box ou passez en câble pour jouer en ligne' : ' : vérifiez le câble et les téléchargements en cours'), run: 'netStatus', w: 4 });
-      if (!slow.length && !latBad && !(wifi.length && !eth.length && H.net.signal < 50)) L.push({ id: 'net', ok: true, icon: 'net', t: 'Connexion locale', d: (eth.length ? 'Ethernet à ' + (eth[0].sp >= 1e9 ? (eth[0].sp / 1e9).toFixed(1).replace('.0', '').replace('.', ',') + ' Gb/s' : Math.round(eth[0].sp / 1e6) + ' Mb/s') : 'Wi-Fi' + (H.net.signal ? ', signal ' + H.net.signal + ' %' : '')) + (lat && lat.avg !== null ? ' · box à ' + lat.avg + ' ms, stable' : '') });
+    if (H.net && H.net.list.length) { // mêmes conseils que la page Réseau
+      const K = NET.link(H.net), P = NET.ping(H.net.pg), T = NET.tips(H.net);
+      for (const x of T) L.push(Object.assign({ id: x.id, ok: !x.bad, info: !x.bad, icon: K.wifi ? 'wifi' : 'net', t: x.t, d: x.d, w: x.w || 0 }, x.run ? { run: x.run } : { go: 'optim:reseau' }));
+      if (!T.some(x => x.bad)) L.push({ id: 'net', ok: true, icon: 'net', t: 'Connexion locale', d: K.title + (K.signal !== null ? ', signal ' + K.signal + ' %' : '') + (P && P.avg !== null ? ' · box à ' + P.avg + ' ms, stable' : '') });
     }
   }
   function checksHtml(L) {
     return '<div class="checks one">' + L.map(x => '<div class="card chk' + (x.info ? ' info' : x.ok ? ' ok' : ' warn') + '"><span class="chk-ic">' + icon(x.ok && !x.info ? 'ok' : x.icon) + '</span><div class="chk-t"><b>' + esc(x.t) + (x.ignored ? ' <em class="chk-ign">ignoré</em>' : '') + '</b><small>' + esc(x.d) + '</small></div>' +
       (x.ignored ? '<button class="btn ghost sm" data-act="anIgn" data-id="' + esc(x.id) + '" title="Compter à nouveau ce point">Rétablir</button>' : '') +
       (x.canIgn ? '<button class="btn ghost sm" data-act="anIgn" data-id="' + esc(x.id) + '" title="Ne plus compter ce point (matériel que vous ne changerez pas, choix personnel)">Ignorer</button>' : '') +
-      (x.ok ? '' : x.run ? '<button class="btn out sm" data-run="' + x.run + '">' + (x.run === 'trimOn' ? 'Réactiver' : x.run === 'displaySettings' ? 'Régler' : 'Ouvrir') + '</button>' : x.act ? '<button class="btn out sm" data-act="' + x.act + '">Relancer</button>' : x.go ? '<button class="btn out sm" data-go="' + x.go + '">Voir</button>' : '') + '</div>').join('') + '</div>';
+      (x.ok ? '' : x.run ? '<button class="btn out sm" data-run="' + x.run + '">' + (x.run === 'trimOn' ? 'Réactiver' : /^net(Tcp|Speed)$/.test(x.run) ? 'Corriger' : x.run === 'displaySettings' ? 'Régler' : 'Ouvrir') + '</button>' : x.act ? '<button class="btn out sm" data-act="' + x.act + '">Relancer</button>' : x.go ? '<button class="btn out sm" data-go="' + x.go + '">Voir</button>' : '') + '</div>').join('') + '</div>';
   }
   function anSorted() { const L = checks(), order = x => (x.ok ? (x.ignored ? 3 : x.info ? 1 : 2) : 0); return L.sort((a, b) => order(a) - order(b)); }
   async function anIgn(id) {
@@ -1340,7 +1352,7 @@
       '<div class="sc-x"><span>FPS pendant la partie</span><span class="k"><i></i>saccades</span><span class="grow"></span><span>' + mn(n) + '</span></div></div>';
   }
   const niceTop = m => { const L = [30, 60, 80, 100, 120, 144, 160, 200, 240, 300, 360, 400, 500, 600, 800, 1000]; return L.filter(v => v <= m).pop() || 20; };
-  const VI = { gpu: 'gpu', cpu: 'chip', ram: 'ram', vram: 'ram', thr: 'gauge', net: 'net', stutter: 'chart', cul: 'appx', bg: 'appx', cap: 'screen', gtemp: 'temp', ok: 'ok', nogpu: 'gpu', bat: 'battery', chip: 'gpu' };
+  const VI = { gpu: 'gpu', cpu: 'chip', ram: 'ram', vram: 'ram', thr: 'gauge', net: 'net', dl: 'dl', stutter: 'chart', cul: 'appx', bg: 'appx', cap: 'screen', gtemp: 'temp', ok: 'ok', nogpu: 'gpu', bat: 'battery', chip: 'gpu' };
   function sessionsHtml(L) {
     const dur = ms => { const m = Math.round(ms / 60000); return m >= 60 ? Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') : m + ' min'; };
     const when = t => { const d = new Date(t); return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); };
@@ -1364,7 +1376,7 @@
       return '<article class="card sess open"><button class="sess-h" data-sess="' + r.at + '">' + head + '</button>' +
         '<div class="sess-g"><div class="kpis">' + (F ? kpi('FPS moyen', F.fps, cmp(F.fps, P && P.fps)) + kpi('1% low', F.low1, cmp(F.low1, P && P.low1)) + kpi('Saccades', F.long || 0, '<small class="' + (sr < 0.8 ? 'up' : sr > 1.25 ? 'down' : '') + '">' + every(r) + (P ? ' <i>avant : ' + every(p) + '</i>' : '') + '</small>') : '<div class="sess-why">' + esc(why[r.fpsWhy] || 'FPS non mesurés') + '</div>') + '</div>' +
           '<div class="ubs">' + bar('Processeur', r.cpu, false, p && p.cpu) + bar('Carte graphique', r.gpu, false, p && p.gpu) + bar('Mémoire max', r.ram, has('ram'), p && p.ram) + (num(r.vram) ? bar('Mémoire vidéo max', r.vram, has('vram'), p && p.vram) : '') + '</div></div>' + sessCurve(r) +
-        '<div class="facts">' + (T ? fact('Bridage du processeur', T.pct ? T.pct + ' % du temps' : 'aucun', has('thr')) : '') + (N && num(N.avg) ? fact('Ping de la box', N.avg + ' ms' + (N.loss ? ' · ' + N.loss + ' % perdus' : ''), has('net')) : '') + (r.gtemp ? fact('Carte graphique', r.gtemp.avg + ' °C, max ' + r.gtemp.max + ' °C', has('gtemp')) : '') +
+        '<div class="facts">' + (T ? fact('Bridage du processeur', T.pct ? T.pct + ' % du temps' : 'aucun', has('thr')) : '') + (N && num(N.avg) ? fact('Ping de la box', N.avg + ' ms' + (N.loss ? ' · ' + N.loss + ' % perdus' : ''), has('net')) : '') + (r.dl ? fact(r.dl.up ? 'Envoi en fond' : 'Téléchargement en fond', r.dl.mb + ' Mb/s · ' + r.dl.min + ' min', true) : '') + (r.gtemp ? fact('Carte graphique', r.gtemp.avg + ' °C, max ' + r.gtemp.max + ' °C', has('gtemp')) : '') +
           (p ? '<span class="fact cmp">Comparé au ' + new Date(p.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + (ch.length ? ' · changé depuis : ' + ch.slice(0, 3).map(h => esc(h.title) + (h.what ? ' (' + esc(h.what) + ')' : '')).join(', ') + (ch.length > 3 ? ' et ' + (ch.length - 3) + ' autre' + (ch.length > 4 ? 's' : '') : '') : ' · aucun réglage ZeroLag changé depuis') + '</span>' : '') + '</div>' +
         '<div class="vds">' + v.map(x => '<div class="vd v-' + x.id + '"><span class="ri">' + icon(VI[x.id] || 'chart') + '</span><div><b>' + esc(x.t) + '</b><span>' + esc(x.d) + '</span></div></div>').join('') +
         (tips.length ? '<div class="vd tip"><span class="ri">' + icon('bulb') + '</span><div><b>Conseils pour ce jeu</b>' + tips.map(t => '<span>' + esc(t) + '</span>').join('') + '</div></div>' : '') + '</div></article>';
@@ -1375,24 +1387,25 @@
   function vBoost() {
     if (S.sub === 'rapports') { sessSeen(); return vReports(); }
     if (S.sub === 'surcouche') return vOverlay();
-    const cfg = S.boostCfg || { plan: true, memCheck: true, pauseUpdate: true, sync: true, awake: true, report: false, relaunch: true, close: [] };
+    const cfg = S.boostCfg || { plan: true, memCheck: true, pauseUpdate: true, sync: true, net: true, awake: true, report: false, relaunch: true, close: [] };
     const live = !!S.boost;
     let h = '<div class="boost-hero' + (live ? ' live' : '') + '"><i class="bg"></i><div><div class="boost-top"><div class="boost-state"><i></i>' + (live ? 'Boost actif' : 'Boost inactif') + '</div>' + (S.settings.autoBoost ? '<span class="auto-chip on">' + icon('bolt') + 'Automatique</span>' : '<span class="auto-chip">Manuel</span>') + '</div><h2>BOOST</h2><p>' +
       (live ? 'Votre PC est en configuration jeu. Arrêtez le Boost après la partie pour tout remettre comme avant.' : 'Coup de pouce pendant la partie : processeur à pleine vitesse, applications fermées, mises à jour en pause. Tout est rétabli à l’arrêt. (Le profil, lui, règle Windows une fois pour toutes.)') +
       '</p></div><div class="bh-k">' + [['bolt', 'Alimentation', cfg.plan ? 'Performances ultimes' : 'Inchangée'], ['x', 'Applications fermées', (cfg.close || []).length], ['update', 'Windows Update', !cfg.pauseUpdate ? 'Inchangé' : S.info.admin ? 'En pause' : 'Admin requis'], ['refresh', 'Rétablissement', 'À l’arrêt du Boost']].map(x => '<div>' + icon(x[0]) + '<span>' + x[1] + '</span><b>' + x[2] + '</b></div>').join('') + '</div></div>';
     const x3d = C.x3dDual(S.sys && S.sys.cpu), prof = { plan: !x3d && S.states.powerPlan === 2 };
-    const OI = { plan: 'bolt', memCheck: 'ram', pauseUpdate: 'pause', report: 'chart', sync: 'cloud', awake: 'screen', relaunch: 'restart' };
+    const OI = { plan: 'bolt', memCheck: 'ram', pauseUpdate: 'pause', report: 'chart', sync: 'cloud', net: 'wifi', awake: 'screen', relaunch: 'restart' };
     const opt = (k, t, d, full) => '<div class="row ric' + (OI[k] ? '' : ' subo') + (cfg[k] ? ' is-on' : '') + '"><span class="ri">' + (OI[k] ? icon(OI[k]) : '') + '</span><div><div class="row-t">' + t + (prof[k] ? '<span class="badge prof">Déjà réglé par votre profil</span>' : '') + '</div><div class="row-d"' + (full && !prof[k] ? ' title="' + esc(full) + '"' : '') + '>' + (prof[k] ? 'Le Boost n’y change rien.' : d) + '</div></div><button class="sw' + (cfg[k] ? ' on' : '') + '" data-bcfg="' + k + '"></button></div>';
     const nGames = watchedGames().length, nOut = (S.games || []).length - nGames;
     let b = '<div class="group">Déclenchement</div>' +
       '<div class="row hl"><div><div class="row-t">Boost automatique au lancement d’un jeu</div><div class="row-d" title="À la fermeture du jeu, tout est rétabli. Contrôle léger toutes les 8 s.">' + (S.settings.autoBoost ? 'S’active quand un jeu de votre liste démarre.' : 'Désactivé : seulement avec le bouton Boost ou « Jouer ».') + '</div></div><button class="sw' + (S.settings.autoBoost ? ' on' : '') + '" data-set="autoBoost"></button></div>' +
-      '<div class="row"><div><div class="row-t">' + (S.games ? nGames + ' jeu' + (nGames > 1 ? 'x' : '') + ' surveillé' + (nGames > 1 ? 's' : '') + (nOut ? ' <span class="badge">' + nOut + ' exclu' + (nOut > 1 ? 's' : '') + '</span>' : '') : 'Jeux surveillés') + '</div><div class="row-d">Steam, Epic, EA, Ubisoft, GOG, Battle.net, Xbox et vos ajouts.</div></div><button class="btn out sm" data-go="jeux:jeux">' + icon('pad') + 'Gérer</button></div>' +
+      '<div class="row"><div><div class="row-t">' + (S.games ? nGames + ' jeu' + (nGames > 1 ? 'x' : '') + ' surveillé' + (nGames > 1 ? 's' : '') + (nOut ? ' <span class="badge">' + nOut + ' exclu' + (nOut > 1 ? 's' : '') + '</span>' : '') : 'Jeux surveillés') + '</div><div class="row-d">Tous les jeux de la page Mes jeux, vos ajouts compris.</div></div><button class="btn out sm" data-go="jeux:jeux">' + icon('pad') + 'Gérer</button></div>' +
       (() => { const k = Object.keys(S.gameCfgs || {}); return k.length ? '<div class="row"><div><div class="row-t">' + k.length + ' jeu' + (k.length > 1 ? 'x' : '') + ' avec réglages personnalisés</div><div class="row-d">' + k.map(x => esc(gameLabel(x))).join(', ') + ' : ' + (k.length > 1 ? 'leurs propres réglages remplacent ceux ci-dessous quand ils lancent' : 'ses propres réglages remplacent ceux ci-dessous quand il lance') + ' le Boost.</div></div><button class="btn out sm" data-go="jeux:jeux">' + icon('bolt') + 'Modifier</button></div>' : ''; })() +
       '<div class="group" style="margin-top:24px">Pendant le Boost</div>' +
       // Une ligne par fonction ; le détail est dans l'info-bulle
       opt('plan', 'Passer en Performances ultimes', x3d ? 'Sans effet sur votre Ryzen X3D : il doit rester en Équilibré.' : 'Processeur à pleine vitesse, images plus régulières.', x3d ? 'En Équilibré, le pilote AMD place le jeu sur les cœurs à cache 3D.' : 'Le processeur ne descend plus en fréquence ni ne met de cœurs en veille. Le mode précédent est rétabli à l’arrêt. Sur un portable sur batterie, le mode reste inchangé.') +
       opt('pauseUpdate', 'Mettre Windows en pause' + (S.info.admin ? '' : ' <span class="badge adm">Admin</span>'), 'Ni mise à jour ni indexation pendant la partie.', 'Windows Update (téléchargement et installation, sauf si elle est déjà en cours) et la recherche Windows sont arrêtés, puis relancés à l’arrêt.') +
       opt('sync', 'Suspendre la synchronisation cloud', 'OneDrive, Dropbox, Google Drive relancés après.', 'Fermés pendant la partie s’ils tournent : plus d’envoi ni de téléchargement de fichiers.') +
+      opt('net', 'Priorité réseau au jeu' + (S.info.admin ? '' : ' <span class="badge adm">Admin</span>'), 'Ses données passent en premier, surtout utile en Wi-Fi.', 'Utile surtout en Wi-Fi chargé, ou avec une box qui gère les priorités. Règle temporaire de Windows pour le jeu en cours, retirée à l’arrêt : rien n’est ajouté dans le jeu. Désactivable pour un jeu précis dans Mes jeux.') +
       opt('awake', 'Garder l’écran allumé', 'À la manette, Windows peut croire le PC inactif.', 'Seulement quand un jeu de votre liste tourne pendant le Boost. La mise en veille redevient normale dès qu’il se ferme.') +
       opt('memCheck', 'Surveiller la mémoire vive', 'Prévient sous 15 % de mémoire libre.', 'Pour fermer des applications avant de jouer.') +
       opt('report', 'Rapport de partie', 'À la fin : FPS, saccades et ce qui a limité votre PC.', 'Images par seconde, applications en fond, température (NVIDIA) et latence vers la box. Mesures légères toutes les 5 à 15 s, en priorité basse. Reste sur le PC.');
@@ -1656,6 +1669,7 @@
     { go: 'jeux:rapports', t: 'Rapports de partie', k: 'rapport jeu partie fps historique comparaison avant après saccade lag rame ralentit ping température goulot limite', d: 'Bilan de chaque partie : ce qui a limité votre PC, FPS, saccades, température, ping de la box.' },
     { go: 'jeux:surcouche', t: 'Compteur FPS', k: 'fps surcouche température images par seconde overlay superposition 1% low saccades frame time durée d’image opacité afficher discord steam game bar', d: 'FPS, 1% low et courbe des durées d’image par-dessus le jeu ; position, taille, opacité.' },
     { go: 'optim:windows', t: 'Réglages Windows', k: 'optimiser optimisation performances latence souris clavier touches rémanentes alimentation énergie visuel affichage réseau dns arrière-plan', d: 'Les ' + C.TWEAKS.filter(t => isSec(t.sub)).length + ' réglages de Windows utiles au jeu, en ' + C.SECS.length + ' sections.' },
+    { go: 'optim:reseau', t: 'Connexion : Wi-Fi et Ethernet', k: 'wifi wi-fi ethernet câble connexion internet ping latence lag signal débit box réseau vitesse coupure 5 ghz bande vpn', d: 'Mesurer la liaison avec la box, corriger ce qui la ralentit, régler la carte réseau.' },
     { go: 'optim:demarrage', t: 'Applications au démarrage', k: 'démarrage lent boot allumage ouverture session programmes automatique', d: 'Choisir les programmes lancés avec Windows.' },
     { go: 'optim:detectees', t: 'Applications détectées', k: 'désinstaller supprimer application logiciel discord steam fermer gourmand', d: 'Désinstaller, fermer pendant le jeu, bons réglages de chaque application.' },
     { go: 'optim:services', t: 'Services Windows', k: 'services arrière-plan imprimante bluetooth désactiver', d: 'Services facultatifs, expliqués un par un ; optimisation guidée.' },
@@ -1669,7 +1683,7 @@
     { go: 'reglages:historique', t: 'Historique et restauration', k: 'annuler restaurer retour arrière origine défaut réinitialiser historique sauvegarde point de restauration problème', d: 'Annuler les changements, remettre le PC comme avant, voir ce qui a été modifié.' }
   ];
   /* Demandes courantes, proposées dès l'ouverture de la recherche (rien à taper). */
-  const WISHES = [['jeux:rapports', 'bolt', 'Mon jeu saccade', 'voir ce qui le limite'], ['jeux:surcouche', 'screen', 'Afficher mes FPS en jeu', 'Compteur FPS'], ['optim:demarrage', 'win', 'Windows démarre lentement', 'Démarrage'], ['entretien:nettoyage', 'trash', 'Libérer de la place', 'Nettoyage'], ['optim:detectees', 'x', 'Désinstaller une application', 'Applications'], ['entretien:reparation', 'globe', 'Internet ne marche plus', 'Réparation'], ['entretien:pilotes', 'gpu', 'Vérifier mes pilotes', 'Pilotes'], ['reglages:historique', 'refresh', 'Annuler mes changements', 'Restauration']];
+  const WISHES = [['jeux:rapports', 'bolt', 'Mon jeu saccade', 'voir ce qui le limite'], ['jeux:surcouche', 'screen', 'Afficher mes FPS en jeu', 'Compteur FPS'], ['optim:reseau', 'wifi', 'Mon ping fait des pics', 'Connexion'], ['optim:demarrage', 'win', 'Windows démarre lentement', 'Démarrage'], ['entretien:nettoyage', 'trash', 'Libérer de la place', 'Nettoyage'], ['optim:detectees', 'x', 'Désinstaller une application', 'Applications'], ['entretien:reparation', 'globe', 'Internet ne marche plus', 'Réparation'], ['entretien:pilotes', 'gpu', 'Vérifier mes pilotes', 'Pilotes'], ['reglages:historique', 'refresh', 'Annuler mes changements', 'Restauration']];
   function wishes(show) {
     let w = $('#wish'); if (!show || S.search) { if (w) w.remove(); return; }
     if (!w) { w = document.createElement('div'); w.id = 'wish'; w.innerHTML = '<div class="wish-h">Que voulez-vous faire ?</div>' + WISHES.map(x => '<button data-go="' + x[0] + '">' + icon(x[1]) + '<b>' + x[2] + '</b><small>' + x[3] + '</small></button>').join(''); w.addEventListener('mousedown', e => e.preventDefault()); }
@@ -1679,7 +1693,7 @@
     const q = fold(S.search.trim());
     const where = sub => { const T = C.TABS.find(t => t.id === tabOf(sub)), s2 = C.SECS.find(x => x.id === sub) || T.subs.find(x => x.id === sub); return T.label + (s2 && T.subs.length > 1 ? ' › ' + s2.label : ''); };
     const ws = q.split(/\s+/).filter(w => w && !/^(un|une|le|la|les|de|du|des|mon|ma|mes|et|a|au|en|l|d)$/.test(w)), all = S.searchAny ? 'some' : 'every', has = x => { const f = fold(x), l = f.split(/[^a-z0-9]+/); return ws[all](w => (w.length > 3 ? f.includes(w) : l.some(y => y.startsWith(w)))); }; if (!ws.length) ws.push(q);
-    const tw = C.TWEAKS.filter(t => has(t.title + ' ' + t.desc + ' ' + t.group));
+    const tw = C.TWEAKS.filter(t => !(S.states[t.id] || {}).none && has(t.title + ' ' + t.desc + ' ' + t.group));
     const ac = C.ACTIONS.filter(a => !a.hidden && has(a.title + ' ' + a.desc));
     // Pages de l'app : trouvées par leurs mots-clés (ex. « fps » → réglages de la surcouche)
     const pg = SEARCH_PAGES.filter(p => { const l = fold(p.t + ' ' + p.k).split(/[\s,’]+/); return ws[all](w => l.some(x => x.startsWith(w) || (w.length > 4 && x.length > 4 && w.startsWith(x.slice(0, -1))))); });
@@ -1695,6 +1709,7 @@
   async function refreshStates(svcToo) {
     const [st, mine] = await Promise.all([api('states'), api('mine').catch(() => S.mine)]); S.mine = mine || [];
     if (S.svc) for (const id in S.svc) st[id] = S.svc[id].start === null ? { err: 'Absent de ce PC' } : S.svc[id].start === 'disabled';
+    if (S.nst) Object.assign(st, S.nst); // carte réseau : relue par loadNet
     S.states = st; for (const id in S.pending) if (S.pending[id] === S.states[id]) delete S.pending[id];
     if (svcToo && S.svc) await loadSvc();
   }
@@ -1766,6 +1781,8 @@
   async function applyPending() {
     const changes = Object.keys(S.pending).map(id => ({ id, value: S.pending[id] }));
     if (!changes.length || S.applying) return;
+    const cut = changes.map(c => C.byId(c.id)).filter(t => t && t.cut);
+    if (cut.length && !(await confirmDlg('Courte coupure d’Internet', 'La carte réseau redémarre pour prendre en compte : ' + cut.map(t => t.title).join(', ') + '. Internet se coupe quelques secondes : quittez votre partie en ligne ou votre appel d’abord.', 'Appliquer'))) return;
     S.applying = true; render();
     $('#cta').classList.add('busy');
     try {
@@ -1779,8 +1796,10 @@
       const ok = res.filter(r => r.ok), ko = res.filter(r => !r.ok);
       S.pending = {};
       await refreshStates(changes.some(c => String(c.id).startsWith('svc_')));
+      if (cut.length) { S.nst = null; await loadNet(); }
       const rb = ok.map(r => C.byId(r.id)).filter(t => t && (t.reboot || t.session));
       toast(ok.length + ' modification' + (ok.length > 1 ? 's' : '') + ' appliquée' + (ok.length > 1 ? 's' : ''), rb.length ? 'Effet complet après redémarrage ou reconnexion : ' + rb.map(t => t.title).join(', ') : 'Effet immédiat.');
+      if (ok.some(r => r.net === 'wait')) toast('Internet n’est pas encore revenu', 'Reconnectez le Wi-Fi depuis la barre des tâches, ou attendez quelques secondes. Le réglage est bien enregistré.', 'warn');
       if (ko.length) toast(ko.length + ' échec(s)', ko.map(r => (C.byId(r.id) || {}).title + ' : ' + r.err).join(' · '), 'bad');
     } catch (e) { toast('Échec', e.message, 'bad'); }
     S.applying = false;
@@ -1843,6 +1862,7 @@
       else if (r.tmp) flashRes(id, { ok: true, msg }, 8000);
       else if (r.ok !== false && r.code !== 'ADMIN' && !r.con && !a.reboot) flashRes(id, { ok: true, msg }, 20000); // succès : affiché 20 s, l'état de la carte prend le relais
       else { S.results[id] = { ok: r.ok !== false, msg, con: r.con }; conWatch(); }
+      if (/^net(Tcp|Speed)$/.test(id)) { const good = r.ok !== false && r.code !== 'ADMIN'; toast(good ? a.title : 'Correction impossible', msg, good ? undefined : 'bad'); if (good && S.health) S.health.net = null; delete S.results[id]; loadNet(true); }
       if (id === 'trimOn') { getCare(); if (S.health && S.health.sys && r.ok !== false) S.health.sys.trimOff = S.health.sys.careOff = false; }
       if (a.reboot && r.ok !== false) toast(a.title + ' : terminé', 'Redémarrez le PC pour finir.', 'warn');
     } catch (e) { S.results[id] = { ok: false, msg: e.message }; }
@@ -1935,6 +1955,7 @@
       toast('Profil ' + p.label + ' : ' + n + ' modification' + (n > 1 ? 's' : '') + ' prête' + (n > 1 ? 's' : ''), (skipped ? skipped + ' réglage(s) demandent les droits administrateur. ' : '') + 'Cliquez sur APPLIQUER pour valider.');
       return;
     }
+    if (d.nettw) { if (!S.info.admin) return needAdmin(); setPending(C.byId(d.nettw), true); return toast('Réglage prêt', 'Cliquez sur APPLIQUER pour valider.'); }
     if (d.tw) { const t = C.byId(d.tw); return setPending(t, !eff(t.id)); }
     if (d.cyc) { const t = C.byId(d.cyc); const v = Math.max(0, Math.min(t.options.length - 1, (eff(t.id) < 0 ? 0 : eff(t.id)) + +d.d)); return setPending(t, v); }
     if (d.st !== undefined) {
@@ -2037,9 +2058,10 @@
       case 'diff': return showDiff();
       case 'cancelPending': S.pending = {}; return render();
       case 'resetSub': {
-        for (const t of C.TWEAKS.filter(x => x.sub === d.sub)) { if (!valOk(S.states[t.id]) || (t.admin && !S.info.admin)) continue; const v = t.kind === 'choice' ? (t.def || 0) : (C.PRESETS[0].values[t.id] !== undefined ? C.PRESETS[0].values[t.id] : false); if (v === S.states[t.id]) delete S.pending[t.id]; else S.pending[t.id] = v; }
+        for (const t of C.TWEAKS.filter(x => x.sub === d.sub)) { if (!valOk(S.states[t.id]) || (t.admin && !S.info.admin) || (t.lazy && !(S.mine || []).includes(t.id))) continue; const v = t.kind === 'choice' ? (t.def || 0) : (C.PRESETS[0].values[t.id] !== undefined ? C.PRESETS[0].values[t.id] : false); if (v === S.states[t.id]) delete S.pending[t.id]; else S.pending[t.id] = v; }
         render(); return toast('Réglages Windows prêts', 'Cliquez sur APPLIQUER pour valider.');
       }
+      case 'netAgain': loadNet(true); return;
       case 'reloadStartup': S.startup = null; render(); return loadFor();
       case 'copySys': { try { await api('copyText', sysText(), sysHtml()); toast('Configuration copiée', 'Collez-la dans Discord ou Reddit (Ctrl+V) : elle s’affiche mise en forme.'); } catch (e) { toast('Copie impossible', e.message, 'bad'); } return; }
       case 'pickHeavy': { const cfg = await api('boostConfig'), l = heavyOpen(cfg); if (!l.length) return render(); S.boostCfg = await api('boostConfig', { close: (cfg.close || []).concat(l.map(x => x.id)) }); render(); toast(l.length > 1 ? 'Applications choisies' : 'Application choisie', l.map(x => x.name).join(', ') + ' : fermée' + (l.length > 1 ? 's' : '') + ' au prochain Boost.'); return; }

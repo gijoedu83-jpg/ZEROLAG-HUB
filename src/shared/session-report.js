@@ -73,7 +73,7 @@
     if (l.length >= 4) out.thr = { pct: Math.round(100 * share(l, x => x.lim < 90)), min: Math.min(...l.map(x => x.lim)) };
     // Ping de la box : moyenne, pire 5 %, variation d'un ping au suivant, pertes
     const pg = s.filter(x => x.pg && x.pg.n), tt = [].concat(...pg.map(x => [].concat(x.pg.t || []))).filter(x => typeof x === 'number');
-    if (pg.length >= 2) {
+    if (pg.length >= 2 && tt.length) { // box qui ne répond pas au ping : non mesuré
       const n = pg.reduce((a, x) => a + x.pg.n, 0), okn = pg.reduce((a, x) => a + (x.pg.ok || 0), 0), so = tt.slice().sort((a, b) => a - b);
       let jit = 0; for (let i = 1; i < tt.length; i++) jit += Math.abs(tt[i] - tt[i - 1]);
       out.net = { avg: tt.length ? Math.round(avg(tt)) : null, p95: so.length ? so[Math.min(so.length - 1, Math.floor(so.length * 0.95))] : null, jit: tt.length > 1 ? Math.round(jit / (tt.length - 1)) : 0, loss: n ? Math.round(100 * (1 - okn / n)) : 0, lost: n - okn, n, wifi: pg.some(x => x.pg.wifi) };

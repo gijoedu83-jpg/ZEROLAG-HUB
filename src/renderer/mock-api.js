@@ -46,6 +46,8 @@
         if (a === '/list') return { code: 0, out: Object.keys(PLAN_NAMES).concat(store.get('_ult') ? [ULT] : []).join('\n') };
         if (args[0] === '-duplicatescheme') { store.set('_ult', true); return { code: 0, out: 'GUID du mode de gestion de l’alimentation : ' + ULT + ' (Performances optimales)' }; }
         if (args[0] === '/setactive') { plan = args[1]; store.set('_plan', plan); return { code: 0, out: '' }; }
+        if (args[0] === '/q') return { code: 0, out: 'Index 000\nIndex 003\nAC: 0x0000000' + (store.get('_wlpw') === null ? 1 : store.get('_wlpw')) + '\nDC: 0x00000002' };
+        if (args[0] === '/setacvalueindex') { store.set('_wlpw', Number(args[4])); return { code: 0, out: '' }; }
         if (args[0] === '/hibernate') { REG['HKLM\\SYSTEM\\CurrentControlSet\\Control\\Power|HibernateEnabled'] = { type: 'REG_DWORD', data: args[1] === 'off' ? 0 : 1 }; saveReg(); return { code: 0, out: '' }; }
       }
       if (file === 'sc.exe' && ['query', 'stop', 'start'].includes(args[0])) {
@@ -86,6 +88,7 @@
     { l: 'I', label: 'Grappe', size: 7450 * GB, free: 4000 * GB, media: 'Unspecified', bus: 'RAID', disk: 'Intel Raid 1 Volume', wear: null, temp: null },
     { l: 'J', label: 'Dev', fs: 'ReFS', size: 200 * GB, free: 150 * GB, media: 'SSD', bus: 'NVMe', disk: 'WD_BLACK SN850X', ph: 'Warning', wear: 92, temp: 66 },
     { l: 'K', label: '', fs: '', size: 0, free: 0, health: 'Unknown', media: 'SSD', bus: 'NVMe', disk: 'WD_BLACK SN850X' }]);
+  const NIC = () => store.get('_nic') || (/[?&]goodnet/.test(location.search) ? { '*EEE': '0', EnableGreenEthernet: '0' } : { '*EEE': '1', EnableGreenEthernet: '1', MIMOPowerSaveMode: '0', RoamingPreferredBandType: '0', RoamAggressiveness: '2' });
   const DEMO_T = Math.floor(Date.now() / 3600e3) * 3600e3; // rapports d'exemple : dates fixes
   const sizes = store.get('_sizes') || { tempScan: 3.4 * GB, shaderScan: 1.9 * GB, recycleScan: 640 * MB, wuScan: 2.7 * GB };
   for (const [k, v] of Object.entries({ b0: 820 * MB, b1: 460 * MB, b2: 310 * MB, pkgScan: 1.3 * GB, werScan: 540 * MB })) if (!(k in sizes)) sizes[k] = v;
@@ -161,7 +164,14 @@
     hlDisks: () => ({ ok: true, list: [{ n: 'Samsung SSD 980 PRO 1TB', m: 'SSD', h: 'Healthy', wear: 12, temp: 44, tmax: 70, rerr: 0 }, { n: 'ST2000DM008', m: 'HDD', h: 'Healthy', wear: 0, temp: 38, tmax: 0, rerr: 0 }, { n: 'Crucial MX500', m: 'SSD', h: 'Warning', wear: 91, temp: 62, tmax: 70, rerr: 3 }] }),
     hlEvents: () => ({ ok: true, bsod: 2, power: 1 }),
     hlSys: () => ({ ok: true, pnp: [{ n: 'Intel(R) Wi-Fi 6 AX201', c: 10 }], reboot: true, av: { mode: 'Normal', rt: true, age: 9 }, rp: { n: 0, days: null }, bat: null, trimOff: false, admin: true }),
-    hlNet: () => ({ ok: true, list: [{ n: 'Realtek PCIe GbE Family Controller', sp: 100000000, wifi: false }], signal: null, pg: { n: 20, ok: 20, t: [1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 2, 1, 1] } }),
+    // ?wifi : portable en Wi-Fi 2,4 GHz ; ?goodnet : rien à corriger ; ?vpn, ?dl : VPN, téléchargement en cours
+    hlNet: () => { const q = x => new RegExp('[?&]' + x).test(location.search), nic = NIC(), wifi = q('wifi'), b5 = nic.RoamingPreferredBandType === '2', t = wifi && !b5 ? [4, 6, 3, 38, 5, 4, 71, 6, 5, 4, 9, 5, 4, 22, 6, 5, 4, 5, 6, 4] : [1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 2, 1, 1];
+      return { ok: true, list: [wifi ? { n: 'Intel(R) Wi-Fi 6 AX201 160MHz', id: '{W}', ix: 9, sp: b5 ? 1201000000 : 144000000, wifi: true } : { n: 'Realtek PCIe GbE Family Controller', id: '{E}', ix: 7, sp: q('goodnet') ? 1e9 : 1e8, wifi: false, sd: '0', sm: ['Auto Negotiation', '10 Mbps Half Duplex', '100 Mbps Full Duplex', '1.0 Gbps Full Duplex'] }], signal: wifi ? (b5 ? 78 : 64) : null, band: wifi ? (b5 ? '5' : '2.4') : null, radio: wifi ? 'ax' : null, pg: { n: 20, ok: 20, t }, ix: wifi ? 9 : 7, vpn: q('vpn'), rx: q('dl') ? 87e6 : 210000, tx: 40000, tcp: store.get('_tcp') || (q('tcp') ? 'Disabled' : 'Normal') }; },
+    nicGet: () => { const w = /[?&]wifi/.test(location.search), v = NIC(), pr = (k, d, vv, vd, df) => ({ k, d, v: v[k], vv, vd, df });
+      return { ok: true, list: [w ? { id: '{W}', n: 'Intel(R) Wi-Fi 6 AX201 160MHz', wifi: true, up: true, props: [pr('MIMOPowerSaveMode', 'MIMO Power Save Mode', ['0', '1', '2', '3'], ['Auto SMPS', 'Dynamic SMPS', 'Static SMPS', 'No SMPS'], '0'), pr('RoamingPreferredBandType', 'Preferred Band', ['0', '1', '2'], ['1. No Preference', '2. Prefer 2.4GHz band', '3. Prefer 5GHz band'], '0'), pr('RoamAggressiveness', 'Roaming Aggressiveness', ['0', '1', '2', '3', '4'], ['1. Lowest', '2. Medium-low', '3. Medium', '4. Medium-High', '5. Highest'], '2')] }
+        : { id: '{E}', n: 'Realtek PCIe GbE Family Controller', wifi: false, up: true, props: [pr('*EEE', 'Energy-Efficient Ethernet', ['0', '1'], ['Disabled', 'Enabled'], '1'), pr('EnableGreenEthernet', 'Green Ethernet', ['0', '1'], ['Disabled', 'Enabled'], '1')] }] }; },
+    nicSet: p => { const v = NIC(); for (const x of p.set) v[x.k] = x.v; store.set('_nic', v); return { ok: true }; }, nicRestart: () => ({ ok: true, up: true }), tcpNormal: () => { store.set('_tcp', 'Normal'); return { ok: true }; },
+    qosOn: p => ({ ok: true, n: p.names.length }), qosOff: () => ({ ok: true, left: 0 }),
     idxState: () => ({ ok: true, svc: 'Running', start: 'Automatic', inc: ['C:\\Users\\', 'C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\', 'D:\\'], exc: ['D:\\SteamLibrary\\steamapps\\temp\\'] }),
     svcHw: () => ({ bluetooth: 2, biometric: 0, smartcard: 0, scanner: 0, sensor: 0, printer: 1 }),
     restorePoint: () => ({ ok: true, code: 'CREATED' }), restartExplorer: () => ({ ok: true }), rpLast: () => ({ ok: true, n: 3, days: 12 }), audioReset: () => ({ ok: true, msg: 'Service audio relancé.' }), iconsReset: () => ({ ok: true, was: 14, left: 0, msg: 'Icônes et miniatures recréées par Windows.' }), ipRenew: () => ({ ok: true, msg: 'Adresse reçue de la box : 192.168.1.23' })
@@ -189,7 +199,7 @@
     // ?old : PC mis à jour depuis une version qui avait encore les fonctions retirées
     retired: async seen => { await retireP; return eng.retired(seen); }, rebar: async () => (/[?&]rebar/.test(location.search) ? { fb: 12282, bar: 256, on: false } : { fb: 12282, bar: 16384, on: true }), ovApps: async () => ['Discord', 'gameoverlayui64'],
     openProcs: () => eng.openProcs(), addGameProc: exe => eng.addGameProc(exe),
-    health: () => eng.health(),
+    health: () => eng.health(), netInfo: () => eng.netInfo(),
     uninstallApp: id => eng.uninstallApp(id), idxState: () => eng.idxState(), volCare: () => eng.volCare(), rpLast: async () => ({ ok: true, n: 3, days: 12 }), consoles: () => [], fpsDiag: async () => ({ at: Date.now() - 60000, app: 'jeu-win64-shipping.exe', disp: true, shown: 141, gen: 0, top: [{ app: 'jeu-win64-shipping.exe', ips: 141 }, { app: 'discord.exe', ips: 12 }] }), copyText: (t, h) => { window.__copied = t; window.__copiedHtml = h; try { navigator.clipboard.writeText(t).catch(() => {}); } catch (e) {} return true; }, volumes: () => eng.volumes(), volAction: (l, k, m) => eng.volAction(l, k, m),
     svcList: () => eng.svcList(), svcHw: () => eng.svcHw(), startupList: () => eng.startupList(), startupSet: (i, o) => eng.startupSet(i, o),
     detectApps: () => eng.detectApps(), closeApp: id => eng.closeApp(id), games: () => eng.games(),

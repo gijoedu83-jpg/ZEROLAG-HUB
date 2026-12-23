@@ -27,6 +27,20 @@ const URL = 'file://' + path.resolve(__dirname, '..', 'src', 'renderer', 'index.
     if (!still) { await p.waitForFunction(() => !document.getElementById('intro'), null, { timeout: 9000 }).catch(() => errs.push('intro toujours présente')); if (!await p.evaluate(() => document.querySelector('#mainNav .on'))) errs.push('app absente après l’intro'); }
   }));
   // Nettoyage : sélection d'origine, refus de Windows Update affiché partout, corbeille signalée mais jamais vidée d'office
+  // Connexion : conseils, réglages de la carte appliqués après confirmation, puis rendus ; corrections ; recherche
+  const partNet = Promise.all([['wifi&admin=1&tcp', async (p, go) => {
+    const txt = () => p.innerText('.net-c'), has = async (re, m) => { try { await p.waitForFunction(r => new RegExp(r).test((document.querySelector('.net-c') || {}).textContent), re, { timeout: 6000 }); } catch (e) { errs.push('connexion : ' + m + ' : ' + (await txt()).slice(0, 200)); } };
+    await go('optim:reseau'); await has('2,4.GHz', 'mesure absente'); if ((await p.$$('#sec-reseau .row')).length !== 5 || await p.$('#row-nicEee')) errs.push('connexion : réglages du câble affichés en Wi-Fi'); await p.waitForTimeout(500); await p.screenshot({ path: path.join(OUT, '12-connexion-wifi.png') });
+    await p.click('[data-run=netTcp]'); await p.waitForTimeout(3500); if (/Débit bridé/.test(await txt())) errs.push('connexion : débit non corrigé');
+    await p.click('[data-nettw=wifiBand]'); await p.click('[data-nettw=wifiPower]'); await has('En attente', 'réglage non préparé'); await p.click('#cta'); await p.waitForSelector('#modal .dlg'); if (!/quelques secondes/.test(await p.innerText('#modal'))) errs.push('connexion : coupure non annoncée'); await p.waitForTimeout(300); await p.screenshot({ path: path.join(OUT, '12b-coupure.png') }); await p.click('#modal .btn.pri'); await has('5.GHz', 'bande 5 GHz non appliquée');
+    if (!(await p.$('#row-wifiBand .sw.on')) || !(await p.$('#row-wifiPower .sw.on')) || await p.$('#row-wifiRoam .sw.on')) errs.push('connexion : interrupteurs faux après application'); await has('Rien à corriger', 'conseils encore là après correction');
+    await p.click('[data-act=resetSub][data-sub=reseau]'); await p.click('#cta'); await p.waitForSelector('#modal .dlg'); await p.click('#modal .btn.pri'); await has('2,4.GHz', 'réglages non rendus');
+    await p.fill('#search', 'ping'); await p.waitForTimeout(400); if (!/Connexion : Wi-Fi et Ethernet/.test((await p.innerText('#view')).replace(/\u00a0/g, ' ')) || /Prise Ethernet/.test(await p.innerText('#view'))) errs.push('connexion : recherche'); await p.fill('#search', '');
+    await go('jeux:boost'); await p.waitForSelector('[data-bcfg=net]'); if (!(await p.$('[data-bcfg=net].on'))) errs.push('Boost : priorité réseau coupée d’origine'); }],
+  ['goodnet', async (p, go) => { await go('optim:reseau'); await p.waitForSelector('.net-i.good'); if (await p.$('#row-wifiBand') || !(await p.$('#row-nicEee .sw.on'))) errs.push('connexion : réglages du Wi-Fi affichés au câble'); await p.setViewportSize({ width: 1000, height: 600 }); await p.waitForTimeout(400); if (await p.evaluate(() => document.querySelector('#view').scrollWidth > document.querySelector('#view').clientWidth)) errs.push('connexion : débordement en petite fenêtre'); await p.screenshot({ path: path.join(OUT, '12c-connexion-cable.png') }); }]].map(async ([q, f]) => {
+    const p = await (await br.newContext({ viewport: { width: 1240, height: 860 } })).newPage(); p.setDefaultTimeout(8000); p.on('pageerror', e => errs.push(e.message)); await p.goto(URL + '?fast&nointro&' + q); await p.waitForTimeout(1500);
+    try { await f(p, g => p.evaluate(g => { const b = document.createElement('button'); b.dataset.go = g; document.body.append(b); b.click(); b.remove(); }, g)); } catch (e) { errs.push('connexion (' + q + ') : ' + e.message.split('\n')[0]); }
+  }));
   const part3 = (async () => {
     const page = await (await br.newContext({ viewport: { width: 1240, height: 860 }, deviceScaleFactor: +(process.env.DPR || 1) })).newPage();
     page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
@@ -77,7 +91,7 @@ const URL = 'file://' + path.resolve(__dirname, '..', 'src', 'renderer', 'index.
   { const c = await page.evaluate(() => [window.__copied, window.__copiedHtml]), q = c[0].split('\n').filter(l => l.startsWith('> ')); // Reddit colle tout en un bloc sans les deux espaces de fin de ligne
     if (q.length < 10 || q.slice(0, -1).some(l => !l.endsWith('  ')) || /-#/.test(c[0]) || !/2 To/.test(c[0]) || (c[1].match(/<br>/g) || []).length !== q.length - 1) errs.push('copier ma configuration : ' + JSON.stringify(c)); }
   await go('jeux:boost', 1500); { const rows = () => page.evaluate(() => [...document.querySelectorAll('#view .pan [data-bcfg]')].map(b => b.dataset.bcfg + (b.classList.contains('on') ? '+' : '-')).join(' ')), a = await rows(); // options du Boost, valeurs par défaut
-    if (a !== 'plan+ pauseUpdate+ sync+ awake+ memCheck+ report- relaunch+') errs.push('options du Boost : ' + a);
+    if (a !== 'plan+ pauseUpdate+ sync+ net+ awake+ memCheck+ report- relaunch+') errs.push('options du Boost : ' + a);
     await page.click('#view [data-act=pickHeavy]'); await page.waitForTimeout(500); const on = await page.evaluate(() => [[...document.querySelectorAll('#view .chipt.on')].map(b => b.dataset.bclose).join(), !!document.querySelector('[data-act=pickHeavy]')]);
     if (on[0] !== 'chrome,wallpaper' || on[1]) errs.push('gourmandes ouvertes : ' + on); for (const id of ['chrome', 'wallpaper']) { await page.click('#view [data-bclose=' + id + ']'); await page.waitForTimeout(200); } }
   await go('jeux:boost'); if (await page.evaluate(() => [...document.querySelectorAll('.side h3')].some(h => /^(Moniteur|Jouer avec Boost)$/.test(h.textContent)))) errs.push('Boost : cases en double');
@@ -153,7 +167,7 @@ const URL = 'file://' + path.resolve(__dirname, '..', 'src', 'renderer', 'index.
   { const n = await page.evaluate(() => document.getAnimations().filter(a => a.animationName === 'swWave').map(a => a.effect.getTiming().iterations)); if (n.length !== 1 || n[0] !== 3) errs.push('halo Boost auto : ' + JSON.stringify(n)); }
   await page.waitForTimeout(8000); if (await page.evaluate(() => document.getAnimations().some(a => a.animationName === 'swWave' && a.playState === 'running'))) errs.push('halo Boost auto toujours actif après 8 s');
   await page.click('#searchBox'); await page.waitForTimeout(300); await page.fill('#search', 'souris'); await shot('11-recherche');
-  await part2; await partIntro; await partClic; await part3;
+  await part2; await partIntro; await partClic; await part3; await partNet;
   console.log(errs.length ? 'ERREURS : ' + errs.join(' | ') : 'aucune erreur de page');
   await br.close();
 })();
