@@ -2,7 +2,7 @@
 
 **ZeroLag Hub 1.1.16** : un Boost qui rend vraiment au jeu la puissance prise par les autres programmes, votre connexion passée à la loupe, et une analyse qui commence par ce qui freine vos jeux.
 
-<p align="center"><img src="https://raw.githubusercontent.com/gijoedu83-jpg/ZEROLAG-HUB/main/docs/images/connexion-1.1.16.png" width="820" alt="Page Réseau de ZeroLag Hub 1.1.16 (données d'exemple)"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/gijoedu83-jpg/ZEROLAG-HUB/main/docs/images/boost-1.1.16.png" width="820" alt="Boost en marche dans ZeroLag Hub 1.1.16 (données d'exemple)"></p>
 
 ### Téléchargement
 - **ZeroLag-Hub-Setup-1.1.16.exe** : installateur (sans droits administrateur, installation pour l'utilisateur).
@@ -35,7 +35,11 @@ Le gain dépend de ce qui tourne chez vous : important si le processeur est char
 - Le bilan est rangé : à traiter d'abord, **ce qui freine vos jeux**, santé du PC, entretien.
 - Nouveau : économiseur d'énergie actif sur secteur, et carte graphique NVIDIA bridée par son port (mal enfoncée ou dans le mauvais emplacement).
 
+<p align="center"><img src="https://raw.githubusercontent.com/gijoedu83-jpg/ZEROLAG-HUB/main/docs/images/bilan-1.1.16.png" width="820" alt="Bilan de santé de ZeroLag Hub 1.1.16 (données d'exemple)"></p>
+
 ### Votre connexion en un coup d'œil
+<p align="center"><img src="https://raw.githubusercontent.com/gijoedu83-jpg/ZEROLAG-HUB/main/docs/images/connexion-1.1.16.png" width="820" alt="Page Réseau de ZeroLag Hub 1.1.16 (données d'exemple)"></p>
+
 Page **Optimisation › Réglages Windows › Réseau** :
 - Signal et bande du Wi-Fi, vitesse avec la box, ping de la box, pointes et pertes.
 - Conseils adaptés à ce qui est mesuré : Wi-Fi en 2,4 GHz, signal faible, câble qui plafonne à 100 Mb/s, téléchargement en cours, VPN actif, câble branché mais Wi-Fi utilisé.
