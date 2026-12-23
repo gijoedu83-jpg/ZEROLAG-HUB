@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **23/12** : Réparation (accord pour modifier) : trois rangées de trois, du plus simple au plus radical. DISM et SFC à la suite dans une seule fenêtre (« Réparer Windows ») ; SFC seul gardé en vérification rapide. Ajoutés : « Redémarrer le son », « Revenir en arrière » (outil de Windows), date du dernier point de restauration, bouton « Redémarrer » après la réinitialisation réseau. Point de restauration possible à tout moment (limite de 24 h levée le temps de la création). Pas de wsreset (Microsoft Store) : technique connue des antivirus. Vignettes toujours en bas à gauche.
 - **23/12** : Mises à jour de l’app : vérification aussi en arrière-plan, toutes les 6 h (une petite requête, date gardée sur le disque), 1 h fenêtre visible, 10 min à la réouverture, jamais en jeu ; échec réseau = nouvel essai au passage suivant. Une seule notification par version, rappel dans le menu près de l’horloge. Remplace « jamais en arrière-plan ».
 - **23/12** : Bouton de version refait (accord : à mon goût, sans aperçu) : rond d’état (anneau pendant le téléchargement) + texte qui dit ce que fait le clic.
 - **23/12** : Pilotes : pilotes installés dans la colonne de droite ; puce graphique intégrée à côté d’une carte jamais dite « ancienne » ; micrologiciels (BIOS, batterie) décochés par défaut.

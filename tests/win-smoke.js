@@ -33,6 +33,10 @@ const t = async (name, fn, check) => {
   for (const s of ['tempScan', 'shaderScan', 'recycleScan', 'wuScan', 'pkgScan', 'werScan']) await t(s, () => B.ps(s), r => r && typeof r.bytes === 'number');
   await t('browsers', () => B.ps('browsers', { go: false }), r => r && typeof r.bytes === 'number' && Array.isArray(r.list));
   await t('paramètres ZL_P', () => B.ps('fpsTaskInstall', { src: 'C:\\Windows\\System32\\é absent.exe' }), r => r && r.ok === false && /Intel/.test(r.msg)); // paramètre reçu, rien n'est installé
+  await t('rpLast', () => B.ps('rpLast'), r => r && r.ok && typeof r.n === 'number');
+  await t('audioReset', () => B.ps('audioReset'), r => r && typeof r.ok === 'boolean' && !!r.msg);
+  { const fs = require('fs'), os = require('os'), f = n => require('path').join(os.tmpdir(), 'zl-suite-' + n); [1, 2].forEach(n => { try { fs.unlinkSync(f(n)); } catch (e) {} }); // deux commandes à la suite dans une fenêtre (DISM puis SFC)
+    await t('fenêtre : deux commandes à la suite', async () => { B.console('"echo a> ' + f(1) + ' & echo b> ' + f(2) + ' & exit"', 'suite'); for (let i = 0; i < 40 && !(fs.existsSync(f(1)) && fs.existsSync(f(2))); i++) await new Promise(r => setTimeout(r, 250)); await new Promise(r => setTimeout(r, 1500)); return [fs.existsSync(f(1)), fs.existsSync(f(2)), B.consoles().includes('suite')]; }, r => r[0] && r[1] && !r[2]); }
   await t('volCare', () => B.ps('volCare'), r => r && r.ok && typeof r.trim === 'boolean' && typeof r.ss === 'boolean' && (r.task === null || typeof r.task === 'boolean'));
   await t('volumes : type, format, état', () => B.ps('volumes'), r => r.every(v => v.fs && v.op && v.health && 'media' in v && 'ph' in v && 'temp' in v));
   await t('volumes', () => B.ps('volumes'), r => Array.isArray(r) && r.length > 0 && r.some(v => v.sys) && r.every(v => /^[A-Z]$/.test(v.l) && v.size > 0));

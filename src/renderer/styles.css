@@ -1479,3 +1479,4 @@ body[data-tab=accueil] #view { padding-top: 20px; }
 .ver.v-new .ver-r { color: #04121a; background: linear-gradient(135deg, #12d2ff, #2cff8c); box-shadow: 0 0 12px rgba(18, 210, 255, .35); } .ver.v-new .ver-r::after { content: ''; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 2px rgba(18, 210, 255, .55); animation: verp 2.4s ease-out 4; }
 .ver.v-new .ver-t small { color: #9fe9ff; } .ver.v-rdy .ver-t small { color: var(--c2); }
 @keyframes verp { from { transform: scale(1); opacity: 1; } 60%, to { transform: scale(1.45); opacity: 0; } }
+.act-f > :first-child { margin-right: auto; }

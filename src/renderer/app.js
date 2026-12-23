@@ -54,7 +54,7 @@
     cube: '<path d="M12 3l8 4.500v9L12 21l-8-4.500v-9z"/><path d="M4 7.500l8 4.500 8-4.500M12 12v9"/>',
     share: '<circle cx="6" cy="12" r="2.600"/><circle cx="17.500" cy="6" r="2.600"/><circle cx="17.500" cy="18" r="2.600"/><path d="M8.400 10.800l6.800-3.500M8.400 13.200l6.800 3.500"/>',
     taskbar: '<rect x="2.500" y="4" width="19" height="16" rx="2"/><path d="M2.500 15.500h19M6 17.800h2M10.500 17.800h2"/>',
-    swap: '<path d="M4 8.500h15.500L16 5M20 15.500H4.500L8 19"/>',
+    sound: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>', swap: '<path d="M4 8.500h15.500L16 5M20 15.500H4.500L8 19"/>',
     spark: '<path d="M10.500 4l1.900 5.600L18 11.500l-5.600 1.900-1.900 5.600-1.900-5.600L3 11.500l5.600-1.900z"/><path d="M19 16v4M17 18h4M18.500 3.500v3M17 5h3"/>',
     mouse: '<rect x="6.500" y="3" width="11" height="18" rx="5.500"/><path d="M12 7v3.500"/>',
     printer: '<path d="M7 8V3.500h10V8M7 17H4V9.500A1.500 1.500 0 0 1 5.500 8h13A1.500 1.500 0 0 1 20 9.500V17h-3"/><path d="M7 14h10v6.500H7z"/>',
@@ -452,7 +452,7 @@
     // Disques : outils Windows présentés comme les lecteurs (même carte)
     if (S.sub === 'disques') return h + '<div class="vols">' + list.map(a => '<div class="card vol"><div class="vol-h"><span class="vol-l ico">' + icon(a.icon) + '</span><div class="vol-t"><b>' + esc(a.title) + '</b><small>Outil Windows</small></div></div>' +
       '<p class="vol-note">' + esc(a.desc) + '</p>' + (a.id === 'indexOptions' ? idxHtml() : careHtml(a.id)) + (S.results[a.id] ? '<div class="res' + (S.results[a.id].ok === false ? ' bad' : '') + '">' + esc(S.results[a.id].msg) + '</div>' : '') + '<div class="vol-a">' + (a.id === 'diskAuto' && S.care && S.care.ok && (!S.care.trim || S.care.task === false) ? '<button class="btn pri' + (S.info.admin ? '' : ' locked') + '" data-run="trimOn">Réactiver</button>' : '') + '<button class="btn" data-run="' + a.id + '">Ouvrir</button></div></div>').join('') + '</div>';
-    const isNet = a => /^(flushDns|netReset|ipRenew)$/.test(a.id), sets = S.sub === 'reparation' ? [['Windows', list.filter(a => !isNet(a))], ['Réseau', list.filter(isNet)]] : [['', list]];
+    const sets = S.sub === 'reparation' ? [...new Set(list.map(a => a.group))].map(g => [g, list.filter(a => a.group === g)]) : [['', list]];
     h += sets.map(([ti, L]) => (ti ? '<h3 class="sec-t">' + ti + '</h3>' : '') + '<div class="grid even' + (S.sub === 'nettoyage' ? '' : ' noinc') + '">' + L.map(a => {
       const sc = S.scans[a.id], r = S.results[a.id], busy = S.busy[a.id], lock = a.admin && !S.info.admin;
       let left = '';
@@ -460,12 +460,13 @@
       const hold = sc && sc.hold ? C.CLEAN_HOLD[sc.hold] : a.id === 'cleanmgr' && (S.scans.wuClean || {}).old ? 'Ancien Windows présent (souvent plus de 10 Go) : dans l’outil, « Nettoyer les fichiers système », puis « Installations précédentes de Windows ».' : '';
       if (a.scan) left = sc ? '<div class="size' + (sc.bytes ? '' : ' zero') + '">' + fmtB(sc.bytes) + '</div>' : '<div class="size zero">…</div>';
       if (r) left = '<div class="res' + (r.ok === false ? ' bad' : '') + '">' + esc(r.msg) + '</div>';
-      const lbl = a.console ? 'Lancer' : a.open ? 'Ouvrir' : a.scan ? 'Nettoyer' : 'Exécuter';
+      const lbl = a.label || (a.open ? 'Ouvrir' : a.scan ? 'Nettoyer' : 'Lancer'), rb = a.reboot && r && r.ok && !busy;
+      const more = rb ? '<button class="btn pri" data-act="drvReboot">Redémarrer</button>' : a.more ? '<button class="btn out" data-run="' + a.more.id + '">' + esc(a.more.label) + '</button>' : '', rp = a.id === 'restorePoint' && S.rp && S.rp.ok ? (S.rp.n ? 'Dernier point : ' + (S.rp.days > 1 ? 'il y a ' + S.rp.days + ' jours' : S.rp.days === 1 ? 'hier' : 'aujourd’hui') + '.' : 'Aucun point pour l’instant.') : '';
       const inc = a.scan && !a.repairOnly && S.sub === 'nettoyage' ? '<button class="incl' + (cleanSel().includes(a.id) ? ' on' : '') + (lock ? ' locked' : '') + '" data-ckclean="' + a.id + '" title="Inclure dans « Tout nettoyer » et « Nettoyage rapide » (choix conservé)" aria-label="Inclure dans Tout nettoyer"><i>' + icon('ok') + '</i></button>' : '';
-      return '<div class="card act">' + inc + '<div class="act-h"><span class="ico">' + icon(a.icon) + '</span><div><h4>' + esc(a.title) + '</h4>' + (a.desc ? '<p>' + esc(a.desc) + '</p>' : '') + (a.hint || hold ? '<p class="hint">' + esc(a.hint || hold) + '</p>' : '') + (a.note ? '<p class="note">' + esc(a.note) + '</p>' : '') + '</div></div>' + (a.modes ? browserBox(sc) : '') +
+      return '<div class="card act">' + inc + '<div class="act-h"><span class="ico">' + icon(a.icon) + '</span><div><h4>' + esc(a.title) + '</h4>' + (a.desc ? '<p>' + esc(a.desc) + '</p>' : '') + (a.hint || hold ? '<p class="hint">' + esc(a.hint || hold) + '</p>' : '') + (a.note || rp ? '<p class="note">' + esc(a.note || rp) + '</p>' : '') + '</div></div>' + (a.modes ? browserBox(sc) : '') +
         // Vignettes (Admin, Redémarrage, Fenêtre séparée…) toujours au même endroit : en bas à gauche, à côté du bouton (ou juste au-dessus quand une taille y est affichée)
         ((tg => left && tg ? '<div class="act-tags">' + tg + '</div>' : '')(actTags(a))) +
-        '<div class="act-f">' + (left || (actTags(a) ? '<div class="act-tags in">' + actTags(a) + '</div>' : '<span></span>')) + '<button class="btn' + (busy ? ' busy' : '') + (lock ? ' locked' : '') + '" data-run="' + a.id + '">' + (busy ? 'En cours' : lbl) + '</button></div>' + share + '</div>';
+        '<div class="act-f">' + (left || (actTags(a) ? '<div class="act-tags in">' + actTags(a) + '</div>' : '<span></span>')) + more + '<button class="btn' + (busy ? ' busy' : '') + (lock ? ' locked' : '') + '" data-run="' + a.id + '">' + (busy ? 'En cours' : lbl) + '</button></div>' + share + '</div>';
     }).join('') + '</div>').join('');
     return h;
   }
@@ -520,6 +521,7 @@
     const show = extra.map(p => p.length === 2 ? p.toUpperCase() + '\\ (disque entier)' : p.replace(/^[a-z]:/, m => m.toUpperCase()));
     return '<div class="idx warn">' + icon('alert') + '<span><b>Indexé en plus de vos dossiers</b> : ' + esc(show.slice(0, 4).join(', ')) + (show.length > 4 ? '…' : '') + '.<br>Si c’est un disque de jeux : bouton ci-dessous, puis « Classique », ou ajoutez-le dans « Exclure des dossiers ».</span></div>';
   }
+  const getRp = () => api('rpLast').then(r => { S.rp = r; render(); }).catch(() => { S.rp = null; }); // dernier point de restauration (administrateur)
   const getCare = () => api('volCare').then(r => { S.care = r; render(); }).catch(() => { S.care = null; });
   async function volRun(l, k) {
     const v = (S.vols || []).find(x => x.l === l); if (!v) return;
@@ -1641,7 +1643,7 @@
     { go: 'optim:services', t: 'Services Windows', k: 'services arrière-plan imprimante bluetooth désactiver', d: 'Services facultatifs, expliqués un par un ; optimisation guidée.' },
     { go: 'entretien:nettoyage', t: 'Nettoyage', k: 'nettoyer libérer place espace disque plein cache temporaires corbeille shaders navigateur', d: 'Libérer de la place : fichiers temporaires, caches, corbeille.' },
     { go: 'entretien:disques', t: 'Disques', k: 'disque ssd hdd trim défragmenter chkdsk erreurs espace stockage indexation', d: 'Espace libre, TRIM, défragmentation, vérification.' },
-    { go: 'entretien:reparation', t: 'Réparation', k: 'réparer panne bug erreur internet connexion dns winsock tcp ip icônes miniatures blanches sfc dism', d: 'Réparer Windows ou la connexion.' },
+    { go: 'entretien:reparation', t: 'Réparation', k: 'réparer panne bug erreur internet connexion dns winsock tcp ip icônes miniatures blanches sfc dism son audio casque micro muet barre des tâches explorateur bloqué point de restauration revenir', d: 'Réparer Windows, le son, le bureau ou la connexion.' },
     { go: 'entretien:pilotes', t: 'Pilotes', k: 'pilotes drivers carte graphique nvidia amd intel périphérique mise à jour', d: 'État des périphériques et mises à jour de pilotes proposées par Windows.' },
     { go: 'pc:moniteur', t: 'Moniteur', k: 'moniteur processeur cpu gpu mémoire ram réseau courbes processus fermer gourmand', d: 'Charge du PC en direct et applications gourmandes.' },
     { go: 'pc:infos', t: 'Configuration du PC', k: 'configuration infos matériel composants carte mère bios ram écran hz resizable bar copier', d: 'Matériel du PC, à copier pour Discord ou un forum.' },
@@ -1685,6 +1687,7 @@
       const old = k => Date.now() - (S[k] || 0) > 60000; // données relues si elles ont plus d'une minute (changements faits hors de l'app)
       if (S.tab === 'optim' && S.sub === 'demarrage' && (!S.startup || old('startupAt'))) S.startupAt = Date.now(), jobs.push(getStartup(true).then(() => render()));
       if (S.tab === 'entretien' && S.sub === 'nettoyage' && Date.now() - (S.scanAt || 0) > 60000) jobs.push(scanAll());
+      if (S.tab === 'entretien' && S.sub === 'reparation' && S.info.admin) jobs.push(getRp());
       if (S.tab === 'entretien' && S.sub === 'disques' && (!S.vols || Date.now() - (S.volsAt || 0) > 60000)) { S.volsAt = Date.now(); jobs.push(api('volumes').then(r => { S.vols = r; render(); }), api('idxState').then(r => { S.idx = r; render(); }), getCare()); } // relu après 1 min : espace libre à jour
       if ((S.tab === 'jeux' || S.sub === 'detectees') && (!S.apps || old('appsAt'))) S.appsAt = Date.now(), jobs.push(getApps(true).then(() => render()));
       if (S.tab === 'jeux' || S.tab === 'accueil') jobs.push(getGames().then(() => S.tab === 'jeux' && S.sub === 'jeux' && !S.boost && Date.now() - (S.gamesAt || 0) > 300000 ? (render(), gamesAgain()) : null).then(() => render()));
@@ -1813,6 +1816,7 @@
       const r = await api('action', id) || {};
       let msg = r.msg || 'Terminé.';
       if (r.freed !== undefined) msg = fmtB(r.freed) + ' libérés' + (r.left > 1024 * 1024 ? ' · ' + fmtB(r.left) + (S.info.admin ? ' en cours d’utilisation' : ' gardés (utilisés, ou réservés à l’administrateur)') : '');
+      if (id === 'restorePoint' && r.ok) S.rp = { ok: true, n: ((S.rp || {}).n || 0) + 1, days: 0 };
       if (id === 'restorePoint') msg = r.ok ? 'Point de restauration créé.' : r.code === 'LIMIT' ? 'Windows limite à un point par 24 h.' : (r.msg || 'Échec');
       if (r.list) { const o = r.list.filter(b => b.open).map(b => b.n); if (o.length) msg = fmtB(r.freed) + ' libérés · ignoré' + (o.length > 1 ? 's' : '') + ' (ouvert' + (o.length > 1 ? 's' : '') + ') : ' + o.join(', '); }
       if (r.code === 'ADMIN') msg = 'Droits administrateur requis';
@@ -2006,7 +2010,7 @@
       case 'anIgn': return anIgn(d.id);
       case 'drvRefresh': S.drvSel = null; return drvLoad(true);
       case 'drvInstall': return drvInstall();
-      case 'drvReboot': { const ok = await modal('Redémarrer le PC ?', '<p class="row-d" style="margin:0">Windows redémarre dans 15 secondes pour terminer l’installation. Enregistrez votre travail en cours.</p>', [{ label: 'Plus tard', cls: 'ghost' }, { label: 'Redémarrer', cls: 'pri' }]); if (ok === 1) { const r = await api('drvReboot'); toast('Redémarrage', r ? 'Dans 15 secondes.' : 'Impossible pendant une installation.', r ? 'ok' : 'bad'); } return; }
+      case 'drvReboot': { const ok = await modal('Redémarrer le PC ?', '<p class="row-d" style="margin:0">Windows redémarre dans 15 secondes pour terminer. Enregistrez votre travail en cours.</p>', [{ label: 'Plus tard', cls: 'ghost' }, { label: 'Redémarrer', cls: 'pri' }]); if (ok === 1) { const r = await api('drvReboot'); toast('Redémarrage', r ? 'Dans 15 secondes.' : 'Impossible pendant une installation.', r ? 'ok' : 'bad'); } return; }
       case 'anChips': S.anOpen = !S.anOpen; return render();
       case 'backAn': S.fromAn = false; go('accueil'); return anDetail();
       case 'relaunch': return relaunch();

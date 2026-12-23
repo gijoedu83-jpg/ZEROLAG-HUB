@@ -238,7 +238,20 @@ try {
   restartExplorer: "Stop-Process -Name explorer -Force; Start-Sleep -Milliseconds 1500; if(-not (Get-Process -Name explorer)){ Start-Process explorer.exe }; J @{ok=$true}",
   /* Icônes et miniatures : l'Explorateur tient ces fichiers ouverts, ils ne se suppriment qu'une fois fermé. Windows les recrée. */
   iconsReset: "function ic(){ @(Get-ChildItem -LiteralPath (Join-Path $env:LOCALAPPDATA 'Microsoft\\Windows\\Explorer') -Force | Where-Object { $_.Name -match '^(icon|thumb)cache_.*\\.db$' }) }; $was=(ic).Count; Stop-Process -Name explorer -Force; for($i=0; $i -lt 10; $i++){ ic | Remove-Item -Force; if(-not (ic).Count){ break }; Start-Sleep -Milliseconds 120 }; $left=(ic).Count; Start-Sleep -Milliseconds 1200; if(-not (Get-Process -Name explorer)){ Start-Process explorer.exe }; ie4uinit.exe -show; J @{ok=$true; was=$was; left=$left; msg='Icônes et miniatures recréées par Windows.'}",
-  ipRenew: 'ipconfig /release | Out-Null; ipconfig /renew | Out-Null; J @{ok=$true}',
+  /* Son : le service Audiosrv dépend d'AudioEndpointBuilder, relancés tous les deux */
+  audioReset: String.raw`$s=Get-Service -Name Audiosrv; if(-not $s -or [string]$s.StartType -eq 'Disabled'){ J @{ok=$false; msg='Le service audio de Windows est coupé sur ce PC'}; return }
+Restart-Service -Name AudioEndpointBuilder -Force; Start-Service -Name Audiosrv
+for($i=0; $i -lt 10; $i++){ if([string](Get-Service -Name Audiosrv).Status -eq 'Running'){ break }; Start-Sleep -Milliseconds 300 }
+if([string](Get-Service -Name Audiosrv).Status -eq 'Running'){ J @{ok=$true; msg='Service audio relancé.'} } else { J @{ok=$false; msg='Le service audio reste arrêté : redémarrez le PC.'} }`,
+  /* Adresse IP : vraie vérification (une adresse reçue de la box), pas seulement « commande lancée » */
+  ipRenew: String.raw`$if=@(Get-NetIPInterface -AddressFamily IPv4 -Dhcp Enabled -ConnectionState Connected | Where-Object { $_.InterfaceAlias -notlike 'Loopback*' })
+if(-not $if.Count){ J @{ok=$true; msg='Adresse fixe ou aucun réseau branché : rien à renouveler.'}; return }
+$o=(ipconfig /release | Out-String); if($o -match '.l.vation|elevation'){ J @{ok=$false; code='ADMIN'}; return }
+ipconfig /renew | Out-Null; $ip=@()
+for($i=0; $i -lt 12; $i++){ $ip=@(Get-NetIPAddress -AddressFamily IPv4 -PrefixOrigin Dhcp -AddressState Preferred | ForEach-Object { [string]$_.IPAddress }); if($ip.Count){ break }; Start-Sleep -Milliseconds 500 }
+if($ip.Count){ J @{ok=$true; msg=('Adresse reçue de la box : '+($ip -join ', '))} } else { J @{ok=$false; msg='Aucune adresse reçue : redémarrez la box, puis le PC.'} }`,
+  /* Dernier point de restauration (administrateur) */
+  rpLast: String.raw`$r=@(Get-ComputerRestorePoint | Sort-Object SequenceNumber); $d=$null; if($r.Count){ $d=[int]((Get-Date)-$r[-1].ConvertToDateTime($r[-1].CreationTime)).TotalDays }; J @{ok=$true; n=$r.Count; days=$d}`,
   /* Lecteurs internes et disques externes. Type « non précisé » : NVMe ou vitesse de rotation. Usure et température : administrateur seulement. */
   volumes: String.raw`$Vols=New-Object System.Collections.ArrayList; $sd=$env:SystemDrive.Substring(0,1); $Pds=@(Get-PhysicalDisk); $Rc=@{}
 foreach($v in (Get-Volume | Where-Object { $_.DriveLetter -and $_.DriveType -eq 'Fixed' } | Sort-Object DriveLetter)){
@@ -296,10 +309,12 @@ foreach($k in @('DefaultRules','WorkingSetRules')){ foreach($r in Get-ChildItem 
 $s=Get-Service -Name WSearch
 J @{ok=($inc.Count -gt 0 -or $s); svc=[string]$s.Status; start=[string]$s.StartType; inc=@($inc); exc=@($exc)}`,
   volTrim: "try { Optimize-Volume -DriveLetter ([string]$P.l) -ReTrim -ErrorAction Stop; J @{ok=$true} } catch { J @{ok=$false; no=[bool]([string]$_.FullyQualifiedErrorId -match '43022'); msg=$_.Exception.Message} }",
-  restorePoint: `
+  /* force : demandé par l'utilisateur. Windows ignore en silence un 2e point en 24 h : le délai (réglage documenté par Microsoft) est mis à 0 le temps de la création, puis remis comme avant. */
+  restorePoint: String.raw`$k='HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore'; $n='SystemRestorePointCreationFrequency'; $old=(Get-ItemProperty -LiteralPath $k).$n
 $before=(Get-ComputerRestorePoint | Sort-Object SequenceNumber | Select-Object -Last 1).SequenceNumber
-Enable-ComputerRestore -Drive ($env:SystemDrive+'\\')
-try { Checkpoint-Computer -Description 'ZeroLag Hub' -RestorePointType MODIFY_SETTINGS -ErrorAction Stop } catch { J @{ok=$false; msg=$_.Exception.Message}; return }
+Enable-ComputerRestore -Drive ($env:SystemDrive+'\')
+try { if($P.force){ New-ItemProperty -LiteralPath $k -Name $n -Value 0 -PropertyType DWord -Force | Out-Null }; Checkpoint-Computer -Description 'ZeroLag Hub' -RestorePointType MODIFY_SETTINGS -ErrorAction Stop } catch { J @{ok=$false; msg=$_.Exception.Message}; return }
+finally { if($P.force){ if($null -eq $old){ Remove-ItemProperty -LiteralPath $k -Name $n } else { New-ItemProperty -LiteralPath $k -Name $n -Value $old -PropertyType DWord -Force | Out-Null } } }
 $last=Get-ComputerRestorePoint | Sort-Object SequenceNumber | Select-Object -Last 1
 if($last.SequenceNumber -ne $before){ J @{ok=$true; code='CREATED'} } else { J @{ok=$false; code='LIMIT'; last=[string]$last.CreationTime} }`,
 

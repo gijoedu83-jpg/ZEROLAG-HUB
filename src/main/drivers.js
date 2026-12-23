@@ -29,7 +29,7 @@ function create({ backend, engine, log }) {
     if (busy) return { ok: false, why: 'busy' };
     busy = true; last = null; prog = { phase: 'rp', i: 0, n: ids.length, done: [] };
     (async () => { try {
-    let rp = null; try { rp = await backend.ps('restorePoint'); } catch (e) {}
+    let rp = null; try { rp = await backend.ps('restorePoint', { force: 1 }); } catch (e) {}
     prog.rp = rp && rp.ok ? 'created' : rp && rp.code === 'LIMIT' ? 'recent' : 'off';
     stream = backend.psStream('wuInstall', { ids, eula }, o => {
       if (o.end) { last = Object.assign({ rp: prog.rp, done: prog.done }, o); return; }

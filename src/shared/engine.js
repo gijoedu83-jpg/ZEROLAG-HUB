@@ -248,10 +248,11 @@
       if (a.admin && phase !== 'scan' && !b.isAdmin()) return { ok: false, code: 'ADMIN', msg: 'Droits administrateur requis' };
       let r;
       if (id === 'wuClean' && phase !== 'scan' && b.wuBusy && b.wuBusy()) return { ok: false, hold: 'busy', msg: C.CLEAN_HOLD.busy }; // pilotes en cours d'installation par Windows Update
+      if (a.params) params = Object.assign({}, a.params, params);
       if (a.modes) params = Object.assign({ mode: (S.get('settings') || {}).browserMode || 'cache', go: phase !== 'scan' }, params);
       if (phase === 'scan') r = a.scan ? await b.ps(a.scan, params) : null;
       else if (a.run) { const o = await b.run(a.run[0], a.run[1]); r = { ok: o.code === 0, msg: (o.out || '').trim().split(/\r?\n/).filter(Boolean).slice(-2).join(' ') }; }
-      else if (a.runs) { const L = []; for (const x of a.runs) L.push((await b.run(x[0], x[1])).code); r = L[0] === 0 ? { ok: true, msg: a.done } : { ok: false, msg: 'Refusé par Windows (code ' + L[0] + ')' }; } // le 1er compte ; « netsh int ip reset » renvoie une erreur sans gravité (une clé protégée)
+      else if (a.runs) { const L = []; for (const x of a.runs) L.push((await b.run(x[0], x[1])).code); r = L[0] === 0 ? { ok: true, msg: a.done } : b.isAdmin() ? { ok: false, msg: 'Refusé par Windows (code ' + L[0] + ')' } : { ok: false, code: 'ADMIN' }; } // le 1er compte ; « netsh int ip reset » renvoie une erreur sans gravité (une clé protégée)
       else if (a.ps) r = await b.ps(a.ps, params);
       else if (a.console) { await b.console(a.console, id); r = { ok: true, msg: 'En cours dans une fenêtre séparée.', con: id }; }
       else if (a.open) { await b.open(a.open); r = { ok: true, msg: 'Outil Windows ouvert.', tmp: true }; }

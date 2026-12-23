@@ -259,7 +259,7 @@ async function buildTray() {
     { label: 'Boost automatique au lancement d’un jeu', type: 'checkbox', checked: !!set.autoBoost, click: m => { engine.settings({ autoBoost: m.checked }); applySettings(); refreshUi(); } },
     { type: 'separator' },
     { label: 'Nettoyage rapide', click: quickClean },
-    { label: 'Vider le cache DNS', click: async () => { await engine.action('flushDns'); notify('Cache DNS vidé', ''); } },
+    { label: 'Vider le cache DNS', click: async () => { const r = await engine.action('flushDns').catch(() => null); notify(r && r.ok ? 'Cache DNS vidé' : 'Cache DNS non vidé', r && r.ok ? '' : 'Relancez ZeroLag Hub en administrateur.', r && r.ok ? '' : 'warn'); } },
     { type: 'separator' },
     { label: 'Lancer avec Windows', type: 'checkbox', checked: !!set.autostart, click: m => { engine.settings({ autostart: m.checked }); loginItem(true); applySettings(); refreshUi(); } },
     { label: 'Quitter', click: quit }
@@ -328,7 +328,7 @@ app.whenReady().then(async () => {
     svcHw: () => engine.svcHw(),
     health: () => engine.health(),
     // Seule connexion en ligne de l'app, à la demande (cœur de l'app ; l'interface reste sans accès extérieur).
-    uninstallApp: id => engine.uninstallApp(id), idxState: () => engine.idxState(), volumes: () => engine.volumes(), volAction: (l, k, v) => engine.volAction(l, k, v), volCare: () => engine.volCare(), consoles: () => backend.consoles(), fpsDiag: () => require('./fps').diag(),
+    uninstallApp: id => engine.uninstallApp(id), idxState: () => engine.idxState(), volumes: () => engine.volumes(), volAction: (l, k, v) => engine.volAction(l, k, v), volCare: () => engine.volCare(), rpLast: () => backend.ps('rpLast'), consoles: () => backend.consoles(), fpsDiag: () => require('./fps').diag(),
     apply: changes => engine.apply(changes),
     action: (id, phase, params) => engine.action(id, phase, params),
     startupList: () => engine.startupList(),
@@ -410,7 +410,7 @@ app.whenReady().then(async () => {
       for (const a of t.apps || []) { const p = a.replace(/%([^%]+)%/g, (m, n) => env(n)); if (fs.existsSync(p) && !(await shell.openPath(p))) return 'app'; }
       shell.openExternal(t.url); return 'web';
     },
-    drvReboot: () => { if (drivers.busy()) return false; backend.run('shutdown.exe', ['/r', '/t', '15', '/c', 'Redémarrage demandé par ZeroLag Hub pour terminer l’installation des pilotes.']); return true; },
+    drvReboot: () => { if (drivers.busy()) return false; backend.run('shutdown.exe', ['/r', '/t', '15', '/c', 'Redémarrage demandé dans ZeroLag Hub.']); return true; },
     drvRebootCancel: () => { backend.run('shutdown.exe', ['/a']); return true; },
     updState: () => updater.state(),
     updCheck: () => updater.check(false),

@@ -164,7 +164,7 @@
     hlNet: () => ({ ok: true, list: [{ n: 'Realtek PCIe GbE Family Controller', sp: 100000000, wifi: false }], signal: null, pg: { n: 20, ok: 20, t: [1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 2, 1, 1] } }),
     idxState: () => ({ ok: true, svc: 'Running', start: 'Automatic', inc: ['C:\\Users\\', 'C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\', 'D:\\'], exc: ['D:\\SteamLibrary\\steamapps\\temp\\'] }),
     svcHw: () => ({ bluetooth: 2, biometric: 0, smartcard: 0, scanner: 0, sensor: 0, printer: 1 }),
-    restorePoint: () => ({ ok: true, code: 'CREATED' }), restartExplorer: () => ({ ok: true }), iconsReset: () => ({ ok: true, was: 14, left: 0, msg: 'Icônes et miniatures recréées par Windows.' }), ipRenew: () => ({ ok: true })
+    restorePoint: () => ({ ok: true, code: 'CREATED' }), restartExplorer: () => ({ ok: true }), rpLast: () => ({ ok: true, n: 3, days: 12 }), audioReset: () => ({ ok: true, msg: 'Service audio relancé.' }), iconsReset: () => ({ ok: true, was: 14, left: 0, msg: 'Icônes et miniatures recréées par Windows.' }), ipRenew: () => ({ ok: true, msg: 'Adresse reçue de la box : 192.168.1.23' })
   };
 
   const eng = E.createEngine(backend);
@@ -190,7 +190,7 @@
     retired: async seen => { await retireP; return eng.retired(seen); }, rebar: async () => (/[?&]rebar/.test(location.search) ? { fb: 12282, bar: 256, on: false } : { fb: 12282, bar: 16384, on: true }), ovApps: async () => ['Discord', 'gameoverlayui64'],
     openProcs: () => eng.openProcs(), addGameProc: exe => eng.addGameProc(exe),
     health: () => eng.health(),
-    uninstallApp: id => eng.uninstallApp(id), idxState: () => eng.idxState(), volCare: () => eng.volCare(), consoles: () => [], fpsDiag: async () => ({ at: Date.now() - 60000, app: 'jeu-win64-shipping.exe', disp: true, shown: 141, gen: 0, top: [{ app: 'jeu-win64-shipping.exe', ips: 141 }, { app: 'discord.exe', ips: 12 }] }), copyText: (t, h) => { window.__copied = t; window.__copiedHtml = h; try { navigator.clipboard.writeText(t).catch(() => {}); } catch (e) {} return true; }, volumes: () => eng.volumes(), volAction: (l, k, m) => eng.volAction(l, k, m),
+    uninstallApp: id => eng.uninstallApp(id), idxState: () => eng.idxState(), volCare: () => eng.volCare(), rpLast: async () => ({ ok: true, n: 3, days: 12 }), consoles: () => [], fpsDiag: async () => ({ at: Date.now() - 60000, app: 'jeu-win64-shipping.exe', disp: true, shown: 141, gen: 0, top: [{ app: 'jeu-win64-shipping.exe', ips: 141 }, { app: 'discord.exe', ips: 12 }] }), copyText: (t, h) => { window.__copied = t; window.__copiedHtml = h; try { navigator.clipboard.writeText(t).catch(() => {}); } catch (e) {} return true; }, volumes: () => eng.volumes(), volAction: (l, k, m) => eng.volAction(l, k, m),
     svcList: () => eng.svcList(), svcHw: () => eng.svcHw(), startupList: () => eng.startupList(), startupSet: (i, o) => eng.startupSet(i, o),
     detectApps: () => eng.detectApps(), closeApp: id => eng.closeApp(id), games: () => eng.games(),
     removeGame: e => eng.removeGame(e), exeStates: e => eng.exeStates(e),
