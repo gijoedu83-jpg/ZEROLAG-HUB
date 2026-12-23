@@ -22,9 +22,10 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with: { persist-credentials: false } # les paquets installés ne voient jamais le jeton d'écriture
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund # versions et empreintes exactes de package-lock.json
       - run: node tests/run.js
       - run: node tests/audit.js
       - name: PresentMon (mesure des FPS) depuis la release officielle, empreinte vérifiée
@@ -57,6 +58,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for t in $(gh release list --limit 100 --json tagName -q '.[].tagName'); do gh release delete "$t" --cleanup-tag -y; done
+          git remote set-url origin "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git"
           for t in $(git ls-remote --tags origin | sed -n 's|.*refs/tags/\([^^]*\)$|\1|p'); do git push origin --delete "$t" || true; done
       - name: Publication de la release (sur demande, depuis main)
         if: ${{ inputs.publier && github.ref == 'refs/heads/main' }}

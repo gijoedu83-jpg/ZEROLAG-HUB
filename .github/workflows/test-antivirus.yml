@@ -18,9 +18,11 @@ jobs:
     defaults: { run: { shell: pwsh } }
     steps:
       - uses: actions/checkout@v4
-      - name: Plus aucun dossier ignoré
+      - name: Seuls les programmes de GitHub ignorés
         run: |
-          foreach ($x in (Get-MpPreference).ExclusionPath) { Remove-MpPreference -ExclusionPath $x }
+          # Surveiller aussi les programmes de GitHub fige la machine d'essai, même sans ZeroLag : eux seuls restent ignorés
+          $r = Split-Path (Split-Path (Get-Process Runner.Worker | Select-Object -First 1).Path); Add-MpPreference -ExclusionPath $r, $env:RUNNER_TOOL_CACHE
+          foreach ($x in (Get-MpPreference).ExclusionPath) { if ($x -ne $r -and $x -ne $env:RUNNER_TOOL_CACHE) { Remove-MpPreference -ExclusionPath $x } }
           Start-Sleep 3; "ignorés : " + ((Get-MpPreference).ExclusionPath -join ', '); Get-MpComputerStatus | Format-List AntivirusEnabled,RealTimeProtectionEnabled,AntivirusSignatureVersion
       - name: Travail ordinaire, 4 minutes
         timeout-minutes: 7
@@ -41,9 +43,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - name: Plus aucun dossier ignoré
+      - name: Seuls les programmes de GitHub ignorés
         run: |
-          foreach ($x in (Get-MpPreference).ExclusionPath) { Remove-MpPreference -ExclusionPath $x }
+          # Surveiller aussi les programmes de GitHub fige la machine d'essai, même sans ZeroLag : eux seuls restent ignorés
+          $r = Split-Path (Split-Path (Get-Process Runner.Worker | Select-Object -First 1).Path); Add-MpPreference -ExclusionPath $r, $env:RUNNER_TOOL_CACHE
+          foreach ($x in (Get-MpPreference).ExclusionPath) { if ($x -ne $r -and $x -ne $env:RUNNER_TOOL_CACHE) { Remove-MpPreference -ExclusionPath $x } }
           Start-Sleep 3; "ignorés : " + ((Get-MpPreference).ExclusionPath -join ', '); Get-MpComputerStatus | Format-List AntivirusEnabled,RealTimeProtectionEnabled,AntivirusSignatureVersion
       - name: Fichiers compilés récupérés
         timeout-minutes: 8
@@ -109,6 +113,11 @@ jobs:
         timeout-minutes: 8
         run: node tests/win-publie/essai.js
         env: { PART: '6' }
+      - name: Fichier d'essai reconnu par tous les antivirus
+        timeout-minutes: 4
+        run: |
+          $p = "$env:LOCALAPPDATA/Programs/temoin.txt"; try { [IO.File]::WriteAllText($p, ('X5O!P%@AP[4' + '\PZX54(P^)7CC)7}$' + 'EICAR-STANDARD-ANTIVIRUS' + '-TEST-FILE!$H+H*')) } catch { 'écriture refusée' }; Start-Sleep 6
+          $r = 'lu'; try { [IO.File]::ReadAllText($p) | Out-Null } catch { $r = 'bloqué' }; "témoin : $r, détections : " + @(Get-MpThreatDetection).Count; if ($r -eq 'lu' -and -not @(Get-MpThreatDetection).Count) { exit 1 }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: antivirus, path: '${{ runner.temp }}/zlp/img', if-no-files-found: ignore }

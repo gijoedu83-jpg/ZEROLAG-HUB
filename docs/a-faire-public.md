@@ -1,6 +1,6 @@
 # Passage du dépôt en public : ce qu'il reste à faire (réglages GitHub)
 
-Déjà fait (session du 21/12) : e-mail personnel retiré de l'historique (`main` réécrit), exécutions et artefacts Actions supprimés, anciennes releases et étiquettes supprimées par le workflow (option « nettoyer »), release v0.3.0 republiée depuis le nouvel historique (Setup .exe, Portable .zip, latest.yml, .blockmap).
+Déjà fait (session du 21/12) : exécutions et artefacts Actions supprimés, anciennes releases et étiquettes supprimées par le workflow (option « nettoyer »), release v0.3.0 republiée depuis le nouvel historique (Setup .exe, Portable .zip, latest.yml, .blockmap).
 
 Ces réglages ne peuvent pas être faits depuis Claude : ils se font dans GitHub.
 
@@ -29,4 +29,3 @@ Ces réglages ne peuvent pas être faits depuis Claude : ils se font dans GitHub
 ## À savoir
 - Pas de licence : le code est visible mais tous droits réservés.
 - Exe non signé : Windows affiche « Windows a protégé votre ordinateur » au premier lancement (Informations complémentaires → Exécuter quand même). Une signature de code payante supprimerait cet avertissement.
-- GitHub peut garder quelque temps en cache les anciens commits par leur identifiant ; ils ne sont plus liés à aucune branche, étiquette ou release.

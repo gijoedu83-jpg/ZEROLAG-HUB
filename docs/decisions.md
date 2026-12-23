@@ -127,7 +127,7 @@
 - **20/12** : Appliquer (profil ou barre du bas) est verrouillé pendant l’application : un double clic ne relance plus tout.
 - **20/12** : Applis en arrière-plan : ajout de la stratégie officielle LetAppsRunInBackground (Windows 11 a retiré l’interrupteur général) ; réglage passé en Admin.
 - **20/12** : Accueil, cadres Santé / Boost : on garde la disposition actuelle (alignement des boutons et interrupteur « Auto » en haut à droite refusés).
-- 20/12 — Chrome bloque de nouveau la compilation `main` 2bb858e alors que 1514dbe passait ; seul changement côté Windows : `fltmc.exe` pour vérifier les droits admin. **Test : fltmc retiré** (retour au script PowerShell isAdmin, jamais signalé par Bitdefender). Résultat : la compilation sans fltmc passe dans Chrome → **ne pas utiliser fltmc.exe**. Le verdict reste fragile sans signature (certificat à envisager).
+- 20/12 — Chrome bloque de nouveau la compilation `main` (ancien commit) alors que (ancien commit) passait ; seul changement côté Windows : `fltmc.exe` pour vérifier les droits admin. **Test : fltmc retiré** (retour au script PowerShell isAdmin, jamais signalé par Bitdefender). Résultat : la compilation sans fltmc passe dans Chrome → **ne pas utiliser fltmc.exe**. Le verdict reste fragile sans signature (certificat à envisager).
 
 - 20/12 — Détail du profil allégé : « Aucun ajustement nécessaire… » passe en infobulle du bouton Appliquer ; ligne admin courte (« N demandent les droits administrateur. ») ; inconvénients raccourcis (« À savoir : … ») en infobulle du bouton Appliquer ; **« Chaque valeur est sauvegardée et peut être rétablie. » reste affiché** (préféré par l'utilisateur au message orange) ; « Adapté à ce PC » affiché seulement s'il y a un ajustement.
 
@@ -188,7 +188,7 @@
 
 - 19/12 — Méthode validée : travail sur branche `claude/…`, recopie sur `main` seulement sur « fusionne » / validation.
 
-- 19/12 — Seul dépôt pour ZeroLag Hub : `gijoedu83-jpg/ZEROLAG-HUB`. Code fusionné dans `main` (a061ea6).
+- 19/12 — Seul dépôt pour ZeroLag Hub : `gijoedu83-jpg/ZEROLAG-HUB`. Code fusionné dans `main` ((ancien commit)).
 
 - 19/12 — Usage permanent : fenêtre détruite à la fermeture (zone de notification), détection des jeux par `tasklist` toutes les 8 s (pas de service, pilote ni WMI permanent), menu clic droit icône + liste de raccourcis de la barre des tâches. Options : zone de notification (oui), Boost auto (oui), lancer avec Windows (non par défaut).
 
