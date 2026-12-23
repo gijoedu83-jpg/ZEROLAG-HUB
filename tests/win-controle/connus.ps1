@@ -5,6 +5,9 @@ $i = 0; foreach ($u in 'https://www.7-zip.org/a/7z2301-x64.exe', 'https://www.7-
 foreach ($p in $L) { "  connu $(Split-Path $p -Leaf) : " + (Get-AuthenticodeSignature $p).Status }
 New-Item -ItemType Directory -Force "$T\Dossier ZeroLag" | Out-Null; Copy-Item "$T\temoin.exe" "$T\Dossier ZeroLag\ZeroLag-Hub-Setup-0.0.0.exe"; $L += "$T\Dossier ZeroLag\ZeroLag-Hub-Setup-0.0.0.exe" # nom recherché par releve.ps1
 [IO.File]::WriteAllLines("$T\connus.txt", [string[]]$L)
+# Confiance transmise : archive contenant un programme inconnu, à extraire plus tard par un programme déjà accepté
+New-Item -ItemType Directory -Force "$T\heritage" | Out-Null; 'class P { static void Main() { System.Console.Title = "h"; System.Threading.Thread.Sleep(4000); } }' | Set-Content "$T\h.cs"
+$csc = Get-ChildItem "$env:windir\Microsoft.NET\Framework*\v4*\csc.exe" | Select-Object -Last 1; & $csc.FullName /nologo "/out:$T\inconnu.exe" "$T\h.cs"; & "$env:ProgramFiles\7-Zip\7z.exe" a "$T\inconnu.7z" "$T\inconnu.exe" | Out-Null; "  archive : " + (Test-Path "$T\inconnu.7z")
 # Détail de l'avis dans le journal de Windows (réglage de diagnostic documenté par Microsoft)
 reg.exe add 'HKLM\SYSTEM\CurrentControlSet\Control\CI' /v TestFlags /t REG_DWORD /d 0x100 /f | Out-Null
 Get-Service appidsvc, appid, applockerfltr, WinDefend -ErrorAction SilentlyContinue | ForEach-Object { "  service $($_.Name) : $($_.Status)" }

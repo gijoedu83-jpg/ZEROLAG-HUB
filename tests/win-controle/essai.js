@@ -50,6 +50,14 @@ async function dll() {
 async function connus() { // sans programme connu accepté, l'avis de Microsoft n'est pas consulté : la mesure ne dit alors rien de la réputation
   await policy(); const L = fs.readFileSync(path.join(T, 'connus.txt'), 'utf8').split(/\r?\n/).filter(Boolean);
   for (const tour of [1, 2]) { for (const f of L) await probe('tour ' + tour + ', connu ' + path.basename(f), f, /setup|x64/.test(f) ? [] : ['--help'], 3000); await wait(tour === 1 ? 20000 : 0); }
+  // Confiance transmise : un installateur accepté la donne-t-il aux fichiers qu'il écrit, et ceux-ci à leur tour ?
+  const ea = async f => { const r = await run(path.join(S, 'fsutil.exe'), ['file', 'queryEA', f]); return /SMARTLOCKER\.ORIGINCLAIM/i.test(r.out) ? 'marque présente' : 'pas de marque'; };
+  const setup = L.find(f => /7z2408/.test(f)), D = path.join(T, 'installe7z'), H = path.join(T, 'heritage');
+  if (setup) {
+    say('installateur connu : ' + (await run(setup, ['/S', '/D=' + D], 60000)).code + ', ' + await ea(setup)); await wait(3000); const z = path.join(D, '7z.exe'); say('7z.exe écrit par lui : ' + fs.existsSync(z) + ', ' + await ea(z)); await probe('  lancement', z, ['b', '1'], 4000);
+    say('extraction par ce 7z.exe : ' + (await run(z, ['x', path.join(T, 'inconnu.7z'), '-o' + H, '-y'], 30000)).code); const u = path.join(H, 'inconnu.exe'); say('programme inconnu écrit par lui : ' + fs.existsSync(u) + ', ' + await ea(u)); await probe('  lancement', u, [], 3000);
+    await probe('le même, copié avant sans lui', path.join(T, 'inconnu.exe'), [], 3000);
+  }
   const r = await run(path.join(S, 'wevtutil.exe'), ['qe', 'Microsoft-Windows-CodeIntegrity/Operational', '/f:text', '/rd:true', '/c:400', '/q:*[System[(EventID=3090 or EventID=3091 or EventID=3092)]]']);
   const seen = new Set(); for (const e of r.out.split(/\r?\n(?=Event\[)/)) { const t = e.replace(/\s+/g, ' '); if (/7z|yt-dlp|bash|ls\.exe|temoin/i.test(t) && seen.size < 8) seen.add(t.slice(0, 520)); } for (const t of seen) say('avis : ' + t); if (!seen.size) say('avis : aucun relevé (' + r.out.length + ')');
 }
