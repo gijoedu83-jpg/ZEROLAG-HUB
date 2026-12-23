@@ -92,9 +92,9 @@ $L=New-Object System.Collections.ArrayList
 foreach($r in 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall','HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'){
   foreach($k in @(Get-ChildItem -LiteralPath $r)){
     $n=[string]$k.GetValue('DisplayName'); if(-not $n -or $k.GetValue('SystemComponent') -eq 1 -or $k.GetValue('ParentKeyName') -or $k.GetValue('ParentDisplayName') -or [string]$k.GetValue('ReleaseType') -match 'Update|Hotfix|Service Pack'){ continue }
-    $l=[string]$k.GetValue('InstallLocation'); $d=[string]$k.GetValue('InstallDate')
-    if($d -notmatch '^\d{8}$'){ $d=''; if($l -and (Test-Path -LiteralPath $l.Trim([char]34))){ $d=[string][int64]((Get-Item -LiteralPath $l.Trim([char]34) -Force).CreationTimeUtc-[datetime]'1970-01-01').TotalMilliseconds } }
-    [void]$L.Add(@{key=$r+'\'+$k.PSChildName; name=$n; pub=[string]$k.GetValue('Publisher'); ver=[string]$k.GetValue('DisplayVersion'); kb=[double]$k.GetValue('EstimatedSize'); date=$d; loc=$l; icon=[string]$k.GetValue('DisplayIcon'); u=[string]$k.GetValue('UninstallString'); lock=($k.GetValue('NoRemove') -eq 1)})
+    $loc=[string]$k.GetValue('InstallLocation'); $d=[string]$k.GetValue('InstallDate')
+    if($d -notmatch '^\d{8}$'){ $d=''; if($loc -and (Test-Path -LiteralPath $loc.Trim([char]34))){ $d=[string][int64]((Get-Item -LiteralPath $loc.Trim([char]34) -Force).CreationTimeUtc-[datetime]'1970-01-01').TotalMilliseconds } }
+    [void]$L.Add(@{key=$r+'\'+$k.PSChildName; name=$n; pub=[string]$k.GetValue('Publisher'); ver=[string]$k.GetValue('DisplayVersion'); kb=[double]$k.GetValue('EstimatedSize'); date=$d; loc=$loc; icon=[string]$k.GetValue('DisplayIcon'); u=[string]$k.GetValue('UninstallString'); lock=($k.GetValue('NoRemove') -eq 1)})
   }
 }
 J @($L)`,
