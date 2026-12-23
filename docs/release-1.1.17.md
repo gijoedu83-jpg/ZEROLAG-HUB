@@ -1,28 +1,57 @@
-<!-- Brouillon : à compléter avant toute publication (images, mesures). -->
-# ZeroLag Hub 1.1.17
+<p align="center"><img src="https://raw.githubusercontent.com/gijoedu83-jpg/ZEROLAG-HUB/main/build/icon.png" width="96" alt="ZeroLag Hub"></p>
 
-## Désinstallation propre
-- ZeroLag se retire du démarrage de Windows et efface ses copies d'installateurs.
-- Un Boost en cours est rendu avant la désinstallation.
-- La mesure des FPS sans mode administrateur est retirée aussi, avec l'accord de Windows.
-- Vos réglages et sauvegardes sont conservés si vous réinstallez.
+**ZeroLag Hub 1.1.17** : une app à l'aise sur tous les écrans, du portable à la 4K, pilotable au clavier, et qui ne laisse rien traîner derrière elle.
 
-## Moins de place sur le disque
-- L'installateur téléchargé pour une mise à jour est effacé une fois la mise à jour faite (118 Mo).
+<p align="center"><img src="https://raw.githubusercontent.com/gijoedu83-jpg/ZEROLAG-HUB/main/docs/images/accueil-1.1.17.png" width="820" alt="Accueil de ZeroLag Hub 1.1.17 en 1440p (données d'exemple)"></p>
 
-## Grands écrans
-- Fenêtre agrandie au maximum, l'interface grandit avec elle : 25 % en 1440p et ultra-large, 75 % en 4K. Rien ne change en 1080p.
+### Téléchargement
+- **ZeroLag-Hub-Setup-1.1.17.exe** : installateur (sans droits administrateur, installation pour l'utilisateur).
+- **ZeroLag-Hub-Portable-1.1.17.zip** : version portable, sans installation (à décompresser).
 
-## Petits écrans et écrans agrandis par Windows
-- La fenêtre tient toujours entièrement dans l'écran, même en 1080p à 200 %.
-- Les pages Disques et Réparation remplissent la largeur sur les grandes fenêtres.
+Déjà installé : cliquez sur le bouton de version en bas à gauche pour mettre à jour. Vos réglages, vos jeux et vos rapports sont gardés.
 
-## Clavier et lisibilité
-- Les fenêtres se pilotent entièrement au clavier : Tab reste dedans, Échap ferme et ramène au bouton de départ.
-- Un interrupteur garde la sélection après Espace ou Entrée. Le menu « Jouer avec Boost » se parcourt aux flèches.
-- Chaque interrupteur est nommé pour les lecteurs d'écran.
-- Texte sous BOOST et pastille rouge des rapports plus lisibles.
+## Nouveautés
 
-## Divers
-- DNS : la description rappelle son utilité quand un site est bloqué ou en panne chez votre fournisseur.
-- Outils de fabrication mis à jour.
+### Grands écrans
+<p align="center"><img src="https://raw.githubusercontent.com/gijoedu83-jpg/ZEROLAG-HUB/main/docs/images/grand-ecran-1.1.17.png" width="820" alt="Fenêtre agrandie au maximum en 1440p : avant et maintenant (données d'exemple)"></p>
+
+- Fenêtre agrandie au maximum, l'interface grandit avec elle : **25 % en 1440p et en ultra-large 3440 × 1440, 75 % en 4K**. Fini le petit contenu au milieu du vide.
+- Rien ne change en 1080p, ni dans une fenêtre de taille ordinaire. Le compteur FPS en jeu garde sa propre taille.
+- Les pages Disques et Réparation utilisent toute la largeur.
+
+### Petits écrans et écrans agrandis par Windows
+- La fenêtre tient toujours entièrement dans l'écran, même en 1080p affiché à 200 % ou sur un portable 1366 × 768 à 150 %.
+- Plus de textes ni de boutons qui se chevauchent quand la place manque.
+
+### Tout au clavier
+- Les fenêtres de l'app se pilotent sans souris : Tab reste à l'intérieur, Échap ferme et ramène au bouton de départ.
+- Un interrupteur garde la sélection après Espace ou Entrée.
+- Le menu « Jouer avec Boost » se parcourt avec les flèches.
+- Chaque interrupteur a un nom et un état pour les lecteurs d'écran.
+
+### Désinstallation propre
+Désinstaller ZeroLag retire maintenant tout ce qu'il a ajouté à Windows :
+- un Boost encore actif est arrêté et ses changements sont rendus ;
+- l'app se retire du démarrage de Windows ;
+- la mesure des FPS sans mode administrateur est retirée, avec l'accord de Windows ;
+- les copies d'installateurs sont effacées.
+
+Vos réglages et sauvegardes sont conservés, au cas où vous réinstalleriez. Pour rendre aussi vos réglages Windows d'origine, utilisez **Restaurer mon PC d'origine** (Réglages › Historique) avant de désinstaller.
+
+### Moins de place sur le disque
+- L'installateur téléchargé à chaque mise à jour (près de 120 Mo) est effacé une fois la mise à jour faite.
+
+## Corrections
+- Texte sous le bouton BOOST et pastille rouge des rapports : plus lisibles.
+- Serveur DNS : la description rappelle son utilité quand un site est bloqué ou en panne chez votre fournisseur d'accès. Sans effet sur le ping en jeu.
+- Outils de fabrication de l'app mis à jour : plus aucune alerte de sécurité connue. L'app livrée n'était pas concernée.
+
+## Engagements
+- Tout réglage est annulable, et l'app s'adapte à votre PC.
+- Aucune donnée personnelle n'est envoyée.
+- Rien n'est ajouté dans vos jeux : pas d'injection, compatible avec les anti-triches.
+- ZeroLag ne télécharge ni n'installe d'autres programmes lui-même.
+
+L'installateur n'est pas signé (la signature est payante) : Windows peut afficher un avertissement SmartScreen au premier lancement.
+
+Windows 10 et 11, 64 bits. Le Boost renforcé, l'analyse et la page Réseau sont décrits dans la [version 1.1.16](https://github.com/gijoedu83-jpg/ZEROLAG-HUB/releases/tag/v1.1.16).
