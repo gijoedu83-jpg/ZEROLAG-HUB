@@ -25,6 +25,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      # Machine d'essai de GitHub : ses disques entiers sont ignorés par l'antivirus. Remis comme chez un joueur, sinon l'essai ne prouve rien.
+      - name: Antivirus de la machine d'essai, plus aucun dossier ignoré
+        if: matrix.phase == 'virus'
+        shell: pwsh
+        run: |
+          foreach ($x in (Get-MpPreference).ExclusionPath) { Remove-MpPreference -ExclusionPath $x -ErrorAction Continue }
+          Start-Sleep 3; "dossiers ignorés : " + ((Get-MpPreference).ExclusionPath -join ', '); Get-MpComputerStatus | Format-List AntivirusEnabled,RealTimeProtectionEnabled,AntivirusSignatureVersion
       - run: node tests/win-publie/essai.js 2>&1 | tee essai.txt; grep -q 'essai publié . tout réussi' essai.txt
         shell: bash
         env: { PHASE: '${{ matrix.phase }}' }
