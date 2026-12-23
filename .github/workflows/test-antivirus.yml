@@ -13,7 +13,6 @@ env:
   RUN: '51292025731'
 jobs:
   temoin:
-    if: ${{ !contains(github.event.head_commit.message, 'page par page') }}
     runs-on: ${{ matrix.os }}
     strategy: { fail-fast: false, matrix: { os: [windows-11-arm, windows-latest] } }
     continue-on-error: ${{ startsWith(github.ref, 'refs/heads/claude/') }}
@@ -23,10 +22,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Seuls les programmes de GitHub ignorés
         run: |
-          # Surveiller aussi les programmes de GitHub fige la machine d'essai, même sans ZeroLag : eux seuls restent ignorés
+          # L'antivirus prend provjobd.exe (liaison de la machine avec GitHub) pour « Trojan:Win32/Gracing.I » et l'arrête dès qu'un programme lit les processus : machine perdue.
+          # Seuls les programmes de GitHub sont donc ignorés, jamais ZeroLag ni ses dossiers.
           Set-MpPreference -DisableRealtimeMonitoring $false -DisableBehaviorMonitoring $false -DisableIOAVProtection $false # éteinte d'origine sur certaines machines de GitHub
-          $r = Split-Path (Split-Path (Get-Process Runner.Worker | Select-Object -First 1).Path); Add-MpPreference -ExclusionPath $r, $env:RUNNER_TOOL_CACHE
-          foreach ($x in (Get-MpPreference).ExclusionPath) { if ($x -ne $r -and $x -ne $env:RUNNER_TOOL_CACHE) { Remove-MpPreference -ExclusionPath $x } }
+          $r = Split-Path (Split-Path (Get-Process Runner.Worker | Select-Object -First 1).Path); $g = @($r, $env:RUNNER_TOOL_CACHE) + @(Get-Process provjobd* | ForEach-Object { $_.Path } | Where-Object { $_ }); Add-MpPreference -ExclusionPath $g
+          foreach ($x in (Get-MpPreference).ExclusionPath) { if ($g -notcontains $x) { Remove-MpPreference -ExclusionPath $x } }
           Start-Sleep 3; "ignorés : " + ((Get-MpPreference).ExclusionPath -join ', '); Get-MpComputerStatus | Format-List AntivirusEnabled,RealTimeProtectionEnabled,AntivirusSignatureVersion
       - name: Relevé de la machine
         run: Start-Process node -ArgumentList 'tests/win-publie/pouls.js' -WindowStyle Hidden
@@ -41,7 +41,6 @@ jobs:
           $p = "$env:RUNNER_TEMP/temoin.txt"; try { [IO.File]::WriteAllText($p, ('X5O!P%@AP[4' + '\PZX54(P^)7CC)7}$' + 'EICAR-STANDARD-ANTIVIRUS' + '-TEST-FILE!$H+H*')) } catch { 'écriture refusée' }; Start-Sleep 6
           $r = 'lu'; try { [IO.File]::ReadAllText($p) | Out-Null } catch { $r = 'bloqué' }; "témoin : $r, détections : " + @(Get-MpThreatDetection).Count; if ($r -eq 'lu' -and -not @(Get-MpThreatDetection).Count) { exit 1 }
   zerolag:
-    if: ${{ !contains(github.event.head_commit.message, 'page par page') }}
     runs-on: ${{ matrix.os }}
     strategy: { fail-fast: false, matrix: { os: [windows-11-arm, windows-latest] } }
     continue-on-error: ${{ startsWith(github.ref, 'refs/heads/claude/') }}
@@ -54,10 +53,11 @@ jobs:
         with: { node-version: 22 }
       - name: Seuls les programmes de GitHub ignorés
         run: |
-          # Surveiller aussi les programmes de GitHub fige la machine d'essai, même sans ZeroLag : eux seuls restent ignorés
+          # L'antivirus prend provjobd.exe (liaison de la machine avec GitHub) pour « Trojan:Win32/Gracing.I » et l'arrête dès qu'un programme lit les processus : machine perdue.
+          # Seuls les programmes de GitHub sont donc ignorés, jamais ZeroLag ni ses dossiers.
           Set-MpPreference -DisableRealtimeMonitoring $false -DisableBehaviorMonitoring $false -DisableIOAVProtection $false # éteinte d'origine sur certaines machines de GitHub
-          $r = Split-Path (Split-Path (Get-Process Runner.Worker | Select-Object -First 1).Path); Add-MpPreference -ExclusionPath $r, $env:RUNNER_TOOL_CACHE
-          foreach ($x in (Get-MpPreference).ExclusionPath) { if ($x -ne $r -and $x -ne $env:RUNNER_TOOL_CACHE) { Remove-MpPreference -ExclusionPath $x } }
+          $r = Split-Path (Split-Path (Get-Process Runner.Worker | Select-Object -First 1).Path); $g = @($r, $env:RUNNER_TOOL_CACHE) + @(Get-Process provjobd* | ForEach-Object { $_.Path } | Where-Object { $_ }); Add-MpPreference -ExclusionPath $g
+          foreach ($x in (Get-MpPreference).ExclusionPath) { if ($g -notcontains $x) { Remove-MpPreference -ExclusionPath $x } }
           Start-Sleep 3; "ignorés : " + ((Get-MpPreference).ExclusionPath -join ', '); Get-MpComputerStatus | Format-List AntivirusEnabled,RealTimeProtectionEnabled,AntivirusSignatureVersion
       - name: Relevé de la machine
         run: Start-Process node -ArgumentList 'tests/win-publie/pouls.js' -WindowStyle Hidden
@@ -134,38 +134,3 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'antivirus-${{ matrix.os }}', path: '${{ runner.temp }}/zlp/img', if-no-files-found: ignore }
-  # Une machine par page de l'app, pour savoir laquelle gêne : seulement si le message du commit contient « page par page »
-  page:
-    if: ${{ contains(github.event.head_commit.message, 'page par page') }}
-    runs-on: windows-latest
-    continue-on-error: ${{ startsWith(github.ref, 'refs/heads/claude/') }}
-    timeout-minutes: 20
-    strategy: { fail-fast: false, matrix: { page: ['', 'accueil:accueil', 'jeux:jeux', 'jeux:boost', 'jeux:surcouche', 'optim:windows', 'optim:demarrage', 'optim:detectees', 'optim:services', 'entretien:nettoyage', 'entretien:disques', 'entretien:reparation', 'entretien:pilotes', 'pc:moniteur', 'pc:infos'] } }
-    defaults: { run: { shell: pwsh } }
-    env: { PHASE: virus, DOSSIER: '${{ github.workspace }}\fab' }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - name: Seuls les programmes de GitHub ignorés
-        run: |
-          # Surveiller aussi les programmes de GitHub fige la machine d'essai, même sans ZeroLag : eux seuls restent ignorés
-          Set-MpPreference -DisableRealtimeMonitoring $false -DisableBehaviorMonitoring $false -DisableIOAVProtection $false # éteinte d'origine sur certaines machines de GitHub
-          $r = Split-Path (Split-Path (Get-Process Runner.Worker | Select-Object -First 1).Path); Add-MpPreference -ExclusionPath $r, $env:RUNNER_TOOL_CACHE
-          foreach ($x in (Get-MpPreference).ExclusionPath) { if ($x -ne $r -and $x -ne $env:RUNNER_TOOL_CACHE) { Remove-MpPreference -ExclusionPath $x } }
-          Start-Sleep 3; "ignorés : " + ((Get-MpPreference).ExclusionPath -join ', '); Get-MpComputerStatus | Format-List AntivirusEnabled,RealTimeProtectionEnabled,AntivirusSignatureVersion
-      - name: Relevé de la machine
-        run: Start-Process node -ArgumentList 'tests/win-publie/pouls.js' -WindowStyle Hidden
-        env: { NOM: 'page ${{ matrix.page }}', GH_TOKEN: '${{ github.token }}' }
-      - name: Fichiers compilés récupérés
-        timeout-minutes: 8
-        uses: actions/download-artifact@v4
-        with: { name: ZeroLag-Hub-Windows, path: fab, run-id: '${{ env.RUN }}', github-token: '${{ github.token }}' }
-      - name: Installation
-        timeout-minutes: 6
-        run: node tests/win-publie/essai.js
-        env: { PART: '2' }
-      - name: Une seule page, 90 secondes
-        timeout-minutes: 6
-        run: node tests/win-publie/essai.js
-        env: { PART: '3', PAGES: '${{ matrix.page }}', SEJOUR: '30000', SUITE: '60000' }
