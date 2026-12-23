@@ -36,6 +36,8 @@ Déjà installé : cliquez sur le bouton de version en bas à gauche pour mettre
 - **Disques** : chaque lecteur propose seulement ce qui sert à son type (SSD, disque dur, USB). Température, usure, erreurs à réparer et entretien automatique de Windows affichés.
 - **Pilotes** : page plus courte ; les mises à jour de BIOS et de batterie ne sont plus cochées d’office.
 - **Réparation** : « Réparer Windows » enchaîne les deux outils de Windows dans une seule fenêtre. Nouveau : redémarrer le son, revenir à un point de restauration. « Renouveler l’adresse IP » vérifie vraiment le résultat.
+- **Ouverture** : nouvelle animation, plus courte. Le logo ne change pas.
+- **Clics** : un clic sur un menu pouvait être perdu s'il tombait pendant un rafraîchissement. Corrigé.
 
 ### Engagements
 - Rien n'est envoyé en ligne ; aucune donnée personnelle.

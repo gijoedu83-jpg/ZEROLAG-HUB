@@ -8,11 +8,19 @@
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="zlSpkD" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#12d2ff"/><stop offset="1" stop-color="#2cff8c"/></linearGradient><linearGradient id="zlSpk" x1="0" x2="1"><stop offset="0" stop-color="#12d2ff"/><stop offset="1" stop-color="#2cff8c"/></linearGradient><linearGradient id="zlSpkV" gradientUnits="userSpaceOnUse" x1="0" y1="30" x2="0" y2="1"><stop offset="0" stop-color="#12d2ff"/><stop offset=".74" stop-color="#2cff8c"/><stop offset=".75" stop-color="#ffc04d"/><stop offset=".89" stop-color="#ffa04d"/><stop offset=".9" stop-color="#ff6d5d"/><stop offset="1" stop-color="#ff6d5d"/></linearGradient></defs></svg>
+<!-- Intro : logo.png jamais modifié. Pendant l'animation, deux moitiés du même fichier s'emboîtent, puis le logo complet prend leur place. -->
 <div id="intro" aria-hidden="true">
-  <div class="intro-glow"></div>
-  <div class="intro-logo"><img src="assets/logo.png" alt=""><i class="intro-sweep"></i></div>
+  <i class="in-bg a"></i><i class="in-bg b"></i>
+  <div class="in-stage">
+    <i class="in-glow"></i><i class="in-streak"></i>
+    <svg class="in-hex" viewBox="-300 -300 600 600"><polygon points="0,-222 192,-111 192,111 0,222 -192,111 -192,-111"/><polygon points="0,-222 192,-111 192,111 0,222 -192,111 -192,-111"/></svg>
+    <i class="in-flash"></i><span class="in-sh"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+    <img class="in-half l" src="assets/logo.png" alt=""><img class="in-half r" src="assets/logo.png" alt="">
+    <span class="in-name"><span><img src="assets/logo.png" alt=""></span></span>
+    <img class="in-logo" src="assets/logo.png" alt="">
+  </div>
   <div class="intro-load"><i></i></div>
-  <div class="intro-msg">Analyse du système…</div>
+  <div class="intro-msg"><span>Démarrage…</span><b></b></div>
 </div>
 
 <div id="app">

@@ -8,6 +8,8 @@ permissions:
 jobs:
   test:
     runs-on: windows-latest
+    # Brouillon (branche de travail) : un échec reste affiché en rouge sur le travail, sans mail d'alerte. Sur main et pour publier : bloquant.
+    continue-on-error: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/claude/') }}
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
@@ -27,6 +29,8 @@ jobs:
   # Vie de l'app : ouverture, réduction, mise en icône, réouverture à froid, fermeture totale, arrière-plan
   cycle:
     runs-on: windows-latest
+    # Brouillon (branche de travail) : un échec reste affiché en rouge sur le travail, sans mail d'alerte. Sur main et pour publier : bloquant.
+    continue-on-error: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/claude/') }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4

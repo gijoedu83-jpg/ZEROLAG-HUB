@@ -108,22 +108,22 @@
   const valOk = v => v !== undefined && !(v && v.err);
 
   /* ---------- en-tête et navigation ---------- */
-  function renderChrome() {
-    $('#mainNav').innerHTML = C.TABS.filter(t => !t.gear).map(t => '<button data-tab="' + t.id + '" class="' + (S.tab === t.id && !S.search ? 'on' : '') + '">' + icon('n_' + t.id) + '<span>' + esc(t.label) + '</span></button>').join('');
+  function renderChrome() { // morph : boutons gardés, jamais recréés ; sinon un clic tombé pendant un rafraîchissement était perdu
+    morph($('#mainNav'), C.TABS.filter(t => !t.gear).map(t => '<button data-tab="' + t.id + '" class="' + (S.tab === t.id && !S.search ? 'on' : '') + '">' + icon('n_' + t.id) + '<span>' + esc(t.label) + '</span></button>').join(''));
     const tab = C.TABS.find(t => t.id === S.tab);
     document.body.dataset.tab = S.tab;
-    $('#subNav').innerHTML = S.search ? '<button class="on">Résultats</button>' : tab.subs.length < 2 ? '' : tab.subs.map(s => {
+    morph($('#subNav'), S.search ? '<button class="on">Résultats</button>' : tab.subs.length < 2 ? '' : tab.subs.map(s => {
       let n = '';
       // Compteur = réglages conseillés qui restent à faire (rien quand tout est fait).
       if (S.tab === 'optim') { const c = recoList().filter(x => pageOf(x.t.sub) === s.id).length + (s.id === 'services' && svcReco() ? 1 : 0); if (c) n = '<span class="count reco" title="' + c + ' réglage' + (c > 1 ? 's' : '') + ' conseillé' + (c > 1 ? 's' : '') + ' à faire">' + c + '</span>'; }
       if (s.id === 'rapports' && sessNew()) n = '<span class="count" title="Nouveau rapport">' + sessNew() + '</span>';
       return '<button data-sub="' + s.id + '" class="' + (S.sub === s.id ? 'on' : '') + '">' + esc(s.label) + n + '</button>';
-    }).join('');
-    const g = C.TABS.find(t => t.gear); $('#topRight').innerHTML = '<button class="gear' + (S.tab === g.id && !S.search ? ' on' : '') + '" data-tab="' + g.id + '" title="Réglages de l’app, historique et restauration" aria-label="Réglages de l’app, historique et restauration">' + icon('gear') + '<span>Réglages</span></button>';
+    }).join(''));
+    const g = C.TABS.find(t => t.gear); morph($('#topRight'), '<button class="gear' + (S.tab === g.id && !S.search ? ' on' : '') + '" data-tab="' + g.id + '" title="Réglages de l’app, historique et restauration" aria-label="Réglages de l’app, historique et restauration">' + icon('gear') + '<span>Réglages</span></button>');
     document.body.classList.toggle('nosub', !$('#subNav').innerHTML);
     const tr = [];
     tr.push(S.info.admin ? '<span class="chip-admin ok">' + icon('shield') + 'Administrateur</span>' : '<button class="chip-admin no" data-act="relaunch">' + icon('lock') + 'Relancer en admin</button>');
-    $('#adminChip').innerHTML = tr.join(''); // statut administrateur : barre du bas
+    morph($('#adminChip'), tr.join('')); // statut administrateur : barre du bas
     renderBottom();
   }
   function renderBottom() {
@@ -154,7 +154,7 @@
       : S.boost ? ['on', 'Boost actif' + (bg ? ' : ' + gameLabel(bg) : ''), 'Depuis ' + new Date(S.boost.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + (nc ? ' · ' + nc + (nc > 1 ? ' applications fermées' : ' application fermée') : '') + ' · tout est rétabli à l’arrêt']
       : [auto ? 'on' : 'off', 'Boost auto ' + (auto ? 'activé' : 'désactivé'), (!auto ? 'Appuyez sur Boost avant de jouer' : ng ? ng + (ng > 1 ? ' jeux surveillés' : ' jeu surveillé') : 'Au lancement d’un jeu') + ' · compteur FPS ' + (fpsOn ? 'activé' : 'coupé')];
     const se = $('#status'); se.className = 'status ' + k; if (n) delete se.dataset.go; else se.dataset.go = 'jeux:boost'; se.title = n ? '' : 'Ouvrir la page Boost';
-    se.innerHTML = '<b>' + esc(t) + '</b><span>' + esc(d) + '</span>';
+    morph(se, '<b>' + esc(t) + '</b><span>' + esc(d) + '</span>');
   }
   const shortGpu = () => { const g = S.sys && S.sys.gpus && S.sys.gpus.find(x => /nvidia|amd|radeon|arc/i.test(x.name)) || (S.sys && S.sys.gpus && S.sys.gpus[0]); return g ? g.name.replace(/NVIDIA |GeForce |AMD |\(R\)|\(TM\)/g, '').trim() : ''; };
 
@@ -2111,7 +2111,7 @@
   // Réouverture : l'intro est masquée tout de suite (avant même la lecture des réglages), sans fondu.
   if (/[?&]nointro/.test(location.search)) { const it = document.getElementById('intro'); if (it) { it.style.transition = 'none'; it.classList.add('out'); } }
   async function boot() {
-    const intro = $('#intro'), bar = intro.querySelector('.intro-load i'), msg = intro.querySelector('.intro-msg');
+    const intro = $('#intro'), bar = intro.querySelector('.intro-load i'), msg = intro.querySelector('.intro-msg span'), pct = intro.querySelector('.intro-msg b');
     const t0 = Date.now();
     S.settings = await api('settings');
     const reload = /[?&]reload/.test(location.search); // réouverture sans données gardées : chargement sans attente du logo
@@ -2121,12 +2121,12 @@
     const quiet = !S.settings.intro && !skipIntro;
     if (quiet) intro.classList.add('still');
     if (nointro) intro.classList.add('out');
-    const step = (p, m) => { bar.style.width = p + '%'; if (m) msg.textContent = m; };
+    const step = (p, m) => { bar.style.transform = 'scaleX(' + p / 100 + ')'; pct.textContent = p + ' %'; if (m) msg.textContent = m; };
     // Pas de clic pour passer l'intro : elle disparaît une fois l'app prête (sinon page vide pendant le chargement)
     // Réouverture depuis l'icône : affichage immédiat avec les données gardées par le processus principal, mise à jour en fond.
     const cache = (nointro || quiet) ? await api('bootCache').catch(() => null) : null;
     if (cache) {
-      intro.classList.add('out');
+      intro.classList.add('out'); setTimeout(() => intro.remove(), 1500);
       S.info = await api('info'); api('updState').then(u => { S.upd = u || {}; }).catch(() => {}); api('fpsTask').then(f => { S.fpsTask = f || null; }).catch(() => {}); S.states = cache.states; S.sys = cache.sys || null; S.original = cache.original || null;
       S.boost = await api('boostState'); S.boostCfg = await api('boostConfig');
       render(true); document.documentElement.dataset.ready = '1';
@@ -2152,8 +2152,9 @@
     step(100, 'Prêt');
     render(true);
     setTimeout(loadFor, 600); setTimeout(prefetch, 3000); // l'analyse se lance à la main (bouton « Analyser mon PC »)
-    const wait = Math.max(0, 4200 - (Date.now() - t0)); // logo visible environ 4 s
-    setTimeout(() => intro.classList.add('out'), skipIntro || quiet ? 0 : wait); setTimeout(retiredCheck, (skipIntro || quiet ? 0 : wait) + 900);
+    const wait = Math.max(0, 3400 - (Date.now() - t0)); // animation (1,6 s) puis logo complet visible au moins 1,8 s
+    setTimeout(() => intro.classList.add('out'), skipIntro || quiet ? 0 : wait); setTimeout(() => intro.remove(), (skipIntro || quiet ? 0 : wait) + 1500); // images et animations libérées
+    setTimeout(retiredCheck, (skipIntro || quiet ? 0 : wait) + 900);
     document.documentElement.dataset.ready = '1';
   }
   boot().catch(e => { document.body.insertAdjacentHTML('beforeend', '<div class="toast bad" style="position:fixed;left:30px;bottom:30px">Démarrage impossible : ' + esc(e.message) + '</div>'); });

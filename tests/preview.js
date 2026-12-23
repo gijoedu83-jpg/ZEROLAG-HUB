@@ -10,6 +10,22 @@ const URL = 'file://' + path.resolve(__dirname, '..', 'src', 'renderer', 'index.
   const page = await (await br.newContext({ viewport: { width: 1240, height: 860 }, deviceScaleFactor: +(process.env.DPR || 1) })).newPage();
   const errs = [];
   page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  // Clic long : l'app se redessine entre l'appui et le relâchement, le clic doit compter quand même (boutons jamais recréés)
+  const partClic = (async () => {
+    const p = await (await br.newContext({ viewport: { width: 1240, height: 860 } })).newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto(URL + '?fast&nointro&admin=1'); await p.waitForTimeout(1500);
+    for (const [n, sel, chk] of [['onglet', '#mainNav [data-tab=jeux]', () => document.body.dataset.tab === 'jeux'], ['sous-menu', '#subNav [data-sub=boost]', () => document.querySelector('#subNav .on').dataset.sub === 'boost'], ['Réglages', '#topRight [data-tab=reglages]', () => document.body.dataset.tab === 'reglages']]) {
+      const b = await p.locator(sel).boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await p.waitForTimeout(600); await p.mouse.up(); await p.waitForTimeout(250);
+      if (!await p.evaluate(chk)) errs.push('clic perdu pendant un rafraîchissement : ' + n);
+    }
+  })();
+  // Intro : à la fin de l'animation, seul le logo complet est affiché ; app prête, l'intro s'ouvre puis disparaît de la page. Animation coupée : logo complet tout de suite.
+  const partIntro = Promise.all([0, 1].map(async still => {
+    const p = await (await br.newContext({ viewport: { width: 1240, height: 860 } })).newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto(URL); if (still) await p.evaluate(() => document.getElementById('intro').classList.add('still'));
+    await p.waitForTimeout(still ? 150 : 1900);
+    const o = await p.evaluate(() => { const f = s => getComputedStyle(document.querySelector('#intro ' + s)).opacity; return [f('.in-logo'), f('.in-half.l'), f('.in-half.r'), f('.in-name'), f('.intro-msg'), document.querySelectorAll('#intro.out').length].join(); });
+    if (o !== '1,0,0,0,1,0') errs.push('intro' + (still ? ' sans animation' : '') + ' : ' + o);
+    if (!still) { await p.waitForFunction(() => !document.getElementById('intro'), null, { timeout: 9000 }).catch(() => errs.push('intro toujours présente')); if (!await p.evaluate(() => document.querySelector('#mainNav .on'))) errs.push('app absente après l’intro'); }
+  }));
   // Nettoyage : sélection d'origine, refus de Windows Update affiché partout, corbeille signalée mais jamais vidée d'office
   const part3 = (async () => {
     const page = await (await br.newContext({ viewport: { width: 1240, height: 860 }, deviceScaleFactor: +(process.env.DPR || 1) })).newPage();
@@ -76,7 +92,7 @@ const URL = 'file://' + path.resolve(__dirname, '..', 'src', 'renderer', 'index.
   await page.goto(URL + '?fast');
   await page.waitForTimeout(500);
   await page.screenshot({ path: path.join(OUT, '00-intro.png') });
-  await page.waitForSelector('#intro.out', { state: 'attached', timeout: 8000 });
+  await page.waitForFunction(() => { const i = document.getElementById('intro'); return !i || i.classList.contains('out'); }, null, { timeout: 8000 });
   await page.waitForTimeout(700);
   const shot = async n => { await page.waitForTimeout(450); await page.screenshot({ path: path.join(OUT, n + '.png') }); };
   await page.waitForTimeout(5200); await shot('00-accueil');
@@ -133,7 +149,7 @@ const URL = 'file://' + path.resolve(__dirname, '..', 'src', 'renderer', 'index.
   { const n = await page.evaluate(() => document.getAnimations().filter(a => a.animationName === 'swWave').map(a => a.effect.getTiming().iterations)); if (n.length !== 1 || n[0] !== 3) errs.push('halo Boost auto : ' + JSON.stringify(n)); }
   await page.waitForTimeout(8000); if (await page.evaluate(() => document.getAnimations().some(a => a.animationName === 'swWave' && a.playState === 'running'))) errs.push('halo Boost auto toujours actif après 8 s');
   await page.click('#searchBox'); await page.waitForTimeout(300); await page.fill('#search', 'souris'); await shot('11-recherche');
-  await part2; await part3;
+  await part2; await partIntro; await partClic; await part3;
   console.log(errs.length ? 'ERREURS : ' + errs.join(' | ') : 'aucune erreur de page');
   await br.close();
 })();

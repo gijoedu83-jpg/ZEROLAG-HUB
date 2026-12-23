@@ -8,6 +8,8 @@ permissions:
 jobs:
   test:
     runs-on: windows-latest
+    # Brouillon (branche de travail) : un échec reste affiché en rouge sur le travail, sans mail d'alerte. Sur main et pour publier : bloquant.
+    continue-on-error: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/claude/') }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
