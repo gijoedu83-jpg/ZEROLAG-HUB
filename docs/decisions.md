@@ -1,5 +1,7 @@
 # Décisions (la plus récente en haut)
 
+- **23/12, juke-box et vidéos** (accord « Applique les deux ») : l'écriture reste ouverte dans ces deux salons (les commandes de musique et les liens collés directement continuent). On ne vote pas pour sa propre vidéo. Ambiances : titres précis plutôt que recherches vagues.
+
 - **23/12, bot Discord** (accord « Applique tout ») : pas de bot tiers ajouté, le bot existant anime le serveur sous le nom « Le Tavernier ». Votes et équipes dans un objet durable, jamais dans KV (lecture retardée possible). Textes des membres toujours neutralisés, seul le rôle du jeu choisi est prévenu.
 
 - **23/12, serveur Discord** : noms de salons en lettres simples (retrouvés en tapant leur nom), thème taverne de pirates. Le bot n'a que les droits utiles au salon : pas de gestion des rôles ni du serveur.

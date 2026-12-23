@@ -1,6 +1,6 @@
-/* Le Tavernier : partie du bot qui anime un serveur Discord (recherche de joueurs, idées avec vote, coin du hasard).
+/* Le Tavernier : partie du bot qui anime un serveur Discord (recherche de joueurs, idées avec vote, coin du hasard, juke-box, vidéos avec vote).
  * Réglages du service : TAVERNE (secret, JSON : adresses d'envoi, salons, jeux, rôles) et ETAT (objet durable, mémoire exacte des votes et des équipes).
- * Un panneau n'est posé que si son salon est réglé (joueurs, idees, hasard). Sans TAVERNE, rien de tout cela n'est actif. */
+ * Un panneau n'est posé que si son salon est réglé (joueurs, idees, hasard, musique, videos). Sans TAVERNE, rien de tout cela n'est actif. */
 const V2 = 1 << 15, PRIVE = 1 << 6, FEU = 0xff7a2f, VERT = 0x2fbf71, OR = 0xf2b63d, ROUGE = 0xd9534f, JOUR = 864e5;
 const txt = content => ({ type: 10, content }), trait = () => ({ type: 14, divider: true, spacing: 1 }), rang = (...c) => ({ type: 1, components: c });
 const bouton = (custom_id, label, emoji, style = 2, disabled = false) => ({ type: 2, style, custom_id, disabled, ...(label ? { label } : {}), ...(emoji ? { emoji: { name: emoji } } : {}) });
@@ -21,7 +21,7 @@ const melange = l => { l = [...l]; for (let k = l.length - 1; k > 0; k--) { cons
 /* ---- mémoire exacte (objet durable) ---- */
 export class Etat {
   constructor(etat) { this.m = etat.storage; }
-  async fetch(req) { const q = await req.json(); return Response.json(await this[({ frein: 1, garde: 1, lit: 1, ote: 1, vote: 1, statut: 1, vient: 1, part: 1, complet: 1, panneau: 1, perimes: 1 })[q.op] ? q.op : 'rien'](q)); }
+  async fetch(req) { const q = await req.json(); return Response.json(await this[({ frein: 1, garde: 1, lit: 1, ote: 1, vote: 1, statut: 1, vient: 1, part: 1, complet: 1, panneau: 1, perimes: 1, classement: 1, sacre: 1 })[q.op] ? q.op : 'rien'](q)); }
   rien() { return null; }
   async frein({ cle, ms, t }) { const d = await this.m.get('f:' + cle) || 0; if (t - d < ms) return { attendre: Math.ceil((ms - (t - d)) / 1000) }; await this.m.put('f:' + cle, t); return {}; }
   async garde({ cle, v }) { await this.m.put(cle, v); return v; }
@@ -32,8 +32,11 @@ export class Etat {
   async vient({ cle, u }) { const v = await this.m.get(cle); if (!v) return null; if (v.j.includes(u)) return { ...v, deja: true }; if (v.j.length >= v.total) return { ...v, plein: true }; v.j.push(u); await this.m.put(cle, v); return { ...v, vientDeRemplir: v.j.length === v.total }; }
   async part({ cle, u }) { const v = await this.m.get(cle); if (!v) return null; if (!v.j.includes(u)) return { ...v, absent: true }; v.j = v.j.filter(x => x !== u); const rappel = v.rappel; delete v.rappel; await this.m.put(cle, v); return { ...v, ancienRappel: rappel }; }
   async complet({ cle, id }) { const v = await this.m.get(cle); if (!v) return null; v.rappel = id; await this.m.put(cle, v); return v; }
+  /* Vidéos en course : celles partagées depuis la dernière perle, la plus aimée d'abord, puis la plus ancienne. */
+  async classement({ n, semaine }) { if (semaine && await this.m.get('perle:semaine') === semaine) return null; const d = await this.m.get('perle:depuis') || 0, l = []; for (const [k, v] of await this.m.list({ prefix: 'm:' })) { const p = Object.keys(v.v).length; if (v.t > d && p) l.push({ id: k.slice(2), auteur: v.auteur, texte: v.texte, p, t: v.t }); } return l.sort((a, b) => b.p - a.p || a.t - b.t).slice(0, n); }
+  async sacre({ semaine, t }) { await this.m.put('perle:semaine', semaine); if (t) await this.m.put('perle:depuis', t); return {}; }
   async panneau({ nom, id }) { const a = await this.m.get('p:' + nom) || null; await this.m.put('p:' + nom, id); return { ancien: a }; }
-  async perimes({ t }) { const l = []; for (const [k, v] of await this.m.list({ prefix: 'a:' })) if (t - v.t > JOUR) { l.push({ id: k.slice(2), rappel: v.rappel }); await this.m.delete(k); } for (const [k, v] of await this.m.list({ prefix: 'f:' })) if (t - v > JOUR) await this.m.delete(k); return l; }
+  async perimes({ t }) { const l = []; for (const [k, v] of await this.m.list({ prefix: 'a:' })) if (t - v.t > JOUR) { l.push({ id: k.slice(2), rappel: v.rappel }); await this.m.delete(k); } for (const [k, v] of await this.m.list({ prefix: 'm:' })) if (t - v.t > 30 * JOUR) await this.m.delete(k); for (const [k, v] of await this.m.list({ prefix: 'f:' })) if (t - v > JOUR) await this.m.delete(k); return l; }
 }
 const memoire = env => async (op, q) => (await env.ETAT.get(env.ETAT.idFromName('taverne')).fetch('https://etat/', { method: 'POST', body: JSON.stringify({ op, ...q }) })).json();
 const regle = env => { try { return JSON.parse(env.TAVERNE); } catch { return null; } };
@@ -42,13 +45,25 @@ const regle = env => { try { return JSON.parse(env.TAVERNE); } catch { return nu
 const jeu = (T, k) => T.jeux.find(x => x.k === k), salon = (T, id) => 'https://discord.com/channels/' + T.serveur + '/' + id;
 const boutonsJeux = T => rang(...T.jeux.slice(0, 4).map(x => bouton('t:jeu:' + x.k, x.nom, x.emoji)), bouton('t:jeu:autre', 'Autre jeu', '🎮'));
 const boutonsHasard = () => [rang(bouton('t:h:jeu', 'On joue à quoi ?', '🎰', 1), bouton('t:h:equipes', 'Faire des équipes', '⚔️')), rang(bouton('t:h:piece', 'Pile ou face', '🪙'), bouton('t:h:des', 'Lancer les dés', '🎲'))];
+/* Ambiances : des morceaux précis (titre et artiste), trouvés par n'importe quel lecteur de musique. */
+const SONS = {
+  jeu: ['Gaming', '🎮', ['TheFatRat Unity', 'Alan Walker Fade', 'Vicetone Nevada', 'Different Heaven Nekozilla', 'DEAF KEV Invincible', 'Elektronomia Sky High', 'Tobu Candyland', 'TheFatRat Monody']],
+  chill: ['Chill', '🌙', ['Kavinsky Nightcall', 'Petit Biscuit Sunset Lover', 'Nujabes Feather', 'Tycho Awake', 'ODESZA A Moment Apart', 'Bonobo Kerala', 'Khruangbin White Gloves', 'Joji Slow Dancing in the Dark']],
+  fete: ['Soirée', '🎉', ['Stardust Music Sounds Better With You', 'Avicii Levels', 'Bob Sinclar World Hold On', 'Martin Solveig Hello', 'David Guetta Titanium', 'Benny Benassi Satisfaction', 'Justice D.A.N.C.E.', 'Daft Punk Around the World']],
+  rap: ['Rap FR', '🎤', ['Orelsan La Quête', 'Nekfeu On verra', 'PNL Au DD', 'IAM Demain c’est loin', 'Suprême NTM Ma Benz', 'Booba 92i Veyron', 'SCH Fusil', 'Orelsan Basique']],
+  an2000: ['Années 2000', '💿', ['Daft Punk One More Time', 'Linkin Park In the End', 'Eminem Without Me', 'Gorillaz Feel Good Inc', 'The Killers Mr. Brightside', 'Britney Spears Toxic', 'Modjo Lady', 'Outkast Hey Ya']]
+};
+const boutonsSons = () => rang(...Object.entries(SONS).map(([k, x], n) => bouton('t:son:' + k, x[0], x[1], n ? 2 : 1)));
+const son = (T, k, n, ici) => { const [nom, emoji, l] = SONS[k]; n = Number.isInteger(n) ? (n + 1) % l.length : hasard(l.length); return { ...prive('## ' + emoji + ' Ambiance ' + nom + '\nInstalle-toi en vocal, copie cette ligne et envoie-la ' + (ici ? 'ici' : 'dans <#' + T.musique.salon + '>') + ' :\n```\nm!play ' + l[n].replace(/’/g, "'") + '\n```', VERT, rang(bouton('t:son:' + k + ':' + n, 'Un autre morceau', '🔁'))) }; };
 export const PANNEAUX = {
+  musique: T => [image(T.url + '/img/musique.jpg', 'Le juke-box. Choisis l’ambiance, monte le son.'), txt('Rejoins une table vocale, puis écris ta commande ici.\n`m!play titre ou lien` : lancer un morceau\n`m!pause` : mettre en pause\n`m!skip` : passer au suivant\n`m!q` : voir la file'), trait(), txt('**Pas d’idée ? Choisis une ambiance.**'), boutonsSons()],
+  videos: T => [image(T.url + '/img/videos.jpg', 'Les perles du bar. Partage, vote, la meilleure gagne.'), txt('Un TikTok, un Insta, un YouTube ? Partage le lien, le bar vote.'), rang(bouton('t:video', 'Partager une vidéo', '📎', 1), bouton('t:rang', 'Le classement', '🏆')), txt('-# La perle de la semaine est sacrée chaque dimanche à 20 h.')],
   joueurs: T => [image(T.url + '/img/joueurs.jpg', 'Qui joue ce soir ? Trouve ton équipage en deux clics.'), txt('Choisis ton jeu, dis l’heure et le nombre de joueurs : l’annonce prévient ceux qui y jouent.'), boutonsJeux(T), txt('-# Une annonce s’efface toute seule au bout de 24 h.')],
   idees: T => [image(T.url + '/img/idees.jpg', 'La boîte à idées. Propose, vote, on décide ensemble.'), txt('Une envie, un jeu, un salon qui manque ? Propose, tout le monde vote.'), rang(bouton('t:idee', 'Proposer une idée', '💡', 1))],
   hasard: T => [image(T.url + '/img/hasard.jpg', 'Le coin du hasard. Un jeu au hasard, des équipes, un défi.'), txt('Impossible de choisir ? Laisse faire le hasard.'), ...boutonsHasard(), txt('-# Tape **/taverne** dans n’importe quel salon pour retrouver tous ces boutons.')]
 };
 const panneau = (T, nom) => ({ flags: V2, allowed_mentions: muet, components: [boite(FEU, ...PANNEAUX[nom](T))] });
-export const menu = T => ({ flags: V2 | PRIVE, allowed_mentions: muet, components: [boite(FEU, txt('## La taverne\nTout est à portée de main, d’où que tu sois.'), trait(), txt('**Trouver des joueurs**'), boutonsJeux(T), txt('**Laisser faire le hasard**'), ...boutonsHasard(), txt('**Donner ton avis**'), rang(bouton('t:idee', 'Proposer une idée', '💡'), lien('Voir les idées', salon(T, T.idees.salon), '🗳️'), lien('Voir les annonces', salon(T, T.joueurs.salon), '👥')))] });
+export const menu = T => ({ flags: V2 | PRIVE, allowed_mentions: muet, components: [boite(FEU, txt('## La taverne\nTout est à portée de main, d’où que tu sois.'), trait(), txt('**Trouver des joueurs**'), boutonsJeux(T), txt('**Laisser faire le hasard**'), ...boutonsHasard(), ...(T.musique ? [txt('**Mettre de la musique**'), boutonsSons()] : []), ...(T.videos ? [txt('**Partager une vidéo**'), rang(bouton('t:video', 'Partager une vidéo', '📎'), bouton('t:rang', 'Le classement', '🏆'))] : []), txt('**Donner ton avis**'), rang(bouton('t:idee', 'Proposer une idée', '💡'), lien('Voir les idées', salon(T, T.idees.salon), '🗳️'), lien('Voir les annonces', salon(T, T.joueurs.salon), '👥')))] });
 
 export function annonce(T, a) {
   const x = jeu(T, a.k), nom = x ? x.nom : a.nom, emoji = x ? x.emoji : '🎮', reste = a.total - a.j.length, voc = x ? x.vocal : T.vocal;
@@ -64,6 +79,29 @@ export function idee(d) {
     rang(bouton('t:v:1', String(p), '👍', 3, !!st), bouton('t:v:-1', String(c), '👎', 2, !!st), bouton('t:gerer', '', '⚙️')))] };
 }
 
+/* Lien d'une vidéo : sites connus seulement, adresse reconstruite sans les codes de suivi. Renvoie [adresse d'origine, adresses à essayer pour l'aperçu]. */
+export async function video(s) {
+  s = String(s || '').trim(); let u; try { u = new URL((s.match(/https?:\/\/\S+/i) || [/\s/.test(s) ? '' : 'https://' + s])[0]); } catch { return null; }
+  if (u.username || u.password || u.port) return null; const h = () => u.hostname.toLowerCase().replace(/^(www|m|mobile)\./, ''); let m;
+  if (h() === 'vm.tiktok.com' || h() === 'vt.tiktok.com' || (h() === 'tiktok.com' && /^\/t\/\w+/.test(u.pathname))) { /* lien court : TikTok donne l'adresse complète */
+    m = u.pathname.match(/^\/(?:t\/)?\w{4,20}/); if (!m) return null; const court = 'https://' + u.hostname.toLowerCase() + m[0] + '/';
+    try { const r = await fetch(court, { redirect: 'manual', signal: AbortSignal.timeout(1200) }), v = new URL(r.headers.get('location') || '', court); if (/(^|\.)tiktok\.com$/.test(v.hostname) && /^\/@[\w.-]*\/(video|photo)\/\d+/.test(v.pathname)) u = v; else return [court, [court]]; } catch { return [court, [court]]; } }
+  const p = u.pathname, d = (o, ...x) => [o, [...x, o]];
+  if (h() === 'tiktok.com') return (m = p.match(/^\/@[\w.-]*\/(?:video|photo)\/\d{5,25}/)) && d('https://www.tiktok.com' + m[0], 'https://www.tnktok.com' + m[0]);
+  if (h() === 'instagram.com') return (m = p.match(/^\/(?:(?!share\/)[\w.]+\/)?(reels?|p|tv)\/([\w-]{5,40})/)) ? d('https://www.instagram.com/' + m[1].replace('reels', 'reel') + '/' + m[2] + '/', 'https://www.kkinstagram.com/' + m[1].replace('reels', 'reel') + '/' + m[2] + '/') : (m = p.match(/^\/share\/(?:[a-z]+\/)?[\w-]{5,40}/)) && d('https://www.instagram.com' + m[0] + '/');
+  if (h() === 'x.com' || h() === 'twitter.com') return (m = p.match(/^\/\w{1,20}\/status\/\d{2,25}/)) && d('https://x.com' + m[0], 'https://fixupx.com' + m[0]);
+  if (h() === 'youtube.com' || h() === 'youtu.be') { const id = h() === 'youtu.be' ? p.slice(1).split('/')[0] : p === '/watch' ? u.searchParams.get('v') : (p.match(/^\/(?:shorts|live)\/([\w-]+)/) || [])[1], t = u.searchParams.get('t'); return /^[\w-]{6,15}$/.test(id || '') ? d(p.startsWith('/shorts/') ? 'https://www.youtube.com/shorts/' + id : 'https://www.youtube.com/watch?v=' + id + (/^\w{1,9}$/.test(t || '') ? '&t=' + t : '')) : null; }
+  if (h() === 'clips.twitch.tv') return (m = p.match(/^\/[\w-]{5,100}/)) && d('https://clips.twitch.tv' + m[0]); if (h() === 'twitch.tv') return (m = p.match(/^\/(?:\w{2,30}\/clip\/[\w-]{5,100}|videos\/\d+)/)) && d('https://www.twitch.tv' + m[0]);
+  if (h() === 'fb.watch') return (m = p.match(/^\/[\w-]{5,40}/)) && d('https://fb.watch' + m[0] + '/'); if (h() === 'facebook.com') return p === '/watch' || p === '/watch/' ? (/^\d+$/.test(u.searchParams.get('v') || '') ? d('https://www.facebook.com/watch/?v=' + u.searchParams.get('v')) : null) : (m = p.match(/^\/(?:reel\/\d+|share\/[rv]\/\w{5,40}|[\w.]+\/videos\/\d+)/)) && d('https://www.facebook.com' + m[0] + '/');
+  return null;
+}
+const COEURS = { r: '😂', f: '🔥', c: '❤️' };
+const texteVideo = (v, url) => '<@' + v.auteur + '>' + (v.texte ? ' : « ' + v.texte + ' »' : ' partage une vidéo') + '\n[Voir la vidéo](' + url + ')';
+const boutonsVideo = v => rang(...Object.entries(COEURS).map(([k, e]) => bouton('t:m:' + k, String(Object.values(v.v).filter(x => x === k).length), e)), lien('Ouvrir', v.url, '↗️'), bouton('t:m:x', '', '🗑️'));
+const voix = n => '**' + n + ' vote' + (n > 1 ? 's' : '') + '**';
+export const classement = (T, l) => prive(l.length ? '## 🏆 Le classement\n' + l.map((x, k) => (['🥇', '🥈', '🥉'][k] || '**' + (k + 1) + '.**') + ' <@' + x.auteur + '> : ' + voix(x.p) + ', [voir](' + salon(T, T.videos.salon) + '/' + x.id + ')' + (x.texte ? '\n-# ' + x.texte : '')).join('\n') + '\n\nLa perle de la semaine est sacrée dimanche à 20 h.' : '## 🏆 Le classement\nAucune vidéo n’a encore de vote cette semaine. À toi d’ouvrir le bal !', OR);
+const perle = (T, x) => ({ flags: V2, allowed_mentions: { parse: [], users: [x.auteur] }, components: [boite(OR, txt('## 🏆 La perle de la semaine\n<@' + x.auteur + '> gagne avec ' + voix(x.p) + ' !' + (x.texte ? '\n' + cite(x.texte) : '')), rang(lien('Revoir la vidéo', salon(T, T.videos.salon) + '/' + x.id, '🎬')), txt('-# Prochaine perle dimanche à 20 h.'))] });
+
 /* ---- formulaires ---- */
 const court = (custom_id, o) => ({ type: 4, custom_id, style: 1, ...o }), long = (custom_id, o) => ({ type: 4, custom_id, style: 2, ...o }), champ = (label, component, description) => ({ type: 18, label, ...(description ? { description } : {}), component });
 const nombres = (a, b, f) => Array.from({ length: b - a + 1 }, (_, k) => ({ value: String(a + k), label: f(a + k) }));
@@ -71,6 +109,7 @@ export const formAnnonce = (T, k) => { const x = jeu(T, k); return { custom_id: 
   ...(x ? [] : [champ('Quel jeu ?', court('nom', { min_length: 2, max_length: 40 }))]), champ('Quand ?', court('heure', { min_length: 2, max_length: 40, placeholder: '21 h 30, maintenant, samedi 15 h…' })),
   champ('Combien de joueurs cherches-tu ?', { type: 3, custom_id: 'places', options: nombres(1, 9, n => n + (n > 1 ? ' joueurs' : ' joueur')) }, 'Sans te compter.'), champ('Un mot de plus ?', long('texte', { required: false, max_length: 200, placeholder: 'Mode de jeu, niveau, micro…' }))] }; };
 export const formIdee = () => ({ custom_id: 't:idee:ok', title: 'Proposer une idée', components: [champ('Ton idée, en une phrase', court('titre', { min_length: 5, max_length: 90 })), champ('Les détails', long('texte', { required: false, max_length: 600 }))] });
+export const formVideo = () => ({ custom_id: 't:video:ok', title: 'Partager une vidéo', components: [champ('Le lien', court('url', { min_length: 8, max_length: 500, placeholder: 'https://www.tiktok.com/…' }), 'TikTok, Instagram, YouTube, X, Twitch ou Facebook.'), champ('Un mot de plus ?', court('texte', { required: false, max_length: 150 }))] });
 export const formEquipes = () => ({ custom_id: 't:equipes', title: 'Faire des équipes', components: [champ('Les joueurs', long('noms', { min_length: 3, max_length: 600, placeholder: 'Un nom par ligne, ou séparés par des virgules' })), champ('Combien d’équipes ?', { type: 3, custom_id: 'n', options: nombres(2, 6, n => n + ' équipes') })] });
 
 /* ---- envois ---- */
@@ -80,6 +119,10 @@ const corrige = (hook, id, corps) => appel(hook + '/messages/' + id + '?with_com
 const efface = (hook, id) => id && appel(hook + '/messages/' + id, 'DELETE');
 /* Panneau remis en bas du salon : le nouveau d'abord, l'ancien ensuite. */
 async function descend(env, T, nom) { const id = await envoie(T[nom].hook, panneau(T, nom)), { ancien } = await memoire(env)('panneau', { nom, id }), vieux = ancien || T[nom].panneau; if (vieux && vieux !== id) await efface(T[nom].hook, vieux); return id; }
+/* L'aperçu vient d'un autre site : s'il n'apparaît pas, l'adresse suivante est essayée (la dernière est toujours celle d'origine). */
+async function apercu(T, id, v, urls) { for (const url of urls.slice(1)) { await new Promise(f => setTimeout(f, T.pause || 7000)); const r = await fetch(T.videos.hook + '/messages/' + id); if (!r.ok || ((await r.json()).embeds || []).length) return; await appel(T.videos.hook + '/messages/' + id + '?with_components=true', 'PATCH', { content: texteVideo(v, url), allowed_mentions: muet }); } }
+/* Dimanche à partir de 20 h (heure de Paris) : date du jour, sinon rien. */
+export const dimanche = t => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(t)).map(x => [x.type, x.value])); return p.weekday === 'Sun' && +p.hour >= 20 ? p.year + '-' + p.month + '-' + p.day : null; };
 const PANNE = 'Le Tavernier a renversé une chope. Réessaie dans un instant.', FINI = 'Cette annonce est terminée.';
 
 /* ---- réponses ---- */
@@ -94,12 +137,21 @@ export async function taverne(i, env, ctx) {
         const noms = [...new Set(String(c.noms || '').split(/[\n,;]+/).map(s => net(s, 40, 1)).filter(Boolean))].slice(0, 30), n = +c.n || 2; if (noms.length < n) return rep(4, prive('Il faut au moins ' + n + ' joueurs pour ' + n + ' équipes.'));
         const eq = Array.from({ length: n }, () => []); melange(noms).forEach((x, k) => eq[k % n].push(x)); return rep(4, { flags: V2, allowed_mentions: muet, components: [boite(FEU, txt('## ⚔️ Les équipes'), ...eq.map((l, k) => txt('**Équipe ' + (k + 1) + '**\n' + l.join(', '))), txt('-# Tirées au sort pour <@' + u + '>'))] });
       }
-      const nom = quoi === 'idee' ? 'idees' : 'joueurs', f = await M('frein', { cle: nom + ':' + u, ms: 12e4, t }); if (f.attendre) return rep(4, prive('Doucement, moussaillon ! Réessaie dans ' + f.attendre + ' secondes.'));
+      let v; if (quoi === 'video') { v = await video(c.url); if (!v) return rep(4, prive('Je ne reconnais pas ce lien. J’accepte les vidéos TikTok, Instagram, YouTube, X, Twitch et Facebook.\nPour le reste, colle ton lien directement dans <#' + T.videos.salon + '>.')); }
+      const nom = { idee: 'idees', video: 'videos' }[quoi] || 'joueurs', f = await M('frein', { cle: nom + ':' + u, ms: v ? 2e4 : 12e4, t }); if (f.attendre) return rep(4, prive('Doucement, moussaillon ! Réessaie dans ' + f.attendre + ' secondes.'));
       if (quoi === 'idee') { const d = { titre: net(c.titre, 90, 1), texte: net(c.texte, 600, 10), auteur: u, v: {}, t }, id = await envoie(T.idees.hook, idee(d)); await M('garde', { cle: 'i:' + id, v: d }); }
+      else if (v) { const d = { auteur: u, texte: net(c.texte, 150, 1), url: v[0], v: {}, t }, id = await envoie(T.videos.hook, { content: texteVideo(d, v[1][0]), allowed_mentions: muet, components: [boutonsVideo(d)] }); await M('garde', { cle: 'm:' + id, v: d }); plus(apercu(T, id, d, v[1])); }
       else { const x = jeu(T, arg), a = { k: x ? arg : 'autre', nom: net(c.nom, 40, 1), heure: net(c.heure, 40, 1), total: Math.min(9, Math.max(1, +c.places || 1)) + 1, texte: net(c.texte, 200, 3), auteur: u, j: [u], t }, id = await envoie(T.joueurs.hook, annonce(T, a)); await M('garde', { cle: 'a:' + id, v: a }); }
       plus(descend(env, T, nom)); return i.channel_id === T[nom].salon ? rep(6) : rep(4, prive('C’est en ligne : ' + salon(T, T[nom].salon), VERT));
     }
     if (quoi === 'jeu') return rep(9, formAnnonce(T, arg)); if (quoi === 'idee') return rep(9, formIdee());
+    if (quoi === 'video' && T.videos) return rep(9, formVideo()); if (quoi === 'rang' && T.videos) return rep(4, classement(T, await M('classement', { n: 5 })));
+    if (quoi === 'son' && T.musique && Object.hasOwn(SONS, arg)) return rep(cible ? 7 : 4, son(T, arg, cible ? +cible : null, i.channel_id === T.musique.salon));
+    if (quoi === 'm' && T.videos) {
+      const d = await M('lit', { cle: 'm:' + carte }); if (arg === 'x') { if (d ? d.auteur !== u && !chef(i) : !chef(i)) return rep(4, prive('Seuls l’équipe et la personne qui l’a partagée peuvent retirer cette vidéo.')); plus((async () => { await M('ote', { cle: 'm:' + carte }); await efface(T.videos.hook, carte); })()); return rep(6); }
+      if (!d) return rep(4, prive('Le vote est terminé pour cette vidéo.')); if (!Object.hasOwn(COEURS, arg)) return rep(6); if (d.auteur === u) return rep(4, prive('On ne vote pas pour sa propre vidéo, moussaillon !'));
+      const n = await M('vote', { cle: 'm:' + carte, u, s: arg }); return n ? rep(7, { components: [boutonsVideo(n)] }) : rep(4, prive('Le vote est terminé pour cette vidéo.'));
+    }
     if (quoi === 'h') {
       if (arg === 'equipes') return rep(9, formEquipes()); const pub = (s, ...suite) => rep(4, { flags: V2, allowed_mentions: muet, components: [boite(FEU, txt(s + '\n-# Demandé par <@' + u + '>'), ...suite)] });
       if (arg === 'jeu') { const x = T.jeux[hasard(T.jeux.length)]; return pub('## 🎰 Ce sera ' + x.emoji + ' ' + x.nom + ' !', rang(bouton('t:h:jeu', 'Relancer', '🔁'), bouton('t:jeu:' + x.k, 'Chercher des joueurs', '👥', 1))); }
@@ -124,10 +176,13 @@ export async function taverne(i, env, ctx) {
   return rep(4, prive('Ce bouton n’existe plus.'));
 }
 
-/* Toutes les 15 minutes : annonces de plus de 24 h retirées, panneaux effacés par erreur remis. */
-export async function entretien(env) {
-  const T = regle(env); if (!T || !env.ETAT) return 'taverne absente'; const M = memoire(env), l = await M('perimes', { t: Date.now() }), dit = [];
+/* Toutes les 15 minutes : annonces de plus de 24 h retirées, panneaux effacés par erreur remis, perle de la semaine le dimanche soir. */
+export async function entretien(env, quand) {
+  const T = regle(env); if (!T || !env.ETAT) return 'taverne absente'; const t = +quand || Date.now(), M = memoire(env), l = await M('perimes', { t }), dit = [];
   for (const a of l) { await efface(T.joueurs.hook, a.id); await efface(T.joueurs.hook, a.rappel); } if (l.length) dit.push(l.length + ' annonce(s) retirée(s)');
   for (const nom of Object.keys(PANNEAUX).filter(x => T[x])) { const id = await M('lit', { cle: 'p:' + nom }) || T[nom].panneau, r = id ? await fetch(T[nom].hook + '/messages/' + id) : { status: 404 }; if (r.status === 404) { await descend(env, T, nom); dit.push('panneau ' + nom + ' remis'); } }
+  const semaine = T.videos && dimanche(t), course = semaine && await M('classement', { n: 10, semaine });
+  if (course) { let x = null; for (const c of course) { if ((await fetch(T.videos.hook + '/messages/' + c.id)).status !== 404) { x = c; break; } await M('ote', { cle: 'm:' + c.id }); } /* vidéo effacée à la main : la suivante gagne */
+    if (x) { await envoie(T.videos.hook, perle(T, x)); dit.push('perle de la semaine sacrée'); } await M('sacre', { semaine, t: x ? t : 0 }); if (x) await descend(env, T, 'videos'); }
   return dit.join(', ') || 'taverne en ordre';
 }

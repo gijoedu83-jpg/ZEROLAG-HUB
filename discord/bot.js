@@ -150,5 +150,5 @@ export default {
     const corps = await req.text(); if (!await signe(req, corps, env.CLE)) return new Response('signature refusée', { status: 401 });
     return repond(JSON.parse(corps), env, ctx);
   },
-  async scheduled(ev, env, ctx) { ctx.waitUntil(Promise.allSettled([veille(env), entretien(env)]).then(l => console.log(l.map(x => x.value || String(x.reason)).join(' | ')))); }
+  async scheduled(ev, env, ctx) { ctx.waitUntil(Promise.allSettled([veille(env), entretien(env, ev && ev.scheduledTime)]).then(l => console.log(l.map(x => x.value || String(x.reason)).join(' | ')))); }
 };
