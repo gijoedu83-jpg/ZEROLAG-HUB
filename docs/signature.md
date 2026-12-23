@@ -23,3 +23,11 @@ Statut : **en préparation, rien n'est envoyé, licence du projet inchangée**. 
 > **Code signing policy.** Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 > Committers, reviewers and approvers: [gijoedu83-jpg](https://github.com/gijoedu83-jpg).
 > Privacy: ZeroLag Hub only contacts GitHub to check for and download its own updates. It does not collect or send any personal data.
+
+## Mesures sur machines d'essai (23/12, règle d'exemple de Microsoft, `test-controle.yml`)
+- L'avis en ligne de Microsoft est bien consulté : 7-Zip 23.01 et 24.08 et yt-dlp, non signés mais connus, sont acceptés ; un programme compilé sur place est refusé.
+- ZeroLag non signé 1.1.0, 1.1.10, 1.1.17, 1.1.18, 1.1.19 et portable : refusés, sous Windows 11 et Server. Le blocage ne vient donc pas de la 1.1.18.
+- PowerShell reste complet : cette protection ne bride pas nos scripts.
+- `ffmpeg.dll`, `vk_swiftshader.dll`, `vulkan-1.dll`, `dxcompiler.dll` d'Electron (14 versions, de 41 à 45) : refusés aussi. SignPath interdit de les signer avec son certificat.
+- Désinstallateur non signé : refusé. À signer avec le reste.
+
