@@ -1,0 +1,19 @@
+name: Test moniteur (Windows réel)
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths: ['tests/win-moniteur/**', '.github/workflows/test-moniteur.yml', 'src/main/ps-scripts.js']
+permissions:
+  contents: read
+jobs:
+  mesure:
+    strategy: { fail-fast: false, matrix: { os: [windows-latest, windows-11-arm] } }
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ startsWith(github.ref, 'refs/heads/claude/') }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tests/win-moniteur/mesure.js
