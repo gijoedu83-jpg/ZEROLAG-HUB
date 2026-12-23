@@ -30,4 +30,6 @@ Statut : **en préparation, rien n'est envoyé, licence du projet inchangée**. 
 - PowerShell reste complet : cette protection ne bride pas nos scripts.
 - `ffmpeg.dll`, `vk_swiftshader.dll`, `vulkan-1.dll`, `dxcompiler.dll` d'Electron (14 versions, de 41 à 45) : refusés aussi. SignPath interdit de les signer avec son certificat.
 - Désinstallateur non signé : refusé. À signer avec le reste.
+- Seulement nos fichiers signés (ce que permet SignPath), Windows Server : app normale sans la protection, **ouverte mais sans réponse** avec elle. « Tout signé » : mesure en cours.
+- Un PC avec la protection sur « Activé » a pourtant fait tourner des versions antérieures : cause pas encore trouvée. `tests/win-controle/releve.ps1` (lecture seule, essayé sous Windows 11 et Server) donne l'état, la fin de la période d'évaluation et les blocages de ZeroLag.
 
