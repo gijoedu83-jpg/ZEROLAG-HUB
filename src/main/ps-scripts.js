@@ -172,7 +172,7 @@ foreach($dr in [IO.DriveInfo]::GetDrives()){ try {
   foreach($r in ($roots | Select-Object -Unique)){ if(-not (Test-Path -LiteralPath $r)){ continue }
     foreach($d in Get-ChildItem -LiteralPath $r -Directory -ErrorAction SilentlyContinue){ try {
       $cf=Join-Path $d.FullName 'Content\\MicrosoftGame.config'; if(-not (Test-Path -LiteralPath $cf)){ continue }
-      $x=[xml](Get-Content -LiteralPath $cf -Raw -Encoding UTF8); $ex=@($x.Game.ExecutableList.Executable)[0]; if(-not $ex){ continue }
+      $x=[xml](Get-Content -LiteralPath $cf -Raw -Encoding UTF8); $ex=@($x.Game.ExecutableList.Executable)[0]; if(-not $ex -or ($x.Game.Identity -and $x.Game.Identity.GetAttribute('Name') -eq 'Microsoft.4297127D64EC6')){ continue } # lanceur de Minecraft : traité plus bas
       $e=Join-Path $d.FullName ('Content\\'+$ex.GetAttribute('Name')); if(known (Split-Path $e)){ continue }
       $nm=[string]$x.Game.ShellVisuals.DefaultDisplayName; if(-not $nm -or $nm -match '^ms-resource'){ $nm=$d.Name }
       $app=$null; $idn=$null; if($x.Game.Identity){ $idn=$x.Game.Identity.GetAttribute('Name') }; $aid=$ex.GetAttribute('Id')
@@ -180,11 +180,64 @@ foreach($dr in [IO.DriveInfo]::GetDrives()){ try {
       addG $nm $e 'Xbox' $app $null @($x.Game.ExecutableList.Executable | ForEach-Object { Split-Path $_.GetAttribute('Name') -Leaf } | Where-Object { $_ -ne (Split-Path $e -Leaf) } | Select-Object -Unique -First 4)
     } catch {} } }
 } catch {} }
+# Riot Games : fiches du client Riot. Le jeu est toujours lancé par le client, jamais directement (anti-triche). hold : client ouvert = partie encore possible
+try {
+  $rj=Join-Path $env:ProgramData 'Riot Games\\RiotClientInstalls.json'; $rc=$null
+  if(Test-Path -LiteralPath $rj){ $j=Get-Content -LiteralPath $rj -Raw -Encoding UTF8 | ConvertFrom-Json; $rc=@(@($j.rc_default,$j.rc_live) | Where-Object { $_ } | ForEach-Object { ([string]$_).Replace('/','\\') } | Where-Object { Test-Path -LiteralPath $_ })[0] }
+  $rg=@{valorant=@('VALORANT','ShooterGame\\Binaries\\Win64\\VALORANT-Win64-Shipping.exe',$null); league_of_legends=@('League of Legends','Game\\League of Legends.exe','LeagueClient.exe'); bacon=@('Legends of Runeterra','LoR.exe',$null); lion=@('2XKO','Lion\\Binaries\\Win64\\Lion-Win64-Shipping.exe',$null)}
+  foreach($d in @(Get-ChildItem -LiteralPath (Join-Path $env:ProgramData 'Riot Games\\Metadata') -Directory -ErrorAction SilentlyContinue)){
+    if($d.Name -notmatch '^([a-z_]+)[.](live|pbe)$'){ continue }; $id=$matches[1]; $pl=$matches[2]; $t=$rg[$id]; if(-not $t){ continue }
+    $f=@(Get-ChildItem -LiteralPath $d.FullName -Filter '*.product_settings.yaml' -File)[0]; if(-not $f){ continue }
+    $m=[regex]::Match((Get-Content -LiteralPath $f.FullName -Raw -Encoding UTF8),'product_install_full_path:[ \\t]*([^\\r\\n]+)'); if(-not $m.Success){ continue }
+    $x=[IO.Path]::Combine($m.Groups[1].Value.Trim().Trim([char]34).Trim([char]39).Replace('/','\\').TrimEnd('\\'),$t[1])
+    if(Test-Path -LiteralPath $x){ [void]$G.Add(@{name=($t[0]+$(if($pl -eq 'pbe'){ ' (PBE)' })); exe=$x; store='Riot'; run=$rc; arg=('--launch-product='+$id+' --launch-patchline='+$pl); hold=$t[2]}) }
+  }
+} catch {}
+# Rockstar Games : dossiers notés dans le registre. Le petit programme Play... passe par le lanceur Rockstar, le vrai jeu est le plus gros
+try {
+  $rk=@(); foreach($k in @(Get-ItemProperty -Path 'HKLM:\\SOFTWARE\\WOW6432Node\\Rockstar Games\\*','HKLM:\\SOFTWARE\\Rockstar Games\\*' -ErrorAction SilentlyContinue)){ $rk+=@{n=[string]$k.PSChildName; l=[string]$k.InstallFolder} }
+  foreach($k in @(Get-ItemProperty -Path $U -ErrorAction SilentlyContinue)){ if([string]$k.UninstallString -match 'Rockstar Games.+Launcher[.]exe'){ $rk+=@{n=[string]$k.DisplayName; l=[string]$k.InstallLocation} } }
+  foreach($r in $rk){ $loc=([string]$r.l).Trim().Trim([char]34).TrimEnd('\\'); if(-not $r.n -or -not $loc -or $r.n -match 'Launcher|Social Club' -or -not (Test-Path -LiteralPath $loc) -or (known $loc)){ continue }
+    $q=@(exes $loc); if(-not $q.Count){ continue }
+    $pg=@(Get-ChildItem -LiteralPath $loc -Filter 'Play*.exe' -File | Where-Object { $_.Name -cmatch '^Play[A-Z0-9]{3,8}[.]exe$' -and $_.FullName -ne $q[0].FullName })[0]
+    if($pg){ [void]$G.Add(@{name=$r.n; exe=$pg.FullName; store='Rockstar'; alt=@($q[0].Name); real=$q[0].FullName; also=(also $q $q[0].FullName)}) } else { addG $r.n $q[0].FullName 'Rockstar' $null $null (also $q $q[0].FullName) } }
+} catch {}
+# HoYoverse : HoYoPlay note chaque jeu dans le registre, sous un numéro de version qui change
+try {
+  $hn=@{hk4e='Genshin Impact'; hkrpg='Honkai: Star Rail'; nap='Zenless Zone Zero'; bh3='Honkai Impact 3rd'}
+  foreach($k in @(Get-ItemProperty -Path 'HKCU:\\Software\\Cognosphere\\HYP\\*\\*','HKCU:\\Software\\miHoYo\\HYP\\*\\*' -ErrorAction SilentlyContinue)){
+    $loc=([string]$k.GameInstallPath).Trim().Replace('/','\\').TrimEnd('\\'); if(-not $loc -or -not (Test-Path -LiteralPath $loc) -or (known $loc)){ continue }
+    $q=@(exes $loc); if(-not $q.Count){ continue }; $n=$hn[([string]$k.PSChildName).Split('_')[0]]; if(-not $n){ $n=$q[0].BaseName }
+    addG $n $q[0].FullName 'HoYoverse' $null $null (also $q $q[0].FullName) }
+} catch {}
+# Roblox : dossier différent à chaque mise à jour, celui de l adresse roblox-player fait foi (un autre lanceur peut s y être inscrit : il est gardé pour Jouer)
+$pf=[Environment]::GetFolderPath('ProgramFilesX86')
+try {
+  $rb=$null; $rl=$null; $vd=@()
+  foreach($c in @('HKCU:\\Software\\Classes\\roblox-player\\shell\\open\\command','HKLM:\\SOFTWARE\\Classes\\roblox-player\\shell\\open\\command')){
+    $m=[regex]::Match([string](Get-ItemProperty -LiteralPath $c -ErrorAction SilentlyContinue).'(default)','^\\x22?(.+?[.]exe)'); if(-not $m.Success){ continue }
+    $x=$m.Groups[1].Value; if($rb -or $rl -or -not (Test-Path -LiteralPath $x)){ continue }
+    if((Split-Path $x -Leaf) -eq 'RobloxPlayerBeta.exe'){ $rb=$x } else { $rl=$x; $vd+=(Join-Path (Split-Path $x) 'Versions') } }
+  $vd+=(Join-Path $env:LOCALAPPDATA 'Roblox\\Versions'); $vd+=(Join-Path $pf 'Roblox\\Versions')
+  if(-not $rb){ foreach($v in $vd){ if($rb -or -not (Test-Path -LiteralPath $v)){ continue }; $rb=@(Get-ChildItem -LiteralPath $v -Directory | ForEach-Object { Join-Path $_.FullName 'RobloxPlayerBeta.exe' } | Where-Object { Test-Path -LiteralPath $_ } | Get-Item | Sort-Object LastWriteTime -Descending | ForEach-Object { $_.FullName })[0] } }
+  if($rb){ [void]$G.Add(@{name='Roblox'; exe=$rb; store='Roblox'; run=$rl}) }
+} catch {}
+# Minecraft : édition Java (programme javaw.exe fourni par le lanceur officiel, lancé par lui) et ancienne édition Windows (la nouvelle est trouvée avec les jeux Xbox)
+function appId($k){ $x=@((Get-AppxPackageManifest $k).Package.Applications.Application)[0]; if($x){ $k.PackageFamilyName+'!'+$x.Id } }
+try {
+  $mr=@((Join-Path $env:LOCALAPPDATA 'Packages\\Microsoft.4297127D64EC6_8wekyb3d8bbwe\\LocalCache\\Local\\runtime'),(Join-Path $env:APPDATA '.minecraft\\runtime'),(Join-Path $pf 'Minecraft Launcher\\runtime'))
+  $jw=@($mr | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { Get-ChildItem -LiteralPath $_ -Filter javaw.exe -Recurse -Depth 6 -File } | Sort-Object LastWriteTime -Descending)[0]
+  if($jw){ $ml=Join-Path $pf 'Minecraft Launcher\\MinecraftLauncher.exe'; $app=$null; if(-not (Test-Path -LiteralPath $ml)){ $ml=$null; $pk=Get-AppxPackage -Name 'Microsoft.4297127D64EC6' -ErrorAction SilentlyContinue | Select-Object -First 1; if($pk){ $app=appId $pk } }
+    [void]$G.Add(@{name='Minecraft: Java Edition'; exe=$jw.FullName; store='Minecraft'; app=$app; run=$ml}) }
+  if((Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'Packages\\Microsoft.MinecraftUWP_8wekyb3d8bbwe')) -and -not @($G | Where-Object { [string]$_.exe -match 'Minecraft[.]Windows[.]exe$' }).Count){ $pk=Get-AppxPackage -Name 'Microsoft.MinecraftUWP' -ErrorAction SilentlyContinue | Select-Object -First 1; if($pk){ addG 'Minecraft for Windows' (Join-Path $pk.InstallLocation 'Minecraft.Windows.exe') 'Xbox' (appId $pk) } }
+} catch {}
 # Jeux ajoutés par l utilisateur : fichier toujours là, et vrai programme si c est la racine d un jeu Unreal (dossier Engine à côté)
 if($P){ foreach($c in @($P.custom)){ if(-not $c){ continue }; $o=@{exe=[string]$c; custom=$true; gone=(-not (Test-Path -LiteralPath $c)); alt=@()}
   if(-not $o.gone){ $r=Split-Path $c; if(Test-Path -LiteralPath (Join-Path $r 'Engine')){ $sh=@(shipOf $r $r); if($sh.Count -and $sh[0].FullName -ne $c){ $o.alt=@($sh | ForEach-Object { $_.Name } | Select-Object -Unique); $o.real=$sh[0].FullName } } }
   [void]$G.Add($o) } }
 J @($G)`,
+  // Programme qui ne suffit pas à reconnaître un jeu par son nom (Java, Roblox resté près de l'horloge) : emplacement et fenêtre de chaque exemplaire ouvert
+  procWin: 'J @(Get-Process -Name $P.n -ErrorAction SilentlyContinue | ForEach-Object { @{id=$_.Id; path=[string]$_.Path; win=($_.MainWindowHandle -ne 0)} })',
   exeInfo: '$v=(Get-Item -LiteralPath $P.exe).VersionInfo; J @{desc=[string]$v.FileDescription; prod=[string]$v.ProductName}',
 
   /* Rapport de partie : utilisation 3D de la carte graphique la plus chargée et sa mémoire vidéo (lecture seule, toutes les 15 s). */

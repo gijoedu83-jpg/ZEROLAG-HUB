@@ -1,5 +1,7 @@
 # Décisions (la plus récente en haut)
 
+- **23/12** : Jeux Riot, Rockstar, HoYoverse, Roblox et Minecraft trouvés tout seuls (accord « 1 2 et 3 »), lecture seule. Riot : toujours lancé par son client (raccourci dans le dossier de l'app). `javaw.exe` (Java) reconnu par son emplacement, Roblox par sa fenêtre (il peut rester près de l'horloge). League of Legends : le Boost lancé par « Jouer » attend la partie tant que le client est ouvert. Dossier changé par une mise à jour : nom, réglages Windows et emplacement de l'Accueil suivent.
+- **23/12** : Masquer un jeu trouvé (il ne revient pas, ses réglages Windows sont rendus, liste « jeux masqués » pour le réafficher). Renommer un jeu (crayon près du nom ; le nom d'origine reste le repère interne, les rapports suivent).
 - **23/12** : Mails d'échec GitHub (demande) : sur la branche de travail, un essai raté reste rouge sur le travail (« job ») mais ne met plus l'exécution en échec, donc plus de mail. `main` et publication : toujours bloquants. **Lire le résultat des travaux et des journaux, pas celui de l'exécution.**
 - **23/12** : Boutons des menus, sous-menus, Réglages et barre du bas mis à jour en place (`morph`), jamais recréés : un clic tombé pendant un rafraîchissement était perdu.
 - **23/12** : Intro refaite, logo inchangé (demande) : trait lumineux, deux moitiés du logo qui s'emboîtent, nom, puis ouverture en diagonale sur l'app. 3,4 s au lieu de 4,2 s. Seulement `transform` et `opacity`. Retirée de la page ensuite. **Aperçu (GIF) envoyé, accord attendu avant publication.**

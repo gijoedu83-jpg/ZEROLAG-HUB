@@ -3,8 +3,8 @@
 'use strict';
 
 function parseTasklist(out) {
-  const names = new Set();
-  for (const l of String(out || '').split(/\r?\n/)) { const m = l.match(/^"([^"]+)"/); if (m) names.add(m[1].toLowerCase()); }
+  const names = new Set(), pids = names.pids = {}; // pids : numéros des exemplaires ouverts, par programme
+  for (const l of String(out || '').split(/\r?\n/)) { const m = l.match(/^"([^"]+)"(?:,"(\d+)")?/); if (m) { const n = m[1].toLowerCase(); names.add(n); if (m[2]) (pids[n] = pids[n] || []).push(+m[2]); } }
   return names;
 }
 
@@ -14,6 +14,22 @@ function create({ engine, run, notify, onChange, onBoost, onTick, intervalMs, mi
   let hot = {}, told = {}; // alertes : application gourmande sur 2 mesures de suite, une seule notification par Boost
   const ALERT_EVERY = 4, ALERT_CPU = 10; // une mesure toutes les ~32 s, seulement pendant un Boost
   const base = p => String(p).split('\\').pop().toLowerCase();
+
+  /* Nom de programme trompeur : Java sert à bien d'autres logiciels que Minecraft, et Roblox peut rester près de l'horloge sans partie.
+   * On regarde alors l'emplacement ou la fenêtre : une lecture quand un exemplaire s'ouvre ou se ferme, puis toutes les 2 min pour Roblox. */
+  const PROBE = { 'javaw.exe': 'path', 'java.exe': 'path', 'robloxplayerbeta.exe': 'win' }, probes = {};
+  const MC = /minecraft|4297127d64ec6/i, dir = p => String(p || '').toLowerCase().replace(/[^\\]*$/, '');
+  async function probe(n, running) {
+    const key = (running.pids[n] || []).slice().sort().join(), now = Date.now(), o = probes[n];
+    if (!engine.procWin) return;
+    if (o && o.key === key && (PROBE[n] === 'path' || (o.list && o.list.some(x => x.win) ? now - o.at < 120000 : now - o.since > 40000 && now - o.at < 120000))) return; // fenêtre pas encore là : relue à chaque passage pendant 40 s
+    const l = await engine.procWin(n).catch(() => null);
+    probes[n] = { key, at: now, since: o && o.key === key ? o.since : now, list: Array.isArray(l) ? l : null };
+  }
+  const really = (g, n) => { // sans réponse de Windows : le nom suffit, comme avant
+    const l = (probes[n] || {}).list; if (!PROBE[n] || !l || !l.length) return true;
+    return PROBE[n] === 'win' ? l.some(x => x.win) : l.some(x => !x.path || dir(x.path) === dir(g.exe) || (MC.test(g.exe) && MC.test(x.path)));
+  };
 
   async function tick() {
     if (busy) return; busy = true;
@@ -48,13 +64,15 @@ function create({ engine, run, notify, onChange, onBoost, onTick, intervalMs, mi
       if (!list.length) { playing = null; return; }
       const r = await run('tasklist.exe', ['/fo', 'csv', '/nh']);
       const running = parseTasklist(r.out);
+      for (const n in PROBE) { if (running.has(n) && list.some(g => base(g.exe) === n)) await probe(n, running); else delete probes[n]; }
       // Programme du jeu en cours : celui déclaré par le magasin ou son vrai programme (alt, ex. lanceur Epic → …-Shipping.exe)
       // Le vrai programme d'abord : le lanceur reste souvent ouvert pendant la partie
-      const live = g => (g.alt || []).map(base).concat([base(g.exe)], (g.also || []).map(base)).find(n => running.has(n)); // also : autres versions du jeu (DirectX 11, Vulkan…)
+      const live = g => (g.alt || []).map(base).concat([base(g.exe)], (g.also || []).map(base)).find(n => running.has(n) && really(g, n)); // also : autres versions du jeu (DirectX 11, Vulkan…)
       { const p = list.find(live); playing = p ? { exe: live(p), name: p.name, key: base(p.exe) } : null; }
-      const found = (linked && running.has(linked) ? list.find(g => base(g.exe) === linked) : null) || (engine.settings().autoBoost ? list.find(g => live(g) && !(engine.settings().noAuto || []).includes(base(g.exe))) : null);
+      const found = (linked && running.has(linked) ? list.find(g => base(g.exe) === linked && really(g, linked)) : null) || (engine.settings().autoBoost ? list.find(g => live(g) && !(engine.settings().noAuto || []).includes(base(g.exe))) : null);
       // Jeu lancé par « Jouer » qui ne démarre jamais (lanceur fermé, erreur) : on ne bloque pas le Boost, il reste manuel après 3 min
-      if (!found && !current && linked && Date.now() - (bs.gameAt || 0) > 180000) engine.clearGame();
+      // hold : client du jeu encore ouvert (League of Legends : la partie démarre bien après) : le Boost l'attend
+      if (!found && !current && linked && Date.now() - (bs.gameAt || 0) > 180000 && !list.some(g => base(g.exe) === linked && g.hold && running.has(base(g.hold)))) engine.clearGame();
       if (found && !current) {
         const st = engine.boostState();
         current = { exe: live(found) || base(found.exe), name: found.name, key: base(found.exe), at: Date.now(), auto: !st || (!!linked && base(found.exe) === linked) };

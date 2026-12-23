@@ -222,12 +222,22 @@ async function quickClean() {
 }
 /* Jeux Xbox (Microsoft Store) : lancés par Windows avec leur identifiant d'application (sinon le jeu refuse de démarrer). */
 async function openGame(exe) {
-  const g = (backend.store.get('gamesCache') || []).find(x => x.exe && x.exe.toLowerCase() === String(exe).toLowerCase());
+  const fs = require('fs'), find = f => (backend.store.get('gamesCache') || []).find(f), id = x => x.store + '|' + (x.orig || x.name);
+  let g = find(x => x.exe && x.exe.toLowerCase() === String(exe).toLowerCase());
+  if (g && !g.app && g.store !== 'Ajouté' && !fs.existsSync(exe)) { const was = id(g); await engine.games().catch(() => {}); g = find(x => id(x) === was) || g; exe = g.exe; watcher.refreshGames(); } // déplacé par une mise à jour (Roblox à chaque fois) : retrouvé avant de lancer
   if (g && g.app && /^[\w.-]+_[a-z0-9]+![\w.-]+$/i.test(g.app)) return new Promise(res => require('child_process').execFile('explorer.exe', ['shell:AppsFolder\\' + g.app], () => res('')));
+  // Riot (client + numéro du jeu, par un raccourci : seul moyen de garder les droits normaux), Minecraft et Roblox : lancés par leur lanceur
+  if (g && g.run && fs.existsSync(g.run)) {
+    if (!g.arg) return backend.openApp(g.run);
+    const lnk = path.join(app.getPath('userData'), 'jeu-riot.lnk');
+    if (RIOT_ARG.test(g.arg) && /\\RiotClientServices\.exe$/i.test(g.run) && require('electron').shell.writeShortcutLink(lnk, 'create', { target: g.run, args: g.arg, cwd: path.dirname(g.run) })) return backend.openApp(lnk);
+  }
+  if (/\\javaw?\.exe$/i.test(exe)) return 'Ce jeu Java se lance depuis son propre lanceur (Minecraft, Prism, CurseForge…).';
   // Steam, Epic, Ubisoft : lancés par leur magasin, comme leur raccourci du bureau (connexion au compte, options de lancement) ; à défaut, le programme directement
   if (g && g.uri && LAUNCH_URI.test(g.uri) && require('fs').existsSync(exe) && app.getApplicationNameForProtocol(g.uri) && !(await backend.openApp(g.uri))) return '';
   return backend.openApp(exe);
 }
+const RIOT_ARG = /^--launch-product=[a-z_]{2,40} --launch-patchline=(live|pbe)$/;
 const LAUNCH_URI = /^(steam:\/\/rungameid\/\d{1,20}|com\.epicgames\.launcher:\/\/apps\/[\w.%-]{3,300}\?action=launch&silent=true|uplay:\/\/launch\/\d{1,10}\/0)$/;
 /* « Jouer » : Boost puis jeu. Jeu impossible à lancer : le Boost mis pour lui est retiré. */
 async function startGame(exe, name) {
@@ -236,6 +246,7 @@ async function startGame(exe, name) {
   if (err) { if (!r.already) await engine.boost(false); } else { boostNote(name, r); }
   applySettings(); return err;
 }
+function gamesChanged() { if (watcher) watcher.refreshGames(); buildTray(); }
 async function playGame(g) { const err = await startGame(g.exe, g.name); if (err) notify(g.name + ' : lancement impossible', err, 'warn'); refreshUi(); }
 
 /* Clic droit sur l'icône de la zone de notification. */
@@ -336,7 +347,9 @@ app.whenReady().then(async () => {
     detectApps: () => engine.detectApps(),
     closeApp: id => engine.closeApp(id),
     games: async () => { const g = await engine.games(); watcher.refreshGames(); buildTray(); engine.settings({ gamesScanVer: app.getVersion(), gamesScanAt: Date.now() }); return g; },
-    removeGame: exe => engine.removeGame(exe), gamesKnown: () => engine.cachedGames(),
+    removeGame: async exe => { const r = await engine.removeGame(exe); gamesChanged(); return r; }, hiddenGames: () => engine.hiddenGames(),
+    unhideGame: exe => { const r = engine.unhideGame(exe); gamesChanged(); return r; }, renameGame: (exe, name) => { const r = engine.renameGame(exe, name); gamesChanged(); return r; },
+    gamesKnown: () => engine.cachedGames(),
     exeStates: exe => engine.exeStates(exe),
     sessions: () => engine.sessions(),
     boost: async on => { const r = await engine.boost(on); applySettings(); return r; },
@@ -382,7 +395,7 @@ app.whenReady().then(async () => {
       const err = withBoost ? await startGame(exe, g ? g.name : String(exe).split('\\').pop().replace(/\.exe$/i, '')) : await openGame(exe);
       return { ok: !err, msg: err };
     },
-    async icon(exe) { try { return (await app.getFileIcon(exe, { size: 'large' })).toDataURL(); } catch (e) { return null; } },
+    async icon(exe) { if (/\\javaw?\.exe$/i.test(exe)) return null; try { return (await app.getFileIcon(exe, { size: 'large' })).toDataURL(); } catch (e) { return null; } },
     fpsTask: async () => ({ ok: await fpsTaskCheck(), old: fpsTaskOld, on: engine.settings().fpsTask !== false, admin: backend.isAdmin() }),
     async fpsTaskSet(on) {
       engine.settings({ fpsTask: !!on });
@@ -459,7 +472,7 @@ app.whenReady().then(async () => {
   sessionRec = require('./session').create({ engine, gpuTemp: require('./gputemp').create(), ps: backend.ps, stream: (n, p, d, e) => backend.psStream(n, p, d, e, { low: true }),
     gameName: () => { const c = watcher && (watcher.current() || watcher.playing()); return c ? c.name : ''; }, // seulement un jeu en cours
     gameExe: () => { const c = watcher && (watcher.current() || watcher.playing()); return c ? c.exe : ''; },
-    gameAlt: () => { const c = watcher && (watcher.current() || watcher.playing()), g = c && (engine.cachedGames() || []).find(x => x.name === c.name); return g ? [g.exe, g.real].concat(g.alt || [], g.also || []).filter(Boolean) : []; },
+    gameAlt: () => { const c = watcher && (watcher.current() || watcher.playing()), g = c && (engine.cachedGames() || []).find(x => String(x.exe).split('\\').pop().toLowerCase() === c.key); return g ? [g.exe, g.real].concat(g.alt || [], g.also || []).filter(Boolean) : []; },
     pcInfo: () => { const { screen } = require('electron'); return { ramGb: Math.round(require('os').totalmem() / 1073741824), hz: Math.round(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).displayFrequency || 0) }; }, // écran où se trouve la souris au lancement du jeu
     fpsStart: fpsStartFor, onBattery: () => require('electron').powerMonitor.isOnBatteryPower(),
     onReport: r => { engine.addSession(r); const v = r.verdicts[0]; if (v) notify('Rapport de partie' + (r.game ? ' : ' + r.game : ''), v.t + '. Détail dans Jeux › Rapports de partie.'); refreshUi(); } });
