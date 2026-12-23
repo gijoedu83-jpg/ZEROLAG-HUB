@@ -297,9 +297,9 @@
       else if (a.run) { const o = await b.run(a.run[0], a.run[1]); r = { ok: o.code === 0, msg: (o.out || '').trim().split(/\r?\n/).filter(Boolean).slice(-2).join(' ') }; }
       else if (a.runs) { const L = []; for (const x of a.runs) L.push((await b.run(x[0], x[1])).code); r = L[0] === 0 ? { ok: true, msg: a.done } : b.isAdmin() ? { ok: false, msg: 'Refusé par Windows (code ' + L[0] + ')' } : { ok: false, code: 'ADMIN' }; } // le 1er compte ; « netsh int ip reset » renvoie une erreur sans gravité (une clé protégée)
       else if (a.ps) r = await b.ps(a.ps, params);
-      if (a.done && a.ps && r && r.ok !== false && !r.msg) r.msg = a.done;
       else if (a.console) { await b.console(a.console, id); r = { ok: true, msg: 'En cours dans une fenêtre séparée.', con: id }; }
       else if (a.open) { await b.open(a.open); r = { ok: true, msg: 'Outil Windows ouvert.', tmp: true }; }
+      if (phase !== 'scan' && a.done && a.ps && r && r.ok !== false && !r.msg) r.msg = a.done;
       if (phase !== 'scan' && r && r.hold) r.msg = C.CLEAN_HOLD[r.hold] || 'Réessayez plus tard.';
       if (phase !== 'scan' && r && r.ok !== false) log(id, a.title, 'exécuté');
       return r;
