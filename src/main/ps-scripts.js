@@ -118,14 +118,21 @@ J @($r)`,
   keyHere: 'J ([bool](Test-Path -LiteralPath $P.key))',
   // Suit le programme de désinstallation et tout ce qu'il lance (beaucoup se copient ailleurs puis se relancent) jusqu'à sa fin
   uninstWatch: String.raw`
-$K=@{}; if($P.pid){ $K[[int]$P.pid]=1 }; $t0=([datetime]'1970-01-01').AddMilliseconds([double]$P.at-1000).ToLocalTime()
+$K=@{}; if($P.pid){ $K[[int]$P.pid]=[int64]0 }; $t0=([datetime]'1970-01-01').AddMilliseconds([double]$P.at-1000).ToLocalTime(); $ses=(Get-Process -Id $P.pp).SessionId
+# Lancé par un programme déjà fermé : retenu seulement s'il vient d'un dossier temporaire ou de celui de l'application (Windows démarre sans cesse des programmes de ce genre)
+function mine($x){
+  $e=[string]$x.ExecutablePath
+  if($e){ return [bool]($e -match '\\Temp\\' -or ($P.dir -and $e.StartsWith([string]$P.dir+'\',[StringComparison]::OrdinalIgnoreCase))) }
+  ($x.SessionId -eq $ses) -and ($x.CreationDate -lt $t0.AddSeconds(8))
+}
 while(Get-Process -Id $P.pp){
-  $w=@(Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,Name,CreationDate); $on=@{}; foreach($x in $w){ $on[[int]$x.ProcessId]=1 }
+  $w=@(Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,Name,CreationDate,ExecutablePath,SessionId); $on=@{}; foreach($x in $w){ $on[[int]$x.ProcessId]=1 }
   $all=@($w | Where-Object { $_.CreationDate -gt $t0 })
-  # Celui qui l'a lancé est déjà fermé : copie du programme de désinstallation
-  foreach($x in $all){ if($x.Name -match '^(au_|un_[a-z]|_iu|_unins|unins\d|uninst)' -or -not $on[[int]$x.ParentProcessId]){ $K[[int]$x.ProcessId]=1 } }
-  do { $add=0; foreach($x in $all){ $i=[int]$x.ProcessId; if(-not $K[$i] -and $K[[int]$x.ParentProcessId]){ $K[$i]=1; $add++ } } } while($add)
-  J @{n=@($all | Where-Object { $K[[int]$_.ProcessId] } | ForEach-Object { [string]$_.Name }); key=[bool](Test-Path -LiteralPath $P.key); exe=[bool]($P.exe -and (Test-Path -LiteralPath $P.exe))}
+  foreach($x in $all){ $i=[int]$x.ProcessId; if(-not $K.ContainsKey($i) -and ($x.Name -match '^(au_|un_[a-z]|_iu|_unins|unins\d|uninst)' -or (-not $on[[int]$x.ParentProcessId] -and (mine $x)))){ $K[$i]=$x.CreationDate.Ticks } }
+  do { $add=0; foreach($x in $all){ $i=[int]$x.ProcessId; if(-not $K.ContainsKey($i) -and $K.ContainsKey([int]$x.ParentProcessId)){ $K[$i]=$x.CreationDate.Ticks; $add++ } } } while($add)
+  # Numéro rendu par un programme fermé puis repris par un autre : oublié
+  $l=@(); foreach($x in $all){ $i=[int]$x.ProcessId; if(-not $K.ContainsKey($i)){ continue }; if($K[$i] -eq $x.CreationDate.Ticks -or ($K[$i] -eq 0 -and $x.Name -eq 'cmd.exe')){ $l+=[string]$x.Name } else { $K.Remove($i) } }
+  J @{n=@($l); key=[bool](Test-Path -LiteralPath $P.key); exe=[bool]($P.exe -and (Test-Path -LiteralPath $P.exe))}
   Start-Sleep -Milliseconds 500
 }`,
   // Clés de registre portant le nom exact du programme, seules ou sous le nom de son éditeur

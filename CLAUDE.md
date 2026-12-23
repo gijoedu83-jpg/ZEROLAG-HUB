@@ -25,11 +25,13 @@ Utilisateur francophone : répondre en français, concis. Style visuel : launche
 | `src/main/preload.js` | pont `window.zlBridge` |
 | `src/renderer/` | `index.html` (intro + coquille), `styles.css`, `app.js` (vues), `mock-api.js` (simulation d'un PC dans un navigateur, vrai moteur) |
 | `build/icon.ico` | icône (générée depuis le logo) |
+| `src/main/uninstall.js` | désinstalleur : liste complète, suivi du programme de l'éditeur, restes (Corbeille, registre enregistré avant) ; règles en tête du fichier, à ne pas assouplir |
 | `tests/run.js` | tests Node (catalogue, moteur, reg.exe, règles PowerShell) ; `tests/preview.js` captures dans `out/` |
 | `.github/workflows/build-windows.yml` | tests + compilation `.exe` (installateur NSIS par utilisateur + portable), artefact téléchargeable |
 
 ## Commandes
 - `node tests/run.js` — tests (doivent tous passer).
+- `node tests/uninstall.ui.js`, `node tests/suivi.ui.js` — pages et fenêtres avec de vrais clics (navigateur). `tests/win-fenetre/desinst.js` — désinstalleur dans la vraie app, sur Windows Server et Windows 11 (CI).
 - `tests/win-smoke.js` — scripts réels sur Windows en lecture seule, lancé par la CI (voir le journal de l'étape « Test sur Windows réel »). PowerShell ignore la casse : jamais deux variables qui ne diffèrent que par la casse.
 - `node tests/preview.js` — captures de l'aperçu (`?fast`, `?admin=0` pour simuler sans droits, `?nointro`).
 - Sur Windows : `npm install && npm start` ; `npm run dist` → `dist/`.

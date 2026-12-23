@@ -143,7 +143,7 @@ function create(o) { // o : { b, log, games, store, shell, desktop, backups, env
     try { if (a.st === 'win') throw new Error('ligne inconnue'); pid = b.runLine('"' + (a.u.msi ? P.join(E.win, 'System32', 'msiexec.exe') : a.u.exe) + '"' + (a.u.args ? ' ' + a.u.args : '')); }
     catch (e) { job = null; await b.open('ms-settings:appsfeatures'); return { ok: true, settings: true }; }
     o.log('uninst:' + a.name, 'Désinstallation : ' + a.name, 'lancée');
-    me.w = b.psStream('uninstWatch', { pid: pid || 0, pp: process.pid, at: me.at, key: a.key, exe: me.s.hadExe ? a.exe : '' }, m => { if (job !== me) return; me.m = m; const s = progress(me.s, m, now()); if (s !== 'run') end(s); }, e => { if (job === me && me.st === 'run') { me.lost = true; } });
+    me.w = b.psStream('uninstWatch', { pid: pid || 0, pp: process.pid, at: me.at, key: a.key, exe: me.s.hadExe ? a.exe : '', dir: a.loc && zone(a.loc, E) ? norm(a.loc) : me.s.hadExe && zone(P.dirname(a.exe), E) ? P.dirname(a.exe) : '' }, m => { if (job !== me) return; me.m = m; const s = progress(me.s, m, now()); if (s !== 'run') end(s); }, e => { if (job === me && me.st === 'run') { me.lost = true; } });
     return { ok: true };
   }
   /* « Continuer » : l'utilisateur dit que c'est fini ; l'entrée de Windows décide. */
@@ -151,7 +151,7 @@ function create(o) { // o : { b, log, games, store, shell, desktop, backups, env
     if (!job) return { st: 'none' };
     if (job.st === 'run' && job.a.key && (force || job.lost)) { const here = await b.ps('keyHere', { key: job.a.key }); if (!job || job.st !== 'run') return state(); if (!here || (force && job.s.hadExe && !there(job.a.exe))) end('gone'); else if (force) end('kept'); }
     if (!job) return { st: 'none' };
-    return { st: job.st, msg: job.msg || '', wait: job.st === 'run' && !!job.s.gone, idle: !!(job.s.launcher && job.s.quiet && now() - job.s.quiet > 4000) };
+    return { st: job.st, msg: job.msg || '', who: (job.m && arr(job.m.n)) || [], wait: job.st === 'run' && !!job.s.gone, idle: !!(job.s.launcher && job.s.quiet && now() - job.s.quiet > 4000) };
   }
 
   /* Contenu d'un dossier : taille, premiers noms, fichiers personnels possibles. Les liens ne sont jamais suivis. */
