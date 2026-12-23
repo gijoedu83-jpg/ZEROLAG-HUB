@@ -61,10 +61,46 @@ jobs:
         timeout-minutes: 8
         run: node tests/win-publie/essai.js
         env: { PART: '3' }
-      - name: "Bilan, connexion, jeux, pilotes, nettoyage"
-        timeout-minutes: 8
+      - name: "Lecture : health"
+        timeout-minutes: 4
         run: node tests/win-publie/essai.js
-        env: { PART: '4' }
+        env: { PART: '4', APPEL: 'health' }
+      - name: "Lecture : netInfo"
+        timeout-minutes: 4
+        run: node tests/win-publie/essai.js
+        env: { PART: '4', APPEL: 'netInfo' }
+      - name: "Lecture : games"
+        timeout-minutes: 4
+        run: node tests/win-publie/essai.js
+        env: { PART: '4', APPEL: 'games' }
+      - name: "Lecture : drvScan"
+        timeout-minutes: 4
+        run: node tests/win-publie/essai.js
+        env: { PART: '4', APPEL: 'drvScan' }
+      - name: "Lecture : action tempClean scan"
+        timeout-minutes: 4
+        run: node tests/win-publie/essai.js
+        env: { PART: '4', APPEL: 'action tempClean scan' }
+      - name: "Lecture : action pkgClean scan"
+        timeout-minutes: 4
+        run: node tests/win-publie/essai.js
+        env: { PART: '4', APPEL: 'action pkgClean scan' }
+      - name: "Lecture : action werClean scan"
+        timeout-minutes: 4
+        run: node tests/win-publie/essai.js
+        env: { PART: '4', APPEL: 'action werClean scan' }
+      - name: "Lecture : action browserClean scan"
+        timeout-minutes: 4
+        run: node tests/win-publie/essai.js
+        env: { PART: '4', APPEL: 'action browserClean scan' }
+      - name: "Lecture : action recycleClean scan"
+        timeout-minutes: 4
+        run: node tests/win-publie/essai.js
+        env: { PART: '4', APPEL: 'action recycleClean scan' }
+      - name: "Lecture : action werClean run"
+        timeout-minutes: 4
+        run: node tests/win-publie/essai.js
+        env: { PART: '4', APPEL: 'action werClean run' }
       - name: "Réglages, Boost, PC d'origine"
         timeout-minutes: 6
         run: node tests/win-publie/essai.js
