@@ -12,6 +12,10 @@ Déjà installé : cliquez sur le bouton de version en bas à gauche pour mettre
 - **Quand un jeu occupe tout le processeur**, le compteur pouvait rester vide ou figé 4 à 6 secondes au moment où il apparaît. Il s'ouvre maintenant tout de suite.
 - La priorité du jeu ne change pas : seul l'affichage du compteur passe devant les programmes ordinaires, puis reprend sa priorité d'origine.
 
+## Installation et mises à jour plus rapides
+- L'installateur vérifie que ZeroLag est fermé avec une commande Windows bien plus rapide. Sur certains PC, l'ancienne vérification faisait attendre plusieurs minutes sans rien afficher.
+- Le gain est complet à partir de la prochaine mise à jour : cette fois encore, l'ancienne version se retire à l'ancienne manière.
+
 ## Moins de notifications
 - **Au lancement d'un jeu** : plus de message « Boost » si le compteur FPS l'affiche déjà dans le jeu.
 - **À la fin d'une partie** : un seul message, l'arrêt du Boost et le rapport ensemble.
@@ -22,6 +26,7 @@ Déjà installé : cliquez sur le bouton de version en bas à gauche pour mettre
 ## Contrôles
 - Essayée sur de vraies machines Windows (Windows 11 et Windows Server) : réglages, Boost, compteur FPS, moniteur, désinstalleur, installation et désinstallation.
 - Compteur FPS ouvert avec le processeur à 100 % : moins de 0,3 seconde à chaque fois, contre 1,5 à 3,8 secondes à la première ouverture auparavant.
+- Mise à jour depuis la 1.1.18 avec l'app ouverte : réglages, sauvegardes et raccourcis gardés, app rouverte toute seule.
 - Antivirus de Windows : aucune alerte sur l'installateur, la version portable et l'app en marche.
 
 ## Engagements
