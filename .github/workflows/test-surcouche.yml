@@ -1,5 +1,6 @@
 name: Test surcouche (Windows réel)
 on:
+  workflow_dispatch:
   push:
     branches: ['claude/**']
     paths: ['tests/win-ov/**', '.github/workflows/test-surcouche.yml', 'src/main/fps.js', 'src/main/front.js', 'src/main/overlay.js', 'src/main/ps-scripts.js']

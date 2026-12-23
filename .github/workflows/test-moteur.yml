@@ -1,5 +1,6 @@
 name: Test moteur (Windows réel)
 on:
+  workflow_dispatch:
   push:
     branches: ['claude/**']
     paths: ['tests/win-moteur/**', '.github/workflows/test-moteur.yml', 'src/shared/engine.js', 'src/shared/catalog.js', 'src/shared/netcard.js', 'src/main/ps-scripts.js', 'src/main/backend-win.js', 'src/main/reg.js', 'src/main/store.js']

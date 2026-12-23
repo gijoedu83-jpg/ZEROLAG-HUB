@@ -1,5 +1,6 @@
 name: Test fenêtre (Windows réel)
 on:
+  workflow_dispatch:
   push:
     branches: ['claude/**']
     paths: ['tests/win-fenetre/**', 'src/shared/engine.js', 'src/main/watcher.js', '.github/workflows/test-fenetre.yml', 'src/main/main.js', 'src/renderer/**', 'src/shared/catalog.js']
