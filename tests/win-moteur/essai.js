@@ -23,7 +23,6 @@ const plan = async () => ((await run('powercfg.exe', ['/getactivescheme'])).out.
   const chrono = (f, a) => { const t = Date.now(); try { execFileSync(f, a, { stdio: 'ignore' }); } catch (e) {} return Date.now() - t; };
   console.log('      lancements (ms) : programme ' + [1, 2, 3].map(() => chrono('cmd.exe', ['/c', 'exit'])).join(', ') + ' · PowerShell ' + [1, 2, 3].map(() => chrono('powershell.exe', ['-NoProfile', '-Command', '1'])).join(', '));
   { const l = []; for (let i = 0; i < 3; i++) { const t = Date.now(); await be.ps('memFree'); l.push(Date.now() - t); } ok(Math.min(...l) < 3000, 'une lecture simple est rapide, quels que soient les modules PowerShell du PC (ms)', l); }
-  if (process.env.ZLPART === 'boost') console.log('      sans se limiter aux modules de Windows : ' + chrono('powershell.exe', ['-NoProfile', '-Command', 'ConvertTo-Json 1']) + ' ms');
   for (const [o, k] of [[be, 'ps'], [B, 'ps'], [be, 'run']]) { const f = o[k]; o[k] = async (...a) => { const t = Date.now(); try { return await f(...a); } finally { if (Date.now() - t > 4000) console.log('      ' + (Date.now() - t) + ' ms : ' + a[0] + (k === 'run' ? ' ' + a[1].join(' ').slice(0, 60) : '')); } }; }
   const E = createEngine(be); await E.snapshot();
 
@@ -179,7 +178,7 @@ const plan = async () => ((await run('powercfg.exe', ['/getactivescheme'])).out.
     store.set('boost', { plan: true, sync: false, pauseUpdate: true, back: false, net: false, close: [] }); const p0 = await plan(), o0 = await ov();
     let r = await E.boost(true); ok(r.state.pw === 'Performances ultimes' && await plan() !== p0, 'PC fixe : Performances ultimes', r.steps); await E.boost(false); ok(await plan() === p0, 'rendu');
     store.set('laptop', true); r = await E.boost(true); ok(r.state.pw === 'Meilleures performances' && await plan() === C.POWER.balanced && await ov() === 'ded574b5-45a0-4f42-8737-46345c09c238', 'portable : Équilibré + Meilleures performances', r.steps);
-    await until(async () => await sv('wuauserv') === 'STOPPED', 20000); await run('sc.exe', ['start', 'wuauserv']); await until(async () => await sv('wuauserv') === 'RUNNING', 15000); const h = await E.holdPause(); ok(h >= 1 && await until(async () => await sv('wuauserv') === 'STOPPED', 15000), 'service relancé par Windows : remis en pause', h);
+    await until(async () => await sv('wuauserv') === 'STOPPED', 20000); await run('sc.exe', ['start', 'wuauserv']); await until(async () => await sv('wuauserv') === 'RUNNING', 15000); const h = await E.holdPause(); const t1 = Date.now(), arr = await until(async () => await sv('wuauserv') === 'STOPPED', 60000); ok(h >= 1 && arr, 'service relancé par Windows : remis en pause', [h, await sv('wuauserv'), Date.now() - t1]); // Windows 11 met parfois plus de 15 s à l'arrêter
     await E.boost(false); ok(await plan() === p0 && await ov() === o0, 'portable : tout est rendu', [await plan(), await ov()]); ok(await until(async () => await sv('wuauserv') === 'RUNNING', 15000), 'Windows Update relancé'); store.set('laptop', null); store.set('boost', {});
     const c = await E.procCpu(); ok(Array.isArray(c) && typeof c.rx === 'number', 'programmes gourmands et réception', { n: c.length, rx: c.rx });
     // Coupé aussitôt lancé : l'indexation est encore en train de s'arrêter, elle doit repartir quand même

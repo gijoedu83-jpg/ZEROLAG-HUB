@@ -21,13 +21,13 @@ Déjà installé : cliquez sur le bouton de version en bas à gauche pour mettre
 - **Alertes utiles** : économiseur d'énergie de Windows resté actif, téléchargement qui occupe la connexion pendant que vous jouez.
 - Chaque point se coupe, pour tous les jeux ou jeu par jeu. Tout est rendu à l'arrêt.
 
-Mesuré sur un vrai Windows, avec un programme de test à la place du jeu et un processeur à 4 cœurs :
+Mesuré sur un vrai Windows 11, avec un programme de test à la place du jeu et un processeur à 4 cœurs :
 
 | | Images par seconde | 1 % low |
 |---|---|---|
-| Jeu seul | 183 | 99 |
-| Avec des programmes de fond qui travaillent | 138 | 52 |
-| Les mêmes, Boost activé | **182** | **105** |
+| Jeu seul | 196 | 151 |
+| Avec des programmes de fond qui travaillent | 134 | 59 |
+| Les mêmes, Boost activé | **198** | **163** |
 
 Le gain dépend de ce qui tourne chez vous : important si le processeur est chargé, faible si rien ne tourne à côté.
 
@@ -59,6 +59,8 @@ Internet se coupe quelques secondes au moment d'appliquer : l'app prévient touj
 - Un téléchargement ou un envoi qui a occupé la connexion pendant la partie est signalé, avec son débit et sa durée.
 
 ## Corrections
+- **Lectures de Windows accélérées** : l'app ne cherche plus que dans les outils de Windows. Sur un PC qui a beaucoup de modules PowerShell installés, chaque lecture pouvait prendre plus de 20 secondes, contre moins d'une maintenant. Le Boost démarre d'autant plus vite.
+- Boost coupé juste après son lancement : l'indexation de Windows est toujours relancée.
 - Un PC fixe branché sur un onduleur n'est plus pris pour un portable.
 - L'analyse ne peut plus ouvrir une fenêtre d'outil Windows : elle lit, c'est tout.
 - Analyse du PC : le conseil « Connexion à la box instable » ne pouvait jamais s'afficher.
