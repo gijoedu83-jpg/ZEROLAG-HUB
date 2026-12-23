@@ -20,7 +20,7 @@ async function loop(nom, ms, extra) {
 }
 async function serie(nom, max1, maxG, lent) {
   console.log('\n===== ' + nom); const v = await loop('ancienne', 12000); const n = await loop('nouvelle', 12000), g = await loop('accueil', 6000);
-  if (lent && (v.first > max1 || v.max > maxG)) { console.log('       machine saturée : l’ancienne lecture prend ' + v.first + ' ms puis jusqu’à ' + v.max + ' ms, seuils pris sur elle'); max1 = Math.max(max1, v.first); maxG = Math.max(maxG, v.max); }
+  if (lent && (v.first > max1 || v.max > maxG)) { console.log('       machine saturée : l’ancienne lecture prend ' + v.first + ' ms puis jusqu’à ' + v.max + ' ms, seuils pris sur elle avec 50 % de marge (un seul lancement de référence)'); max1 = Math.max(max1, Math.round(v.first * 1.5)); maxG = Math.max(maxG, Math.round(v.max * 1.5)); }
   ok(n.first > 0 && n.first < max1, nom + ' : première mesure en moins de ' + max1 + ' ms', n.first); ok(n.max < maxG, nom + ' : jamais plus de ' + maxG + ' ms entre deux mesures', n.max); ok(!n.err && !g.err, nom + ' : aucune erreur', [n.err.slice(0, 300), g.err.slice(0, 300)]); ok(g.got.length > 3 && g.first < max1 + 1000, nom + ' : carte graphique de l’Accueil', [g.first, g.got.length]); return n;
 }
 async function juste() { // processeur occupé, disque qui écrit : valeurs lues par la nouvelle boucle face à celles de Windows

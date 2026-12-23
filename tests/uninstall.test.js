@@ -47,7 +47,7 @@ ok(dec({ w: 'local', top: ['app-1.0.91', 'packages', 'Update.exe', 'SquirrelSetu
 ok(dec({ w: 'roam', files: 0, top: [] }).safe && !dec({ w: 'roam', files: 0, top: [], more: true }).safe, 'dossier vide, sauf s’il est illisible');
 
 /* Faux Windows : C:\ → dossier temporaire ; Corbeille = dossier à part. */
-const T = fs.mkdtempSync(path.join(os.tmpdir(), 'zlun-')), real = p => (/^[a-z]:/i.test(p) ? path.join(T, p[0].toLowerCase(), ...p.slice(2).split('\\').filter(Boolean)) : p);
+const T = fs.mkdtempSync(path.join(os.tmpdir(), 'zlun-')), real = p => (/^[a-z]:/i.test(p) && !p.toLowerCase().startsWith(T.toLowerCase()) ? path.join(T, p[0].toLowerCase(), ...p.slice(2).split('\\').filter(Boolean)) : p);
 const ff = { existsSync: p => fs.existsSync(real(p)), promises: Object.fromEntries(['readdir', 'lstat', 'rmdir', 'mkdir', 'unlink', 'readFile', 'writeFile'].map(k => [k, (p, ...a) => fs.promises[k](real(p), ...a)])) };
 const put = (p, n) => { fs.mkdirSync(path.dirname(real(p)), { recursive: true }); fs.writeFileSync(real(p), Buffer.alloc(n || 10)); };
 function pc(o) {
