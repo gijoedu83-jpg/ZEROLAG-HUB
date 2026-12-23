@@ -1,0 +1,26 @@
+name: Mesure Boost (temporaire)
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['tests/mesure/**', '.github/workflows/mesure-boost.yml']
+permissions:
+  contents: read
+jobs:
+  mesure:
+    strategy:
+      fail-fast: false
+      matrix:
+        include: [{ os: windows-latest, arch: x64 }, { os: windows-11-arm, arch: arm64 }]
+    runs-on: ${{ matrix.os }}
+    continue-on-error: true
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" ${{ matrix.arch }}
+          cl /nologo /O2 /EHsc tests\mesure\jeu.cpp /Fe:%RUNNER_TEMP%\jeu.exe
+      - shell: bash
+        run: node tests/mesure/mesure.js "$(cygpath -w "$RUNNER_TEMP/jeu.exe")"
+      - shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\mesure\etat.ps1
