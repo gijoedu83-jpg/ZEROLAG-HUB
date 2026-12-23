@@ -24,6 +24,7 @@ jobs:
         run: |
           # L'antivirus prend provjobd.exe (liaison de la machine avec GitHub) pour « Trojan:Win32/Gracing.I » et l'arrête dès qu'un programme lit les processus : machine perdue.
           # Seuls les programmes de GitHub sont donc ignorés, jamais ZeroLag ni ses dossiers.
+          for ($i = 0; $i -lt 12 -and (Get-Service WinDefend).Status -ne 'Running'; $i++) { Start-Service WinDefend -ErrorAction SilentlyContinue; Start-Sleep 5 } # machine à peine démarrée : protection pas encore en marche
           Set-MpPreference -DisableRealtimeMonitoring $false -DisableBehaviorMonitoring $false -DisableIOAVProtection $false # éteinte d'origine sur certaines machines de GitHub
           $r = Split-Path (Split-Path (Get-Process Runner.Worker | Select-Object -First 1).Path); $g = @($r, $env:RUNNER_TOOL_CACHE) + @(Get-Process provjobd* | ForEach-Object { $_.Path } | Where-Object { $_ }); Add-MpPreference -ExclusionPath $g
           foreach ($x in (Get-MpPreference).ExclusionPath) { if ($g -notcontains $x) { Remove-MpPreference -ExclusionPath $x } }
@@ -55,6 +56,7 @@ jobs:
         run: |
           # L'antivirus prend provjobd.exe (liaison de la machine avec GitHub) pour « Trojan:Win32/Gracing.I » et l'arrête dès qu'un programme lit les processus : machine perdue.
           # Seuls les programmes de GitHub sont donc ignorés, jamais ZeroLag ni ses dossiers.
+          for ($i = 0; $i -lt 12 -and (Get-Service WinDefend).Status -ne 'Running'; $i++) { Start-Service WinDefend -ErrorAction SilentlyContinue; Start-Sleep 5 } # machine à peine démarrée : protection pas encore en marche
           Set-MpPreference -DisableRealtimeMonitoring $false -DisableBehaviorMonitoring $false -DisableIOAVProtection $false # éteinte d'origine sur certaines machines de GitHub
           $r = Split-Path (Split-Path (Get-Process Runner.Worker | Select-Object -First 1).Path); $g = @($r, $env:RUNNER_TOOL_CACHE) + @(Get-Process provjobd* | ForEach-Object { $_.Path } | Where-Object { $_ }); Add-MpPreference -ExclusionPath $g
           foreach ($x in (Get-MpPreference).ExclusionPath) { if ($g -notcontains $x) { Remove-MpPreference -ExclusionPath $x } }
