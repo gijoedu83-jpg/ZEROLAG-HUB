@@ -343,3 +343,5 @@
   - Alertes GitHub (20, outils de fabrication seulement, rien dans l'app livrée) : `overrides` tar 8, minimatch 11, semver 7.8.6, plist 5 → `npm audit` = 0 sans changer electron-builder. Les alertes se ferment sur GitHub à la fusion dans `main`.
   - 7109973 : fabrication et désinstallation propre vertes sur vrai Windows avec les nouveaux outils ; réinstaller par-dessus ne retire rien ; écran agrandi à 125, 150, 200 % vert.
   - Windows ARM (app x64 traduite par Windows) : mise à jour 1.1.15 → 1.1.16 réussie, première ouverture très lente (93 et 243 s sur une machine d'essai lente), ouvertures suivantes normales. Analyses à la demande de l'antivirus : rien. Surveillance en temps réel non prouvée au premier essai (machine qui ignorait C: et D:, témoin non détecté) : essai corrigé.
+- **1.1.17 en préparation (23/12, « Quand tu as fini publie la 1.1.17 »)** : version, description et images prêtes ; 14 bancs Windows lancés sur fdb8238. Publication après l'antivirus et les deux essais de 3 h (fin vers 11 h UTC).
+  - Essai de 60 min, toutes les pages en boucle (3 960 ouvertures) : aucune fuite, mémoire 386 → 374 Mo, processeur 1,5 → 1,8 %.
