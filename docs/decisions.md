@@ -1,6 +1,6 @@
 # Décisions (la plus récente en haut)
 
-- **23/12, notifications compactes** (choix « A », puis « 40 % plus petite au lieu de 60 ») : 360 px de large, hauteur du texte, sombre et un peu transparente, sans contour lumineux, ni barre de temps, ni nom de l'app. Titre de 15 px, texte de 13 px, textes raccourcis (deux lignes au plus en général). Croix gardée sur la question « Ajouter ce jeu ? ».
+- **23/12, apparence des notifications inchangée** (« Annule et conserve les tailles actuelles ») : version compacte essayée puis retirée, taille, style et textes d'origine gardés. Ne pas la reproposer sans demande. Seul leur nombre baisse (ci-dessous).
 
 - **23/12, notifications allégées** (demande : « trop de notifs gâcheraient l'utilisation », « une notif de boost alors qu'il y a un compteur FPS qui l'indique est envahissant ») : rien au lancement quand le compteur FPS affiche déjà « BOOST » dans le jeu ; un seul message à la fin (arrêt du Boost et rapport ensemble) ; pendant un test du Boost, seulement les messages du test. En jeu : une alerte au plus de chaque sorte par partie, la même application pas répétée avant 7 jours, la connexion pas avant 1 jour, et rien pour une application que ZeroLag a déjà mise en retrait (le joueur n'a rien à faire). Alertes coupées dans les réglages : plus de notification « Nouveau jeu reconnu », la carte de l'Accueil suffit. Règle à garder : une notification seulement si le joueur a quelque chose à faire ou à savoir.
 

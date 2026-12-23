@@ -107,7 +107,7 @@ function create({ BrowserWindow, screen, globalShortcut, engine, session, notify
       if (ph.m0 === null) { if (!ph.mAt) ph.mAt = Date.now(); if (Date.now() - ph.mAt < 2000) { hide(); return; } ph.m0 = f.mnow || f.mode || ''; }
       else if (win && win.isVisible() && ph.m0 === 'direct') {
         ph.bad = (f.mnow || f.mode) === 'composed' ? ph.bad + 1 : 0;
-        if (ph.bad >= 3) { ph.blocked = true; notify('Compteur FPS masqué', 'Il ajoutait de la latence à ce jeu. Réglable dans Jeux › Compteur FPS.', 'warn'); hide(); return; }
+        if (ph.bad >= 3) { ph.blocked = true; notify('Compteur FPS masqué', 'Il ajoutait une image de latence à ce jeu : masqué pour cette partie. Réglable dans Jeux › Compteur FPS.', 'warn'); hide(); return; }
       }
     }
     const pos = POS.includes(c.ovPos) ? c.ovPos : 'tl';

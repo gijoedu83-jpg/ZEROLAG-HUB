@@ -1,8 +1,6 @@
 <p align="center"><img src="https://raw.githubusercontent.com/gijoedu83-jpg/ZEROLAG-HUB/main/build/icon.png" width="96" alt="ZeroLag Hub"></p>
 
-**ZeroLag Hub 1.1.19** : des notifications plus rares et plus discrètes.
-
-<p align="center"><img src="https://raw.githubusercontent.com/gijoedu83-jpg/ZEROLAG-HUB/main/docs/images/notifications-1.1.19.png" width="760" alt="Notifications avant et après (données d'exemple)"></p>
+**ZeroLag Hub 1.1.19** : des notifications plus rares, seulement quand elles servent.
 
 ### Téléchargement
 - **ZeroLag-Hub-Setup-1.1.19.exe** : installateur (sans droits administrateur, installation pour l'utilisateur).
@@ -16,11 +14,6 @@ Déjà installé : cliquez sur le bouton de version en bas à gauche pour mettre
 - **Pendant la partie** : une seule alerte d'application gourmande, et la même application n'est pas signalée de nouveau avant 7 jours.
 - **Application déjà mise en retrait par ZeroLag** : plus de message, vous n'avez rien à faire.
 - **Alertes coupées dans les réglages** : la notification « Nouveau jeu reconnu » ne s'affiche plus non plus. La proposition reste sur l'Accueil.
-
-## Plus discrètes
-- **Environ 40 % plus petites**, un peu transparentes, sans contour lumineux ni barre de temps.
-- **Textes plus courts** : l'essentiel d'abord, le détail reste dans l'app.
-- Elles apparaissent en douceur, sans traverser l'écran.
 
 ## Engagements
 - Tout réglage est annulable, et l'app s'adapte à votre PC.

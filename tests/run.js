@@ -521,7 +521,7 @@ function fakeBackend(admin) {
   let mon = { apps: [{ name: 'OneDrive', cpu: 14 }, { name: 'svchost', cpu: 30, sys: true }, { name: 'cs2', cpu: 60 }] };
   const notes2 = [];
   const eng2 = { settings: () => ({ autoBoost: true, bgAlert: true }), cachedGames: () => [{ name: 'CS2', exe: 'C:\\G\\cs2.exe' }], boostState: () => ({ at: 1 }), boost: async () => ({ ok: true }), monitor: async () => mon };
-  const w2 = W.create({ engine: eng2, run: async () => ({ code: 0, out: '"cs2.exe","9"' }), notify: (t, x) => notes2.push(t + ' ' + x), onChange: () => {} });
+  const w2 = W.create({ engine: eng2, run: async () => ({ code: 0, out: '"cs2.exe","9"' }), notify: (t, x) => notes2.push(x), onChange: () => {} });
   for (let i = 0; i < 12; i++) await w2._tick();
   chk(notes2.length === 1 && /OneDrive/.test(notes2[0]), 'alerte unique pour l’application gourmande (' + notes2.length + ')');
   let monCalls = 0; const notes4 = [];
