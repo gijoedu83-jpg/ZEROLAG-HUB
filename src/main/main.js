@@ -98,7 +98,7 @@ function winBox() {
   return { width, height, ...min, x: Math.max(a.x, Math.min(m.x, a.x + a.width - width)), y: Math.max(a.y, Math.min(m.y, a.y + a.height - height)) };
 }
 /* Sous 1000 × 600 (petit écran agrandi à 150 % ou plus par Windows), l'interface est réduite d'autant : rien ne se chevauche, tout reste atteignable. */
-function fitZoom(w) { const [cw, ch] = w.getContentSize(); if (w.isMinimized() || cw < 300) return; const z = Math.max(.6, Math.min(1, cw / 1000, ch / 600)); if (Math.abs(w.webContents.getZoomFactor() - z) > .004) w.webContents.setZoomFactor(z); }
+function fitZoom(w) { const [cw, ch] = w.getContentSize(); if (w.isMinimized() || cw < 300) return; const z = Math.max(.5, Math.min(1, cw / 1000, ch / 600)); if (Math.abs(w.webContents.getZoomFactor() - z) > .004) w.webContents.setZoomFactor(z); }
 function keepBox(w) { // enregistré une fois le déplacement fini ; plein écran : la taille d'avant est gardée
   let t = null; const put = () => { if (w.isDestroyed() || !backend) return; const o = backend.store.get('winBox') || {}; backend.store.set('winBox', Object.assign({}, w.getNormalBounds(), { max: w.isMinimized() ? !!o.max : w.isMaximized() })); }, later = () => { clearTimeout(t); t = setTimeout(put, 600); };
   for (const e of ['resize', 'move', 'maximize', 'unmaximize']) w.on(e, later);
