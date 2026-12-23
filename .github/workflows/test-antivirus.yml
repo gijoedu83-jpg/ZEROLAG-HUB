@@ -10,7 +10,7 @@ permissions:
   actions: read
   statuses: write # relevé de la machine toutes les 10 s, lisible même si elle se fige (tests/win-publie/pouls.js)
 env:
-  RUN: '51335181800'
+  RUN: '51337117825'
 jobs:
   temoin:
     runs-on: ${{ matrix.os }}
