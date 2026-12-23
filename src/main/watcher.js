@@ -8,7 +8,7 @@ function parseTasklist(out) {
   return names;
 }
 
-function create({ engine, run, notify, onChange, onBoost, onEnd, onTick, intervalMs, minRunMs }) {
+function create({ engine, run, notify, onChange, onBoost, onEnd, onSeen, onTick, intervalMs, minRunMs }) {
   const MIN_RUN = minRunMs === undefined ? 60000 : minRunMs;
   let timer = null, games = [], gamesAt = 0, current = null, playing = null, busy = false, n = 0;
   let hot = {}, told = {}; // alertes : application gourmande sur 2 mesures de suite, une seule notification par Boost
@@ -58,7 +58,7 @@ function create({ engine, run, notify, onChange, onBoost, onEnd, onTick, interva
     if (runAt !== n) { if (n % ALERT_EVERY) return; const r = await run('tasklist.exe', ['/fo', 'csv', '/nh']); if (!r.out) return; runSet = parseTasklist(r.out); }
     if (runSet.has(base(left))) return;
     const exe = left; left = null; const g = ((await engine.gamesSeen()) || []).find(x => x.exe === exe); if (!g) return; // ajouté ou ignoré entre-temps
-    notify('Nouveau jeu reconnu', g.name + ' n’est pas dans votre liste. Ajoutez-le depuis l’Accueil.'); onChange();
+    if (onSeen) onSeen(g); else notify('Nouveau jeu reconnu', g.name + ' n’est pas dans votre liste. Ajoutez-le depuis l’Accueil.'); onChange();
   }
   async function alerts(tell) {
     const apps = engine.procCpu ? await engine.procCpu() : ((await engine.monitor()) || {}).apps; if (!apps) return; // lecture légère en priorité basse

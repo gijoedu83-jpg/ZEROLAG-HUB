@@ -200,8 +200,17 @@ function gpuLiveTouch() {
   return gpuLive.last;
 }
 const NOTES = require('./notes');
-const notes = NOTES.create({ open: NOTES.opener({ BrowserWindow, screen: () => require('electron').screen }), fallback: n => new Notification({ title: n.title, body: n.body, icon: ICON, silent: true }).show() });
-function notify(title, body, kind) { if (!quitting) notes.notify(title, body, kind); }
+const notes = NOTES.create({ open: NOTES.opener({ BrowserWindow, screen: () => require('electron').screen }), fallback: n => new Notification({ title: n.title, body: (n.acts && n.acts.plain) || n.body, icon: ICON, silent: true }).show() });
+function notify(title, body, kind, acts) { if (!quitting) notes.notify(title, body, kind, acts); }
+/* Jeu reconnu pendant un Boost et absent de la liste : proposé une fois le jeu fermé, avec la réponse dans la notification. */
+function seenNote(g) {
+  notify('Nouveau jeu reconnu', g.name + ' n’est pas dans votre liste. L’ajouter ?', '', { ok: 'Ajouter', no: 'Ignorer', plain: g.name + ' n’est pas dans votre liste. Ajoutez-le depuis l’Accueil.', on: async k => {
+    if (k === 'no') { engine.seenIgnore(g.exe); return refreshUi(); } if (k !== 'ok') return;
+    const r = await engine.seenAdd(g.exe).catch(e => ({ ok: false, msg: e.message })); if (!r.ok) { notify('Ajout impossible', r.msg, 'warn'); return refreshUi(); }
+    notify('Jeu ajouté', g.name + ' est maintenant dans votre liste.');
+    await engine.games().catch(() => {}); gamesChanged(); if (win) win.webContents.send('zl:refresh', 'games'); // liste relue : le Boost automatique le connaît tout de suite
+  } });
+}
 function boostNote(name, r) {
   if (!r || r.already || engine.settings().boostNotify === false) return;
   notify(name ? 'Boost : ' + name : 'Boost activé', r.summary || (r.steps || []).join(' · '), 'boost');
@@ -510,7 +519,7 @@ app.whenReady().then(async () => {
   const playArg = process.argv.find(a => a.startsWith('--play='));
   if (playArg) setTimeout(() => { try { const exe = decodeURIComponent(playArg.slice(7)), g = (engine.cachedGames() || []).find(x => x.exe === exe); if (g) playGame(g); } catch (e) {} }, 2500);
   awake = require('./awake').create(require('electron').powerSaveBlocker);
-  watcher = watcherMod.create({ engine, run: backendWin.run, notify, onTick: keepAwake, onBoost: boostNote, onEnd: boostEnd, onChange: () => { applySettings(); refreshUi(); } });
+  watcher = watcherMod.create({ engine, run: backendWin.run, notify, onTick: keepAwake, onBoost: boostNote, onEnd: boostEnd, onSeen: seenNote, onChange: () => { applySettings(); refreshUi(); } });
   // Rapport de partie : mesures légères pendant le Boost, verdict à la fin (rien n'est envoyé en ligne)
   sessionRec = require('./session').create({ engine, gpuTemp: require('./gputemp').create(), ps: backend.ps, stream: (n, p, d, e) => backend.psStream(n, p, d, e, { low: true }),
     gameName: () => { const c = watcher && (watcher.current() || watcher.playing()); return c ? c.name : ''; }, // seulement un jeu en cours

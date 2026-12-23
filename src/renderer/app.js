@@ -1098,7 +1098,7 @@
     const sc = done ? Math.round(100 * Math.exp(-L.reduce((t, x) => t + (x.w || 0), 0) / 70)) : null; // décroissance douce : plus de vérifications sans score écrasé
     const todo = L.filter(x => !x.ok && !x.info && x.id !== 'admin').length, cb = S.busy.cleanAll, cr = S.cleanRes && Date.now() - S.cleanRes.at < 15 * 60e3 ? S.cleanRes : null;
     const clean = L.find(x => x.id === 'clean');
-    let h = '<div class="home-top"><div class="card home-an">' +
+    let h = (S.boost ? '' : seenHtml()) + '<div class="home-top"><div class="card home-an">' +
       '<div class="home-score">' + (done ? scoreRing(sc * scK()) + '<div class="sc-n"><b data-v="' + sc + '">' + Math.round(sc * scK()) + '</b><small>/ 100</small></div>' : '<div class="sc-wait' + (S.analyzing ? ' spin' : '') + '">' + icon(S.analyzing ? 'refresh' : 'search') + '</div>') + '</div>' +
       '<div class="home-an-t"><div class="g-t">Santé du PC</div><h2>' + (cb ? 'Nettoyage en cours…' : S.analyzing ? 'Analyse en cours…' : !done ? 'Analysez votre PC' : !todo ? 'PC en bonne santé' : todo + ' point' + (todo > 1 ? 's' : '') + ' à améliorer') + '</h2>' +
       '<p>' + (cb ? esc(CLEAN_LBL[S.cleanCur] || 'Préparation') + '…' : cr && !S.analyzing ? '<b class="an-res">' + icon('ok') + fmtB(cr.freed) + ' libérés</b>' + (cr.left >= 50 * MB ? ' · <span title="Fichiers utilisés par Windows ou une application ouverte : ils ne sont plus comptés comme à nettoyer">' + fmtB(cr.left) + ' en cours d’utilisation</span>' : '') : S.analyzing ? 'Fichiers inutiles, disques, démarrage, mémoire, pilote graphique…' : !done ? 'Fichiers inutiles, disques, démarrage, mémoire, pilote graphique. Rien n’est modifié.' : !todo ? 'Rien à entretenir pour le moment.' : 'Score indicatif. « Tout entretenir » fait le nettoyage recommandé.') + '</p>' +
@@ -1125,7 +1125,7 @@
         '<button class="btn out ico" data-go="entretien:nettoyage" title="Modifier la sélection" aria-label="Modifier la sélection">' + icon('gear') + '</button><button class="btn out" data-act="homeClean"' + (S.busy.cleanAll || !names.length ? ' disabled' : '') + '>' + icon('trash') + (S.busy.cleanAll ? 'Nettoyage…' : 'Nettoyer') + '</button></div>'; }
     // Performances : un seul bloc de mesures, distinct de la carte d'action du nettoyage (même ligne, même hauteur)
     h += '<div class="card home-perf" data-go="pc:moniteur" title="Ouvrir le moniteur détaillé" role="link" tabindex="0"><div class="mini" id="mini">' + miniHtml() + '</div></div></div>';
-    h += homeProfiles() + driftHtml() + (S.boost ? '' : seenHtml());
+    h += homeProfiles() + driftHtml();
     const games = (S.games || []).map((g, i) => ({ g, i, at: ((S.settings.played || {})[g.exe]) || 0 })).sort((a, b) => b.at - a.at || a.g.name.localeCompare(b.g.name, 'fr'));
     h += '<div class="bar-top hsec"><div class="group" style="margin:0;padding:0">Jouer avec Boost<span class="slots-n">' + homeSlots(games).filter(Boolean).length + ' / 4 emplacements</span></div><span class="grow"></span><button class="btn out sm" data-go="jeux:jeux">' + icon('plus') + 'Gérer les jeux</button></div>';
     const slots = homeSlots(games);

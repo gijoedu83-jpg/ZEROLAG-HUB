@@ -17,3 +17,7 @@ html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
 .t.warn { box-shadow: inset 0 0 0 1px rgba(255, 180, 77, .45), 0 10px 30px rgba(0, 0, 0, .5); }
 .t.warn .t-app { color: #ffb44d; }
 .t.warn .t-bar { background: #ffb44d; }
+.t-acts { display: flex; gap: 8px; margin-top: 10px; } .t-acts[hidden], .t-x[hidden] { display: none; }
+.t-acts button { font: 600 13px/1 'Exo2', 'Segoe UI', sans-serif; padding: 8px 16px; border: 0; border-radius: 9px; color: #dbe5ef; background: rgba(148, 178, 208, .14); cursor: pointer; } .t-acts button:hover { background: rgba(148, 178, 208, .24); }
+.t-acts .pri { color: #04110f; background: linear-gradient(90deg, #19d3f0, #39f08a); } .t-acts .pri:hover { background: linear-gradient(90deg, #4be0f7, #6bf7a9); }
+.t-x { position: absolute; top: 6px; right: 8px; width: 26px; height: 26px; border: 0; border-radius: 8px; font: 600 18px/1 'Segoe UI', sans-serif; color: #8796a8; background: none; cursor: pointer; } .t-x:hover { color: #e7eef6; background: rgba(148, 178, 208, .16); }
