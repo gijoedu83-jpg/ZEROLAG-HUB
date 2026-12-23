@@ -1,5 +1,7 @@
 # Décisions (la plus récente en haut)
 
+- **23/12, question du comptoir seule** : parmi les trois rendez-vous proposés pour le salon général, seule la question est retenue. Le quiz et la soirée jeux du vendredi ne sont pas installés : ne pas les ajouter sans demande.
+
 - **23/12, juke-box et vidéos** (accord « Applique les deux ») : l'écriture reste ouverte dans ces deux salons (les commandes de musique et les liens collés directement continuent). On ne vote pas pour sa propre vidéo. Ambiances : titres précis plutôt que recherches vagues.
 
 - **23/12, bot Discord** (accord « Applique tout ») : pas de bot tiers ajouté, le bot existant anime le serveur sous le nom « Le Tavernier ». Votes et équipes dans un objet durable, jamais dans KV (lecture retardée possible). Textes des membres toujours neutralisés, seul le rôle du jeu choisi est prévenu.

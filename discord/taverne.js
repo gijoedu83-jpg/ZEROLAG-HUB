@@ -1,6 +1,7 @@
-/* Le Tavernier : partie du bot qui anime un serveur Discord (recherche de joueurs, idées avec vote, coin du hasard, juke-box, vidéos avec vote).
+/* Le Tavernier : partie du bot qui anime un serveur Discord (recherche de joueurs, idées avec vote, coin du hasard, juke-box, vidéos avec vote, question du comptoir).
  * Réglages du service : TAVERNE (secret, JSON : adresses d'envoi, salons, jeux, rôles) et ETAT (objet durable, mémoire exacte des votes et des équipes).
- * Un panneau n'est posé que si son salon est réglé (joueurs, idees, hasard, musique, videos). Sans TAVERNE, rien de tout cela n'est actif. */
+ * Un panneau n'est posé que si son salon est réglé (joueurs, idees, hasard, musique, videos) ; la question du comptoir, si « comptoir » est réglé. Sans TAVERNE, rien de tout cela n'est actif. */
+import { QUESTIONS } from './questions.js';
 const V2 = 1 << 15, PRIVE = 1 << 6, FEU = 0xff7a2f, VERT = 0x2fbf71, OR = 0xf2b63d, ROUGE = 0xd9534f, JOUR = 864e5;
 const txt = content => ({ type: 10, content }), trait = () => ({ type: 14, divider: true, spacing: 1 }), rang = (...c) => ({ type: 1, components: c });
 const bouton = (custom_id, label, emoji, style = 2, disabled = false) => ({ type: 2, style, custom_id, disabled, ...(label ? { label } : {}), ...(emoji ? { emoji: { name: emoji } } : {}) });
@@ -21,13 +22,13 @@ const melange = l => { l = [...l]; for (let k = l.length - 1; k > 0; k--) { cons
 /* ---- mémoire exacte (objet durable) ---- */
 export class Etat {
   constructor(etat) { this.m = etat.storage; }
-  async fetch(req) { const q = await req.json(); return Response.json(await this[({ frein: 1, garde: 1, lit: 1, ote: 1, vote: 1, statut: 1, vient: 1, part: 1, complet: 1, panneau: 1, perimes: 1, classement: 1, sacre: 1 })[q.op] ? q.op : 'rien'](q)); }
+  async fetch(req) { const q = await req.json(); return Response.json(await this[({ frein: 1, garde: 1, lit: 1, ote: 1, vote: 1, statut: 1, vient: 1, part: 1, complet: 1, panneau: 1, perimes: 1, classement: 1, sacre: 1, question: 1, posee: 1 })[q.op] ? q.op : 'rien'](q)); }
   rien() { return null; }
   async frein({ cle, ms, t }) { const d = await this.m.get('f:' + cle) || 0; if (t - d < ms) return { attendre: Math.ceil((ms - (t - d)) / 1000) }; await this.m.put('f:' + cle, t); return {}; }
   async garde({ cle, v }) { await this.m.put(cle, v); return v; }
   async lit({ cle }) { return await this.m.get(cle) || null; }
   async ote({ cle }) { const v = await this.m.get(cle) || null; await this.m.delete(cle); return v; }
-  async vote({ cle, u, s }) { const v = await this.m.get(cle); if (!v || v.statut) return v || null; if (v.v[u] === s) delete v.v[u]; else v.v[u] = s; await this.m.put(cle, v); return v; }
+  async vote({ cle, u, s, fixe }) { const v = await this.m.get(cle); if (!v || v.statut) return v || null; if (v.v[u] === s && !fixe) delete v.v[u]; else v.v[u] = s; await this.m.put(cle, v); return v; }
   async statut({ cle, statut }) { const v = await this.m.get(cle); if (!v) return null; v.statut = statut; await this.m.put(cle, v); return v; }
   async vient({ cle, u }) { const v = await this.m.get(cle); if (!v) return null; if (v.j.includes(u)) return { ...v, deja: true }; if (v.j.length >= v.total) return { ...v, plein: true }; v.j.push(u); await this.m.put(cle, v); return { ...v, vientDeRemplir: v.j.length === v.total }; }
   async part({ cle, u }) { const v = await this.m.get(cle); if (!v) return null; if (!v.j.includes(u)) return { ...v, absent: true }; v.j = v.j.filter(x => x !== u); const rappel = v.rappel; delete v.rappel; await this.m.put(cle, v); return { ...v, ancienRappel: rappel }; }
@@ -35,6 +36,9 @@ export class Etat {
   /* Vidéos en course : celles partagées depuis la dernière perle, la plus aimée d'abord, puis la plus ancienne. */
   async classement({ n, semaine }) { if (semaine && await this.m.get('perle:semaine') === semaine) return null; const d = await this.m.get('perle:depuis') || 0, l = []; for (const [k, v] of await this.m.list({ prefix: 'm:' })) { const p = Object.keys(v.v).length; if (v.t > d && p) l.push({ id: k.slice(2), auteur: v.auteur, texte: v.texte, p, t: v.t }); } return l.sort((a, b) => b.p - a.p || a.t - b.t).slice(0, n); }
   async sacre({ semaine, t }) { await this.m.put('perle:semaine', semaine); if (t) await this.m.put('perle:depuis', t); return {}; }
+  /* Question du comptoir : une par jour prévu, dans l'ordre de la liste ; notée une fois envoyée, pour réessayer si l'envoi échoue. */
+  async question({ jour }) { const c = await this.m.get('comptoir') || { n: -1 }; return c.jour === jour ? null : { n: c.n + 1, ancien: c.id }; }
+  async posee({ jour, id, n, t }) { const c = await this.m.get('comptoir'); if (c && c.id) await this.m.delete('c:' + c.id); await this.m.put('comptoir', { jour, id, n }); await this.m.put('c:' + id, { n, v: {}, t }); return {}; }
   async panneau({ nom, id }) { const a = await this.m.get('p:' + nom) || null; await this.m.put('p:' + nom, id); return { ancien: a }; }
   async perimes({ t }) { const l = []; for (const [k, v] of await this.m.list({ prefix: 'a:' })) if (t - v.t > JOUR) { l.push({ id: k.slice(2), rappel: v.rappel }); await this.m.delete(k); } for (const [k, v] of await this.m.list({ prefix: 'm:' })) if (t - v.t > 30 * JOUR) await this.m.delete(k); for (const [k, v] of await this.m.list({ prefix: 'f:' })) if (t - v > JOUR) await this.m.delete(k); return l; }
 }
@@ -102,6 +106,12 @@ const voix = n => '**' + n + ' vote' + (n > 1 ? 's' : '') + '**';
 export const classement = (T, l) => prive(l.length ? '## 🏆 Le classement\n' + l.map((x, k) => (['🥇', '🥈', '🥉'][k] || '**' + (k + 1) + '.**') + ' <@' + x.auteur + '> : ' + voix(x.p) + ', [voir](' + salon(T, T.videos.salon) + '/' + x.id + ')' + (x.texte ? '\n-# ' + x.texte : '')).join('\n') + '\n\nLa perle de la semaine est sacrée dimanche à 20 h.' : '## 🏆 Le classement\nAucune vidéo n’a encore de vote cette semaine. À toi d’ouvrir le bal !', OR);
 const perle = (T, x) => ({ flags: V2, allowed_mentions: { parse: [], users: [x.auteur] }, components: [boite(OR, txt('## 🏆 La perle de la semaine\n<@' + x.auteur + '> gagne avec ' + voix(x.p) + ' !' + (x.texte ? '\n' + cite(x.texte) : '')), rang(lien('Revoir la vidéo', salon(T, T.videos.salon) + '/' + x.id, '🎬')), txt('-# Prochaine perle dimanche à 20 h.'))] });
 
+export function question(d) {
+  const l = Object.values(d.v), q = QUESTIONS[d.n % QUESTIONS.length], barre = (k, c) => { const x = l.filter(y => y === k).length, r = x ? Math.max(1, Math.round(8 * x / l.length)) : 0; return c.repeat(r) + '⬛'.repeat(8 - r) + '  ' + x; };
+  return { flags: V2, allowed_mentions: muet, components: [boite(FEU, txt('-# LA QUESTION DU COMPTOIR\n## Tu préfères…'), txt(q[0][0] + ' **' + q[0][2] + '**\n' + barre('a', '🟦')), txt(q[1][0] + ' **' + q[1][2] + '**\n' + barre('b', '🟧')),
+    txt('-# ' + (l.length ? l.length + ' vote' + (l.length > 1 ? 's' : '') + '. Dis-nous pourquoi juste en dessous !' : 'Aucun vote pour l’instant, lance le débat !')), rang(bouton('t:c:a', q[0][1], q[0][0], 1), bouton('t:c:b', q[1][1], q[1][0], 1)))] };
+}
+
 /* ---- formulaires ---- */
 const court = (custom_id, o) => ({ type: 4, custom_id, style: 1, ...o }), long = (custom_id, o) => ({ type: 4, custom_id, style: 2, ...o }), champ = (label, component, description) => ({ type: 18, label, ...(description ? { description } : {}), component });
 const nombres = (a, b, f) => Array.from({ length: b - a + 1 }, (_, k) => ({ value: String(a + k), label: f(a + k) }));
@@ -121,8 +131,10 @@ const efface = (hook, id) => id && appel(hook + '/messages/' + id, 'DELETE');
 async function descend(env, T, nom) { const id = await envoie(T[nom].hook, panneau(T, nom)), { ancien } = await memoire(env)('panneau', { nom, id }), vieux = ancien || T[nom].panneau; if (vieux && vieux !== id) await efface(T[nom].hook, vieux); return id; }
 /* L'aperçu vient d'un autre site : s'il n'apparaît pas, l'adresse suivante est essayée (la dernière est toujours celle d'origine). */
 async function apercu(T, id, v, urls) { for (const url of urls.slice(1)) { await new Promise(f => setTimeout(f, T.pause || 7000)); const r = await fetch(T.videos.hook + '/messages/' + id); if (!r.ok || ((await r.json()).embeds || []).length) return; await appel(T.videos.hook + '/messages/' + id + '?with_components=true', 'PATCH', { content: texteVideo(v, url), allowed_mentions: muet }); } }
-/* Dimanche à partir de 20 h (heure de Paris) : date du jour, sinon rien. */
-export const dimanche = t => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(t)).map(x => [x.type, x.value])); return p.weekday === 'Sun' && +p.hour >= 20 ? p.year + '-' + p.month + '-' + p.day : null; };
+/* Jour et heure de Paris ; date du jour si le rendez-vous est arrivé, sinon rien. */
+const paris = t => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(t)).map(x => [x.type, x.value])); return { jour: p.weekday, h: +p.hour, date: p.year + '-' + p.month + '-' + p.day }; };
+export const dimanche = t => { const p = paris(t); return p.jour === 'Sun' && p.h >= 20 ? p.date : null; };
+export const comptoir = t => { const p = paris(t); return ['Mon', 'Wed', 'Sat'].includes(p.jour) && p.h >= 18 && p.h < 23 ? p.date : null; };
 const PANNE = 'Le Tavernier a renversé une chope. Réessaie dans un instant.', FINI = 'Cette annonce est terminée.';
 
 /* ---- réponses ---- */
@@ -166,6 +178,7 @@ export async function taverne(i, env, ctx) {
     if (quoi === 'part') { const a = await M('part', { cle: 'a:' + carte, u }); if (!a) return rep(4, prive(FINI)); if (a.absent) return rep(4, prive('Tu n’es pas dans cet équipage.')); if (a.ancienRappel) plus(efface(T.joueurs.hook, a.ancienRappel)); if (!a.j.length) { plus((async () => { await M('ote', { cle: 'a:' + carte }); await efface(T.joueurs.hook, carte); })()); return rep(6); } return rep(7, annonce(T, a)); }
     if (quoi === 'clore') { const a = await M('lit', { cle: 'a:' + carte }); if (a && a.auteur !== u && !chef(i)) return rep(4, prive('Seul <@' + a.auteur + '> peut clore cette annonce.')); plus((async () => { await M('ote', { cle: 'a:' + carte }); await efface(T.joueurs.hook, carte); if (a && a.rappel) await efface(T.joueurs.hook, a.rappel); })()); return rep(6); }
     if (quoi === 'v') { const d = await M('vote', { cle: 'i:' + carte, u, s: arg === '1' ? 1 : -1 }); return d ? rep(7, idee(d)) : rep(4, prive('Cette idée n’est plus au vote.')); }
+    if (quoi === 'c' && (arg === 'a' || arg === 'b')) { const d = await M('vote', { cle: 'c:' + carte, u, s: arg, fixe: true }); return d ? rep(7, question(d)) : rep(4, prive('Cette question est terminée, la prochaine arrive bientôt.')); }
     if (quoi === 'gerer') { const d = await M('lit', { cle: 'i:' + carte }); if (!d) return rep(4, prive('Cette idée n’est plus au vote.')); const c = chef(i); if (!c && d.auteur !== u) return rep(4, prive('Réservé à l’équipe et à l’auteur de l’idée.')); return rep(4, prive('**' + d.titre + '**\nQue faire de cette idée ?', OR, rang(...(c ? [bouton('t:s:r:' + carte, 'Retenir', '✅', 3), bouton('t:s:n:' + carte, 'Refuser', '❌'), bouton('t:s:v:' + carte, 'Remettre au vote', '🗳️')] : []), bouton('t:s:x:' + carte, 'Supprimer', '🗑️', 4)))); }
     if (quoi === 's') {
       const d = await M('lit', { cle: 'i:' + cible }), c = chef(i); if (!d) return rep(7, prive('Cette idée n’existe plus.')); if (!c && !(arg === 'x' && d.auteur === u)) return rep(7, prive('Réservé à l’équipe.'));
@@ -176,11 +189,13 @@ export async function taverne(i, env, ctx) {
   return rep(4, prive('Ce bouton n’existe plus.'));
 }
 
-/* Toutes les 15 minutes : annonces de plus de 24 h retirées, panneaux effacés par erreur remis, perle de la semaine le dimanche soir. */
+/* Toutes les 15 minutes : annonces de plus de 24 h retirées, panneaux effacés par erreur remis, perle de la semaine le dimanche soir, question du comptoir à 18 h. */
 export async function entretien(env, quand) {
   const T = regle(env); if (!T || !env.ETAT) return 'taverne absente'; const t = +quand || Date.now(), M = memoire(env), l = await M('perimes', { t }), dit = [];
   for (const a of l) { await efface(T.joueurs.hook, a.id); await efface(T.joueurs.hook, a.rappel); } if (l.length) dit.push(l.length + ' annonce(s) retirée(s)');
   for (const nom of Object.keys(PANNEAUX).filter(x => T[x])) { const id = await M('lit', { cle: 'p:' + nom }) || T[nom].panneau, r = id ? await fetch(T[nom].hook + '/messages/' + id) : { status: 404 }; if (r.status === 404) { await descend(env, T, nom); dit.push('panneau ' + nom + ' remis'); } }
+  const jour = T.comptoir && comptoir(t), q = jour && await M('question', { jour });
+  if (q) { const id = await envoie(T.comptoir.hook, question({ n: q.n, v: {} })); await M('posee', { jour, id, n: q.n, t }); if (q.ancien) await efface(T.comptoir.hook, q.ancien); dit.push('question du comptoir posée'); }
   const semaine = T.videos && dimanche(t), course = semaine && await M('classement', { n: 10, semaine });
   if (course) { let x = null; for (const c of course) { if ((await fetch(T.videos.hook + '/messages/' + c.id)).status !== 404) { x = c; break; } await M('ote', { cle: 'm:' + c.id }); } /* vidéo effacée à la main : la suivante gagne */
     if (x) { await envoie(T.videos.hook, perle(T, x)); dit.push('perle de la semaine sacrée'); } await M('sacre', { semaine, t: x ? t : 0 }); if (x) await descend(env, T, 'videos'); }
