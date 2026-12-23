@@ -67,7 +67,7 @@ function create({ engine, run, notify, onChange, onBoost, onEnd, onTick, interva
       if (!known(k) && near(a)) { isGame[k] = 1; continue; }
       if (!playing || !known(k)) {
         const s = await look();
-        if (s && s.top === k) { isGame[k] = 1; continue; } // c'est le jeu : ni avertissement, ni mise en retrait
+        if (s && (s.top === k || s.first === k)) { isGame[k] = 1; continue; } // c'est le jeu : ni avertissement, ni mise en retrait
         if (!playing && !(s && s.top)) continue; // aucun jeu en vue (bureau, chargement) : rien à signaler pour l'instant
         if (s && !s.top && (hold[k] = (hold[k] || 0) + 1) < 3) continue; // partie qui charge, rien à l'écran : ce programme est peut-être le vrai jeu, on attend
       }

@@ -645,13 +645,13 @@
       out.rx = (r && +r.rx) || 0; return out; // réception de la connexion pendant la mesure (Mb/s)
     }
     /* Jeu en cours même absent de la liste : le programme qui dessine le plus à l'écran, hors Windows et applications connues.
-     * Renvoie null si Windows ne donne pas ces chiffres. Lu seulement quand un avertissement allait partir. */
+     * first : celui qui dessine le plus, même un jeu très léger ; top : pareil, à partir de 5 % (sûr qu'un jeu tourne). Renvoie null si Windows ne donne pas ces chiffres. Lu seulement quand un avertissement allait partir. */
     const knownApp = n => { const k = String(n || '').toLowerCase().replace(/\.exe$/, ''); return C.BACK.tree.test(k) || C.BACK.all.test(k) || notGame(k + '.exe'); };
     async function drawing() {
       const r = await b.ps('gpuWho', undefined, { low: true }).catch(() => null), l = [].concat((r && r.l) || []).filter(x => x && x.n); if (!l.length) return null;
       const by = {}; for (const x of l) { const k = String(x.n).toLowerCase(); (by[k] = by[k] || { k, g: 0, p: x.p }).g += +x.g || 0; }
-      const t = Object.values(by).filter(x => x.g >= 5 && !isSysProc(x.k, x.p) && !SELF.test(x.k) && !knownApp(x.k) && !HELPER.test(x.k) && (!C.BACK.never.test(x.k) || /java|minecraft|roblox/.test(x.k))).sort((a, c) => c.g - a.g)[0];
-      return { top: t ? t.k : null };
+      const t = Object.values(by).filter(x => x.g >= 1 && !isSysProc(x.k, x.p) && !SELF.test(x.k) && !knownApp(x.k) && !HELPER.test(x.k) && (!C.BACK.never.test(x.k) || /java|minecraft|roblox/.test(x.k))).sort((a, c) => c.g - a.g)[0];
+      return { first: t ? t.k : null, top: t && t.g >= 5 ? t.k : null };
     }
     async function monitor(since) {
       const r = await monRead(since);
@@ -757,10 +757,12 @@
     async function svcHw() { try { return await b.ps('svcHw'); } catch (e) { return {}; } }
     /* Relance un service mis en pause. Boost coupé aussitôt lancé : le service finit de s'arrêter et refuse de repartir, on attend qu'il soit prêt. */
     async function svcStart(n) {
-      let again = true;
+      let miss = 0;
       for (let i = 0; i < 40; i++) {
         const r = await b.run('sc.exe', ['start', n]); if (r.code === 0 || r.code === 1056) return true; // 1056 : déjà lancé
-        const s = await svcState(n); if (s === 'STOPPED' && again) { again = false; continue; } if (s !== 'STOP_PENDING') return s === 'RUNNING' || s === 'START_PENDING';
+        if ([5, 1058, 1060].includes(r.code)) return false; // refusé, désactivé ou absent : inutile d'insister
+        const s = await svcState(n); if (s === 'RUNNING' || s === 'START_PENDING') return true;
+        if (s === 'STOPPED' ? ++miss > 6 : s !== 'STOP_PENDING') return false; // PC très occupé (mise à jour de Windows) : le refus peut durer quelques secondes
         await new Promise(k => setTimeout(k, 500));
       }
       return false;
