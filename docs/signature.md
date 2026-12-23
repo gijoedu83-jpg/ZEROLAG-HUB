@@ -30,6 +30,9 @@ Statut : **en préparation, rien n'est envoyé, licence du projet inchangée**. 
 - PowerShell reste complet : cette protection ne bride pas nos scripts.
 - `ffmpeg.dll`, `vk_swiftshader.dll`, `vulkan-1.dll`, `dxcompiler.dll` d'Electron (14 versions, de 41 à 45) : refusés aussi. SignPath interdit de les signer avec son certificat.
 - Désinstallateur non signé : refusé. À signer avec le reste.
-- Seulement nos fichiers signés (ce que permet SignPath), Windows Server : app normale sans la protection, **ouverte mais sans réponse** avec elle. « Tout signé » : mesure en cours.
+- Seulement nos fichiers signés (ce que permet SignPath), Windows Server : app normale sans la protection, **ouverte mais sans réponse** avec elle. Confirmé deux fois, et de même sous Windows 11.
 - Un PC avec la protection sur « Activé » a pourtant fait tourner des versions antérieures : cause pas encore trouvée. `tests/win-controle/releve.ps1` (lecture seule, essayé sous Windows 11 et Server) donne l'état, la fin de la période d'évaluation et les blocages de ZeroLag.
+- **Tous les fichiers signés, ceux d'Electron compris (`win.signExts: ['.dll', '.node']`)** : avec la protection, app ouverte et utilisable (réglage appliqué, écran complet), installateur et désinstallateur acceptés, aucun fichier refusé, sous Windows 11 et Server. L'éditeur d'essai était autorisé à la main : à confirmer avec un vrai certificat.
+- À revoir : sous Windows 11 ARM, la désinstallation silencieuse de cet essai s'est terminée sans erreur ni refus, mais l'app était encore là ; retirée normalement sous Server.
 
+**Conclusion : SignPath ne convient pas en l'état** (il interdit de signer les fichiers d'Electron). Il faut un certificat permettant de tout signer. Avant toute dépense : comprendre pourquoi ZeroLag passait sur un PC déjà protégé (relevé attendu).
