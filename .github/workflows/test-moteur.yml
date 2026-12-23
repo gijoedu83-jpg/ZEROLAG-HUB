@@ -15,7 +15,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     # Brouillon (branche de travail) : un échec reste affiché en rouge sur le travail, sans mail d'alerte. Sur main et pour publier : bloquant.
     continue-on-error: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/claude/') }}
-    timeout-minutes: 10
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -33,4 +33,4 @@ jobs:
         run: git fetch -q --depth 1 origin refs/tags/v1.1.14:refs/tags/v1.1.14 && D="$(cygpath -u "$RUNNER_TEMP")/zlm/ancien" && mkdir -p "$D" && git archive v1.1.14 src/shared | tar -x -C "$D"
       - name: Essais
         shell: bash
-        run: ZLPART=${{ matrix.partie }} ZLT="$(cygpath -w "$RUNNER_TEMP/zlm")" timeout 240 node tests/win-moteur/essai.js
+        run: ZLPART=${{ matrix.partie }} ZLT="$(cygpath -w "$RUNNER_TEMP/zlm")" timeout 420 node tests/win-moteur/essai.js

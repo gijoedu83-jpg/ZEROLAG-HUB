@@ -642,7 +642,7 @@
       if (ns.paused.length) out.push('indexation/mises à jour en pause');
       if (ns.back && ns.back.c) out.push(ns.back.c + ' programme' + (ns.back.c > 1 ? 's' : '') + ' en retrait');
       if (ns.net && ns.net.on) out.push('réseau prioritaire');
-      for (const x of steps) if (/^(Mémoire faible|Économiseur)/.test(x)) out.push(x);
+      for (const x of steps) if (/^(Mémoire faible|Mémoire vidéo|Économiseur)/.test(x)) out.push(x);
       return out.join(' · ') || 'PC en configuration jeu';
     }
     async function svcState(n) {
@@ -685,8 +685,8 @@
     /* Bilan de santé : 4 lectures en parallèle, chacune facultative (null si indisponible). */
     async function health() {
       const one = n => b.ps(n).catch(() => null);
-      const [disks, ev, sys, net] = await Promise.all([one('hlDisks'), one('hlEvents'), one('hlSys'), one('hlNet')]);
-      return { disks: disks ? arr(disks.list) : null, events: ev, sys: sys ? Object.assign({}, sys, { pnp: arr(sys.pnp) }) : null, net: netOut(net) };
+      const [disks, ev, sys, net, gpu] = await Promise.all([one('hlDisks'), one('hlEvents'), one('hlSys'), one('hlNet'), b.gpuLink ? b.gpuLink().catch(() => null) : null]);
+      return { disks: disks ? arr(disks.list) : null, events: ev, sys: sys ? Object.assign({}, sys, { pnp: arr(sys.pnp) }) : null, net: netOut(net), gpu };
     }
     const netOut = n => (n ? { list: arr(n.list).map(a => Object.assign({}, a, { sm: arr(a.sm) })), signal: n.signal, bars: n.bars, band: n.band, radio: n.radio, pg: n.pg ? Object.assign({}, n.pg, { t: arr(n.pg.t) }) : null, ix: n.ix, vpn: !!n.vpn, rx: n.rx, tx: n.tx, tcp: n.tcp } : null);
     /* Page Réglages Windows › Réseau : mesure de la connexion et état des réglages de la carte. */
@@ -826,8 +826,8 @@
         if (own.has(p.n) || !backCan(p.k) || (p.k === 'msedgewebview2' && calls)) continue; // Teams : la voix passe par ce programme
         const tree = C.BACK.tree.test(p.k); if (tree && at.get(p.p) !== p.k) continue; // programme principal d'un navigateur : laissé tel quel
         if (!tree && !out.n.includes(p.k)) out.n.push(p.k);
-        const v = b.prio(p.id); if (v !== 0) { if (v === 19 && !seen.has(p.id)) out.was.push(p.id); continue; } // seulement ceux que Windows traite comme les autres
-        if (b.prio(p.id, 19) === 19) { out.set.push([p.id, p.k]); seen.add(p.id); }
+        const v = b.prio(p.id); if (v !== 0 && v !== 10) { if (v === 19 && !seen.has(p.id)) out.was.push(p.id); continue; } // normale ou « inférieure à la normale » (celle-ci prend encore du temps au jeu)
+        if (b.prio(p.id, 19) === 19) { out.set.push(v ? [p.id, p.k, v] : [p.id, p.k]); seen.add(p.id); }
       }
       out.c = new Set(out.set.map(x => x[1])).size; return out;
     }
@@ -835,8 +835,8 @@
     async function backOff(st) {
       if (!st || !b.prio) return 0;
       const l = String((await b.run('tasklist.exe', ['/fo', 'csv', '/nh'])).out || '').split(/\r?\n/).map(x => x.match(/^"([^"]+)","(\d+)"/)).filter(Boolean).map(m => [+m[2], m[1].toLowerCase().replace(/\.exe$/, '')]);
-      const mine = new Set((st.set || []).map(x => x.join())), was = new Set(st.was || []); let c = 0;
-      for (const p of l) if ((mine.has(p.join()) || ((st.n || []).includes(p[1]) && !was.has(p[0]))) && b.prio(p[0]) === 19 && b.prio(p[0], 0) === 0) c++;
+      const mine = new Map((st.set || []).map(x => [x[0] + ',' + x[1], x[2] || 0])), was = new Set(st.was || []); let c = 0;
+      for (const p of l) if ((mine.has(p.join()) || ((st.n || []).includes(p[1]) && !was.has(p[0]))) && b.prio(p[0]) === 19) { const v = mine.get(p.join()) || 0; if (b.prio(p[0], v) === v) c++; }
       return c;
     }
     /* Pendant la partie : programme gourmand mis en retrait à son tour. */
@@ -847,7 +847,7 @@
     }
     const BEST = 'ded574b5-45a0-4f42-8737-46345c09c238';
     async function laptop() { let l = S.get('laptop'); if (l === null || l === undefined) l = !!((await sysinfo()) || {}).laptop; return !!l; }
-    async function sysinfo() { const r = await b.ps('sysinfo'); if (r && typeof r.laptop === 'boolean') S.set('laptop', r.laptop); return r; }
+    async function sysinfo() { const r = await b.ps('sysinfo'); if (r && typeof r.laptop === 'boolean') S.set('laptop', r.laptop); if (r && r.vram) S.set('vram', Math.max(0, ...[].concat(r.vram).map(x => (x && x.bytes) || 0))); return r; }
     /* La pause de Windows Update tient toute la partie : Windows relance parfois ces services de lui-même. Jamais pendant une installation. */
     async function holdPause() {
       const st = S.get('boostState'); if (!st || !st.hold) return 0;
@@ -927,7 +927,13 @@
         if (prio) { ns.net = await prio; keep(); if (ns.net.on) steps.push('Priorité réseau au jeu'); }
         if (cfg.memCheck || cfg.plan) {
           try {
-            const m = await b.ps('memFree'); if (cfg.memCheck && m && m.total && m.free / m.total < LOW_MEM) { ns.lowMem = m; steps.push('Mémoire faible : ' + (m.free / 1073741824).toFixed(1) + ' Go libres, fermez des applications lourdes'); }
+            const m = await b.ps('memFree'), GO = 1073741824, go = x => (x / GO).toFixed(1).replace('.', ',') + ' Go';
+            // Applications encore ouvertes qui prennent le plus (ni Windows, ni le jeu, ni celles que le Boost vient de fermer) : nommées, pour savoir quoi fermer
+            const shut = new Set([].concat(...ns.closed.map(c => (closeEntry(c.id) || { procs: [] }).procs)).map(bname)), open = ((pre && pre.apps) || []).filter(a => !a.sys && !a.self && !a.game && !shut.has(a.name.toLowerCase() + '.exe'));
+            const top = (k, min) => open.filter(a => a[k] >= min).sort((a, c) => c[k] - a[k]).slice(0, 2).map(a => a.name + ' (' + go(a[k]) + ')').join(' et ');
+            if (cfg.memCheck && m && m.total && m.free / m.total < LOW_MEM) { ns.lowMem = m; steps.push('Mémoire faible : ' + go(m.free) + ' libres, fermez ' + (top('ram', 0.4 * GO) || 'des applications lourdes')); }
+            const vt = S.get('vram') || 0, vo = open.reduce((t, a) => t + a.vram, 0); // carte de 8 Go ou moins : 1 Go pris ailleurs manque au jeu
+            if (cfg.memCheck && vt && vt <= 8.5 * GO && vo >= GO && top('vram', 0.4 * GO)) steps.push('Mémoire vidéo : ' + go(vo) + ' pris hors du jeu, fermez ' + top('vram', 0.4 * GO));
             if (m && m.saver === true && !bat) { ns.saver = true; steps.push('Économiseur d’énergie de Windows actif : il bride votre PC, coupez-le dans Paramètres › Système › Alimentation'); }
           } catch (e) {}
         }

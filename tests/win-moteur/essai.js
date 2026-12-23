@@ -19,6 +19,10 @@ const plan = async () => ((await run('powercfg.exe', ['/getactivescheme'])).out.
 
 (async () => {
   const be = B.create({ store, shell: { openPath: async () => 'non utilisé', openExternal: async () => { throw new Error('non utilisé'); } } }); ok(await be.init() === true, 'administrateur');
+  // Vitesse de la machine : lancement d'un programme et d'un PowerShell ; toute lecture de plus de 4 s est affichée
+  const chrono = (f, a) => { const t = Date.now(); try { execFileSync(f, a, { stdio: 'ignore' }); } catch (e) {} return Date.now() - t; };
+  console.log('      lancements (ms) : programme ' + [1, 2, 3].map(() => chrono('cmd.exe', ['/c', 'exit'])).join(', ') + ' · PowerShell ' + [1, 2, 3].map(() => chrono('powershell.exe', ['-NoProfile', '-Command', '1'])).join(', '));
+  for (const [o, k] of [[be, 'ps'], [B, 'ps'], [be, 'run']]) { const f = o[k]; o[k] = async (...a) => { const t = Date.now(); try { return await f(...a); } finally { if (Date.now() - t > 4000) console.log('      ' + (Date.now() - t) + ' ms : ' + a[0] + (k === 'run' ? ' ' + a[1].join(' ').slice(0, 60) : '')); } }; }
   const E = createEngine(be); await E.snapshot();
 
   // Vieillit un élément et tout ce qu'il contient (création et modification)
@@ -156,7 +160,7 @@ const plan = async () => ((await run('powercfg.exe', ['/getactivescheme'])).out.
   });
   await part('Boost : images par seconde d’un jeu avec des programmes de fond qui calculent', async () => {
     // jeu.exe : fenêtre au premier plan, chaque image répartie sur 3 fils. chrome.exe et onedrive.exe : copies de Node qui calculent (chrome : un principal et 2 enfants).
-    const X = path.join(T, 'jeu.exe'), D = path.join(T, 'fond'), js = path.join(D, 'fond.js'), sp = require('child_process').spawn, os = require('os'); fs.mkdirSync(D, { recursive: true });
+    const X = path.join(T, 'jeu.exe'), D = path.join(T, 'fond'), js = path.join(D, 'fond.js'), sp = require('child_process').spawn, os = require('os'), moi = os.getPriority(0); fs.mkdirSync(D, { recursive: true }); os.setPriority(0, 0); // la machine d'essai tourne en priorité réduite, transmise aux programmes lancés : jeu et fond à égalité, comme sur un vrai PC
     for (const n of ['chrome.exe', 'OneDrive.exe', 'Discord.exe']) fs.copyFileSync(process.execPath, path.join(D, n));
     fs.writeFileSync(js, 'const [, , k] = process.argv; if (k === "parent") { for (let i = 0; i < 2; i++) require("child_process").spawn(process.execPath, [__filename, "calcul"], { stdio: "ignore" }); setInterval(() => {}, 1e3); } else if (k === "calme") setInterval(() => {}, 1e3); else for (;;) Math.sqrt(Math.random());');
     const cal = execFileSync(X, ['cal', '1', '1', '1']).toString().trim(), jeu = () => new Promise(r => { let o = ''; const c = sp(X, ['jeu', '5', '5', cal]); c.stdout.on('data', d => { o += d; }); c.on('close', () => { try { r(JSON.parse(o)); } catch (e) { r({ err: o }); } }); });
@@ -165,7 +169,7 @@ const plan = async () => ((await run('powercfg.exe', ['/getactivescheme'])).out.
     const avant = await jeu(), p0 = await pr(); store.set('boost', { plan: false, sync: false, pauseUpdate: false, memCheck: false, net: false, close: [] }); store.set('gamesCache', [{ name: 'Jeu d’essai', exe: X }]);
     let t0 = Date.now(); const r = await E.boost(true, X), dt = Date.now() - t0, p1 = await pr(), boost = await jeu(); console.log('      seul ' + JSON.stringify(seul) + '\n      fond ' + JSON.stringify(avant) + '\n      Boost ' + JSON.stringify(boost) + '\n      Boost en ' + dt + ' ms : ' + r.summary);
     eqs(p1, ['chrome 0', 'chrome enfant 19', 'chrome enfant 19', 'discord 0', 'onedrive 19'], 'en retrait : navigateur sauf son programme principal, cloud ; la voix intacte'); ok(boost.fps >= seul.fps * 0.8 && boost.fps > avant.fps * 1.2, 'le jeu retrouve ses images', { seul: seul.fps, fond: avant.fps, boost: boost.fps });
-    await E.boost(false); eqs(await pr(), p0, 'priorités d’origine à l’arrêt'); for (const p of await list()) try { process.kill(p.id); } catch (e) {} store.set('gamesCache', null); store.set('boost', {});
+    await E.boost(false); eqs(await pr(), p0, 'priorités d’origine à l’arrêt'); for (const p of await list()) try { process.kill(p.id); } catch (e) {} store.set('gamesCache', null); store.set('boost', {}); os.setPriority(0, moi);
   });
   await part('Boost : alimentation d’un portable, pause de Windows Update', async () => {
     const ov = async () => { const v = await be.regGet('HKLM\\SYSTEM\\CurrentControlSet\\Control\\Power\\User\\PowerSchemes', 'ActiveOverlayAcPowerScheme'); return v && !/^0{8}/.test(v.data) ? v.data : ''; }, sv = async n => ((await run('sc.exe', ['query', n])).out.match(/RUNNING|STOPPED|STOP_PENDING|START_PENDING/) || [''])[0];

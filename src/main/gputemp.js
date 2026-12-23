@@ -18,6 +18,15 @@ function parse(out) {
   const a = L.sort((x, y) => (y[3] || 0) - (x[3] || 0))[0];
   return { t: a[0], clk: a[1] > 0 ? a[1] : null, max: a[2] > 0 ? a[2] : null, use: a[3] >= 0 ? a[3] : null, vu: a[4] > 0 ? a[4] : 0, vt: a[5] > 0 ? a[5] : 0, hot: a[6] >= 0 ? (a[6] % 128) >= 32 : undefined };
 }
+/* Port de la carte NVIDIA, pour l'analyse : voies PCI Express utilisées et possibles. Lecture seule. Plusieurs cartes : on ne sait pas laquelle sert au jeu. */
+function parseLink(list) {
+  const L = String(list || '').split(/\r?\n/).map(l => l.split(',').map(x => x.trim())).filter(a => a.length >= 3 && a[0]), num = x => (/^\d+$/.test(x) ? +x : 0);
+  return L.length === 1 ? { name: L[0][0], w: num(L[0][1]), wmax: num(L[0][2]) } : null;
+}
+function link() {
+  const bin = process.platform === 'win32' && exePath(); if (!bin) return Promise.resolve(null);
+  return new Promise(r => execFile(bin, ['--query-gpu=name,pcie.link.width.current,pcie.link.width.max', '--format=csv,noheader,nounits'], { windowsHide: true, timeout: 6000 }, (e, out) => r(e ? null : parseLink(out))));
+}
 function create() {
   let bin = null, off = false, miss = 0, q = Q + QH;
   return {
@@ -48,4 +57,4 @@ function bar1() {
   if (!bin) return Promise.resolve(null);
   return new Promise(res => execFile(bin, ['-q', '-d', 'MEMORY'], { windowsHide: true, timeout: 6000 }, (err, out) => res(err ? null : parseBar(out))));
 }
-module.exports = { create, parse, exePath, parseBar, bar1 };
+module.exports = { link, parseLink, create, parse, exePath, parseBar, bar1 };

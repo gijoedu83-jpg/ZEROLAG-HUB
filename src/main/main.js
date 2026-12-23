@@ -319,6 +319,7 @@ app.whenReady().then(async () => {
   engine = createEngine(backend);
   let okReady; const readyP = new Promise(r => { okReady = r; }); // fenêtre affichée tout de suite ; ses demandes attendent la fin de la préparation (droits, Boost à rendre)
   drivers = require('./drivers').create({ backend, engine, log: engine.note });
+  backend.gpuLink = require('./gputemp').link;
   backend.wuBusy = () => drivers.busy(); backend.onBattery = () => require('electron').powerMonitor.isOnBatteryPower(); // le Boost ne met pas Windows Update en pause pendant une installation de pilotes
   let retireP = Promise.resolve(); // fonctions retirées : valeur d’origine rétablie si une ancienne version les avait appliquées
 

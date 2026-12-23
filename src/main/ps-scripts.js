@@ -393,8 +393,10 @@ J @{ok=$true; list=@($l)}`,
   $q=Get-NetAdapterAdvancedProperty -Name $nm | Where-Object { [string]$_.RegistryKeyword -eq [string]$x.k } | Select-Object -First 1; if(-not $q -or [string]@($q.RegistryValue)[0] -ne [string]$x.v){ $bad+=[string]$x.k } }
 J @{ok=($bad.Count -eq 0); bad=$bad; msg=$(if($msg){ $msg } else { 'La carte réseau a refusé le réglage' })}`,
   /* La connexion se coupe quelques secondes ; attendue jusqu'à 25 s. Une carte débranchée n'est pas redémarrée (réglage lu au prochain branchement). */
-  nicRestart: String.raw`$ids=@(); foreach($x in @($P.ids)){ $a=Get-NetAdapter -Physical | Where-Object { [string]$_.InterfaceGuid -eq [string]$x -and [string]$_.Status -eq 'Up' } | Select-Object -First 1; if($a){ $ids+=$a.ifIndex; $a | Restart-NetAdapter -Confirm:$false } }
-$up=$false; for($i=0;$i -lt 50 -and -not $up;$i++){ Start-Sleep -Milliseconds 500; $up=$true; foreach($x in $ids){ if([string](Get-NetAdapter -InterfaceIndex $x).Status -ne 'Up' -or -not @(Get-NetIPAddress -InterfaceIndex $x -AddressFamily IPv4 | Where-Object { [string]$_.AddressState -eq 'Preferred' -and $_.IPAddress -notlike '169.254.*' }).Count){ $up=$false } } }
+  /* Adresse attendue seulement si la carte en avait une : sous un commutateur Hyper-V, c'est la carte virtuelle qui la porte. */
+  nicRestart: String.raw`$V4={ param($i) @(Get-NetIPAddress -InterfaceIndex $i -AddressFamily IPv4 | Where-Object { [string]$_.AddressState -eq 'Preferred' -and $_.IPAddress -notlike '169.254.*' }).Count }
+$ids=@(); $had=@{}; foreach($x in @($P.ids)){ $a=Get-NetAdapter -Physical | Where-Object { [string]$_.InterfaceGuid -eq [string]$x -and [string]$_.Status -eq 'Up' } | Select-Object -First 1; if($a){ $ids+=$a.ifIndex; $had[[string]$a.ifIndex]=[bool](& $V4 $a.ifIndex); $a | Restart-NetAdapter -Confirm:$false } }
+$up=$false; for($i=0;$i -lt 50 -and -not $up;$i++){ Start-Sleep -Milliseconds 500; $up=$true; foreach($x in $ids){ if([string](Get-NetAdapter -InterfaceIndex $x).Status -ne 'Up' -or ($had[[string]$x] -and -not (& $V4 $x))){ $up=$false } } }
 J @{ok=$true; n=$ids.Count; up=$up}`,
   tcpNormal: String.raw`foreach($x in @(Get-NetTCPSetting | Where-Object { [string]$_.AutoTuningLevelLocal -match 'Disabled|Restricted' })){ try { Set-NetTCPSetting -SettingName $x.SettingName -AutoTuningLevelLocal Normal -ErrorAction Stop } catch { $msg=$_.Exception.Message } }
 $tl=[string](Get-NetTCPSetting -SettingName Internet | Select-Object -First 1).AutoTuningLevelLocal

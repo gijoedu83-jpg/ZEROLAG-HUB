@@ -34,6 +34,7 @@
 
   const PRIO = {};
   const backend = {
+    gpuLink: async () => ({ name: 'NVIDIA GeForce RTX 4070 SUPER', w: /[?&]pcie4/.test(location.search) ? 4 : 16, wmax: 16 }),
     store,
     isAdmin: () => ADMIN,
     prio(pid, v) { if (v === undefined) return PRIO[pid] || 0; PRIO[pid] = v; return v; },
