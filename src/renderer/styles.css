@@ -267,7 +267,12 @@ svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1
 
 /* ---------- intro ---------- */
 
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+/* Animations de Windows coupées (réglage de Windows, ou « Effets visuels : priorité aux performances ») : une seule répétition. Avant, les animations sans fin recommençaient
+   100 000 fois par seconde : le bouton BOOST changeait de luminosité à chaque image. Seuls les ronds d'attente continuent de tourner, à leur vitesse normale. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  .btn.busy::before, .ver.v-busy .ver-r svg, .un-p > i, .un-ql .cur i, .sc-wait.spin svg { animation-duration: .9s !important; animation-iteration-count: infinite !important; }
+}
 
 /* ---------- correctifs de mise en page ---------- */
 #app { grid-template-columns: minmax(0, 1fr); overflow: hidden; }

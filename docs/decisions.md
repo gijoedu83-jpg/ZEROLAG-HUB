@@ -1,5 +1,7 @@
 # Décisions (la plus récente en haut)
 
+- **24/12, animations de Windows coupées** : une seule répétition pour toutes les animations (`prefers-reduced-motion`), sinon les boucles sans fin scintillent à chaque image. Exception : les ronds d'attente, qui gardent leur vitesse. Toute nouvelle animation sans fin doit rester fixe dans ce cas (`tests/suivi.ui.js`).
+
 - **23/12, installateur sans PowerShell** : la vérification « app encore ouverte ? » passe par tasklist et taskkill (`customCheckAppRunning` dans `build/installer.nsh`), prévus par electron-builder. Chaque fabrication essaie désormais la mise à jour depuis la version en ligne, app ouverte (phase `relais`), AVANT toute publication.
 
 - **23/12, compteur FPS** : pendant l'affichage du compteur, le service réseau de Chromium (processus « Utility » de ZeroLag) passe lui aussi un cran au-dessus de la normale, comme le dessin et la fenêtre du compteur ; priorités d'origine rendues au masquage. Jamais la priorité du jeu.
