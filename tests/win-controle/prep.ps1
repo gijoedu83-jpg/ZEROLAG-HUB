@@ -6,7 +6,7 @@ $src = "$env:windir\schemas\CodeIntegrity\ExamplePolicies\SmartAppControl.xml"
 $x = [xml](Get-Content $src)
 # Seule modification demandée par Microsoft : l'option réservée à la vraie fonction.
 foreach ($r in @($x.SiPolicy.Rules.Rule)) { if ($r.Option -match 'Conditional Windows Lockdown|Audit Mode') { [void]$r.ParentNode.RemoveChild($r) } }
-$f = "$T\b.xml"; $x.Save($f); Set-CIPolicyIdInfo -FilePath $f -PolicyName 'Essai' -ResetPolicyID | Out-Null
+$f = "$T\b.xml"; $x.Save($f); Set-CIPolicyIdInfo -FilePath $f -PolicyName 'VerifiedAndReputableEssai' -ResetPolicyID | Out-Null
 if ($env:FAB) { Import-Certificate "$env:FAB\essai.cer" -CertStoreLocation Cert:\LocalMachine\Root | Out-Null; Add-SignerRule -FilePath $f -CertificatePath "$env:FAB\essai.cer" -User }
 $id = ([xml](Get-Content $f)).SiPolicy.PolicyID; ConvertFrom-CIPolicy $f "$T\$id.cip" | Out-Null; $id | Set-Content "$T\id.txt" -Encoding ascii
 # Programme témoin, compilé ici : personne ne le connaît

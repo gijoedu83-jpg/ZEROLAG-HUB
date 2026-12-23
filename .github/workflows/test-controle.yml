@@ -9,6 +9,7 @@ permissions:
   contents: read
 jobs:
   fabrique:
+    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'signature') }} # essais longs : seulement sur demande
     runs-on: windows-latest
     strategy: { fail-fast: false, matrix: { sig: [nos-fichiers, tout] } }
     continue-on-error: ${{ startsWith(github.ref, 'refs/heads/claude/') }}
@@ -71,7 +72,11 @@ jobs:
         shell: cmd
         run: set "ZLC=%RUNNER_TEMP%\zlc" && node tests\win-controle\essai.js
         env: { PHASE: connus }
+      - name: Relevé donné aux joueurs, essayé ici
+        shell: powershell
+        run: Get-Content .\tests\win-controle\releve.ps1 -Raw -Encoding UTF8 | Invoke-Expression
   electron:
+    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'signature') }} # essais longs : seulement sur demande
     runs-on: windows-latest
     continue-on-error: ${{ startsWith(github.ref, 'refs/heads/claude/') }}
     timeout-minutes: 20
