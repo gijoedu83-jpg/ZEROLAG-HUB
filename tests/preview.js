@@ -112,7 +112,7 @@ const URL = 'file://' + path.resolve(__dirname, '..', 'src', 'renderer', 'index.
   const nb = s => page.evaluate(s => document.querySelectorAll(s).length, s), txt = () => page.evaluate(() => document.querySelector('#view').innerText);
   await go('optim:services', 1500); { const a = await nb('#view .row[id^=row-svc_]'); await page.click('[data-act=svcAll]'); await page.waitForTimeout(300); const b = await nb('#view .row[id^=row-svc_]'); if (!(a > 0 && b > a + 8)) errs.push('services repliés : ' + a + ' puis ' + b); if (/Xbox/.test(await txt())) errs.push('services Xbox encore affichés'); await page.click('[data-act=svcAll]'); }
   await go('optim:demarrage'); { const c = await page.$$eval('.st-row .cmd', e => e.map(x => [x.textContent, x.title])); if (c.some(x => /[\\/]/.test(x[0]) || !x[0]) || !c.some(x => /steam\.exe" -silent/.test(x[1]))) errs.push('démarrage : ' + JSON.stringify(c.slice(0, 3))); }
-  await go('optim:detectees', 1500); await page.click('[data-atips]'); await page.waitForTimeout(200); if (!await nb('#modal .tips-l li')) errs.push('conseils des applications vides'); await page.click('#modal [data-i="0"]');
+  await go('optim:detectees', 1500); if (await nb('.un-r') < 15) errs.push('liste des applications vide'); await page.click('[data-untab=jeu]'); await page.waitForTimeout(200); await page.click('[data-atips]'); await page.waitForTimeout(200); if (!await nb('#modal .tips-l li')) errs.push('conseils des applications vides'); await page.click('#modal [data-i="0"]');
   await go('jeux:surcouche', 1300); if (!/Autres surcouches/.test(await txt()) || await nb('.ov-oth .badge') < 2) errs.push('guide des surcouches absent'); await go('pc:moniteur', 1500); if (/Autres surcouches|Surcouches en jeu/.test(await txt())) errs.push('guide des surcouches encore dans le Moniteur');
   { const st = () => page.evaluate(() => { const s = document.querySelector('#status'); return s.className + ' | ' + s.innerText.replace(/\n+/g, ' | '); }); // barre du bas : suit le Boost auto dès le clic
     await go('jeux:boost'); const a = await st(); await page.click('#view [data-set=autoBoost]'); await page.waitForTimeout(300); const b = await st(); await page.click('#view [data-set=autoBoost]'); await page.waitForTimeout(300); const c = await st();
@@ -178,7 +178,7 @@ const URL = 'file://' + path.resolve(__dirname, '..', 'src', 'renderer', 'index.
     await page.waitForTimeout(4500); const t2 = await f();
     if (!/libérés/.test(t1) || /libérés/.test(t2) || !/\d/.test(t2)) errs.push('nettoyage : taille non actualisée (' + t1.replace(/\n/g, ' ') + ' → ' + t2.replace(/\n/g, ' ') + ')'); }
   await page.click('[data-sub=reparation]'); await shot('06-reparation');
-  await page.click('[data-tab=optim]'); await page.click('[data-sub=detectees]'); await page.waitForTimeout(1200); await shot('07-applications');
+  await page.click('[data-tab=optim]'); await page.click('[data-sub=detectees]'); await page.waitForTimeout(1200); await shot('07-applications'); await page.click('[data-untab=jeu]'); await page.waitForTimeout(300); await shot('07b-applications-jeu');
   await page.click('[data-tab=jeux]'); await page.waitForTimeout(1500); await shot('08-jeux');
   await page.click('[data-sub=boost]'); await page.waitForTimeout(600); await shot('09-boost');
   // Rapports : dernière partie ouverte, courbe et bulle au survol, une seule partie ouverte à la fois

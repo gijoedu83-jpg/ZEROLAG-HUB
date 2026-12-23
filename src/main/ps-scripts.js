@@ -103,7 +103,18 @@ J @($L)`,
 $n=@{}; foreach($s in @(Get-StartApps)){ $i=([string]$s.AppID).Split('!'); if($i.Count -eq 2 -and -not $n[$i[0]]){ $n[$i[0]]=[string]$s.Name } }
 J @(Get-AppxPackage | Where-Object { -not $_.IsFramework -and -not $_.IsResourcePackage -and [string]$_.SignatureKind -match 'Store|Developer' -and $n[$_.PackageFamilyName] } | ForEach-Object { @{full=[string]$_.PackageFullName; fam=[string]$_.PackageFamilyName; pkg=[string]$_.Name; name=$n[$_.PackageFamilyName]; pub=[string]$_.Publisher; ver=[string]$_.Version; loc=[string]$_.InstallLocation; lock=[bool]$_.NonRemovable} })`,
   storeRemove: "try { Remove-AppxPackage -Package $P.id -ErrorAction Stop; $l=@(Get-AppxPackage | Where-Object { $_.PackageFullName -eq $P.id }).Count; J @{ok=($l -eq 0); msg=''} } catch { J @{ok=$false; msg=[string]$_.Exception.Message} }",
-  dirSizes: "$t=[Diagnostics.Stopwatch]::StartNew(); $r=New-Object System.Collections.ArrayList; foreach($d in @($P.l)){ if($t.Elapsed.TotalSeconds -gt $P.s){ [void]$r.Add(0) } else { [void]$r.Add((sz $d)) } }; J @($r)",
+  // Temps limité : m secondes par dossier, s en tout ; au-delà, taille inconnue (0)
+  dirSizes: String.raw`
+$t=[Diagnostics.Stopwatch]::StartNew(); $r=New-Object System.Collections.ArrayList
+foreach($d in @($P.l)){
+  $n=[int64]0; $end=[Math]::Min([double]$P.s,$t.Elapsed.TotalSeconds+$P.m); $q=New-Object System.Collections.Stack; $q.Push([string]$d)
+  while($q.Count){
+    if($t.Elapsed.TotalSeconds -gt $end){ $n=[int64]0; break }
+    try { foreach($f in ([IO.DirectoryInfo][string]$q.Pop()).EnumerateFileSystemInfos()){ $a=[int]$f.Attributes; if($a -band 1024){ continue }; if($a -band 16){ $q.Push($f.FullName) } else { $n+=$f.Length } } } catch { }
+  }
+  [void]$r.Add($n)
+}
+J @($r)`,
   keyHere: 'J ([bool](Test-Path -LiteralPath $P.key))',
   // Suit le programme de désinstallation et tout ce qu'il lance (beaucoup se copient ailleurs puis se relancent) jusqu'à sa fin
   uninstWatch: String.raw`

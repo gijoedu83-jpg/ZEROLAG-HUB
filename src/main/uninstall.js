@@ -20,7 +20,7 @@ const COMMON = new Set(('app apps application applications bin bin32 bin64 x64 x
 const VENDOR0 = new Set(['microsoft', 'windows', 'microsoftcorporation', 'microsoftcorporations', '']); // jamais fouillés
 
 const clean = n => String(n || '').replace(/[®™©]/g, '').replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').replace(/\b(x64|x86|amd64|arm64|win64|(64|32)[- ]?bits?|version|release|fr-fr|en-us)\b/gi, ' ').replace(/\bv?\d+(\.\d+)+\w*\b/gi, ' ').replace(/[\s\-–:,]+$/, '').replace(/\s+/g, ' ').trim();
-const pubName = p => { const f = flat(String(p || '').replace(/\b(the|inc|llc|ltd|limited|gmbh|corporation|corp|co|company|s\.?a\.?s?|s\.?r\.?l|b\.?v|a\.?b|a\/s|oy|plc|pty|ag)\b\.?/gi, ' ')); return VENDOR0.has(f) || f.length < 3 ? '' : f; };
+const pubName = p => { const f = flat(String(p || '').replace(/\b(the|inc|llc|ltd|limited|gmbh|corporation|corp|co|company|s\.?a\.?s?|s\.?a\.?r\.?l|sasu|eurl|s\.?r\.?l|s\.?p\.?a|kg|aps|nv|pte|kk|b\.?v|a\.?b|a\/s|oy|plc|pty|ag)\b\.?/gi, ' ')); return VENDOR0.has(f) || f.length < 3 ? '' : f; };
 const exeName = p => { const m = String(p || '').match(/([^\\/"]+)\.exe\b/i); return m ? m[1] : ''; };
 /* Noms sous lesquels un programme peut avoir laissé des dossiers ou des clés : son nom, son dossier, son .exe. */
 function namesOf(a, E) {
@@ -97,7 +97,7 @@ function create(o) { // o : { b, log, games, store, shell, desktop, backups, env
   const b = o.b, F = o.fs || nodeFs, fsp = F.promises, E = dirs(o.env || process.env), now = o.now || Date.now;
   const there = p => { try { return F.existsSync(p); } catch (e) { return false; } };
   const arr = v => (Array.isArray(v) ? v : v ? [v] : []);
-  let last = new Map(), gone = [], found = [], job = null, left = 0;
+  let last = new Map(), meas = new Map(), gone = [], found = [], job = null, left = 0;
 
   async function list() {
     const [reg, st, procs] = await Promise.all([b.ps('programs'), b.ps('storeApps').catch(() => []), b.ps('processes').catch(() => [])]), run = arr(procs).map(p => p.path).filter(Boolean), out = [], seen = new Set();
@@ -123,8 +123,9 @@ function create(o) { // o : { b, log, games, store, shell, desktop, backups, env
   }
   /* Tailles que Windows ne donne pas : mesurées à part, sans retarder la liste. */
   async function sizes() {
-    const l = [...last.values()].filter(a => !a.size && a.loc && there(a.loc) && (a.store || zone(a.loc, E))).slice(0, 150), ids = l.map(a => a.id); if (!l.length) return {};
-    const r = (await b.ps('dirSizes', { l: l.map(a => a.loc), s: 25 }, { low: true })) || [], out = {}; arr(r).forEach((n, i) => { if (n > 0) { out[ids[i]] = n; const a = last.get(ids[i]); if (a) a.size = n; } }); return out;
+    const l = [...last.values()].filter(a => !a.size && a.loc && (a.store || zone(a.loc, E)) && !meas.has(a.id + a.ver) && there(a.loc)).sort((x, y) => (y.store ? 1 : 0) - (x.store ? 1 : 0)).slice(0, 150), out = {};
+    if (l.length) arr(await b.ps('dirSizes', { l: l.map(a => a.loc), s: 20, m: 6 }, { low: true })).forEach((n, i) => meas.set(l[i].id + l[i].ver, n > 0 ? n : 0)); // mesurées une seule fois tant que l'app est ouverte
+    for (const a of last.values()) { const n = !a.size && meas.get(a.id + a.ver); if (n) { a.size = n; out[a.id] = n; } } return out;
   }
 
   function stop() { if (job && job.w) job.w.stop(); job = null; }
@@ -146,7 +147,7 @@ function create(o) { // o : { b, log, games, store, shell, desktop, backups, env
   /* « Continuer » : l'utilisateur dit que c'est fini ; l'entrée de Windows décide. */
   async function state(force) {
     if (!job) return { st: 'none' };
-    if (job.st === 'run' && job.a.key && (force || job.lost)) { const here = await b.ps('keyHere', { key: job.a.key }); if (!here) end('gone'); else if (force) end('kept'); }
+    if (job.st === 'run' && job.a.key && (force || job.lost)) { const here = await b.ps('keyHere', { key: job.a.key }); if (!job || job.st !== 'run') return state(); if (!here || (force && job.s.hadExe && !there(job.a.exe))) end('gone'); else if (force) end('kept'); }
     if (!job) return { st: 'none' };
     return { st: job.st, msg: job.msg || '', wait: job.st === 'run' && !!job.s.gone, idle: !!(job.s.launcher && job.s.quiet && now() - job.s.quiet > 4000) };
   }
