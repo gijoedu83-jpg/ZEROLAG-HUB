@@ -46,6 +46,11 @@ Vos réglages et sauvegardes sont conservés, au cas où vous réinstalleriez. P
 - Serveur DNS : la description rappelle son utilité quand un site est bloqué ou en panne chez votre fournisseur d'accès. Sans effet sur le ping en jeu.
 - Outils de fabrication de l'app mis à jour : plus aucune alerte de sécurité connue. L'app livrée n'était pas concernée.
 
+## Contrôles avant publication
+- **Antivirus de Windows** : installateur, version portable et app en marche (14 pages, analyses, nettoyage, réglages, Boost, retour à l'origine) sous surveillance active. Aucune alerte.
+- **Mise à jour réelle** depuis la version précédente : réglages, jeux et rapports gardés.
+- **Écrans** : 1080p, 1440p, 4K, et échelles de Windows de 125 à 200 %.
+
 ## Engagements
 - Tout réglage est annulable, et l'app s'adapte à votre PC.
 - Aucune donnée personnelle n'est envoyée.
