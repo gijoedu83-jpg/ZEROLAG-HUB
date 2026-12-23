@@ -51,6 +51,9 @@ jobs:
       - name: Fichier compilé installé, Boost lancé, puis désinstallé sans rien laisser
         run: node tests/win-publie/essai.js
         env: { PHASE: propre }
+      - name: Mise à jour depuis la version en ligne vers ce fichier, app ouverte
+        run: node tests/win-publie/essai.js
+        env: { PHASE: relais }
       - name: Suppression des anciennes releases (sur demande, depuis main)
         if: ${{ inputs.publier && inputs.nettoyer && github.ref == 'refs/heads/main' }}
         shell: bash

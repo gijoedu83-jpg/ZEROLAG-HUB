@@ -1,3 +1,11 @@
+; L'app est-elle encore ouverte ? Vérification classique de Windows (tasklist, taskkill), prévue par electron-builder quand PowerShell est absent.
+; Avec PowerShell, l'installateur et l'ancien désinstalleur en lançaient trois chacun : 10 s d'attente sur un PC, plusieurs minutes sous Windows 11 ARM.
+!macro customCheckAppRunning
+  Var /GLOBAL IsPowerShellAvailable
+  StrCpy $IsPowerShellAvailable 1
+  !insertmacro _CHECK_APP_RUNNING
+!macroend
+
 ; Désinstallation propre (jamais pendant une mise à jour, qui passe aussi par le désinstalleur).
 ; 1. ZeroLag rend un Boost resté actif et se retire du démarrage de Windows (--menage : aucune fenêtre, se ferme seul).
 ; 2. Mesure des FPS sans mode administrateur : dossier et tâches protégés, retirés avec l'accord de Windows.

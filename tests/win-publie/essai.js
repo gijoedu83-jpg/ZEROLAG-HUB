@@ -120,4 +120,14 @@ async function duree() {
   await kill();
 }
 
-({ maj, virus, duree, propre })[process.env.PHASE]().catch(e => ok(false, 'arrêt : ' + e.stack)).then(async () => { console.log(bad ? bad + ' échec(s)' : 'essai publié : tout réussi'); if (!process.env.PART) await stop(); process.exit(bad ? 1 : 0); });
+/* AVANT publication : la version en ligne installée et ouverte, puis le nouvel installateur lancé comme le fait la mise à jour (mêmes options). */
+async function relais() {
+  const v = require('../../package.json').version, prev = (((await run('curl.exe', ['-sSL', '-o', 'NUL', '-w', '%{url_effective}', 'https://github.com/gijoedu83-jpg/ZEROLAG-HUB/releases/latest'], 60000)).out.match(/\/tag\/v([\d.]+)/)) || [])[1]; if (!ok(prev, 'version en ligne trouvée : ' + prev) || prev === v) return say('déjà en ligne : rien à essayer');
+  await install(prev); await start(); await call('settings', { autostart: true, intro: false, homeBars: true }); await call('apply', [{ id: 'menuDelay', value: true }]); await wait(2000); const A = read(), st = await call('states', ['menuDelay']); ws.close();
+  const setup = path.resolve('dist', 'ZeroLag-Hub-Setup-' + v + '.exe'), t = Date.now(); spawn(setup, ['--updated', '/S', '--force-run'], { detached: true, stdio: 'ignore' }).unref(); // app laissée ouverte : le cas le plus dur
+  const g = await until(async () => { const x = await reg(); return x && x.v === v && x; }, Math.max(120000, 3 * took), 500); ok(g, prev + ' → ' + v + ' en ' + ((Date.now() - t) / 1000).toFixed(0) + ' s', await reg()); const back = await until(async () => { const l = await procs(); return l.length > 1 && l.every(x => x.v.startsWith(v)) && l; }, 60000, 500); ok(back, 'app fermée puis rouverte toute seule, en ' + v + ', ' + ((Date.now() - t) / 1000).toFixed(0) + ' s après le clic', await procs()); await wait(6000); await kill();
+  await start(); ok((await call('info')).version === v, 'version ' + v + ' ouverte'); const B = read(); ok(Object.keys(A.settings).every(k => /^gamesScan/.test(k) || JSON.stringify(A.settings[k]) === JSON.stringify(B.settings[k])) && JSON.stringify(A.original) === JSON.stringify(B.original), 'réglages et sauvegarde d’origine gardés'); ok(JSON.stringify(await call('states', ['menuDelay'])) === JSON.stringify(st), 'réglage de Windows toujours appliqué'); const tr = await traces(); ok(tr.demarrage.length && tr.raccourcis === 2, 'raccourcis et démarrage de Windows gardés', tr); ok(!errs.length, 'aucune erreur dans l’app', errs);
+  await call('restoreOriginal'); const td = Date.now(); await run((await reg()).u.replace(/^"|".*$/g, ''), ['/S', '/currentuser'], 120000); await until(async () => !fs.existsSync(exe) && !(await reg()), 90000); ok(!fs.existsSync(exe) && !(await reg()), 'désinstallée, app ouverte, en ' + ((Date.now() - td) / 1000).toFixed(0) + ' s');
+}
+
+({ maj, virus, duree, propre, relais })[process.env.PHASE]().catch(e => ok(false, 'arrêt : ' + e.stack)).then(async () => { console.log(bad ? bad + ' échec(s)' : 'essai publié : tout réussi'); if (!process.env.PART) await stop(); process.exit(bad ? 1 : 0); });
