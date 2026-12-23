@@ -1,0 +1,50 @@
+name: Test des fichiers publiés (Windows réel)
+# Installe et essaie les fichiers déjà en ligne : vraie mise à jour, antivirus de Windows, plusieurs heures d'affilée. Ne publie rien.
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['tests/win-publie/**', '.github/workflows/test-publie.yml']
+permissions:
+  contents: read
+jobs:
+  court:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { phase: maj, os: windows-latest }
+          - { phase: maj, os: windows-11-arm }
+          - { phase: virus, os: windows-latest }
+          - { phase: virus, os: windows-11-arm }
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ startsWith(github.ref, 'refs/heads/claude/') }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tests/win-publie/essai.js
+        env: { PHASE: '${{ matrix.phase }}' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'publie-${{ matrix.phase }}-${{ matrix.os }}', path: '${{ runner.temp }}/zlp/img', if-no-files-found: ignore }
+  duree:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { mode: accueil, min: 180 }
+          - { mode: jeu, min: 180 }
+          - { mode: pages, min: 60 }
+    runs-on: windows-latest
+    continue-on-error: ${{ startsWith(github.ref, 'refs/heads/claude/') }}
+    timeout-minutes: 230
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tests/win-publie/essai.js
+        env: { PHASE: duree, MODE: '${{ matrix.mode }}', MIN: '${{ matrix.min }}' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'duree-${{ matrix.mode }}', path: '${{ runner.temp }}/zlp/duree-*.json', if-no-files-found: ignore }
