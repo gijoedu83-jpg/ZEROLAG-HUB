@@ -175,6 +175,10 @@ $rx=0; if($ni){ try { $rx=[math]::Round(($ni.GetIPStatistics().BytesReceived-$r0
 $S=@{}; $W=@{}; foreach($x in Get-Process){ if($x.Id -ne $PID -and $a.ContainsKey($x.Id)){ $c=([double]$x.TotalProcessorTime.TotalMilliseconds-$a[$x.Id])/$el/$cores*100; $nm=[string]$x.ProcessName; if($c -gt 0){ $S[$nm]=[double]$S[$nm]+$c; if(-not $W[$nm]){ $W[$nm]=[string]$x.Path } } } }
 $L=New-Object System.Collections.ArrayList; foreach($nm in @($S.Keys)){ if($S[$nm] -ge 5){ [void]$L.Add(@{n=$nm; c=[math]::Round($S[$nm],1); p=$W[$nm]}) } }
 J @{l=@($L); rx=$rx}`,
+  /* Programmes qui dessinent à l'écran (moteur 3D de la carte graphique), le plus gros d'abord : sert à reconnaître un jeu absent de la liste. */
+  gpuWho: String.raw`$gw=@{}; foreach($x in Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -Property Name,UtilizationPercentage){ if($x.Name -match '^pid_(\d+)_.*engtype_3D'){ $k=[int]$matches[1]; $gw[$k]=[int]$gw[$k]+[int]$x.UtilizationPercentage } }
+$L=New-Object System.Collections.ArrayList; foreach($y in @($gw.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 12)){ $q=Get-Process -Id $y.Key -ErrorAction SilentlyContinue; if($q){ [void]$L.Add(@{n=[string]$q.ProcessName; g=[int]$y.Value; p=[string]$q.Path}) } }
+J @{l=@($L)}`,
   gpuQuick: String.raw`$ul=@{}; foreach($x in Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine){ if($x.Name -match 'luid_(0x[0-9A-Fa-f]+_0x[0-9A-Fa-f]+).*engtype_3D$'){ $k=$matches[1]; $ul[$k]=[int]$ul[$k]+[int]$x.UtilizationPercentage } }
 $u=0; foreach($y in $ul.Values){ if($y -gt $u){ $u=$y } }
 $v=[int64]0; foreach($x in Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory){ if([int64]$x.DedicatedUsage -gt $v){ $v=[int64]$x.DedicatedUsage } }

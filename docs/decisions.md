@@ -1,5 +1,7 @@
 # Décisions (la plus récente en haut)
 
+- **23/12, avertissements en jeu** : le jeu n'est jamais compté, même absent de la liste ; dans le doute (bureau, chargement, chiffres de la carte graphique absents), l'app se tait plutôt que d'accuser à tort. La carte graphique n'est interrogée qu'au moment où un avertissement allait partir, jamais en continu.
+- **23/12, désinstalleur, suivi** : ne compte que ce que le désinstalleur a lancé (descendance), ou un programme orphelin venu d'un dossier temporaire ou de celui de l'application.
 - **23/12** : Désinstalleur complet (accord « Code le désinstalleur »). Le programme de l'éditeur est toujours lancé d'abord ; ZeroLag ne supprime que des restes cochés : dossiers et raccourcis à la Corbeille (refusé par la Corbeille = gardé), registre enregistré puis nettoyé. Jamais cochés : données personnelles, dossiers de jeu, dossiers contenant sauvegardes ou documents. Jamais proposés : dossiers de Windows et de Microsoft, dossiers communs, dossier d'un autre programme installé ou d'un jeu, Documents et Bureau. Disque débranché : rien n'est proposé. Pas de surveillance permanente des installations, pas d'effacement sécurisé, pas d'extensions de navigateur.
 - **23/12, Boost, compteur FPS et rapports : trois choix séparés** (l’utilisateur : « j’ai volontairement scindé boost, fps, rapports ») : aucun n’en allume un autre. Activer les rapports n’allume plus le compteur (remplace la décision du 21/12). Les rapports restent désactivés d’origine et limités aux parties avec Boost ; le suivi par jeu n’utilise que ces rapports.
 

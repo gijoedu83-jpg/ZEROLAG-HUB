@@ -14,6 +14,9 @@ function create({ engine, run, notify, onChange, onBoost, onEnd, onTick, interva
   let hot = {}, told = {}; // alertes : application gourmande sur 2 mesures de suite, une seule notification par Boost
   const HOLD_EVERY = 8, RX = 15; // pause de Windows Update revue toutes les ~64 s ; téléchargement signalé à partir de 15 Mb/s
   let rxHot = false, rxTold = false;
+  let isGame = {}, hold = {}, askAt = 0; // programmes reconnus comme le jeu pendant ce Boost ; prochain passage où regarder qui dessine à l'écran
+  /* Dossiers de jeux des magasins : ce qui s'y trouve n'est jamais « gourmand », sauf les applications connues (fond d'écran animé…). */
+  const GAMEDIR = /\\(steamapps\\common|xboxgames|riot games|epic games(?!\\(launcher|epic online services))|gog games|gog galaxy\\games|ea games|origin games|ubisoft game launcher\\games|rockstar games(?!\\launcher)|hoyoplay\\games)\\/i;
   const ALERT_EVERY = 4, ALERT_CPU = 10; // une mesure toutes les ~32 s, seulement pendant un Boost
   const base = p => String(p).split('\\').pop().toLowerCase();
 
@@ -42,7 +45,7 @@ function create({ engine, run, notify, onChange, onBoost, onEnd, onTick, interva
       if (set.autoBoost || bs || (T && T.step !== 'done') || (engine.boostConfig() || {}).ov === true) await detect(); else playing = null; // pendant un Boost (rapport de partie) ou surcouche : savoir si un jeu tourne
       const back = ((engine.boostConfig && engine.boostConfig()) || {}).back === true;
       if ((set.bgAlert !== false || back) && engine.boostState() && n % ALERT_EVERY === 0) await alerts(set.bgAlert !== false);
-      else if (!engine.boostState()) { hot = {}; told = {}; rxHot = rxTold = false; }
+      else if (!engine.boostState()) { hot = {}; told = {}; isGame = {}; hold = {}; askAt = 0; rxHot = rxTold = false; }
       if (engine.boostState() && engine.holdPause && n % HOLD_EVERY === 0) await engine.holdPause();
     } catch (e) { /* silencieux : on réessaie au prochain passage */ }
     if (timer && onTick) onTick(playing);
@@ -50,14 +53,25 @@ function create({ engine, run, notify, onChange, onBoost, onEnd, onTick, interva
   }
   async function alerts(tell) {
     const apps = engine.procCpu ? await engine.procCpu() : ((await engine.monitor()) || {}).apps; if (!apps) return; // lecture légère en priorité basse
-    const mine = new Set([current, playing].filter(Boolean).map(g => g.exe.replace(/\.exe$/, '')));
+    const mine = new Set([].concat(...[current, playing].filter(Boolean).map(g => [g.exe, g.key || g.exe])).map(x => x.replace(/\.exe$/, '')));
     if (tell && playing) { const busy = apps.rx >= RX; if (busy && rxHot && !rxTold) { rxTold = true; notify('Connexion occupée', 'Un téléchargement ou une vidéo prend ' + Math.round(apps.rx) + ' Mb/s pendant la partie : mettez-le en pause pour éviter les pics de ping.', 'warn'); } rxHot = busy; }
-    const now = {}, heavy = [];
+    const now = {}, heavy = [], known = k => !!(engine.knownApp && engine.knownApp(k));
+    // Le jeu n'est pas toujours dans la liste : dossier de jeu, ou programme qui dessine le plus à l'écran (demandé une seule fois, quand un avertissement allait partir)
+    const near = a => { const d = playing && playing.dir, p = String(a.path || '').toLowerCase(); return !!p && (GAMEDIR.test(p) || (!!d && d.split('\\').length > 3 && p.startsWith(d))); };
+    let seen; const look = async () => { if (seen === undefined) { seen = null; if (engine.drawing) { if (n < askAt) seen = { wait: true }; else { seen = await engine.drawing().catch(() => null); if (!playing && !(seen && seen.top)) askAt = n + 4 * ALERT_EVERY; } } } return seen; };
     for (const a of apps) {
       const k = a.name.toLowerCase();
-      if (a.sys || a.self || mine.has(k) || a.cpu < ALERT_CPU) continue;
+      if (a.sys || a.self || mine.has(k) || isGame[k] || a.cpu < ALERT_CPU) continue;
       now[k] = 1;
-if (!hot[k] || told[k]) continue; told[k] = 1;
+      if (!hot[k] || told[k]) continue;
+      if (!known(k) && near(a)) { isGame[k] = 1; continue; }
+      if (!playing || !known(k)) {
+        const s = await look();
+        if (s && s.top === k) { isGame[k] = 1; continue; } // c'est le jeu : ni avertissement, ni mise en retrait
+        if (!playing && !(s && s.top)) continue; // aucun jeu en vue (bureau, chargement) : rien à signaler pour l'instant
+        if (s && !s.top && (hold[k] = (hold[k] || 0) + 1) < 3) continue; // partie qui charge, rien à l'écran : ce programme est peut-être le vrai jeu, on attend
+      }
+      told[k] = 1;
       const low = playing && engine.backAdd ? await engine.backAdd(a.name).catch(() => false) : false; // gourmand deux fois de suite : il passe après le jeu
       heavy.push({ t: a.name + ' (' + Math.round(a.cpu) + ' %)', low });
     }
@@ -78,7 +92,7 @@ if (!hot[k] || told[k]) continue; told[k] = 1;
       // Programme du jeu en cours : celui déclaré par le magasin ou son vrai programme (alt, ex. lanceur Epic → …-Shipping.exe)
       // Le vrai programme d'abord : le lanceur reste souvent ouvert pendant la partie
       const live = g => (g.alt || []).map(base).concat([base(g.exe)], (g.also || []).map(base)).find(n => running.has(n) && really(g, n)); // also : autres versions du jeu (DirectX 11, Vulkan…)
-      { const p = list.find(live); playing = p ? { exe: live(p), name: p.name, key: base(p.exe) } : null; }
+      { const p = list.find(live); playing = p ? { exe: live(p), name: p.name, key: base(p.exe), dir: dir(p.exe) } : null; }
       if (bs && playing && engine.netPrio) await engine.netPrio(playing.key).catch(() => {}); // Boost déjà actif : la priorité réseau suit le jeu en cours
       // Test du Boost : première partie sans Boost (le Boost automatique attend), deuxième avec, même si le Boost automatique est désactivé
       const T = engine.boostTest ? engine.boostTest() : null, set = engine.settings(), auto = g => { const k = base(g.exe); return T && T.step !== 'done' && k === T.key ? T.step === 'on' : !!set.autoBoost && !(set.noAuto || []).includes(k); };

@@ -644,6 +644,15 @@
       const out = Object.values(by).map(g => Object.assign(g, { cpu: Math.round(g.cpu * 10) / 10, sys: isSysProc(g.name, g.path), self: SELF.test(g.name) })).sort((a, c) => c.cpu - a.cpu);
       out.rx = (r && +r.rx) || 0; return out; // réception de la connexion pendant la mesure (Mb/s)
     }
+    /* Jeu en cours même absent de la liste : le programme qui dessine le plus à l'écran, hors Windows et applications connues.
+     * Renvoie null si Windows ne donne pas ces chiffres. Lu seulement quand un avertissement allait partir. */
+    const knownApp = n => { const k = String(n || '').toLowerCase().replace(/\.exe$/, ''); return C.BACK.tree.test(k) || C.BACK.all.test(k) || notGame(k + '.exe'); };
+    async function drawing() {
+      const r = await b.ps('gpuWho', undefined, { low: true }).catch(() => null), l = [].concat((r && r.l) || []).filter(x => x && x.n); if (!l.length) return null;
+      const by = {}; for (const x of l) { const k = String(x.n).toLowerCase(); (by[k] = by[k] || { k, g: 0, p: x.p }).g += +x.g || 0; }
+      const t = Object.values(by).filter(x => x.g >= 5 && !isSysProc(x.k, x.p) && !SELF.test(x.k) && !knownApp(x.k) && !HELPER.test(x.k) && (!C.BACK.never.test(x.k) || /java|minecraft|roblox/.test(x.k))).sort((a, c) => c.g - a.g)[0];
+      return { top: t ? t.k : null };
+    }
     async function monitor(since) {
       const r = await monRead(since);
       if (!r || !r.procs) return null;
@@ -1052,7 +1061,7 @@
     const sessions = () => (S.get('sessions') || []).filter(r => ((r.verdicts || [])[0] || {}).id !== 'short'); // anciens rapports de moins de 2 minutes : plus affichés
 
     return { retireOld: serial(retireOld), retired, addSession, sessions, trend, boostTest, boostTestStart, boostTestStop, boostTestAdd, drift: serial(drift), driftKeep, winVer, health, netInfo, netPrio, backAdd, backCan, openProcs, ovApps, addGameProc, hiddenGames, unhideGame, renameGame, procWin, svcList, svcHw, volumes, volAction, volCare, idxState, uninstallApp, snapshot, restoreOriginal: serial(restoreOriginal), windowsDefaults: serial(windowsDefaults), original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, mine: () => Object.keys(backups()).filter(id => !id.startsWith('exe:')), states, apply: serial(apply), action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame: serial(removeGame), exeStates,
-      cachedGames: () => S.get('gamesCache') || [], boost, gameCfg, gameCfgs, effConfig, markGame, clearGame, boostConfig, closeCandidates, setClose, addCloseExe, monitor, monStop, procCpu, killProc, isSysProc, boostState: () => S.get('boostState') || null,
+      cachedGames: () => S.get('gamesCache') || [], boost, gameCfg, gameCfgs, effConfig, markGame, clearGame, boostConfig, closeCandidates, setClose, addCloseExe, monitor, monStop, procCpu, drawing, knownApp, killProc, isSysProc, boostState: () => S.get('boostState') || null,
       history: () => S.get('history') || [], note: log, backups,
       settings(p) { if (p) S.set('settings', Object.assign({}, S.get('settings'), p)); return Object.assign({ intro: true, restoreFirst: true, tray: true, autoBoost: false, autostart: false, bgAlert: true, boostNotify: true, updCheck: true, homeBars: false }, S.get('settings')); },
       sysinfo, holdPause, isAdmin: () => b.isAdmin(), _H: H };

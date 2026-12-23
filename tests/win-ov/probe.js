@@ -26,6 +26,7 @@ async function fenetres() {
   overlay.start(); await wait(2500); ok(!vis(), 'jeu pas encore détecté : rien'); { const L = await names(); console.log(L); }
   game = { exe: EXE, name: 'ZL Jeu' }; await to(true, 'jeu devant : affiché (repli de 13 s compris sur cette machine sans carte graphique)', 25000);
   await wait(3000); { const f = h.live(), r = real(); ok(f && near(f.fps, r), 'FPS affichés ' + (f && f.fps) + ' / réels ' + r + ' | affichage suivi : ' + !F.simple() + ' ' + JSON.stringify(F.diag())); } await shot('1-jeu');
+  { const t = Date.now(), w = await BW.ps('gpuWho', undefined, { low: true }), l = [].concat((w && w.l) || []).filter(Boolean); console.log('qui dessine à l’écran (' + (Date.now() - t) + ' ms) : ' + JSON.stringify(l).slice(0, 500)); if (l.some(x => x.g >= 5)) ok(l.some(x => /^zlgame/i.test(x.n)), 'le jeu fait partie de ceux qui dessinent'); else console.log('machine sans chiffres de carte graphique : reconnaissance par le dessin non vérifiable ici'); }
   await ps('Start-Process ms-settings:'); await to(false, 'Paramètres Windows devant : masqué', 9000); await wait(1500); ok(!vis(), '… et reste masqué'); await shot('2-parametres');
   await hot(g.pid); await to(true, 'retour dans le jeu : affiché');
   await ps("$w=New-Object -ComObject WScript.Shell; $w.SendKeys('^{ESC}')"); await to(false, 'menu Démarrer : masqué'); await shot('3-demarrer');

@@ -45,6 +45,7 @@ Page **Optimisation › Applications**, onglet « Toutes ».
 
 ## Corrections
 - **« Copier ma configuration » copie vraiment** : l'app annonçait « copiée » alors que rien ne se collait.
+- **Plus de fausse alerte sur votre propre jeu** : pendant un Boost, un jeu absent de la liste pouvait être signalé comme « application gourmande ». ZeroLag le reconnaît maintenant tout seul et ne prévient que pour les autres programmes.
 - **Page Configuration** : définition et fréquence au bon écran, disques virtuels ignorés, fréquence de base du processeur, numéro habituel du pilote NVIDIA.
 - **Notifications** : deux messages rapprochés s'affichent l'un après l'autre au lieu de se remplacer, et un message long reste plus longtemps. « Boost arrêté » respecte votre choix de notifications.
 

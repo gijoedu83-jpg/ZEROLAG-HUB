@@ -42,6 +42,7 @@ const t = async (name, fn, check) => {
   await t('volumes', () => B.ps('volumes'), r => Array.isArray(r) && r.length > 0 && r.some(v => v.sys) && r.every(v => /^[A-Z]$/.test(v.l) && v.size > 0));
   { const { spawn } = require('child_process'), W = [1, 2].map(() => spawn(process.execPath, ['-e', 'const t=Date.now();while(Date.now()-t<60000);'], { stdio: 'ignore' })); // deux programmes qui calculent : ils doivent être trouvés
     await t('procCpu (alertes en jeu, priorité basse) : programme gourmand trouvé', () => B.ps('procCpu', undefined, { low: true }), r => r && typeof r.rx === 'number' && r.rx >= 0 && [].concat(r.l).some(x => x && /^node$/i.test(x.n) && x.c >= 10 && x.c <= 100 && x.p)); W.forEach(c => c.kill()); }
+  await t('gpuWho (jeu absent de la liste, priorité basse)', () => B.ps('gpuWho', undefined, { low: true }), r => r && Array.isArray([].concat(r.l || [])) && [].concat(r.l || []).filter(Boolean).every(x => x.n && x.g >= 0));
   await t('moniteur continu : 1re mesure puis 2e sans nouveau PowerShell', () => new Promise(res => {
     const at = []; const s = B.psStream('monitorLoop', { pp: process.pid, rt: require('os').totalmem() }, r => { at.push({ ms: Date.now() - t0, ok: !!(r && r.ramTotal > 0 && Array.isArray(r.procs)) }); if (at.length === 2) { s.stop(); res(at); } }, () => res(at));
     const t0 = Date.now(); setTimeout(() => { s.stop(); res(at); }, 30000);
