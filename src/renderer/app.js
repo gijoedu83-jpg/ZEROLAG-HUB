@@ -239,8 +239,8 @@
     if (!valOk(cur)) return '<span class="badge err" title="' + esc(cur && cur.err) + '">Indisponible</span>';
     if (t.kind === 'choice') {
       const i = v < 0 ? -1 : v;
-      return '<div class="cyc' + (lock ? ' locked' : '') + '"><button data-cyc="' + t.id + '" data-d="-1" ' + (i <= 0 || lock ? 'disabled' : '') + '>' + icon('left') + '</button><div><div class="cyc-v">' + esc(i < 0 ? 'Personnalisé' : t.options[i]) + '</div><div class="cyc-dots">' +
-        t.options.map((o, k) => '<i class="' + (k === i ? 'on' : '') + '"></i>').join('') + '</div></div><button data-cyc="' + t.id + '" data-d="1" ' + (i >= t.options.length - 1 || lock ? 'disabled' : '') + '>' + icon('right') + '</button></div>';
+      return '<div class="cyc' + (lock ? ' locked' : '') + '"><button data-cyc="' + t.id + '" data-d="-1" aria-label="' + esc(t.title) + ' : choix précédent" ' + (i <= 0 || lock ? 'disabled' : '') + '>' + icon('left') + '</button><div><div class="cyc-v">' + esc(i < 0 ? 'Personnalisé' : t.options[i]) + '</div><div class="cyc-dots">' +
+        t.options.map((o, k) => '<i class="' + (k === i ? 'on' : '') + '"></i>').join('') + '</div></div><button data-cyc="' + t.id + '" data-d="1" aria-label="' + esc(t.title) + ' : choix suivant" ' + (i >= t.options.length - 1 || lock ? 'disabled' : '') + '>' + icon('right') + '</button></div>';
     }
     // Services : allumé = service actif (la valeur interne reste « désactivé = vrai »).
     const on = t.sub === 'services' ? !v : !!v;

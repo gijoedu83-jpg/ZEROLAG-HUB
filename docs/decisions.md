@@ -1,5 +1,8 @@
 # Décisions (la plus récente en haut)
 
+- **23/12** : Désinstallation : ZeroLag rend un Boost actif, se retire du démarrage de Windows et efface ses copies d'installateurs (`--menage`, `build/installer.nsh`). La mesure des FPS (tâches et dossier protégés) est retirée avec l'accord de Windows. Réglages et sauvegardes conservés, réglages de Windows laissés tels quels (« Restaurer mon PC d'origine » avant de désinstaller).
+- **23/12** : Petit écran agrandi par Windows (moins de 1000 × 600 utiles) : fenêtre limitée à l'écran et interface réduite d'autant (`fitZoom`), plutôt qu'une mise en page de plus.
+- **23/12** : Clavier : une fenêtre prend la sélection et la rend au même bouton ; un élément redessiné garde la sélection ; chaque interrupteur a un nom et un état (`names`, `fMark`, `fBack` dans `app.js`).
 - **23/12** : DNS gardé pour son vrai usage : fiabilité, confidentialité, site bloqué ou en panne chez le fournisseur (ajouté à la description du réglage, accord donné). Toujours jamais conseillé pour le ping, ni dans un profil.
 - **23/12** : Scripts PowerShell limités aux modules de Windows (première ligne de `PRE`, `ps-scripts.js`). Sinon PowerShell fouille à chaque lecture tous les modules installés sur le PC : 22 s par lecture sur la machine d'essai Windows 11, qui en a beaucoup. Aucun script de l'app n'utilise un module ajouté. Un essai sur vrai Windows refuse une lecture simple de plus de 3 s.
 - **23/12** : Service mis en pause : relance attendue s'il finit encore de s'arrêter (`svcStart`), sinon un Boost coupé aussitôt lancé laissait l'indexation arrêtée.
