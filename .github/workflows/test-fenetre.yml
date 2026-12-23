@@ -43,6 +43,7 @@ jobs:
         run: |
           export ZLT="$RUNNER_TEMP/zlt" ZL_HIDE_MS=6000 r=0; mkdir -p "$ZLT"; set -o pipefail
           for s in 0.3 0.4 1.25 1.5 2; do PHASE=e timeout 90 npx electron --force-device-scale-factor=$s tests/win-fenetre/cycle.js 2>&1 | cat || r=1; done
+          PHASE=r timeout 90 npx electron tests/win-fenetre/cycle.js --elevated 2>&1 | cat || r=1
           PHASE=a timeout 300 npx electron tests/win-fenetre/cycle.js 2>&1 | cat || r=1
           PHASE=fin node tests/win-fenetre/cycle.js || r=1
           PHASE=b timeout 100 npx electron tests/win-fenetre/cycle.js --hidden 2>&1 | cat || r=1

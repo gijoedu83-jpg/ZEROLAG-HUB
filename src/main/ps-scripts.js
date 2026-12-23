@@ -518,6 +518,48 @@ $pp0=$cur; $tp0=$now }`;
 const LOOP_EXTRA = String.raw`$lim=$null; try { $lim=[int](Get-CimInstance Win32_PerfFormattedData_Counters_ProcessorInformation -Filter 'Name=''_Total''').PercentPerformanceLimit } catch {}
 $pg=$null; if($png){ $ok=0; $t=@(); for($i=0;$i -lt 10;$i++){ try { $r=$png.Send($gw,1000,[byte[]]::new(32)); if($r.Status -eq 'Success'){ $ok++; $t+=[int]$r.RoundtripTime } } catch {}; if($i -eq 3 -and -not $ok -and -not $gok){ $png=$null; break }; Start-Sleep -Milliseconds 200 }; if($ok){ $gok=$true }; if($gok){ $pg=@{n=10; ok=$ok; t=$t; wifi=$wifi} } }
 $nw=$null; if($s0){ try { $s1=$ni.GetIPStatistics(); $se=$t9.Elapsed.TotalSeconds; if($se -gt 1){ $nw=@{rx=[math]::Round([math]::Max(0,8*($s1.BytesReceived-$s0.BytesReceived)/1e6/$se),1); tx=[math]::Round([math]::Max(0,8*($s1.BytesSent-$s0.BytesSent)/1e6/$se),1)}; $s0=$s1; $t9.Restart() } } catch {} }`;
+/* Lecture directe des compteurs de Windows (.NET), sans passer par WMI. WMI prend deux mesures à 250 ms d'écart pour chaque famille de compteurs :
+ * 3 à 6 s par lecture du moniteur, près de 10 s pour la première sur un PC chargé. Ici une lecture complète prend quelques millisecondes et les débits
+ * se calculent d'une lecture à la suivante. Noms anglais des compteurs : reconnus par .NET sur tous les Windows. Compteurs illisibles : ancienne lecture. */
+const PERF = String.raw`$cat=@{}
+function rd($n){ try { if(-not $cat[$n]){ $cat[$n]=New-Object System.Diagnostics.PerformanceCounterCategory $n }; $cat[$n].ReadCategory() } catch { $null } }
+$old=@{}; $cur=@{}; $gn=@{}; $gp=@{}; $gm=@{}; $gu=@{}; $gx=0
+function calc($k,$y){ $q=$y.Sample; $cur[$k]=$q; if($old.ContainsKey($k)){ [math]::Max(0,[double][System.Diagnostics.CounterSample]::Calculate($old[$k],$q)) } else { 0 } }
+function gpu3d { $d=rd 'GPU Engine'; $now=@{}; $script:gu=@{}; $gl=@{}; $script:gx=0; if($d){ $e=$d['Utilization Percentage']; if($e){ foreach($y in $e.Values){ $n=$y.InstanceName; $i=$gn[$n]
+if($null -eq $i){ if($n -match '^pid_(\d+)_(luid_[0-9A-Fa-fx]+_[0-9A-Fa-fx]+).*engtype_3D$'){ $i=@([int]$matches[1],$matches[2]) } else { $i=$false }; $gn[$n]=$i }
+if($i){ $q=$y.Sample; $now[$n]=$q; $o=$gp[$n]; if($o){ $dt=$q.TimeStamp100nSec-$o.TimeStamp100nSec; $dv=$q.RawValue-$o.RawValue; if($dt -gt 0 -and $dv -gt 0){ $u=100*$dv/$dt; $gu[$i[0]]=[double]$gu[$i[0]]+$u; $gl[$i[1]]=[double]$gl[$i[1]]+$u } } } } } }
+$script:gp=$now; foreach($u in $gl.Values){ if($u -gt $gx){ $script:gx=$u } }; $script:gx=[int][math]::Min(100,$gx); if($gn.Count -gt 20000){ $gn.Clear() } }
+function vused { $v=[int64]0; $d=rd 'GPU Adapter Memory'; if($d){ $e=$d['Dedicated Usage']; if($e){ foreach($y in $e.Values){ if($y.RawValue -gt $v){ $v=[int64]$y.RawValue } } } }; $v }`;
+/* Fin de tour : l'app fermée ou la durée passée arrêtent la mesure ; la pause dure au moins trois fois la lecture (jamais plus d'un quart d'un cœur). */
+const turn = (min, ms) => `if(-not (Get-Process -Id $P.pp)){ break }; if(((Get-Date)-$t0).TotalMinutes -gt ${min}){ break }; $el=$sw.ElapsedMilliseconds; Start-Sleep -Milliseconds ([int][math]::Min(5000,[math]::Max(${ms}-$el,3*$el)))`;
+const GPU_FAST = PERF + String.raw`
+$t0=Get-Date; $sw=[Diagnostics.Stopwatch]::StartNew(); gpu3d; $ok=$gp.Count -gt 0; if($ok){ Start-Sleep -Milliseconds 400 }
+while($true){ $sw.Restart()
+if($ok){ gpu3d; [Console]::Out.WriteLine((J @{gpu=$gx; vram=(vused)})); [Console]::Out.Flush() } else {
+@@SECOURS@@
+}
+${turn(30, 1000)} }`;
+const MON_FAST = PERF + String.raw`
+$cores=[Environment]::ProcessorCount; $pn=@{}; $t0=Get-Date; $sw=[Diagnostics.Stopwatch]::StartNew(); $tour=0; $rate=0
+while($true){ $sw.Restart(); $cur=@{}; $d=rd 'Process'
+if($d -and $d['ID Process'].Count){ $rate=0; gpu3d
+$vm=@{}; $m=rd 'GPU Process Memory'; if($m){ $e=$m['Dedicated Usage']; if($e){ foreach($y in $e.Values){ if($y.RawValue -gt 0 -and $y.InstanceName -match '^pid_(\d+)_'){ $k=[int]$matches[1]; $vm[$k]=[int64]$vm[$k]+[int64]$y.RawValue } } } }
+$c=rd 'Processor'; $cpu=0; if($c){ $cpu=calc 'cpu' $c['% Processor Time']['_total'] }
+$mf=[int64]0; $f=rd 'Memory'; if($f){ foreach($y in $f['Available Bytes'].Values){ $mf=[int64]$y.RawValue } }
+$L=New-Object System.Collections.ArrayList; $pid2=$d['ID Process']; $pt=$d['% Processor Time']; $pw=$d['Working Set - Private']
+foreach($y in $pid2.Values){ $id=[int]$y.RawValue; if($id -le 0 -or $id -eq $PID){ continue }; $n=$y.InstanceName
+$q=$pt[$n].Sample; $k='p'+$id; $cur[$k]=$q; $u=0; $o=$old[$k]; if($o){ $dt=$q.TimeStamp100nSec-$o.TimeStamp100nSec; if($dt -gt 0){ $u=[math]::Max(0,100*($q.RawValue-$o.RawValue)/$dt/$cores) } }
+$w=[int64]$pw[$n].RawValue; $v=[int64]$vm[$id]; if($u -lt 0.5 -and $w -lt 20MB -and $v -le 0){ continue }
+$b=($n -split '#')[0]; $i=$pn[$id]; if(-not $i -or $i[0] -ne $b){ $x=Get-Process -Id $id; $i=@($b,$(if($x){ [string]$x.ProcessName } else { $b }),$(if($x){ [string]$x.Path } else { '' })); $pn[$id]=$i }
+[void]$L.Add(@{i=$id; n=$i[1]; c=[math]::Round([math]::Min(100,$u),1); m=$w; v=$v; g=[int][math]::Min(100,[double]$gu[$id]); p=$i[2]}) }
+$Dk=New-Object System.Collections.ArrayList; $h=rd 'LogicalDisk'; if($h){ foreach($y in $h['% Idle Time'].Values){ $n=$y.InstanceName; if($n -match '^[A-Za-z]:$'){ $r=calc ('r'+$n) $h['Disk Read Bytes/sec'][$n]; $w=calc ('w'+$n) $h['Disk Write Bytes/sec'][$n]; $z=calc ('z'+$n) $y; [void]$Dk.Add(@{l=$n.Substring(0,1).ToUpper(); r=[int64]$r; w=[int64]$w; a=[int][math]::Max(0,[math]::Min(100,100-$z))}) } } }
+$Nt=New-Object System.Collections.ArrayList; $h=rd 'Network Interface'; if($h){ foreach($y in $h['Current Bandwidth'].Values){ $n=$y.InstanceName; if([int64]$y.RawValue -gt 0 -and $n -notmatch 'isatap|Teredo|Loopback|Pseudo'){ $r=calc ('i'+$n) $h['Bytes Received/sec'][$n]; $w=calc ('o'+$n) $h['Bytes Sent/sec'][$n]; [void]$Nt.Add(@{n=$n; rx=[int64]$r; tx=[int64]$w; bw=[int64]$y.RawValue}) } } }
+$old=$cur; if($tour){ [Console]::Out.WriteLine((J @{cpu=[int][math]::Min(100,$cpu); cores=$cores; ramTotal=[int64]$P.rt; ramFree=$mf; vramUsed=(vused); gpu=$gx; procs=$L; disks=@($Dk); net=@($Nt)})); [Console]::Out.Flush() } else { $tour=1; Start-Sleep -Milliseconds ([int][math]::Max(150,450-$sw.ElapsedMilliseconds)); continue }
+if($pn.Count -gt 3000){ $pn.Clear() }
+} elseif(++$rate -lt 3 -and $tour){ Start-Sleep -Milliseconds 300; continue } else {
+@@SECOURS@@
+}
+${turn(15, 1000)} }`;
 {
   const body = S.monitor.replace(/\nJ @\{cpu=(.*)\}$/s, (m, x) => '\n[Console]::Out.WriteLine((J @{cpu=' + x + '})); [Console]::Out.Flush()');
   if (body === S.monitor) throw new Error('monitorLoop : script moniteur inattendu');
@@ -530,8 +572,8 @@ $nw=$null; if($s0){ try { $s1=$ni.GetIPStatistics(); $se=$t9.Elapsed.TotalSecond
   /* Accueil : carte graphique (utilisation 3D + mémoire vidéo) en continu par un seul PowerShell, au lieu d'un nouveau toutes les 4 s. */
   const gq = S.gpuQuick.replace(/\nJ @\{gpu=(.*)\}$/s, (m, x) => '\n[Console]::Out.WriteLine((J @{gpu=' + x + '})); [Console]::Out.Flush()');
   if (gq === S.gpuQuick) throw new Error('gpuQuickLoop : script inattendu');
-  S.gpuQuickLoop = '$t0=Get-Date\nwhile($true){\n' + gq + '\nif(-not (Get-Process -Id $P.pp)){ break }; if(((Get-Date)-$t0).TotalMinutes -gt 30){ break }; Start-Sleep -Milliseconds 1500 }';
-  S.monitorLoop = '$t0=Get-Date\nwhile($true){\n' + body + '\nif(-not (Get-Process -Id $P.pp)){ break }; if(((Get-Date)-$t0).TotalMinutes -gt 15){ break }; Start-Sleep -Milliseconds 2000 }';
+  S.gpuQuickLoop = GPU_FAST.replace('@@SECOURS@@', () => gq);
+  S.monitorLoop = MON_FAST.replace('@@SECOURS@@', () => body);
 }
 
 /* Paramètres : JSON en clair dans la variable d'environnement ZL_P du processus PowerShell. */

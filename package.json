@@ -29,6 +29,7 @@
     "files": [
       "src/**/*",
       "build/icon.ico",
+      "build/tray.ico",
       "package.json",
       "!**/*.map"
     ],

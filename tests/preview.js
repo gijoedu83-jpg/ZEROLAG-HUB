@@ -26,6 +26,11 @@ const URL = 'file://' + path.resolve(__dirname, '..', 'src', 'renderer', 'index.
     if (o !== '1,0,0,0,1,0') errs.push('intro' + (still ? ' sans animation' : '') + ' : ' + o);
     if (!still) { await p.waitForFunction(() => !document.getElementById('intro'), null, { timeout: 9000 }).catch(() => errs.push('intro toujours présente')); if (!await p.evaluate(() => document.querySelector('#mainNav .on'))) errs.push('app absente après l’intro'); }
   }));
+  // Relance en administrateur (?reload) : l'intro est la première image, l'Accueil n'est jamais visible avant sa fin
+  const partRelance = (async () => {
+    const p = await (await br.newContext({ viewport: { width: 1240, height: 860 } })).newPage(); p.on('pageerror', e => errs.push(e.message)); await p.addInitScript(() => { window.vu = []; const f = () => { const i = document.getElementById('intro'), v = !document.body ? '' : i && !i.classList.contains('out') ? 'intro' : 'app'; if (v && vu[vu.length - 1] !== v) vu.push(v); requestAnimationFrame(f); }; requestAnimationFrame(f); });
+    await p.goto(URL + '?reload'); await p.waitForFunction(() => document.documentElement.dataset.ready === '1' && vu.length > 1, null, { timeout: 9000 }).catch(() => {}); await p.waitForTimeout(400); const v = await p.evaluate(() => vu.join()); if (v !== 'intro,app') errs.push('relance : images vues ' + v); await p.close();
+  })();
   // Clavier : la fenêtre prend la main, Échap la rend au même bouton ; un interrupteur garde la sélection ; tous les interrupteurs ont un nom
   const partClavier = (async () => {
     const p = await (await br.newContext({ viewport: { width: 1240, height: 860 } })).newPage(); p.setDefaultTimeout(8000); p.on('pageerror', e => errs.push(e.message)); await p.goto(URL + '?fast&nointro&admin=1&wifi'); await p.waitForTimeout(1400);
@@ -34,7 +39,8 @@ const URL = 'file://' + path.resolve(__dirname, '..', 'src', 'renderer', 'index.
       await go('jeux:jeux'); await p.focus('.games [data-act=addGameProc], [data-act=addGameProc]'); await p.keyboard.press('Enter'); await p.waitForSelector('#modal .dlg'); if (!await on('.dlg')) errs.push('clavier : fenêtre ouverte sans la sélection'); for (let i = 0; i < 12; i++) { await p.keyboard.press('Tab'); if (await p.evaluate(() => document.querySelector('#app').contains(document.activeElement))) { errs.push('clavier : la sélection passe derrière la fenêtre'); break; } }
       await p.keyboard.press('Escape'); await p.waitForTimeout(200); if (!await on('[data-act=addGameProc]')) errs.push('clavier : bouton de départ perdu après Échap');
       await go('optim:windows'); await p.focus('[data-tw=mouseAccel]'); await p.keyboard.press('Space'); await p.waitForTimeout(400); if (!await on('[data-tw=mouseAccel].on')) errs.push('clavier : interrupteur perdu après Espace');
-      for (const g of ['accueil:accueil', 'jeux:jeux', 'jeux:boost', 'jeux:surcouche', 'jeux:rapports', 'optim:windows', 'optim:reseau', 'optim:demarrage', 'optim:detectees', 'optim:services', 'entretien:pilotes', 'pc:moniteur', 'reglages:reglages']) { await go(g); const n = await p.evaluate(() => [...document.querySelectorAll('.sw')].filter(b => !(b.getAttribute('aria-label') || b.title) || b.getAttribute('aria-checked') !== String(b.classList.contains('on'))).length); if (n) errs.push('interrupteurs sans nom ou état : ' + g + ' ' + n); }
+      for (const g of ['accueil:accueil', 'jeux:jeux', 'jeux:boost', 'jeux:surcouche', 'jeux:rapports', 'optim:windows', 'optim:reseau', 'optim:demarrage', 'optim:detectees', 'optim:services', 'entretien:pilotes', 'pc:moniteur', 'reglages:reglages']) { await go(g); const n = await p.evaluate(() => [...document.querySelectorAll('.sw')].filter(b => !(b.getAttribute('aria-label') || b.title) || b.getAttribute('aria-checked') !== String(b.classList.contains('on'))).length); if (n) errs.push('interrupteurs sans nom ou état : ' + g + ' ' + n);
+        const dbl = await p.evaluate(() => [...document.querySelectorAll('.btn')].filter(b => { const o = b.className; b.classList.add('busy'); const k = b.getAnimations({ subtree: true }).filter(a => a.effect.getTiming().iterations === Infinity).length; b.className = o; return k !== 1; }).map(b => b.textContent.trim()).slice(0, 4)); if (dbl.length) errs.push('bouton en attente, un seul rond qui tourne : ' + g + ' ' + dbl); }
     } catch (e) { errs.push('clavier : ' + e.message.split('\n')[0]); } await p.close();
   })();
   // Nettoyage : sélection d'origine, refus de Windows Update affiché partout, corbeille signalée mais jamais vidée d'office
@@ -178,7 +184,7 @@ const URL = 'file://' + path.resolve(__dirname, '..', 'src', 'renderer', 'index.
   { const n = await page.evaluate(() => document.getAnimations().filter(a => a.animationName === 'swWave').map(a => a.effect.getTiming().iterations)); if (n.length !== 1 || n[0] !== 3) errs.push('halo Boost auto : ' + JSON.stringify(n)); }
   await page.waitForTimeout(8000); if (await page.evaluate(() => document.getAnimations().some(a => a.animationName === 'swWave' && a.playState === 'running'))) errs.push('halo Boost auto toujours actif après 8 s');
   await page.click('#searchBox'); await page.waitForTimeout(300); await page.fill('#search', 'souris'); await shot('11-recherche');
-  await part2; await partIntro; await partClic; await part3; await partNet; await partClavier;
+  await part2; await partIntro; await partRelance; await partClic; await part3; await partNet; await partClavier;
   console.log(errs.length ? 'ERREURS : ' + errs.join(' | ') : 'aucune erreur de page');
   await br.close();
 })();

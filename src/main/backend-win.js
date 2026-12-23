@@ -81,6 +81,7 @@ function create({ store, shell }) {
     return shell.openPath(target);
   }
   return {
+    ramTotal: () => os.totalmem(),
     regGet: R.regGet, regSet: R.regSet, regDel: R.regDel,
     run, ps, psStream, store,
     isAdmin: () => !!admin,

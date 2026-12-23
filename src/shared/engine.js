@@ -573,18 +573,19 @@
     const SYS_PROCS = /^(system|registry|memory compression|secure system|smss|csrss|wininit|winlogon|services|lsass|lsaiso|svchost|dwm|fontdrvhost|spoolsv|msmpeng|nissrv|securityhealthservice|sgrmbroker|wmiprvse|audiodg|ctfmon|sihost|taskhostw|runtimebroker|searchhost|startmenuexperiencehost|shellexperiencehost|textinputhost|explorer|conhost|dllhost|wudfhost|lsm|idle|smartscreen|applicationframehost|systemsettings|searchindexer|trustedinstaller|tiworker|mousocoreworker|powershell)$/i;
     const SELF = /^(zerolag|zerolag hub|electron)$/i;
     function isSysProc(n, path) { return SYS_PROCS.test(n) || SELF.test(n) || /^[a-z]:\\windows\\/i.test(path || ''); }
-    /* Moniteur : une mesure continue tant qu'on la consulte (arrêtée 12 s après la dernière lecture), sinon une lecture ponctuelle. */
+    /* Moniteur : une mesure continue tant qu'on la consulte (arrêtée 1 min après la dernière lecture), sinon une lecture ponctuelle.
+     * since : date de la dernière mesure déjà reçue ; la réponse part dès qu'une plus récente arrive (jamais deux fois la même). */
     let monS = null, monLast = null, monWait = [], monIdle = null;
     function monStop() { clearTimeout(monIdle); if (monS) { const x = monS; monS = null; x.stop(); } monLast = null; }
-    async function monRead() {
+    async function monRead(since) {
       if (!b.psStream) return b.ps('monitor');
       if (!monS) {
-        const me = monS = b.psStream('monitorLoop', { pp: typeof process !== 'undefined' ? process.pid : 0 },
+        const me = monS = b.psStream('monitorLoop', { pp: typeof process !== 'undefined' ? process.pid : 0, rt: b.ramTotal ? b.ramTotal() : 0 },
           r => { monLast = { r, at: Date.now() }; monWait.splice(0).forEach(f => f()); },
           () => { if (monS === me) { monS = null; monLast = null; } monWait.splice(0).forEach(f => f()); });
       }
       clearTimeout(monIdle); monIdle = setTimeout(monStop, 60000); // gardé 1 min : retour au moniteur sans nouvelle attente
-      if (!monLast || Date.now() - monLast.at > 8000) await new Promise(res => { monWait.push(res); setTimeout(res, 20000); });
+      if (!monLast || Date.now() - monLast.at > 8000 || monLast.at <= (since || 0)) await new Promise(res => { monWait.push(res); setTimeout(res, 20000); });
       return monLast ? monLast.r : null;
     }
     /* Applications gourmandes pendant un Boost : lecture légère, en priorité basse (le jeu passe avant). */
@@ -595,8 +596,8 @@
       const out = Object.values(by).map(g => Object.assign(g, { cpu: Math.round(g.cpu * 10) / 10, sys: isSysProc(g.name, g.path), self: SELF.test(g.name) })).sort((a, c) => c.cpu - a.cpu);
       out.rx = (r && +r.rx) || 0; return out; // réception de la connexion pendant la mesure (Mb/s)
     }
-    async function monitor() {
-      const r = await monRead();
+    async function monitor(since) {
+      const r = await monRead(since);
       if (!r || !r.procs) return null;
       const by = {};
       for (const p of [].concat(r.procs)) {

@@ -154,7 +154,7 @@ svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1
 .btn .n { color: var(--c1); }
 .btn.pri .n { color: var(--ink); }
 .btn.busy { pointer-events: none; }
-.btn.busy::before { content: ''; width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .7s linear infinite; }
+.btn.busy::before { content: ''; width: 16px; height: 16px; box-sizing: border-box; flex: none; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .7s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* grilles d'actions (entretien) */
@@ -622,8 +622,8 @@ svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1
 .io-n { font-size: 11px; color: var(--mut2, #5d6b7a); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .app-f { gap: 8px; }
 
-/* ---------- bouton occupé (icône qui tourne) ---------- */
-.btn.busy svg { animation: zlspin 1s linear infinite; }
+/* ---------- bouton occupé : le rond d'attente prend la place de l'icône, jamais les deux ---------- */
+.btn.busy svg { display: none; }
 /* ---------- Moniteur en attente ---------- */
 .io.wait .io-h span, .io.wait .io-s, .mon-r.wait span { color: var(--mut, #5e6c7d); }
 .mon-wait { padding: 10px 4px 2px; }

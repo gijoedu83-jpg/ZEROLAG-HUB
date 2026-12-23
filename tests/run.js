@@ -468,9 +468,13 @@ function fakeBackend(admin) {
     const m1 = await e.monitor(), m2 = await e.monitor();
     ok(m1 && m1.apps.length && m2 && started === 1, 'moniteur : un seul PowerShell pour toutes les mesures (' + started + ')');
     ok(pp > 0, 'moniteur : le PowerShell connaît l’app (s’arrête si elle disparaît)');
+    { let last = 0, dup = 0; const t = Date.now(); for (let i = 0; i < 6; i++) { const m = await e.monitor(last); if (m.sample <= last) dup++; last = m.sample; } ok(!dup && Date.now() - t < 1500 && Date.now() - t > 60, 'moniteur : chaque réponse apporte une mesure nouvelle, dès qu’elle existe'); }
     e.monStop(); ok(stopped === 1, 'moniteur : mesure arrêtée');
     await e.monitor(); ok(started === 2, 'moniteur : relancé à la réouverture'); e.monStop();
     ok(/while\(\$true\)/.test(PS.build('monitorLoop', { pp: 1 })) && /Get-Process -Id \$P\.pp/.test(PS.S.monitorLoop) && /TotalMinutes -gt 15/.test(PS.S.monitorLoop), 'moniteur continu : arrêt automatique prévu');
+    for (const n of ['monitorLoop', 'gpuQuickLoop']) { const x = PS.S[n], i = x.indexOf('ReadCategory'), j = x.indexOf('Get-CimInstance'); ok(i > 0 && j > i && !/@@|undefined/.test(x) && /-gt \d+\)\{ break \}/.test(x), n + ' : lecture directe d’abord, WMI en secours seulement'); }
+    { const mn = fs.readFileSync(path.join(__dirname, '../src/main/main.js'), 'utf8'), q = new Function('ELEVATED', 'opened', 'uiCache', 'return ' + mn.match(/const q = (.*?);\n/)[1]);
+      ok(!q(false, 0, {}) && q(true, 0, {}).reload && q(true, 1, { states: 1 }).nointro && q(false, 1, { states: 1 }).nointro && q(false, 1, {}).reload, 'ouverture : l’intro n’est retirée d’avance que si les données sont déjà là (relance en administrateur : intro d’abord)'); }
     ok(!/Get-CimInstance|Remove-|Set-|Stop-/.test(PS.S.procCpu), 'alertes : lecture légère sans WMI ni modification');
     const fb2 = fakeBackend(true), base = fb2.ps; let low = null;
     fb2.ps = async (n, p, o) => { if (n === 'procCpu') { low = o; return { rx: 0, l: [{ n: 'OneDrive', c: 9, p: 'C:\\OD\\OneDrive.exe' }, { n: 'OneDrive', c: 4, p: '' }, { n: 'svchost', c: 20, p: 'C:\\Windows\\System32\\svchost.exe' }] }; } return base(n, p, o); };
@@ -1070,6 +1074,9 @@ if (process.platform !== 'win32') (async () => {
   { const q = Object.entries(PS).filter(([, v]) => typeof v === 'string' && v.split('\n').some(l => /[\u2018-\u201b]/.test(l.replace(/#.*$/, '')))).map(x => x[0]); ok(!q.length, 'apostrophe typographique dans un script (PowerShell la prend pour un guillemet) : ' + q.join(', ')); }
   ok(/-LogonType S4U/.test(PS.fpsTaskInstall) && !/LogonType Interactive/.test(PS.fpsTaskInstall), 'tâche en arrière-plan : aucune fenêtre sur le bureau');
   ok(/LogonType>\\s\*S4U/.test(fs.readFileSync(require('path').join(__dirname, '../src/main/main.js'), 'utf8')), 'ancienne tâche (avec fenêtre) détectée et remplacée');
+  { const R = f => fs.readFileSync(require('path').join(__dirname, '..', f)), T = f => { const b = R(f), l = []; for (let i = 0; i < b.readUInt16LE(4); i++) l.push(b[6 + 16 * i] || 256); return l.join(); }; // icônes : chaque taille demandée par Windows (100 à 200 %) a son dessin
+    ok(T('build/tray.ico') === '16,20,24,32,40,48', 'icône près de l’horloge ' + T('build/tray.ico')); ok(T('build/icon.ico') === '16,20,24,32,40,48,64,128,256', 'icône de l’app ' + T('build/icon.ico'));
+    ok(JSON.parse(R('package.json')).build.files.includes('build/tray.ico'), 'icône près de l’horloge livrée avec l’app'); ok(R('src/renderer/assets/embleme.png').length < 120000 && /embleme\.png/.test(R('src/renderer/toast.html')), 'emblème de la notification'); }
   { const Z = eval('(' + fs.readFileSync(require('path').join(__dirname, '../src/main/main.js'), 'utf8').match(/^function zoomFor.*$/m)[0] + ')'); // taille de l'interface selon la fenêtre
     for (const [n, w, h, z] of [['fenêtre ordinaire', 1240, 860, 1], ['1080p', 1920, 1032, 1], ['1440p', 2560, 1392, 1.25], ['ultra-large', 3440, 1392, 1.25], ['4K à 100 %', 3840, 2112, 1.75], ['portrait', 1440, 2512, 1], ['minimum', 1000, 600, 1], ['1080p à 200 %', 960, 492, .82]]) ok(Math.abs(Z(w, h) - z) < .001, 'taille de l’interface, ' + n + ' : ' + Z(w, h)); }
   try { fs.unlinkSync(out); } catch (e) {}

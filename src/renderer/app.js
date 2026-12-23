@@ -1105,7 +1105,7 @@
       '<button class="mini-go mini-sw" data-set="homeBars" title="' + (bars ? 'Afficher les courbes des 60 dernières secondes' : 'Afficher des jauges') + '">' +
       (bars ? '<svg viewBox="0 0 24 24"><path d="M3 17l4-5 4 3 5-8 5 6"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h13"/></svg>') + '</button>';
   }
-  /* Historique commun Accueil / Moniteur : une case par seconde, 60 dernières secondes (Accueil : une mesure par seconde, Moniteur : toutes les 2 s).
+  /* Historique commun Accueil / Moniteur : une case par seconde, 60 dernières secondes (une mesure par seconde).
    * Trou court : ligne droite entre les deux mesures. Pause (fenêtre réduite, autre page) : rien n'a été mesuré, la courbe repart de zéro à cet endroit. */
   const HIST_N = 60, histAt = {};
   function histPush(k, v) {
@@ -1115,8 +1115,8 @@
     const p = a.length ? a[a.length - 1] : v; for (let i = 1; i < Math.min(d, HIST_N); i++) a.push(d <= 5 ? p + (v - p) * i / d : 0);
     a.push(v); if (a.length > HIST_N) a.splice(0, a.length - HIST_N);
   }
-  /* Une seconde entre deux lectures ; fenêtre cachée ou réduite : plus aucun réveil jusqu'au retour. Rend la durée de la pause (ms). */
-  const beat = () => new Promise(r => setTimeout(() => { if (!document.hidden) return r(0); const t = Date.now(), f = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', f); r(Date.now() - t); }; document.addEventListener('visibilitychange', f); }, 1000));
+  /* Une seconde entre deux lectures (ou ms) ; fenêtre cachée ou réduite : plus aucun réveil jusqu'au retour. Rend la durée de la pause (ms). */
+  const beat = ms => new Promise(r => setTimeout(() => { if (!document.hidden) return r(0); const t = Date.now(), f = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', f); r(Date.now() - t); }; document.addEventListener('visibilitychange', f); }, ms || 1000));
   /* Réseau : 100 % = plus haut débit déjà mesuré sur cet adaptateur (mémorisé, au moins 1 Mo/s), la vitesse de liaison
    * (1 ou 2,5 Gb/s) dépassant de loin celle de la connexion Internet ; la courbe utilise ainsi toute sa hauteur. */
   function netMax(name, v) {
@@ -1171,7 +1171,7 @@
   }
   function vMonitor() {
     const m = S.mon;
-    let h = '<div class="bar-top"><h1 class="h1">Moniteur</h1><span class="grow"></span><span class="row-d">' + (m ? 'Mesure toutes les 2 s, seulement quand cet écran est ouvert' : 'Mesure en cours…') + '</span></div>';
+    let h = '<div class="bar-top"><h1 class="h1">Moniteur</h1><span class="grow"></span><span class="row-d">' + (m ? 'Mesure chaque seconde, seulement quand cet écran est ouvert' : 'Mesure en cours…') + '</span></div>';
     if (!m) { const q = S.quick || {};
       return h + '<div class="gauges">' + gauge('Processeur', q.cpu || 0, q.cpu != null ? q.cpu + ' %' : '…', 'mesure rapide', '', 'cpu') + gauge('Mémoire vive', q.ramTotal ? q.ramUsed / q.ramTotal * 100 : 0, q.ramUsed ? fmtB(q.ramUsed) : '…', q.ramTotal ? 'sur ' + fmtB(q.ramTotal) : '', '', 'ram') +
         gauge('Mémoire vidéo', 0, '—', '', '', 'vram') + gauge('Carte graphique', 0, '—', '', '', 'gpu') + '</div>' + monWait(); }
@@ -1195,7 +1195,10 @@
     let apps = m.apps.filter(a => S.monSys || !a.sys);
     apps = apps.slice().sort((a, b2) => { const nm = a.name.localeCompare(b2.name, 'fr', { sensitivity: 'base' }); if (key === 'name') return sg * nm;
       const no = x => (key === 'vram' || key === 'gpu') && !x[key]; // « — » (rien d'utilisé) : toujours en bas, dans les deux sens
-      return (no(a) - no(b2)) || sg * (a[key] - b2[key]) || nm; }).slice(0, 40);
+      return (no(a) - no(b2)) || sg * (a[key] - b2[key]) || nm; });
+    // Souris sur la liste : les valeurs changent, les lignes ne bougent pas (le bouton « Fermer » visé reste sous la souris)
+    if (S.monHold) { const at = new Map(S.monHold.map((n, i) => [n, i])), k = a => (at.has(a.name) ? at.get(a.name) : 1e6); apps = apps.map((a, i) => [k(a), i, a]).sort((a, b2) => a[0] - b2[0] || a[1] - b2[1]).map(x => x[2]); }
+    apps = apps.slice(0, 40);
     const th = (k, l) => { const on = key === k, tx = k === 'name' ? ['A à Z', 'Z à A'] : ['croissant', 'décroissant'], now = on && dir === 'a' ? 0 : 1;
       return '<button class="th' + (on ? ' on' : '') + (k === 'name' ? ' th-n' : '') + '" data-msort="' + k + '" title="' + (on ? 'Classé : ' + tx[now] + '. Cliquer pour ' + tx[1 - now] + '.' : 'Classer par ' + l.toLowerCase()) + '">' + l + '<svg class="th-i" viewBox="0 0 8 12" aria-hidden="true"><path d="M4 1 7 4.6H1Z"' + (on && dir === 'a' ? ' class="k"' : '') + '/><path d="M4 11 1 7.4h6Z"' + (on && dir === 'd' ? ' class="k"' : '') + '/></svg></button>'; };
     const bar = (v, max) => '<i class="mbar"><i style="width:' + Math.min(100, max ? v / max * 100 : 0) + '%"></i></i>';
@@ -1215,7 +1218,7 @@
       '<div class="card"><h3>Réseau</h3><div class="io-l">' + io('Connexion', '↓ —</span><span>↑ —') + '</div></div></div>';
     h += '<div class="card mon"><div class="mon-h"><span>Application</span><span class="th">Processeur</span><span class="th">Mémoire</span><span class="th">Mém. vidéo</span><span class="th">GPU</span><span></span></div>' +
       [0, 1, 2, 3, 4].map(() => '<div class="mon-r wait"><span class="mon-n"><b>—</b></span><span>—</span><span>—</span><span>—</span><span>—</span><span></span></div>').join('') +
-      '<div class="row-d mon-wait">Lecture des applications, des disques et du réseau : quelques secondes à l’ouverture, le temps que Windows prépare ses compteurs.</div></div>';
+      '<div class="row-d mon-wait">Lecture des applications, des disques et du réseau : une à deux secondes à l’ouverture.</div></div>';
     return h;
   }
   /* Disques (par lecteur) et réseau (par carte active) */
@@ -1232,6 +1235,7 @@
     return '<div class="io-g">' + (disks ? '<div class="card"><h3>Disques</h3><div class="io-l">' + disks + '</div></div>' : '') + (net ? '<div class="card"><h3>Réseau</h3><div class="io-l">' + net + '</div></div>' : '') + '</div>';
   }
   let monBusy = false, monWarmAt = 0;
+  document.addEventListener('mouseover', e => { const on = !!(e.target.closest && e.target.closest('.mon-r')); if (on !== !!S.monHold) S.monHold = on ? [...document.querySelectorAll('.mon-r .mon-n b')].map(x => x.textContent) : null; });
   // Survol de « Mon PC » ou du raccourci du moniteur : la mesure démarre déjà, le moniteur s'ouvre avec des valeurs.
   document.addEventListener('mouseover', e => {
     if (!e.target.closest || !e.target.closest('[data-tab="pc"],[data-go^="pc:moniteur"]') || Date.now() - monWarmAt < 10000 || S.boost) return;
@@ -1246,11 +1250,11 @@
     if (!S.vols) api('volumes').then(v => { S.vols = v; }).catch(() => {});
     try {
       while (S.sub === 'moniteur' && !S.search) {
-        // Lecture chaque seconde de la dernière mesure (prise toutes les 2 s par Windows) : affichage dès qu'elle arrive, sans décalage
-        if (!document.hidden) { let m = null; try { m = await api('monitor'); S.boost = await api('boostState'); } catch (e) {}
+        // La réponse arrive dès que Windows a fini une nouvelle mesure (une par seconde) : affichée aussitôt, jamais deux fois la même
+        const t1 = Date.now(); if (!document.hidden) { let m = null; try { m = await api('monitor', S.mon ? S.mon.sample : 0); S.boost = await api('boostState'); } catch (e) {}
           if (m && (!S.mon || m.sample !== S.mon.sample)) { const first = !S.mon; S.mon = m; S.monAt = Date.now(); { const vt = vramTotal(); histPush('cpu', m.cpu); histPush('ram', m.ramTotal ? m.ramUsed / m.ramTotal * 100 : null); histPush('gpu', m.gpu); histPush('vram', vt ? m.vramUsed / vt * 100 : null);
             for (const n of m.net || []) { const v = Math.max(n.rx || 0, n.tx || 0), mx = netMax(n.n, v); histPush('net:' + n.n, v / mx * 100); } } /* réseau : % du plus haut débit mesuré */ if (S.sub === 'moniteur') render(false, !first); } }
-        if (await beat() > 15000 && S.sub === 'moniteur') { S.mon = null; await quick(); } // retour après une pause : l'ancienne liste d'applications n'est plus vraie
+        if (await beat(Math.max(50, 950 - (Date.now() - t1))) > 15000 && S.sub === 'moniteur') { S.mon = null; await quick(); } // retour après une pause : l'ancienne liste d'applications n'est plus vraie
       }
     } finally { monBusy = false; }
   }
@@ -2008,12 +2012,12 @@
     if (d.ckclean) { const l = new Set(S.settings.cleanSel || C.CLEAN_DEF); l.has(d.ckclean) ? l.delete(d.ckclean) : l.add(d.ckclean); S.settings = await api('settings', { cleanSel: [...l] }); return render(); }
     if (d.bclose && S.cands) { const cfg = S.boostCfg || await api('boostConfig'); const a = S.cands.find(x => x.id === d.bclose) || {}; const r = await api('setClose', d.bclose, (cfg.close || []).indexOf(d.bclose) < 0, { name: a.name, exe: a.exe, path: a.path }); if (r && r.ok === false) toast(r.msg, '', 'warn'); else S.boostCfg = r; if (S.apps) S.apps.forEach(x => { x.boostClose = (S.boostCfg.close || []).indexOf(x.id) >= 0; }); return render(); }
     if (d.bclose) { const cfg = S.boostCfg || await api('boostConfig'); const l = new Set(cfg.close || []); l.has(d.bclose) ? l.delete(d.bclose) : l.add(d.bclose); S.boostCfg = await api('boostConfig', { close: [...l] }); if (S.apps) S.apps.forEach(a => { a.boostClose = l.has(a.id); }); return render(); }
-    if (d.msort) { const same = (S.monSort || 'cpu') === d.msort; S.monDir = same ? ((S.monDir || 'd') === 'd' ? 'a' : 'd') : d.msort === 'name' ? 'a' : 'd'; S.monSort = d.msort; return render(); }
+    if (d.msort) { const same = (S.monSort || 'cpu') === d.msort; S.monDir = same ? ((S.monDir || 'd') === 'd' ? 'a' : 'd') : d.msort === 'name' ? 'a' : 'd'; S.monSort = d.msort; S.monHold = null; return render(); }
     if (d.kill) {
       if (!(await confirmDlg('Fermer ' + d.kill + ' ?', 'L’application est fermée immédiatement : enregistrez votre travail avant. Elle n’est pas relancée automatiquement.', 'Fermer'))) return;
       const r = await api('killProc', d.kill);
       toast(r.ok ? d.kill + ' fermé' : 'Fermeture impossible', r.msg || '', r.ok ? 'ok' : 'warn');
-      try { S.mon = await api('monitor'); S.monAt = Date.now(); } catch (e) {} return render();
+      try { S.mon = (await api('monitor', Date.now())) || S.mon; S.monAt = Date.now(); } catch (e) {} return render();
     }
     if (d.fpstask !== undefined) {
       const on = d.fpstask === '1', r = await api('fpsTaskSet', on); S.fpsTask = await api('fpsTask');
@@ -2190,7 +2194,7 @@
     const skipIntro = reload || nointro;
     // Animation d'ouverture coupée : écran de chargement fixe (sans animation) jusqu'à ce que l'app soit prête, jamais une page vide
     const quiet = !S.settings.intro && !skipIntro;
-    if (quiet) intro.classList.add('still');
+    if (quiet || (reload && !S.settings.intro)) intro.classList.add('still');
     if (nointro) intro.classList.add('out');
     const step = (p, m) => { bar.style.transform = 'scaleX(' + p / 100 + ')'; pct.textContent = p + ' %'; if (m) msg.textContent = m; };
     // Pas de clic pour passer l'intro : elle disparaît une fois l'app prête (sinon page vide pendant le chargement)
@@ -2223,9 +2227,10 @@
     step(100, 'Prêt');
     render(true);
     setTimeout(loadFor, 600); setTimeout(prefetch, 3000); // l'analyse se lance à la main (bouton « Analyser mon PC »)
-    const wait = Math.max(0, 3400 - (Date.now() - t0)); // animation (1,6 s) puis logo complet visible au moins 1,8 s
-    setTimeout(() => intro.classList.add('out'), skipIntro || quiet ? 0 : wait); setTimeout(() => intro.remove(), (skipIntro || quiet ? 0 : wait) + 1500); // images et animations libérées
-    setTimeout(retiredCheck, (skipIntro || quiet ? 0 : wait) + 900);
+    // Animation (1,6 s) puis logo complet visible au moins 1,8 s ; relance en administrateur : l'animation va au bout, sans attente de plus
+    const wait = nointro || quiet || (reload && !S.settings.intro) ? 0 : Math.max(0, (reload ? 1900 : 3400) - (Date.now() - t0));
+    setTimeout(() => intro.classList.add('out'), wait); setTimeout(() => intro.remove(), wait + 1500); // images et animations libérées
+    setTimeout(retiredCheck, wait + 900);
     document.documentElement.dataset.ready = '1';
   }
   boot().catch(e => { document.body.insertAdjacentHTML('beforeend', '<div class="toast bad" style="position:fixed;left:30px;bottom:30px">Démarrage impossible : ' + esc(e.message) + '</div>'); });

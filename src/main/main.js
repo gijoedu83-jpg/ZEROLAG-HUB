@@ -7,7 +7,7 @@ const backendWin = require('./backend-win');
 const storeMod = require('./store');
 const watcherMod = require('./watcher');
 const { createUpdater } = require('./updater');
-const ICON = path.join(__dirname, '..', '..', 'build', 'icon.ico');
+const ICON = path.join(__dirname, '..', '..', 'build', 'icon.ico'), TRAY = path.join(__dirname, '..', '..', 'build', 'tray.ico'); // TRAY : logo réduit au Z et à l'éclair, lisible en 16 pixels
 const HIDDEN = process.argv.includes('--hidden');
 
 app.setAppUserModelId('com.zerolag.hub');
@@ -121,7 +121,8 @@ function createWindow() {
   // Réouverture depuis la zone de notification : sans l'animation d'intro.
   // Réouverture : sans intro si les données sont gardées (affichage immédiat) ; sinon écran de chargement dès le départ
   // (avant : l'app vide s'affichait, puis le logo de chargement, puis l'app).
-  const q = ELEVATED || (opened && uiCache.states) ? { nointro: '1' } : opened ? { reload: '1' } : undefined;
+  // Relance en administrateur : rien n'est encore en mémoire, l'intro est la toute première image (avant : l'Accueil vide se voyait, puis l'intro arrivait par-dessus)
+  const q = opened && uiCache.states ? { nointro: '1' } : opened || ELEVATED ? { reload: '1' } : undefined;
   opened++;
   win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'), q ? { query: q } : undefined);
   if (box.x !== undefined) win.setBounds({ x: box.x, y: box.y, width: box.width, height: box.height }); // écrans à échelles différentes (100 % / 150 %) : taille recalculée pour le bon écran
@@ -274,7 +275,7 @@ async function buildTray() {
   const set = engine.settings();
   if (!set.tray || quitting) { if (tray) { tray.destroy(); tray = null; } return; }
   if (!tray) {
-    tray = new Tray(nativeImage.createFromPath(ICON));
+    tray = new Tray(nativeImage.createFromPath(TRAY));
     tray.on('click', showWindow);
   }
   const up = updater ? updater.state() : {}, upv = up.status === 'available' || up.status === 'ready' ? up.version : '';
@@ -375,7 +376,7 @@ app.whenReady().then(async () => {
     exeStates: exe => engine.exeStates(exe),
     sessions: () => engine.sessions(),
     boost: async on => { const r = await engine.boost(on); applySettings(); return r; },
-    monitor: () => (win && !win.isDestroyed() && win.isVisible() && !win.isMinimized() ? engine.monitor() : null), // fenêtre cachée ou réduite : aucune mesure (arrêt seul après 1 min)
+    monitor: since => (win && !win.isDestroyed() && win.isVisible() && !win.isMinimized() ? engine.monitor(+since || 0) : null), // fenêtre cachée ou réduite : aucune mesure (arrêt seul après 1 min)
     copyText: (t, h) => { const c = require('electron').clipboard, s = x => String(x || '').slice(0, 12000); if (h) c.write({ text: s(t), html: s(h) }); else c.writeText(s(t)); return true; }, // « Copier ma configuration »
     /* Mini-moniteur de l'Accueil : processeur et mémoire lus par Node (aucun PowerShell), carte graphique seulement si demandé. */
     async quickStats(withGpu) {
