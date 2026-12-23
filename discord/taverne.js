@@ -106,9 +106,9 @@ const voix = n => '**' + n + ' vote' + (n > 1 ? 's' : '') + '**';
 export const classement = (T, l) => prive(l.length ? '## 🏆 Le classement\n' + l.map((x, k) => (['🥇', '🥈', '🥉'][k] || '**' + (k + 1) + '.**') + ' <@' + x.auteur + '> : ' + voix(x.p) + ', [voir](' + salon(T, T.videos.salon) + '/' + x.id + ')' + (x.texte ? '\n-# ' + x.texte : '')).join('\n') + '\n\nLa perle de la semaine est sacrée dimanche à 20 h.' : '## 🏆 Le classement\nAucune vidéo n’a encore de vote cette semaine. À toi d’ouvrir le bal !', OR);
 const perle = (T, x) => ({ flags: V2, allowed_mentions: { parse: [], users: [x.auteur] }, components: [boite(OR, txt('## 🏆 La perle de la semaine\n<@' + x.auteur + '> gagne avec ' + voix(x.p) + ' !' + (x.texte ? '\n' + cite(x.texte) : '')), rang(lien('Revoir la vidéo', salon(T, T.videos.salon) + '/' + x.id, '🎬')), txt('-# Prochaine perle dimanche à 20 h.'))] });
 
-export function question(d) {
+export function question(T, d) {
   const l = Object.values(d.v), q = QUESTIONS[d.n % QUESTIONS.length], barre = (k, c) => { const x = l.filter(y => y === k).length, r = x ? Math.max(1, Math.round(8 * x / l.length)) : 0; return c.repeat(r) + '⬛'.repeat(8 - r) + '  ' + x; };
-  return { flags: V2, allowed_mentions: muet, components: [boite(FEU, txt('-# LA QUESTION DU COMPTOIR\n## Tu préfères…'), txt(q[0][0] + ' **' + q[0][2] + '**\n' + barre('a', '🟦')), txt(q[1][0] + ' **' + q[1][2] + '**\n' + barre('b', '🟧')),
+  return { flags: V2, allowed_mentions: muet, components: [boite(FEU, image(T.url + '/img/comptoir.jpg', 'La question du comptoir. Deux réponses, un seul camp.'), txt('## Tu préfères…'), txt(q[0][0] + ' **' + q[0][2] + '**\n' + barre('a', '🟦')), txt(q[1][0] + ' **' + q[1][2] + '**\n' + barre('b', '🟧')),
     txt('-# ' + (l.length ? l.length + ' vote' + (l.length > 1 ? 's' : '') + '. Dis-nous pourquoi juste en dessous !' : 'Aucun vote pour l’instant, lance le débat !')), rang(bouton('t:c:a', q[0][1], q[0][0], 1), bouton('t:c:b', q[1][1], q[1][0], 1)))] };
 }
 
@@ -178,7 +178,7 @@ export async function taverne(i, env, ctx) {
     if (quoi === 'part') { const a = await M('part', { cle: 'a:' + carte, u }); if (!a) return rep(4, prive(FINI)); if (a.absent) return rep(4, prive('Tu n’es pas dans cet équipage.')); if (a.ancienRappel) plus(efface(T.joueurs.hook, a.ancienRappel)); if (!a.j.length) { plus((async () => { await M('ote', { cle: 'a:' + carte }); await efface(T.joueurs.hook, carte); })()); return rep(6); } return rep(7, annonce(T, a)); }
     if (quoi === 'clore') { const a = await M('lit', { cle: 'a:' + carte }); if (a && a.auteur !== u && !chef(i)) return rep(4, prive('Seul <@' + a.auteur + '> peut clore cette annonce.')); plus((async () => { await M('ote', { cle: 'a:' + carte }); await efface(T.joueurs.hook, carte); if (a && a.rappel) await efface(T.joueurs.hook, a.rappel); })()); return rep(6); }
     if (quoi === 'v') { const d = await M('vote', { cle: 'i:' + carte, u, s: arg === '1' ? 1 : -1 }); return d ? rep(7, idee(d)) : rep(4, prive('Cette idée n’est plus au vote.')); }
-    if (quoi === 'c' && (arg === 'a' || arg === 'b')) { const d = await M('vote', { cle: 'c:' + carte, u, s: arg, fixe: true }); return d ? rep(7, question(d)) : rep(4, prive('Cette question est terminée, la prochaine arrive bientôt.')); }
+    if (quoi === 'c' && (arg === 'a' || arg === 'b')) { const d = await M('vote', { cle: 'c:' + carte, u, s: arg, fixe: true }); return d ? rep(7, question(T, d)) : rep(4, prive('Cette question est terminée, la prochaine arrive bientôt.')); }
     if (quoi === 'gerer') { const d = await M('lit', { cle: 'i:' + carte }); if (!d) return rep(4, prive('Cette idée n’est plus au vote.')); const c = chef(i); if (!c && d.auteur !== u) return rep(4, prive('Réservé à l’équipe et à l’auteur de l’idée.')); return rep(4, prive('**' + d.titre + '**\nQue faire de cette idée ?', OR, rang(...(c ? [bouton('t:s:r:' + carte, 'Retenir', '✅', 3), bouton('t:s:n:' + carte, 'Refuser', '❌'), bouton('t:s:v:' + carte, 'Remettre au vote', '🗳️')] : []), bouton('t:s:x:' + carte, 'Supprimer', '🗑️', 4)))); }
     if (quoi === 's') {
       const d = await M('lit', { cle: 'i:' + cible }), c = chef(i); if (!d) return rep(7, prive('Cette idée n’existe plus.')); if (!c && !(arg === 'x' && d.auteur === u)) return rep(7, prive('Réservé à l’équipe.'));
@@ -195,7 +195,7 @@ export async function entretien(env, quand) {
   for (const a of l) { await efface(T.joueurs.hook, a.id); await efface(T.joueurs.hook, a.rappel); } if (l.length) dit.push(l.length + ' annonce(s) retirée(s)');
   for (const nom of Object.keys(PANNEAUX).filter(x => T[x])) { const id = await M('lit', { cle: 'p:' + nom }) || T[nom].panneau, r = id ? await fetch(T[nom].hook + '/messages/' + id) : { status: 404 }; if (r.status === 404) { await descend(env, T, nom); dit.push('panneau ' + nom + ' remis'); } }
   const jour = T.comptoir && comptoir(t), q = jour && await M('question', { jour });
-  if (q) { const id = await envoie(T.comptoir.hook, question({ n: q.n, v: {} })); await M('posee', { jour, id, n: q.n, t }); if (q.ancien) await efface(T.comptoir.hook, q.ancien); dit.push('question du comptoir posée'); }
+  if (q) { const id = await envoie(T.comptoir.hook, question(T, { n: q.n, v: {} })); await M('posee', { jour, id, n: q.n, t }); if (q.ancien) await efface(T.comptoir.hook, q.ancien); dit.push('question du comptoir posée'); }
   const semaine = T.videos && dimanche(t), course = semaine && await M('classement', { n: 10, semaine });
   if (course) { let x = null; for (const c of course) { if ((await fetch(T.videos.hook + '/messages/' + c.id)).status !== 404) { x = c; break; } await M('ote', { cle: 'm:' + c.id }); } /* vidéo effacée à la main : la suivante gagne */
     if (x) { await envoie(T.videos.hook, perle(T, x)); dit.push('perle de la semaine sacrée'); } await M('sacre', { semaine, t: x ? t : 0 }); if (x) await descend(env, T, 'videos'); }

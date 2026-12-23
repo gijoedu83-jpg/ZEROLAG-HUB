@@ -1,5 +1,7 @@
 # Décisions (la plus récente en haut)
 
+- **23/12, style du salon général** (accord « Applique le style ») : la couleur choisie passe devant celle du grade ; droits et groupes inchangés.
+
 - **23/12, question du comptoir seule** : parmi les trois rendez-vous proposés pour le salon général, seule la question est retenue. Le quiz et la soirée jeux du vendredi ne sont pas installés : ne pas les ajouter sans demande.
 
 - **23/12, juke-box et vidéos** (accord « Applique les deux ») : l'écriture reste ouverte dans ces deux salons (les commandes de musique et les liens collés directement continuent). On ne vote pas pour sa propre vidéo. Ambiances : titres précis plutôt que recherches vagues.
