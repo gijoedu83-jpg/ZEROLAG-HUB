@@ -19,7 +19,7 @@ Déjà installé : cliquez sur le bouton de version en bas à gauche pour mettre
 - **Pause de Windows Update qui tient** : si Windows relance ses mises à jour en pleine partie, elles sont remises en pause. Jamais pendant une installation.
 - **Mémoire** : quand elle manque, le Boost dit quelles applications fermer. Même chose pour la mémoire vidéo des cartes de 8 Go ou moins.
 - **Alertes utiles** : économiseur d'énergie de Windows resté actif, téléchargement qui occupe la connexion pendant que vous jouez.
-- Chaque point se coupe, pour tous les jeux ou jeu par jeu. Tout est rendu à l'arrêt.
+- Programmes de fond, alimentation, pause de Windows et priorité réseau se coupent pour tous les jeux ou jeu par jeu. Tout est rendu à l'arrêt.
 
 Mesuré sur un vrai Windows 11, avec un programme de test à la place du jeu et un processeur à 4 cœurs :
 
@@ -54,8 +54,8 @@ Seuls ceux que votre carte propose sont affichés :
 
 Internet se coupe quelques secondes au moment d'appliquer : l'app prévient toujours avant.
 
-### Pendant le Boost
-- **Priorité réseau au jeu** : les données du jeu en cours partent avant celles des autres programmes. Surtout utile en Wi-Fi, ou avec une box qui gère les priorités.
+### Priorité réseau pendant le Boost
+- Les données du jeu en cours partent avant celles des autres programmes. Surtout utile en Wi-Fi, ou avec une box qui gère les priorités.
 - La règle suit le jeu lancé, se règle jeu par jeu dans Mes jeux, et disparaît à l'arrêt du Boost.
 - Demande d'ouvrir ZeroLag en administrateur, comme la pause de Windows Update.
 
@@ -74,7 +74,7 @@ Internet se coupe quelques secondes au moment d'appliquer : l'app prévient touj
 ## À savoir
 - Aucun réglage du PC ne réduit la distance jusqu'au serveur : choisissez une région proche dans le jeu. Le câble reste plus stable que le Wi-Fi.
 - Nous n'avons pas ajouté les réglages souvent cités mais sans effet en jeu (Nagle, MTU, DNS « pour le ping »).
-- Ces réglages ne font partie d'aucun profil : rien ne change sans votre accord.
+- Les réglages permanents de la carte réseau ne font partie d'aucun profil : rien ne change sans votre accord.
 
 ## Engagements
 - Le ping va seulement à votre box. Aucune donnée personnelle n'est envoyée, le nom de votre réseau Wi-Fi n'est ni lu ni affiché.
