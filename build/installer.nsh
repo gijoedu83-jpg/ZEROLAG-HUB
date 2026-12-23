@@ -1,5 +1,7 @@
 ; L'app est-elle encore ouverte ? Vérification classique de Windows (tasklist, taskkill), prévue par electron-builder quand PowerShell est absent.
 ; Avec PowerShell, l'installateur et l'ancien désinstalleur en lançaient trois chacun : 10 s d'attente sur un PC, plusieurs minutes sous Windows 11 ARM.
+!include "getProcessInfo.nsh" ; plus inclus d'office par electron-builder quand cette vérification est personnalisée
+Var pid
 !macro customCheckAppRunning
   Var /GLOBAL IsPowerShellAvailable
   StrCpy $IsPowerShellAvailable 1
