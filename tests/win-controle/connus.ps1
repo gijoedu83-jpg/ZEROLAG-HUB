@@ -2,6 +2,8 @@
 $T = $env:ZLC; $L = @()
 foreach ($p in "$env:ProgramFiles\7-Zip\7z.exe", "$env:ProgramFiles\Git\usr\bin\ls.exe", "$env:ProgramFiles\Git\usr\bin\bash.exe") { if (Test-Path $p) { $L += $p } }
 $i = 0; foreach ($u in 'https://www.7-zip.org/a/7z2301-x64.exe', 'https://www.7-zip.org/a/7z2408-x64.exe', 'https://www.7-zip.org/a/7zr.exe', 'https://github.com/yt-dlp/yt-dlp/releases/download/2025.01.15/yt-dlp.exe') { $f = "$T\connu$i-" + (Split-Path $u -Leaf); $i++; curl.exe -sSL --fail --retry 2 --max-time 60 -o $f $u; if (Test-Path $f) { $L += $f } }
+# Installateurs publiés : l'avis de Microsoft peut changer avec le temps
+$q = foreach ($v in '1.1.0', '1.1.17', '1.1.18', '1.1.19') { $f = "$T\ZeroLag-Hub-Setup-$v.exe"; $L += $f; Start-Process curl.exe -ArgumentList '-sSL', '--fail', '--retry', '3', '-o', $f, "https://github.com/gijoedu83-jpg/ZEROLAG-HUB/releases/download/v$v/ZeroLag-Hub-Setup-$v.exe" -PassThru -NoNewWindow }; $q | Wait-Process
 foreach ($p in $L) { "  connu $(Split-Path $p -Leaf) : " + (Get-AuthenticodeSignature $p).Status }
 New-Item -ItemType Directory -Force "$T\Dossier ZeroLag" | Out-Null; Copy-Item "$T\temoin.exe" "$T\Dossier ZeroLag\ZeroLag-Hub-Setup-0.0.0.exe"; $L += "$T\Dossier ZeroLag\ZeroLag-Hub-Setup-0.0.0.exe" # nom recherché par releve.ps1
 [IO.File]::WriteAllLines("$T\connus.txt", [string[]]$L)
