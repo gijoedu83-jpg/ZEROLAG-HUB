@@ -32,9 +32,11 @@
   const PLAN_NAMES = { [C.POWER.balanced]: 'Utilisation normale', [C.POWER.high]: 'Performances élevées' };
   const ULT = 'a1b2c3d4-0000-4000-8000-000000000001';
 
+  const PRIO = {};
   const backend = {
     store,
     isAdmin: () => ADMIN,
+    prio(pid, v) { if (v === undefined) return PRIO[pid] || 0; PRIO[pid] = v; return v; },
     async regGet(k, n) { await wait(2); const v = REG[k + '|' + n]; return v ? { type: v.type, data: v.data } : null; },
     async regSet(k, n, t, d) { if (/^HKLM/.test(k) && !ADMIN) throw Object.assign(new Error('Accès refusé par Windows'), { code: 'ADMIN' }); REG[k + '|' + n] = { type: t, data: d }; saveReg(); },
     async regDel(k, n) { delete REG[k + '|' + n]; saveReg(); },
@@ -48,6 +50,7 @@
         if (args[0] === '/setactive') { plan = args[1]; store.set('_plan', plan); return { code: 0, out: '' }; }
         if (args[0] === '/q') return { code: 0, out: 'Index 000\nIndex 003\nAC: 0x0000000' + (store.get('_wlpw') === null ? 1 : store.get('_wlpw')) + '\nDC: 0x00000002' };
         if (args[0] === '/setacvalueindex') { store.set('_wlpw', Number(args[4])); return { code: 0, out: '' }; }
+        if (args[0] === '/overlaysetactive') { REG['HKLM\\SYSTEM\\CurrentControlSet\\Control\\Power\\User\\PowerSchemes|ActiveOverlayAcPowerScheme'] = { type: 'REG_SZ', data: args[1] === 'overlay_scheme_none' ? '' : args[1] }; return { code: 0, out: '' }; }
         if (args[0] === '/hibernate') { REG['HKLM\\SYSTEM\\CurrentControlSet\\Control\\Power|HibernateEnabled'] = { type: 'REG_DWORD', data: args[1] === 'off' ? 0 : 1 }; saveReg(); return { code: 0, out: '' }; }
       }
       if (file === 'sc.exe' && ['query', 'stop', 'start'].includes(args[0])) {
@@ -109,7 +112,7 @@
     sysinfo: () => ({ modules: /[?&]chan/.test(location.search) ? 1 : 2, ramMhz: 4800, ramFree: 17.2 * GB, cpu: 'AMD Ryzen 7 7800X3D 8-Core Processor', cores: 8, threads: 16, mhz: 4201, ram: 34359738368, maker: 'Micro-Star International', model: 'MS-7D76',
       gpus: [{ name: 'NVIDIA GeForce RTX 4070 SUPER', driver: '32.0.15.6614', hz: 60, maxHz: 165, drvAge: 410, w: q.has('igpu') ? null : 2560, h: q.has('igpu') ? null : 1440 }, { name: 'AMD Radeon(TM) Graphics', driver: '31.0.21912.14', hz: q.has('igpu') ? 60 : null, maxHz: q.has('igpu') ? 165 : null, drvAge: 300, w: q.has('igpu') ? 2560 : null, h: q.has('igpu') ? 1440 : null }].slice(0, q.has('1gpu') ? 1 : 2),
       ramParts: ['F5-6000J3038F16G', 'F5-6000J3038F16G'], ramRated: 4800, pf: (({ auto, set, use }) => ({ auto, set, use }))(PSM.pfGet()), vram: [{ name: 'NVIDIA GeForce RTX 4070 SUPER', bytes: 12884901888 }],
-      os: 'Microsoft Windows 11 Famille', build: '26100', ver: '24H2', uptime: 7400, fastBoot: 1, laptop: false, onBattery: false, sysMedia: 'SSD', vbs: 2, ramType: 34,
+      os: 'Microsoft Windows 11 Famille', build: '26100', ver: '24H2', uptime: 7400, fastBoot: 1, laptop: /[?&]portable/.test(location.search), saver: /[?&]saver/.test(location.search), onBattery: false, sysMedia: 'SSD', vbs: 2, ramType: 34,
       disks: [{ name: 'Samsung SSD 990 PRO 2TB', media: 'SSD', bus: 'NVMe', size: 2000398934016 }, { name: 'ST2000DM008', media: 'HDD', bus: 'SATA', size: 2000398934016 }, { name: 'Samsung SSD 870 EVO 1TB', media: 'SSD', bus: 'SATA', size: 1000204886016 }],
       cFree: 412 * GB, cUsed: 1450 * GB, ramMods: [{ maker: 'G Skill Intl', size: 17179869184 }, { maker: 'G Skill Intl', size: 17179869184 }],
       board: { maker: 'Micro-Star International Co., Ltd.', model: 'MAG B650 TOMAHAWK WIFI (MS-7D75)' }, bios: { ver: '1.A0', date: '2024-09-12' },
@@ -134,6 +137,7 @@
       { n: 'TikTok', path: 'C:\\Program Files\\WindowsApps\\BytedancePte.Ltd.TikTok_1.0\\TikTok.exe', desc: 'TikTok', win: true }, { n: 'msedgewebview2', path: 'C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\msedgewebview2.exe', desc: 'Microsoft Edge WebView2', win: false },
       { n: 'explorer', path: 'C:\\Windows\\explorer.exe', desc: 'Explorateur Windows', win: true }, { n: 'chrome', path: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', desc: 'Google Chrome', win: true },
       { n: 'eldenring', path: 'D:\\Jeux\\ELDEN RING\\Game\\eldenring.exe', desc: 'ELDEN RING™', win: true, mem: 9.2 * GB }, { n: 'VALORANT-Win64-Shipping', path: '', up: true, desc: '', win: true, mem: 3.1 * GB }, { n: 'FortniteClient-Win64-Shipping', path: 'C:\\Program Files\\Epic Games\\Fortnite\\FortniteGame\\Binaries\\Win64\\FortniteClient-Win64-Shipping.exe', desc: '', win: true, mem: 5 * GB }],
+    procTree: () => [['chrome.exe', 100, 4], ['chrome.exe', 101, 100], ['chrome.exe', 102, 100], ['OUTLOOK.EXE', 110, 4], ['PhoneExperienceHost.exe', 111, 4], ['Discord.exe', 112, 4]].map(x => ({ n: x[0], id: x[1], p: x[2] })),
     processes: () => [{ n: 'steam', path: 'C:\\Program Files (x86)\\Steam\\steam.exe' }, { n: 'Discord', path: 'C:\\Users\\Joueur\\AppData\\Local\\Discord\\app-1.0.9175\\Discord.exe' },
       { n: 'chrome', path: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe' }, { n: 'OneDrive', path: 'C:\\Program Files\\Microsoft OneDrive\\OneDrive.exe' }, { n: 'lghub', path: null }, { n: 'wallpaper64', path: null }],
     exeInfo: p => ({ desc: /valorant/i.test(p.exe) ? 'VALORANT' : '', prod: '' }),

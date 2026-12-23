@@ -11,7 +11,9 @@ const later = ms => new Promise(r => setTimeout(r, ms));
 let fail = 0; const ok = (c, m, x) => { console.log((c ? 'OK    ' : 'ÉCHEC ') + m + (x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 500))); if (!c) fail++; };
 const eqs = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), m, a);
 const until = async (f, ms) => { for (let t = 0; t < ms; t += 250) { if (await f()) return true; await later(250); } return false; };
-const part = async (n, f) => { const t = Date.now(); console.log('--- ' + n); try { await f(); } catch (e) { ok(false, n + ' : ' + e.stack); } console.log('    (' + (Date.now() - t) + ' ms)'); };
+// ZLPART : « reseau », « boost » ou « base » (le reste), lancés sur des machines séparées
+const G = n => (/^(Priorité réseau|Carte réseau)/.test(n) ? 'reseau' : /^Boost/.test(n) ? 'boost' : 'base');
+const part = async (n, f) => { if (process.env.ZLPART && G(n) !== process.env.ZLPART) return; const t = Date.now(); console.log('--- ' + n); try { await f(); } catch (e) { ok(false, n + ' : ' + e.stack); } console.log('    (' + (Date.now() - t) + ' ms)'); };
 const run = (f, a) => B.run(f, a), running = async n => (await run('tasklist.exe', ['/fo', 'csv', '/nh'])).out.toLowerCase().includes('"' + n.toLowerCase() + '"');
 const plan = async () => ((await run('powercfg.exe', ['/getactivescheme'])).out.match(/[0-9a-f-]{36}/i) || [''])[0].toLowerCase();
 
@@ -151,6 +153,29 @@ const plan = async () => ((await run('powercfg.exe', ['/getactivescheme'])).out.
     const rm = await E.removeGame(rv('bbb')); L = await E.games(); ok(rm.hidden && rm.back === 1 && !L.some(x => x.store === 'Roblox') && (await E.exeStates(rv('bbb')))['exe:fso:' + rv('bbb')] === false, 'masqué : réglage rendu, absent après une nouvelle recherche', rm);
     // Exemplaires ouverts : avec et sans fenêtre
     const rp = path.join(T, 'RobloxPlayerBeta.exe'); fs.copyFileSync(path.join(T, 'fenetre.exe'), rp); const c1 = spawn(rp, ['fond'], { detached: true, stdio: 'ignore' }); c1.unref(); await later(1500); let W = await E.procWin('robloxplayerbeta.exe'); ok(W.length === 1 && W[0].win === false && W[0].path.toLowerCase() === rp.toLowerCase(), 'exemplaire sans fenêtre', W); const c2 = spawn(rp, ['normal'], { detached: true, stdio: 'ignore' }); c2.unref(); await later(2000); W = await E.procWin('robloxplayerbeta.exe'); ok(W.length === 2 && W.some(x => x.win), 'exemplaire avec fenêtre', W); for (const c of [c1, c2]) try { process.kill(c.pid); } catch (x) {} ok((await E.procWin('absent.exe')).length === 0, 'programme fermé : liste vide');
+  });
+  await part('Boost : images par seconde d’un jeu avec des programmes de fond qui calculent', async () => {
+    // jeu.exe : fenêtre au premier plan, chaque image répartie sur 3 fils. chrome.exe et onedrive.exe : copies de Node qui calculent (chrome : un principal et 2 enfants).
+    const X = path.join(T, 'jeu.exe'), D = path.join(T, 'fond'), js = path.join(D, 'fond.js'), sp = require('child_process').spawn, os = require('os'); fs.mkdirSync(D, { recursive: true });
+    for (const n of ['chrome.exe', 'OneDrive.exe', 'Discord.exe']) fs.copyFileSync(process.execPath, path.join(D, n));
+    fs.writeFileSync(js, 'const [, , k] = process.argv; if (k === "parent") { for (let i = 0; i < 2; i++) require("child_process").spawn(process.execPath, [__filename, "calcul"], { stdio: "ignore" }); setInterval(() => {}, 1e3); } else if (k === "calme") setInterval(() => {}, 1e3); else for (;;) Math.sqrt(Math.random());');
+    const cal = execFileSync(X, ['cal', '1', '1', '1']).toString().trim(), jeu = () => new Promise(r => { let o = ''; const c = sp(X, ['jeu', '5', '5', cal]); c.stdout.on('data', d => { o += d; }); c.on('close', () => { try { r(JSON.parse(o)); } catch (e) { r({ err: o }); } }); });
+    const seul = await jeu(), kids = [sp(path.join(D, 'chrome.exe'), [js, 'parent'], { stdio: 'ignore' }), sp(path.join(D, 'OneDrive.exe'), [js, 'calcul'], { stdio: 'ignore' }), sp(path.join(D, 'Discord.exe'), [js, 'calme'], { stdio: 'ignore' })]; await later(2500);
+    const list = async () => [].concat(await be.ps('procTree')).filter(p => /^(chrome|onedrive|discord)\.exe$/i.test(p.n)).map(p => ({ n: p.n.toLowerCase(), main: kids.some(k => k.pid === p.id), id: p.id, v: be.prio(p.id) })), pr = async () => (await list()).map(p => p.n.replace('.exe', '') + (p.main ? '' : ' enfant') + ' ' + p.v).sort();
+    const avant = await jeu(), p0 = await pr(); store.set('boost', { plan: false, sync: false, pauseUpdate: false, memCheck: false, net: false, close: [] }); store.set('gamesCache', [{ name: 'Jeu d’essai', exe: X }]);
+    let t0 = Date.now(); const r = await E.boost(true, X), dt = Date.now() - t0, p1 = await pr(), boost = await jeu(); console.log('      seul ' + JSON.stringify(seul) + '\n      fond ' + JSON.stringify(avant) + '\n      Boost ' + JSON.stringify(boost) + '\n      Boost en ' + dt + ' ms : ' + r.summary);
+    eqs(p1, ['chrome 0', 'chrome enfant 19', 'chrome enfant 19', 'discord 0', 'onedrive 19'], 'en retrait : navigateur sauf son programme principal, cloud ; la voix intacte'); ok(boost.fps >= seul.fps * 0.8 && boost.fps > avant.fps * 1.2, 'le jeu retrouve ses images', { seul: seul.fps, fond: avant.fps, boost: boost.fps });
+    await E.boost(false); eqs(await pr(), p0, 'priorités d’origine à l’arrêt'); for (const p of await list()) try { process.kill(p.id); } catch (e) {} store.set('gamesCache', null); store.set('boost', {});
+  });
+  await part('Boost : alimentation d’un portable, pause de Windows Update', async () => {
+    const ov = async () => { const v = await be.regGet('HKLM\\SYSTEM\\CurrentControlSet\\Control\\Power\\User\\PowerSchemes', 'ActiveOverlayAcPowerScheme'); return v && !/^0{8}/.test(v.data) ? v.data : ''; }, sv = async n => ((await run('sc.exe', ['query', n])).out.match(/RUNNING|STOPPED|STOP_PENDING|START_PENDING/) || [''])[0];
+    const s = await E.sysinfo(); ok(s && s.laptop === false && s.saver === false, 'machine lue', { laptop: s && s.laptop, saver: s && s.saver }); const m = await be.ps('memFree'); ok(m && m.total > 1e9 && m.saver === false, 'mémoire et économiseur', m);
+    store.set('boost', { plan: true, sync: false, pauseUpdate: true, back: false, net: false, close: [] }); const p0 = await plan(), o0 = await ov();
+    let r = await E.boost(true); ok(r.state.pw === 'Performances ultimes' && await plan() !== p0, 'PC fixe : Performances ultimes', r.steps); await E.boost(false); ok(await plan() === p0, 'rendu');
+    store.set('laptop', true); r = await E.boost(true); ok(r.state.pw === 'Meilleures performances' && await plan() === C.POWER.balanced && await ov() === 'ded574b5-45a0-4f42-8737-46345c09c238', 'portable : Équilibré + Meilleures performances', r.steps);
+    await run('sc.exe', ['start', 'wuauserv']); await until(async () => await sv('wuauserv') === 'RUNNING', 8000); const h = await E.holdPause(); ok(h >= 1 && await until(async () => await sv('wuauserv') === 'STOPPED', 15000), 'service relancé par Windows : remis en pause', h);
+    await E.boost(false); ok(await plan() === p0 && await ov() === o0, 'portable : tout est rendu', [await plan(), await ov()]); ok(await until(async () => await sv('wuauserv') === 'RUNNING', 15000), 'Windows Update relancé'); store.set('laptop', null); store.set('boost', {});
+    const c = await E.procCpu(); ok(Array.isArray(c) && typeof c.rx === 'number', 'programmes gourmands et réception', { n: c.length, rx: c.rx });
   });
   await part('Priorité réseau pendant le Boost : étiquette lue sur les vrais paquets', async () => {
     const exe = path.join(T, 'zlnet jeu.exe'), js = path.join(T, 'envoi.js'), gw = ((await run('powershell.exe', ['-NoProfile', '-Command', "(Get-NetRoute -DestinationPrefix '0.0.0.0/0' | Sort-Object RouteMetric | Select-Object -First 1).NextHop"])).out.match(/[\d.]+/) || ['8.8.8.8'])[0];

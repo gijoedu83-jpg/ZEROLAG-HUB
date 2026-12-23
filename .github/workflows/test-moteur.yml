@@ -7,7 +7,12 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix: # Windows Server (x64) et vrai Windows 11 (ARM), essais répartis pour aller plus vite
+        os: [windows-latest, windows-11-arm]
+        partie: [base, reseau, boost]
+    runs-on: ${{ matrix.os }}
     # Brouillon (branche de travail) : un échec reste affiché en rouge sur le travail, sans mail d'alerte. Sur main et pour publier : bloquant.
     continue-on-error: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/claude/') }}
     timeout-minutes: 10
@@ -19,12 +24,13 @@ jobs:
       - name: Programme de test
         shell: cmd
         run: |
-          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat"
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" ${{ matrix.os == 'windows-11-arm' && 'arm64' || 'x64' }}
           mkdir %RUNNER_TEMP%\zlm
           cl /nologo /O2 /EHsc tests\win-moteur\fenetre.cpp /Fe:%RUNNER_TEMP%\zlm\fenetre.exe
+          cl /nologo /O2 /EHsc tests\win-moteur\jeu.cpp /Fe:%RUNNER_TEMP%\zlm\jeu.exe
       - name: Ancienne version (essai de mise à jour)
         shell: bash
         run: git fetch -q --depth 1 origin refs/tags/v1.1.14:refs/tags/v1.1.14 && D="$(cygpath -u "$RUNNER_TEMP")/zlm/ancien" && mkdir -p "$D" && git archive v1.1.14 src/shared | tar -x -C "$D"
       - name: Essais
         shell: bash
-        run: ZLT="$(cygpath -w "$RUNNER_TEMP/zlm")" timeout 240 node tests/win-moteur/essai.js
+        run: ZLPART=${{ matrix.partie }} ZLT="$(cygpath -w "$RUNNER_TEMP/zlm")" timeout 240 node tests/win-moteur/essai.js

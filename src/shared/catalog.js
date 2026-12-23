@@ -267,6 +267,7 @@
     { id: 'diskAuto', sub: 'disques', title: 'Optimisation automatique', desc: 'Windows entretient seul vos disques, en général une fois par semaine : TRIM pour les SSD, défragmentation pour les disques durs.', open: 'dfrgui', icon: 'disk', ext: true },
     { id: 'gpuSettings', sub: 'boost', hidden: true, title: 'Réglages graphiques Windows', desc: 'Préférence de carte graphique par application.', open: 'ms-settings:display-advancedgraphics', icon: 'gear', ext: true },
     { id: 'indexOptions', sub: 'disques', title: 'Indexation de la recherche', desc: 'Windows tient un sommaire de vos fichiers pour la recherche. S’il inclut un disque de jeux, il peut le relire pendant que vous jouez.', open: 'ms-settings:cortana-windowssearch', icon: 'search', ext: true },
+    { id: 'powerSettings', sub: 'boost', hidden: true, title: 'Alimentation', desc: 'Mode d’alimentation et économiseur d’énergie de Windows.', open: 'ms-settings:powersleep', icon: 'gear', ext: true },
     { id: 'displaySettings', sub: 'boost', hidden: true, title: 'Fréquence de l’écran', desc: 'Paramètres d’affichage avancés de Windows.', open: 'ms-settings:display-advanced', icon: 'gear', ext: true },
     { id: 'devMgr', sub: 'reparation', hidden: true, title: 'Gestionnaire de périphériques', desc: 'Pilotes et périphériques de Windows.', open: 'devmgmt', icon: 'gear', ext: true },
     { id: 'sysProtect', sub: 'reparation', hidden: true, title: 'Protection du système', desc: 'Points de restauration de Windows.', open: 'sysprotect', icon: 'gear', ext: true },
@@ -308,6 +309,15 @@
     { id: 'adobecc', name: 'Adobe Creative Cloud', cat: 'Création', m: /^adobe creative cloud$/i, procs: ['Creative Cloud.exe', 'CCXProcess.exe', 'AdobeIPCBroker.exe'], run: /adobe|creative cloud|ccxprocess/i, heavy: true, tips: ['Préférences : désactiver « Lancer Creative Cloud à la connexion ».'] }
   ];
 
+  /* Pendant le Boost, ces programmes passent après le jeu (priorité basse, comme le « mode d'efficacité » du Gestionnaire des tâches).
+   * tree : navigateurs, dont le programme principal n'est jamais touché. Un jeu ouvert depuis un site (Roblox) hériterait de sa priorité basse.
+   * never : jamais mis en retrait, même gourmands : lanceurs (même raison), voix, son, capture, manettes et souris, ventilateurs, VPN, anti-triche, surcouches. */
+  const BACK = {
+    tree: /^(chrome|msedge|firefox|opera|brave|vivaldi|arc|zen|librewolf|waterfox|chromium|thorium|msedgewebview2)$/i,
+    all: /^(onedrive|onedrive\.sync\.service|filecoauth|dropbox|googledrivefs|megasync|icloud\w*|nextcloud|pcloud|creative cloud|ccxprocess|cclibrary|adobeipcbroker|adobe desktop service|adobecollabsync|adobe cef helper|adobenotificationclient|acrotray|phoneexperiencehost|yourphone\w*|widgets|widgetservice|copilot|m365copilot|olk|outlook|winword|excel|powerpnt|onenotem?|qbittorrent|utorrent|bittorrent|deluge|transmission-qt|wallpaper(32|64|service32)|signalrgb|openrgb|googleupdate\w*|updater|microsoftedgeupdate|everything|grammarly\w*|notion|evernote)$/i,
+    never: /launch|steam|epic|battle\.?net|eadesktop|eabackground|origin|ubisoft|uplay|^upc$|galaxy|riot|rockstar|socialclub|hoyo|playnite|heroic|curseforge|overwolf|vortex|modorganizer|prism|multimc|fivem|roblox|java|minecraft|gamingservices|xbox|gamebar|discord|teams|zoom|skype|webex|teamspeak|ts3client|mumble|slack|whatsapp|telegram|signal(?!rgb)|messenger|viber|spotify|deezer|tidal|music|itunes|foobar|aimp|winamp|vlc|voice|equalizer|peace|sonar|audio|sound|nahimic|realtek|rtk|dolby|dts|obs(32|64|$)|streamlabs|xsplit|medal|bandicam|action|fraps|capture|record|shadowplay|nvidia|nvcontainer|nvsphelper|amdrs|radeon|igcc|arccontrol|intel|vr|oculus|ovr|pico|virtualdesktop|parsec|sunshine|moonlight|anydesk|teamviewer|vpn|wireguard|tailscale|zerotier|exitlag|noping|haste|warp|lghub|logi|razer|synapse|icue|corsair|nzxt|^cam$|steelseries|armoury|asus|rog|msi|gigabyte|aorus|asrock|lian|fan|afterburner|rtss|rivatuner|hwinfo|aida|argus|throttle|ryzen|ds4|dualsense|rewasd|joy|xpadder|autohotkey|wooting|tablet|wacom|lossless|crosshair|specialk|anticheat|battleye|beservice|^vgc|vgtray|faceit|esea|defender|msmpeng|antivirus|avast|avg|bitdefender|kaspersky|norton|eset|malwarebytes|presentmon|zerolag/i
+  };
+
   /* Optimisations par exécutable de jeu (générées pour chaque jeu). */
   function exeTweaks(exe) {
     const base = String(exe).split('\\').pop();
@@ -326,7 +336,7 @@
   }
 
   const x3dDual = n => /ryzen\s*9\s*(79[05]0x3d|99[05]0x3d|7945hx3d|9955hx3d)/i.test(String(n || ''));
-  const C = { x3dDual, TABS, SECS, TWEAKS, RETIRED, PRESETS, COSTS, ACTIONS, APPS, exeTweaks, exeRetired, CLEAN_DEF, CLEAN_HOLD, BROWSER_MODES, SVC_Q,
+  const C = { x3dDual, TABS, SECS, TWEAKS, RETIRED, PRESETS, COSTS, ACTIONS, APPS, BACK, exeTweaks, exeRetired, CLEAN_DEF, CLEAN_HOLD, BROWSER_MODES, SVC_Q,
     POWER: { balanced: '381b4222-f694-41f0-9685-ff5bb260df2e', high: '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c', ultimate: 'e9a42b02-d5df-448d-aa00-03f14749eb61' },
     byId: id => TWEAKS.find(t => t.id === id) };
   if (typeof module !== 'undefined' && module.exports) module.exports = C; else root.ZL_CATALOG = C;

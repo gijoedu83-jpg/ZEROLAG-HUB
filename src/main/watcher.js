@@ -12,6 +12,8 @@ function create({ engine, run, notify, onChange, onBoost, onTick, intervalMs, mi
   const MIN_RUN = minRunMs === undefined ? 60000 : minRunMs;
   let timer = null, games = [], gamesAt = 0, current = null, playing = null, busy = false, n = 0;
   let hot = {}, told = {}; // alertes : application gourmande sur 2 mesures de suite, une seule notification par Boost
+  const HOLD_EVERY = 8, RX = 15; // pause de Windows Update revue toutes les ~64 s ; téléchargement signalé à partir de 15 Mb/s
+  let rxHot = false, rxTold = false;
   const ALERT_EVERY = 4, ALERT_CPU = 10; // une mesure toutes les ~32 s, seulement pendant un Boost
   const base = p => String(p).split('\\').pop().toLowerCase();
 
@@ -38,21 +40,26 @@ function create({ engine, run, notify, onChange, onBoost, onTick, intervalMs, mi
       n++;
       const bs = engine.boostState();
       if (set.autoBoost || bs || (engine.boostConfig() || {}).ov === true) await detect(); else playing = null; // pendant un Boost (rapport de partie) ou surcouche : savoir si un jeu tourne
-      if (set.bgAlert !== false && engine.boostState() && n % ALERT_EVERY === 0) await alerts();
-      else if (!engine.boostState()) { hot = {}; told = {}; }
+      const back = ((engine.boostConfig && engine.boostConfig()) || {}).back === true;
+      if ((set.bgAlert !== false || back) && engine.boostState() && n % ALERT_EVERY === 0) await alerts(set.bgAlert !== false);
+      else if (!engine.boostState()) { hot = {}; told = {}; rxHot = rxTold = false; }
+      if (engine.boostState() && engine.holdPause && n % HOLD_EVERY === 0) await engine.holdPause();
     } catch (e) { /* silencieux : on réessaie au prochain passage */ }
     if (timer && onTick) onTick(playing);
     busy = false;
   }
-  async function alerts() {
+  async function alerts(tell) {
     const apps = engine.procCpu ? await engine.procCpu() : ((await engine.monitor()) || {}).apps; if (!apps) return; // lecture légère en priorité basse
-    const game = current && current.exe.replace(/\.exe$/, '');
+    const mine = new Set([current, playing].filter(Boolean).map(g => g.exe.replace(/\.exe$/, '')));
+    if (tell && playing) { const busy = apps.rx >= RX; if (busy && rxHot && !rxTold) { rxTold = true; notify('Connexion occupée', 'Un téléchargement ou une vidéo prend ' + Math.round(apps.rx) + ' Mb/s pendant la partie : mettez-le en pause pour éviter les pics de ping.', 'warn'); } rxHot = busy; }
     const now = {};
     for (const a of apps) {
       const k = a.name.toLowerCase();
-      if (a.sys || a.self || k === game || a.cpu < ALERT_CPU) continue;
+      if (a.sys || a.self || mine.has(k) || a.cpu < ALERT_CPU) continue;
       now[k] = 1;
-      if (hot[k] && !told[k]) { told[k] = 1; notify('Application gourmande', a.name + ' utilise ' + Math.round(a.cpu) + ' % du processeur pendant le jeu. Mon PC › Moniteur pour la fermer.', 'warn'); }
+if (!hot[k] || told[k]) continue; told[k] = 1;
+      const low = playing && engine.backAdd ? await engine.backAdd(a.name).catch(() => false) : false; // gourmand deux fois de suite : il passe après le jeu
+      if (tell) notify('Application gourmande', a.name + ' utilise ' + Math.round(a.cpu) + ' % du processeur pendant le jeu. ' + (low ? 'ZeroLag la fait passer après le jeu jusqu’à la fin de la partie.' : 'Mon PC › Moniteur pour la fermer.'), 'warn');
     }
     hot = now;
   }

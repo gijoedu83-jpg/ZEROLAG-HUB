@@ -473,7 +473,7 @@ function fakeBackend(admin) {
     ok(/while\(\$true\)/.test(PS.build('monitorLoop', { pp: 1 })) && /Get-Process -Id \$P\.pp/.test(PS.S.monitorLoop) && /TotalMinutes -gt 15/.test(PS.S.monitorLoop), 'moniteur continu : arrêt automatique prévu');
     ok(!/Get-CimInstance|Remove-|Set-|Stop-/.test(PS.S.procCpu), 'alertes : lecture légère sans WMI ni modification');
     const fb2 = fakeBackend(true), base = fb2.ps; let low = null;
-    fb2.ps = async (n, p, o) => { if (n === 'procCpu') { low = o; return [{ n: 'OneDrive', c: 9, p: 'C:\\OD\\OneDrive.exe' }, { n: 'OneDrive', c: 4, p: '' }, { n: 'svchost', c: 20, p: 'C:\\Windows\\System32\\svchost.exe' }]; } return base(n, p, o); };
+    fb2.ps = async (n, p, o) => { if (n === 'procCpu') { low = o; return { rx: 0, l: [{ n: 'OneDrive', c: 9, p: 'C:\\OD\\OneDrive.exe' }, { n: 'OneDrive', c: 4, p: '' }, { n: 'svchost', c: 20, p: 'C:\\Windows\\System32\\svchost.exe' }] }; } return base(n, p, o); };
     const a = await createEngine(fb2).procCpu();
     ok(low && low.low, 'alertes : priorité basse pendant le jeu');
     ok(a[0].name === 'svchost' && a[0].sys && a.find(x => x.name === 'OneDrive').cpu === 13, 'alertes : regroupées par application');
@@ -632,7 +632,7 @@ function fakeBackend(admin) {
   if (bad) process.exitCode = 1;
 })();
 
-{ const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'net.test.js')], { encoding: 'utf8' }); console.log(r.stdout.trim()); ok(r.status === 0, 'connexion (tests/net.test.js) ' + r.stderr); }
+for (const f of ['net.test.js', 'boost.test.js']) { const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, f)], { encoding: 'utf8' }); console.log(r.stdout.trim()); ok(r.status === 0, 'tests/' + f + ' ' + r.stderr); }
 { const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'maj.js')], { encoding: 'utf8' }); console.log(r.stdout.trim()); ok(r.status === 0, 'étapes de mise à jour (tests/maj.js) ' + r.stderr); }
 /* Mises à jour : seule connexion, limitée au module updater (electron-updater, dépôt public) ; rien sans accord. */
 (() => {

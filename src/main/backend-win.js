@@ -84,6 +84,8 @@ function create({ store, shell }) {
     regGet: R.regGet, regSet: R.regSet, regDel: R.regDel,
     run, ps, psStream, store,
     isAdmin: () => !!admin,
+    /* Priorité d'un programme : lue (0 = normale, 19 = basse) ou changée ; null si Windows refuse. */
+    prio(pid, v) { try { if (v === undefined) return os.getPriority(pid); os.setPriority(pid, v); return v; } catch (e) { return null; } },
     browserClose: names => BRW.close(names, { run: (f, a) => run(f, a, { timeout: 20000 }), sleep: ms => new Promise(r => setTimeout(r, ms)) }),
     async init() { try { admin = await ps('isAdmin'); } catch (e) { admin = false; } return admin; }, // PowerShell (fltmc.exe faisait bloquer le téléchargement par Chrome)
     /* Fenêtre de commande séparée ; « start /wait » : le processus lanceur se termine quand l'utilisateur ferme la fenêtre,
