@@ -97,8 +97,10 @@ function winBox() {
   if (!m || !Number.isFinite(m.x) || !Number.isFinite(m.y)) return { width, height, ...min };
   return { width, height, ...min, x: Math.max(a.x, Math.min(m.x, a.x + a.width - width)), y: Math.max(a.y, Math.min(m.y, a.y + a.height - height)) };
 }
-/* Sous 1000 × 600 (petit écran agrandi à 150 % ou plus par Windows), l'interface est réduite d'autant : rien ne se chevauche, tout reste atteignable. */
-function fitZoom(w) { const [cw, ch] = w.getContentSize(); if (w.isMinimized() || cw < 300) return; const z = Math.max(.5, Math.min(1, cw / 1000, ch / 600)); if (Math.abs(w.webContents.getZoomFactor() - z) > .004) w.webContents.setZoomFactor(z); }
+/* Taille de l'interface selon la fenêtre. Sous 1000 × 600 (petit écran agrandi à 150 % ou plus par Windows) : réduite d'autant, rien ne se chevauche.
+   Au-delà d'un écran 1080p : agrandie par pas de 5 %, jusqu'à 25 % en 1440p et 75 % en 4K, au lieu d'un petit contenu au milieu du vide. */
+function zoomFor(cw, ch) { const small = Math.min(1, cw / 1000, ch / 600); return small < 1 ? Math.max(.5, small) : Math.max(1, Math.min(1.75, Math.round(Math.min(cw / 2048, ch / 1114) * 20) / 20)); }
+function fitZoom(w) { const [cw, ch] = w.getContentSize(); if (w.isMinimized() || cw < 300) return; const z = zoomFor(cw, ch); if (Math.abs(w.webContents.getZoomFactor() - z) > .004) w.webContents.setZoomFactor(z); }
 function keepBox(w) { // enregistré une fois le déplacement fini ; plein écran : la taille d'avant est gardée
   let t = null; const put = () => { if (w.isDestroyed() || !backend) return; const o = backend.store.get('winBox') || {}; backend.store.set('winBox', Object.assign({}, w.getNormalBounds(), { max: w.isMinimized() ? !!o.max : w.isMaximized() })); }, later = () => { clearTimeout(t); t = setTimeout(put, 600); };
   for (const e of ['resize', 'move', 'maximize', 'unmaximize']) w.on(e, later);

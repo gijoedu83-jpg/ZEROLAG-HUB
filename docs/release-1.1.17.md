@@ -10,6 +10,9 @@
 ## Moins de place sur le disque
 - L'installateur téléchargé pour une mise à jour est effacé une fois la mise à jour faite (118 Mo).
 
+## Grands écrans
+- Fenêtre agrandie au maximum, l'interface grandit avec elle : 25 % en 1440p et ultra-large, 75 % en 4K. Rien ne change en 1080p.
+
 ## Petits écrans et écrans agrandis par Windows
 - La fenêtre tient toujours entièrement dans l'écran, même en 1080p à 200 %.
 - Les pages Disques et Réparation remplissent la largeur sur les grandes fenêtres.

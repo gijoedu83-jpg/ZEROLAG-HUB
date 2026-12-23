@@ -1,5 +1,6 @@
 # Décisions (la plus récente en haut)
 
+- **23/12** : Grands écrans (accord « Oui ») : l'interface grandit avec la fenêtre au-delà du 1080p, par pas de 5 %, 25 % en 1440p et 75 % au plus en 4K (`zoomFor` dans `main.js`).
 - **23/12** : Désinstallation : ZeroLag rend un Boost actif, se retire du démarrage de Windows et efface ses copies d'installateurs (`--menage`, `build/installer.nsh`). La mesure des FPS (tâches et dossier protégés) est retirée avec l'accord de Windows. Réglages et sauvegardes conservés, réglages de Windows laissés tels quels (« Restaurer mon PC d'origine » avant de désinstaller).
 - **23/12** : Petit écran agrandi par Windows (moins de 1000 × 600 utiles) : fenêtre limitée à l'écran et interface réduite d'autant (`fitZoom`), plutôt qu'une mise en page de plus.
 - **23/12** : Clavier : une fenêtre prend la sélection et la rend au même bouton ; un élément redessiné garde la sélection ; chaque interrupteur a un nom et un état (`names`, `fMark`, `fBack` dans `app.js`).

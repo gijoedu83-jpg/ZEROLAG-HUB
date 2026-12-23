@@ -1070,6 +1070,8 @@ if (process.platform !== 'win32') (async () => {
   { const q = Object.entries(PS).filter(([, v]) => typeof v === 'string' && v.split('\n').some(l => /[\u2018-\u201b]/.test(l.replace(/#.*$/, '')))).map(x => x[0]); ok(!q.length, 'apostrophe typographique dans un script (PowerShell la prend pour un guillemet) : ' + q.join(', ')); }
   ok(/-LogonType S4U/.test(PS.fpsTaskInstall) && !/LogonType Interactive/.test(PS.fpsTaskInstall), 'tâche en arrière-plan : aucune fenêtre sur le bureau');
   ok(/LogonType>\\s\*S4U/.test(fs.readFileSync(require('path').join(__dirname, '../src/main/main.js'), 'utf8')), 'ancienne tâche (avec fenêtre) détectée et remplacée');
+  { const Z = eval('(' + fs.readFileSync(require('path').join(__dirname, '../src/main/main.js'), 'utf8').match(/^function zoomFor.*$/m)[0] + ')'); // taille de l'interface selon la fenêtre
+    for (const [n, w, h, z] of [['fenêtre ordinaire', 1240, 860, 1], ['1080p', 1920, 1032, 1], ['1440p', 2560, 1392, 1.25], ['ultra-large', 3440, 1392, 1.25], ['4K à 100 %', 3840, 2112, 1.75], ['portrait', 1440, 2512, 1], ['minimum', 1000, 600, 1], ['1080p à 200 %', 960, 492, .82]]) ok(Math.abs(Z(w, h) - z) < .001, 'taille de l’interface, ' + n + ' : ' + Z(w, h)); }
   try { fs.unlinkSync(out); } catch (e) {}
   { const os = require('os'), F = require('../src/main/fps'), old = os.setPriority, seen = []; os.setPriority = (p, v) => { if (p === 0) seen.push(v); }; // priorité relevée pendant la mesure, rendue à la fin
     try { const h = F.start('jeu.exe', { admin: true, bin: process.execPath, linger: 0 }); h.stop(); F.stopAll(); } finally { os.setPriority = old; }
