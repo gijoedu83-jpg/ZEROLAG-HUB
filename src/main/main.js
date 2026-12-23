@@ -345,6 +345,8 @@ app.whenReady().then(async () => {
   /* Méthodes autorisées depuis l'interface (liste fermée). */
   /* Mémoire de la fenêtre : réouverture instantanée depuis l'icône (quelques Ko, aucun travail en arrière-plan). */
   let rebarP = null; // Resizable BAR : lu une fois par ouverture de l'app
+  // Presse-papiers (Electron 45 : une liste d'éléments par type) ; un échec remonte jusqu'à l'interface, qui le dit
+  const toClip = async o => { const { clipboard, ClipboardItem } = require('electron'), b = {}; for (const t in o) b[t] = new Blob([o[t]], { type: t }); await clipboard.write([new ClipboardItem(b)]); return true; };
   const API = {
     bootCache: () => (uiCache.states ? uiCache : null),
     info: () => ({ version: app.getVersion(), admin: backend.isAdmin(), platform: process.platform, mock: false }),
@@ -384,10 +386,10 @@ app.whenReady().then(async () => {
     },
     boost: async on => { const r = await engine.boost(on); applySettings(); return r; },
     monitor: since => (win && !win.isDestroyed() && win.isVisible() && !win.isMinimized() ? engine.monitor(+since || 0) : null), // fenêtre cachée ou réduite : aucune mesure (arrêt seul après 1 min)
-    copyText: (t, h) => { const c = require('electron').clipboard, s = x => String(x || '').slice(0, 12000); if (h) c.write({ text: s(t), html: s(h) }); else c.writeText(s(t)); return true; }, // « Copier ma configuration »
+    copyText: (t, h) => { const s = x => String(x || '').slice(0, 12000); return toClip(h ? { 'text/plain': s(t), 'text/html': s(h) } : { 'text/plain': s(t) }); }, // « Copier ma configuration »
     copyImage: d => { // rapport ou test du Boost en image : dessinée dans la page, copiée telle quelle, jamais envoyée
       if (typeof d !== 'string' || d.length > 12e6 || !/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(d)) return false;
-      const im = nativeImage.createFromDataURL(d); if (im.isEmpty()) return false; require('electron').clipboard.writeImage(im); return true;
+      const im = nativeImage.createFromDataURL(d); if (im.isEmpty()) return false; return toClip({ 'image/png': im.toPNG() });
     },
     /* Mini-moniteur de l'Accueil : processeur et mémoire lus par Node (aucun PowerShell), carte graphique seulement si demandé. */
     async quickStats(withGpu) {
@@ -513,7 +515,7 @@ app.whenReady().then(async () => {
     onTest: testStep,
     onReport: r => { const d = engine.addSession(r), v = r.verdicts[0]; if (v) notify('Rapport de partie' + (r.game ? ' : ' + r.game : ''), (d ? d.pct + (d.k === 'avg' ? ' % d’images en moins sur vos dernières parties' : ' % de moins dans les pires moments sur vos dernières parties') : v.t) + '. Détail dans Jeux › Rapports de partie.', d ? 'warn' : ''); refreshUi(); } });
   sessionRec.start();
-  // Surcouche en jeu (va avec le rapport de partie) : fenêtre transparente sur l'écran du jeu, rien d'injecté
+  // Surcouche en jeu (choix séparé du rapport de partie) : fenêtre transparente sur l'écran du jeu, rien d'injecté
   overlay = require('./overlay').create({ metrics: () => app.getAppMetrics(), BrowserWindow, screen: require('electron').screen, globalShortcut: require('electron').globalShortcut, engine, session: sessionRec, notify,
     gameNow: () => { const c = watcher && (watcher.current() || watcher.playing()); return c && (engine.settings().noOv || []).includes(c.key || c.exe) ? null : c; }, // compteur FPS désactivé pour ce jeu
     fpsStart: fpsStartFor,

@@ -1,5 +1,11 @@
 # Décisions (la plus récente en haut)
 
+- **23/12, Boost, compteur FPS et rapports : trois choix séparés** (l’utilisateur : « j’ai volontairement scindé boost, fps, rapports ») : aucun n’en allume un autre. Activer les rapports n’allume plus le compteur (remplace la décision du 21/12). Les rapports restent désactivés d’origine et limités aux parties avec Boost ; le suivi par jeu n’utilise que ces rapports.
+
+- **23/12, 1.1.18** (accord « Code les quatre ») : suivi des FPS par jeu, réglages annulés, test du Boost, rapport en image. L’app constate ce qui a changé, elle ne désigne pas de coupable. Baisse signalée seulement si au moins 3 parties de suite le confirment (8 % en moyenne ou 20 % sur le 1% low), une seule notification. Test du Boost : gain annoncé à partir de 5 % en moyenne ou 10 % sur le 1% low, sinon « aucun gain mesurable ». DNS et réglages propres à un jeu : jamais dans « réglages annulés ».
+
+- **23/12, notifications** : une à la fois, la suivante attend 4 secondes ; durée selon la longueur ; doublons ignorés ; « Boost arrêté » suit le même réglage que « Boost activé » ; plusieurs applications gourmandes = un seul message.
+
 - **23/12, style du salon général** (accord « Applique le style ») : la couleur choisie passe devant celle du grade ; droits et groupes inchangés.
 
 - **23/12, question du comptoir seule** : parmi les trois rendez-vous proposés pour le salon général, seule la question est retenue. Le quiz et la soirée jeux du vendredi ne sont pas installés : ne pas les ajouter sans demande.

@@ -100,7 +100,7 @@ const plan = async () => ((await run('powercfg.exe', ['/getactivescheme'])).out.
     const E3 = createEngine(be); t = Date.now(); let d = await E3.drift(); console.log('      contrôle seul : ' + (Date.now() - t) + ' ms'); eqs(d.map(x => x.id).sort(), ['mouseAccel', 'powerPlan'], 'souris et alimentation changées dehors : repérées'); ok(d.every(x => !x.win), 'même Windows : pas attribué à une mise à jour', d);
     const ver = await E3.winVer(); ok(/^\d{5}\.\d+$/.test(ver), 'version de Windows', ver); { const W = store.get('wanted'); for (const k in W) W[k].w = '10000.1'; store.set('wanted', W); } const u = await be.ps('winUpdAt'); ok(u && u.ok && (u.d === '' || /^\d{4}-\d\d-\d\d$/.test(u.d)), 'date de la dernière mise à jour de Windows', u);
     d = await createEngine(be).drift(); ok(d.length === 2 && d.every(x => x.win && x.d === u.d), 'Windows mis à jour depuis : dit, avec la date', d); await E3.apply(d.map(x => ({ id: x.id, value: x.v }))); eqs(await createEngine(be).drift(), [], 'remis : plus rien à signaler');
-    await E3.apply(L.map(x => ({ id: x.id, value: x.id === 'powerPlan' ? 0 : false }))); eqs(await E3.states(L.map(x => x.id)), s0, 'essai terminé : machine comme avant'); eqs(await createEngine(be).drift(), [], 'annulés dans ZeroLag : rien à signaler');
+    await E3.apply(L.map(x => ({ id: x.id, value: s0[x.id] }))); eqs(await E3.states(L.map(x => x.id)), s0, 'essai terminé : machine comme avant'); eqs(await createEngine(be).drift(), [], 'annulés dans ZeroLag : rien à signaler');
     const g = await require('../../src/main/pcsig').read(be.regGet, E3.winVer); ok(g.win === ver, 'carte graphique, pilote et Windows notés avec une partie', g);
   });
   await part('Services', async () => {

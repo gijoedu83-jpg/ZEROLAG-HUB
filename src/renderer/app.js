@@ -1295,7 +1295,7 @@
   /* FPS mesurables : mode admin, ou tâche installée une fois (mesure des FPS sans mode administrateur) */
   const fpsOk = () => !!(S.info && S.info.admin) || !!(S.fpsTask && S.fpsTask.ok);
   const ONCE = 'Une seule fois : ZeroLag installe alors la mesure des FPS sans mode administrateur, et les prochains lancements n’auront plus besoin de ce mode.';
-  /* Boost › Surcouche : réglages et conditions d'utilisation (la surcouche va avec le rapport de partie). */
+  /* Boost › Surcouche : réglages et conditions d'utilisation (indépendante du rapport de partie). */
   const OV_SCR = [['auto', 'Automatique'], ['main', 'Principal'], ['other', 'Secondaire']];
   const OV_POS = [['tl', 'Haut gauche'], ['tr', 'Haut droite'], ['bl', 'Bas gauche'], ['br', 'Bas droite']];
   const OV_KEYS = ['Alt+Shift+Z', 'Ctrl+Shift+Z', 'Ctrl+Alt+O'];
@@ -2123,11 +2123,8 @@
     if (d.ovscr) { S.boostCfg = await api('boostConfig', { ovScreen: d.ovscr }); return render(); }
     if (d.ovop !== undefined) { S.boostCfg = await api('boostConfig', { ovOpacity: Math.min(1, Math.max(0, +d.ovop)) }); return render(); }
     if (d.ovpos || d.ovkey || d.ovsize) { S.boostCfg = await api('boostConfig', d.ovpos ? { ovPos: d.ovpos } : d.ovkey ? { ovKey: d.ovkey } : { ovScale: Math.min(1.5, Math.max(0.5, +d.ovsize || 1)) }); return render(); }
-    if (d.bcfg) { const cfg = S.boostCfg || await api('boostConfig'), v = !cfg[d.bcfg], ch = { [d.bcfg]: v };
-      if (d.bcfg === 'report' && v) ch.ov = true; // activer le rapport allume aussi la surcouche (désactivable ensuite seule)
-      if (d.bcfg === 'ov' && v) ch.ov = true;
+    if (d.bcfg) { const cfg = S.boostCfg || await api('boostConfig'), v = !cfg[d.bcfg], ch = { [d.bcfg]: v }; // Boost, rapports et compteur FPS : trois choix séparés, aucun n'en allume un autre
       S.boostCfg = await api('boostConfig', ch);
-      if (ch.ov && !cfg.ov && d.bcfg === 'report') toast('Compteur FPS activé', 'Il accompagne le rapport de partie. Désactivable seul dans Jeux › Compteur FPS.');
       // Images par seconde = mode administrateur : proposé dès l'activation (surcouche ou rapport)
       if (v && (d.bcfg === 'ov' || d.bcfg === 'report') && !fpsOk()) {
         render();
