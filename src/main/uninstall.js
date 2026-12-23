@@ -175,7 +175,8 @@ function create(o) { // o : { b, log, games, store, shell, desktop, backups, env
   /* Restes des programmes qui viennent d'être désinstallés. */
   async function leftovers() {
     found = []; if (!gone.length) return { apps: [], items: [] };
-    const apps = gone.slice(), ids = new Set(apps.map(a => a.id)); await list().catch(() => {});
+    const apps = gone.slice(), ids = new Set(apps.map(a => a.id)), before = last, classic = m => [...m.values()].filter(x => !x.store && !ids.has(x.id)).length; await list().catch(() => {}); if (classic(last) < classic(before) / 2) last = before; // réponse incomplète de Windows : les autres programmes restent protégés par la liste précédente
+    if (!last.size && apps.some(a => !a.store)) return { apps: apps.map(a => a.name), items: [] }; // aucune liste : rien n'est proposé
     const others = [...last.values()].filter(x => !ids.has(x.id)), games = arr(o.games && o.games()).filter(there), admin = b.isAdmin(), items = [];
     const taken = new Set(others.filter(x => !x.store).flatMap(x => namesOf(x, E).concat(pubName(x.pub) || [])));
     const lnk = [...new Set((await Promise.all([[E.roam && P.join(E.roam, 'Microsoft\\Windows\\Start Menu\\Programs'), 2], [E.data && P.join(E.data, 'Microsoft\\Windows\\Start Menu\\Programs'), 2], [o.desktop, 0], [E.pub && P.join(E.pub, 'Desktop'), 0]].map(([d, n]) => (d ? links(d, n) : [])))).flat())];
