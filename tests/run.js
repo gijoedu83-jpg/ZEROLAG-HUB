@@ -1004,6 +1004,16 @@ if (process.platform !== 'win32') (async () => {
   sess = { game: 'CS2', exe: 'cs2.exe', f }; game = null; o._tick(); ok(!vis(), 'compteur désactivé pour ce jeu : masqué même pendant un rapport');
   sess = null; game = null; o._tick(); ok(!vis(), 'jeu fermé : masquée');
   why = 'admin'; game = { exe: 'b.exe', name: 'B' }; o._tick(); ok(vis(), 'sans mesure des images : processeur et carte graphique devant le jeu'); st = false; o._fast(); ok(!vis(), '… et seulement devant le jeu'); why = ''; st = true;
+  { // processeur saturé : fenêtre du compteur, dessin et service réseau de Chromium un cran au-dessus, puis priorité d'origine rendue
+    const pr = { 10: 0, 20: 10, 30: 0, 40: 0 }, U = -7, dead = new Set(), M = [{ type: 'Browser', pid: 1 }, { type: 'GPU', pid: 10 }, { type: 'Utility', pid: 20 }, { type: 'Tab', pid: 30 }]; let wins = [], pid = 40, zero = 0, ends = [];
+    class BP extends BW { constructor() { super(); wins.push(this); this.webContents.getOSProcessId = () => pid; this.webContents.on = (n, fn) => { if (n === 'did-finish-load') ends.push(fn); }; } }
+    let g = { exe: 'p.exe', name: 'P' }; const q = OV.create({ BrowserWindow: BP, screen: scr, globalShortcut: { register: () => true, unregister() {} }, engine: { boostConfig: () => ({ ov: true }), boostState: () => null }, session: { live: () => null }, notify() {}, metrics: () => M,
+      prio: { get: p => pr[p], set: (p, v) => { if (!p) zero++; if (dead.has(p)) throw new Error('absent'); pr[p] = v; } }, gameNow: () => g, fpsStart: () => ({ h: { alive: () => true, live: () => ({ fps: 90, pts: [11], age: 0 }), stop() {} } }) });
+    q._tick(); ok(pr[10] === U && pr[20] === U && pr[40] === U && pr[30] === 0, 'compteur à l’écran : dessin, ouverture et sa fenêtre passent un cran au-dessus, pas les autres fenêtres ' + JSON.stringify(pr));
+    pr[20] = 10; q._tick(); ok(pr[20] === U, 'priorité remise par Chromium : réappliquée');
+    dead.add(20); q._tick(); M[2] = { type: 'Utility', pid: 21 }; pr[21] = 10; q._tick(); ok(pr[21] === U && pr[10] === U, 'processus relancé par Chromium : retrouvé');
+    g = null; q._tick(); ok(pr[10] === 0 && pr[21] === 10, 'compteur masqué : priorités d’origine rendues ' + JSON.stringify(pr));
+    g = { exe: 'q.exe', name: 'Q' }; pid = 0; q._tick(); ok(!zero && pr[21] === U, 'fenêtre pas encore lancée : la priorité de ZeroLag lui-même n’est pas touchée'); g = null; q._tick(); ends.forEach(fn => fn()); ok(pr[21] === 10 && pr[10] === 0, 'fenêtre chargée après la fin du jeu : rien ne reste au-dessus'); q.stop(); }
   // Option « Masquer s’il ralentit l’affichage »
   const realNow = Date.now; let t = 5e12; Date.now = () => t;
   game = { exe: 'x.exe', name: 'X' }; f = { fps: 140, mode: 'direct', mnow: 'direct', pts: [7], age: 0 }; cfg = { ov: true, ovLag: true };

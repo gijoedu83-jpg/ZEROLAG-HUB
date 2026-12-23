@@ -14,7 +14,7 @@ const W = 216, H = 166, M = 14; // hauteur : carte de 166 px depuis l'espacement
 const gapFor = sc => M + 2 - 2 * (sc || 1);
 const scaleOf = c => { const v = Number(c && c.ovScale); return v >= 0.5 && v <= 1.5 ? v : 1; }; // taille : 50 % à 150 %
 
-function create({ BrowserWindow, screen, globalShortcut, engine, session, notify, gameNow, fpsStart, gpuRead, gpuTemp, front, metrics, every = 1000 }) {
+function create({ BrowserWindow, screen, globalShortcut, engine, session, notify, gameNow, fpsStart, gpuRead, gpuTemp, front, metrics, prio, every = 1000 }) {
   let win = null, timer = null, key = null, userHidden = false, ph = null, disp = null;
   /* Mesure propre (sans rapport de partie) */
   let own = null;
@@ -67,17 +67,21 @@ function create({ BrowserWindow, screen, globalShortcut, engine, session, notify
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); win.webContents.on('will-navigate', e => e.preventDefault());
     win.loadFile(path.join(__dirname, '..', 'renderer', 'overlay.html'), { hash: 'p=' + pos });
     win.on('closed', () => { win = null; });
-    zoom = 1; win.webContents.on('did-finish-load', () => { zoom = 0; place(pos, sc); });
+    const boot = setInterval(() => { if (win) lift(); else clearInterval(boot); }, 150); if (boot.unref) boot.unref(); // ouverture : sans attendre la seconde suivante
+    zoom = 1; win.webContents.on('did-finish-load', () => { clearInterval(boot); zoom = 0; place(pos, sc); if (win && !win.isVisible()) drop(); });
     place(pos, sc);
   }
   /* Jeu qui sature le processeur : le dessin du compteur ne doit pas attendre non plus. Sa fenêtre et le processus de dessin de ZeroLag passent
-   * un cran au-dessus, réappliqué chaque seconde (Chromium remet la priorité normale quand une fenêtre s'affiche) ; rendu au masquage. */
-  let gpuPid = 0, gpuWas = 0; const UP = os.constants.priority.PRIORITY_ABOVE_NORMAL;
+   * un cran au-dessus, réappliqué chaque seconde (Chromium remet la priorité normale quand une fenêtre s'affiche) ; rendu au masquage.
+   * Le service réseau de Chromium (« Utility ») aussi : il ne sert à aucune connexion ici, mais une fenêtre qui s'ouvre l'attend, même pour un
+   * fichier local, et Chromium le laisse SOUS la normale. Processeur saturé : compteur vide ou figé 4 à 6 s à son apparition. */
+  let was = null, scan = false; const UP = os.constants.priority.PRIORITY_ABOVE_NORMAL, P = prio || { get: os.getPriority, set: os.setPriority };
   function lift() {
-    try { os.setPriority(win.webContents.getOSProcessId(), UP); } catch (e) {}
-    try { if (!gpuPid && metrics) { const g = metrics().find(p => p.type === 'GPU'); if (g) { gpuPid = g.pid; gpuWas = os.getPriority(g.pid); } } if (gpuPid && gpuWas > UP) os.setPriority(gpuPid, UP); } catch (e) { gpuPid = 0; }
+    try { const p = win.webContents.getOSProcessId(); if (p > 0) P.set(p, UP); } catch (e) {} // 0 = pas encore lancé (0 désignerait ZeroLag lui-même)
+    if (!was || scan) { scan = false; if (!was) was = new Map(); try { (metrics ? metrics() : []).filter(p => (p.type === 'GPU' || p.type === 'Utility') && !was.has(p.pid)).forEach(p => { try { const v = P.get(p.pid); if (v > UP) was.set(p.pid, v); } catch (e) {} }); } catch (e) {} }
+    was.forEach((v, pid) => { try { P.set(pid, UP); } catch (e) { was.delete(pid); scan = true; } }); // processus relancé par Chromium : recherché à la seconde suivante
   }
-  function drop() { if (gpuPid && gpuWas > UP) { try { os.setPriority(gpuPid, gpuWas); } catch (e) {} } gpuPid = 0; }
+  function drop() { if (was) was.forEach((v, pid) => { try { P.set(pid, v); } catch (e) {} }); was = null; }
   function hide() { if (win && !win.isDestroyed() && win.isVisible()) { win.hide(); drop(); } }
   function destroy() { drop(); if (win && !win.isDestroyed()) win.destroy(); win = null; }
 
@@ -114,7 +118,7 @@ function create({ BrowserWindow, screen, globalShortcut, engine, session, notify
     const sc = scaleOf(c);
     if (!win) make(pos, sc); else place(pos, sc);
     win.webContents.send('ov:data', Object.assign({}, d, { sys: c.ovSys !== false, pos, op: c.ovOpacity, boost: !!engine.boostState() }));
-    if (!win.isVisible()) { win.setAlwaysOnTop(true, 'screen-saver'); win.showInactive(); gpuPid = 0; } lift();
+    if (!win.isVisible()) { win.setAlwaysOnTop(true, 'screen-saver'); win.showInactive(); drop(); } lift();
   }
   /* Jeu devant ? Lecture de l'ordre des fenêtres, deux fois par seconde, seulement quand le jeu affiche des images. */
   let fr = null, frAt = 0;

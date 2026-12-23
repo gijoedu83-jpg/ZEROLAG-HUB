@@ -1,12 +1,16 @@
 <p align="center"><img src="https://raw.githubusercontent.com/gijoedu83-jpg/ZEROLAG-HUB/main/build/icon.png" width="96" alt="ZeroLag Hub"></p>
 
-**ZeroLag Hub 1.1.19** : des notifications plus rares, seulement quand elles servent.
+**ZeroLag Hub 1.1.19** : le compteur FPS ne se fige plus à son apparition, et des notifications plus rares.
 
 ### Téléchargement
 - **ZeroLag-Hub-Setup-1.1.19.exe** : installateur (sans droits administrateur, installation pour l'utilisateur).
 - **ZeroLag-Hub-Portable-1.1.19.zip** : version portable, sans installation (à décompresser).
 
 Déjà installé : cliquez sur le bouton de version en bas à gauche pour mettre à jour. Vos réglages, vos jeux et vos rapports sont gardés.
+
+## Compteur FPS dans les jeux exigeants
+- **Quand un jeu occupe tout le processeur**, le compteur pouvait rester vide ou figé 4 à 6 secondes au moment où il apparaît. Il s'ouvre maintenant tout de suite.
+- La priorité du jeu ne change pas : ZeroLag fait seulement passer l'ouverture de sa propre petite fenêtre avant ses autres tâches, puis rend les priorités d'origine.
 
 ## Moins de notifications
 - **Au lancement d'un jeu** : plus de message « Boost » si le compteur FPS l'affiche déjà dans le jeu.

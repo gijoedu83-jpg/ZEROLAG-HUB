@@ -1,5 +1,7 @@
 # Décisions (la plus récente en haut)
 
+- **23/12, compteur FPS** : pendant l'affichage du compteur, le service réseau de Chromium (processus « Utility » de ZeroLag) passe lui aussi un cran au-dessus de la normale, comme le dessin et la fenêtre du compteur ; priorités d'origine rendues au masquage. Jamais la priorité du jeu.
+
 - **23/12, apparence des notifications inchangée** (« Annule et conserve les tailles actuelles ») : version compacte essayée puis retirée, taille, style et textes d'origine gardés. Ne pas la reproposer sans demande. Seul leur nombre baisse (ci-dessous).
 
 - **23/12, notifications allégées** (demande : « trop de notifs gâcheraient l'utilisation », « une notif de boost alors qu'il y a un compteur FPS qui l'indique est envahissant ») : rien au lancement quand le compteur FPS affiche déjà « BOOST » dans le jeu ; un seul message à la fin (arrêt du Boost et rapport ensemble) ; pendant un test du Boost, seulement les messages du test. En jeu : une alerte au plus de chaque sorte par partie, la même application pas répétée avant 7 jours, la connexion pas avant 1 jour, et rien pour une application que ZeroLag a déjà mise en retrait (le joueur n'a rien à faire). Alertes coupées dans les réglages : plus de notification « Nouveau jeu reconnu », la carte de l'Accueil suffit. Règle à garder : une notification seulement si le joueur a quelque chose à faire ou à savoir.

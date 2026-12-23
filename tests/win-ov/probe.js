@@ -15,7 +15,7 @@ async function shot(n) { try { const s = await desktopCapturer.getSources({ type
 const start = () => spawn(path.join(D, EXE), ['ZL Jeu', '100', OUT], { stdio: 'ignore' });
 const hot = pid => ps('$w=New-Object -ComObject WScript.Shell; [void]$w.AppActivate(' + pid + ')');
 
-const compteur = (gameNow, got) => require(path.join(R, 'overlay')).create({ metrics: () => app.getAppMetrics(), BrowserWindow, screen, globalShortcut, engine: { boostConfig: () => ({ ov: true, ovPos: 'tl', ovSys: false }), boostState: () => null }, session: { live: () => null }, notify: (a, b) => console.log('notification', a, b),
+const compteur = (gameNow, got, avant) => require(path.join(R, 'overlay')).create({ metrics: () => app.getAppMetrics().filter(p => !avant || p.type !== 'Utility'), BrowserWindow, screen, globalShortcut, engine: { boostConfig: () => ({ ov: true, ovPos: 'tl', ovSys: false }), boostState: () => null }, session: { live: () => null }, notify: (a, b) => console.log('notification', a, b),
   gameNow, fpsStart: exe => { const h = F.start(exe, { admin: true }); got(h); return h ? { h } : { why: 'start' }; },
   front: require(path.join(R, 'front')).create({ list, handles: p => BW.ps('gameWin', { n: String(p).replace(/\.exe$/i, '') }), mine: () => BrowserWindow.getAllWindows().map(w => w.getMediaSourceId()), alone: () => screen.getAllDisplays().length === 1 }) });
 
@@ -50,6 +50,11 @@ async function charge() {
   // le compteur à l'écran continue aussi : aller-retour avec sa fenêtre, processeur saturé
   { const ov = compteur(() => ({ exe: EXE, name: 'ZL Jeu' }), () => {}); ov.start(); await until(() => ov.state().visible, 15000); const w = BrowserWindow.getAllWindows()[0]; let m = 0; await wait(1500); console.log('priorités : ' + app.getAppMetrics().map(p => p.type + ' ' + os.getPriority(p.pid)).join(', ')); if (w) { for (let i = 0; i < 20; i++) { const t = Date.now(); await w.webContents.executeJavaScript('new Promise(r => requestAnimationFrame(() => r(1)))'); m = Math.max(m, Date.now() - t); await wait(400); } }
     ok(w && ov.state().visible && m < 1500, 'compteur à l’écran sous charge : ' + m + ' ms au plus pour redessiner, affiché ' + ov.state().visible); ov.stop(); await wait(300); }
+  // apparition du compteur, processeur saturé : la fenêtre s'ouvre-t-elle tout de suite ? Six fois comme avant la 1.1.19 (service réseau de Chromium sous la normale), six fois corrigé
+  for (const avant of [true, false]) { const T = []; for (let i = 0; i < 6; i++) { let t0 = 0, w = null; const seen = (e, x) => { if (!w) { t0 = Date.now(); w = x; } }; app.on('browser-window-created', seen);
+      const ov = compteur(() => ({ exe: EXE, name: 'ZL Jeu' }), () => {}, avant); ov.start(); await until(() => w, 15000); app.removeListener('browser-window-created', seen); if (!w) { T.push(99999); ov.stop(); continue; }
+      const u = app.getAppMetrics().filter(p => p.type === 'Utility').map(p => os.getPriority(p.pid)).join(','); await Promise.race([w.webContents.executeJavaScript('new Promise(r => requestAnimationFrame(() => r(1)))').catch(() => {}), wait(12000)]); T.push(Date.now() - t0); if (!i) console.log((avant ? 'avant' : 'corrigé') + ' : service réseau ' + u + ' puis ' + app.getAppMetrics().filter(p => p.type === 'Utility').map(p => os.getPriority(p.pid)).join(',')); ov.stop(); await wait(400); }
+    if (avant) console.log('ouvertures sans la correction (information) : ' + T.join(', ') + ' ms'); else ok(Math.max(...T) < 2000, 'compteur ouvert sans attendre, processeur saturé : ' + T.join(', ') + ' ms'); }
   clearInterval(tick); console.log('retards : boucle ' + lag + ' ms, jeu ' + Math.round(jeu) + ' ms, silences ' + (trous.join(' ') || 'aucun'));
   burn.forEach(x => x.kill()); a.stop(); F.stopAll(); ok(os.getPriority(0) === P.PRIORITY_NORMAL, 'fin de la mesure : priorité normale rendue'); g.kill();
 }
