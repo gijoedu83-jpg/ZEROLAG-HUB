@@ -1,0 +1,27 @@
+name: Contrôle intelligent des applications (Windows réel)
+# Règle d'exemple de Microsoft qui reproduit cette protection, activée sur une machine d'essai jetable : fichiers publiés sans signature, puis avec une signature d'essai.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/test-controle.yml', 'tests/win-controle/**']
+permissions:
+  contents: read
+jobs:
+  controle:
+    runs-on: ${{ matrix.os }}
+    strategy: { fail-fast: false, matrix: { os: [windows-11-arm, windows-latest] } }
+    continue-on-error: ${{ startsWith(github.ref, 'refs/heads/claude/') }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Règles et fichiers
+        shell: powershell
+        timeout-minutes: 14
+        run: $env:ZLC = "$env:RUNNER_TEMP\zlc"; & .\tests\win-controle\prep.ps1
+      - name: Essai
+        shell: cmd
+        timeout-minutes: 14
+        run: set "ZLC=%RUNNER_TEMP%\zlc" && node tests\win-controle\essai.js
