@@ -1,6 +1,6 @@
 /* Fichiers réellement publiés (releases GitHub), sur un vrai Windows. Rien n'est publié ni modifié en ligne.
  * PHASE=maj : 1.1.15 installée, remplie, mise à jour par ses propres boutons, données comparées, puis désinstallation.
- * PHASE=virus : installateur, zip et app en marche sous la protection de Windows, activée et à jour.
+ * PHASE=virus (PART 1 à 6, DOSSIER des fichiers compilés) : installateur, zip et app en marche sous l'antivirus de Windows (test-antivirus.yml).
  * PHASE=propre : installateur qui vient d'être compilé (SETUP) : désinstallé pendant un Boost, il ne doit rien laisser.
  * PHASE=duree (MODE accueil, jeu, pages ; MIN minutes) : mémoire et processeur de l'app sur la durée. */
 'use strict';
@@ -77,28 +77,24 @@ async function propre() {
   const tr = await traces(); say('après : ' + JSON.stringify(tr)); ok(!tr.dossier && !tr.raccourcis, 'programme et raccourcis retirés', tr); ok(!tr.demarrage.length, 'plus rien au démarrage de Windows', tr.demarrage); ok(!tr.taches.length && !tr.fps, 'plus de tâche ni de dossier de mesure des FPS', tr); ok(!fs.existsSync(path.join(L, 'zerolag-hub-updater')), 'copies d’installateurs retirées'); ok(tr.donnees, 'réglages et sauvegardes conservés'); ok(!read().boostState && await plan() === p0, 'Boost rendu : alimentation', [p0, await plan()]); ok(!s0 || await until(search, 40000, 1000), 'Boost rendu : indexation'); ok(!(await procs()).length, 'plus aucun programme de l’app');
 }
 
+/* Antivirus de Windows en marche, une étape de travail GitHub par partie (PART) : si la machine se fige, l'étape en cours dit où. Aucun réglage de l'antivirus n'est touché ici. */
 async function virus() {
-  const S = "Get-MpComputerStatus | Select-Object AMServiceEnabled,AntivirusEnabled,RealTimeProtectionEnabled,BehaviorMonitorEnabled,IoavProtectionEnabled,AntivirusSignatureVersion,AMProductVersion"; say('avant : ' + JSON.stringify((await pj(S))[0]));
-  // Machine d'essai jetable : Windows y est livré avec l'antivirus en veille ; remis comme chez un joueur. Aucun fichier envoyé.
-  const on0 = ((await pj(S))[0] || {}).RealTimeProtectionEnabled; { const x = await pj('(Get-MpPreference).ExclusionPath'); ok(!x.filter(Boolean).length, 'aucun dossier ignoré par l’antivirus', x); }
-  if (on0) { say('protection déjà active : réglages laissés tels quels'); await run(path.join(process.env.ProgramFiles, 'Windows Defender', 'MpCmdRun.exe'), ['-SignatureUpdate'], 240000); }
-  else say('protection en veille sur cette machine : essai sans valeur pour la surveillance en temps réel');
-  const st = await until(async () => { const x = (await pj(S))[0]; return x && x.RealTimeProtectionEnabled && x; }, 90000, 3000); say('après : ' + JSON.stringify((await pj(S))[0])); if (!ok(st, 'protection en temps réel active')) say('suite : analyse à la demande seulement');
-  // Témoin : fichier d'essai reconnu par tous les antivirus, sans danger (EICAR)
-  const E = path.join(T, 'temoin.txt'); try { fs.writeFileSync(E, ['X5O!P%@AP[4', '\\PZX54(P^)7CC)7}$', 'EICAR-STANDARD-ANTIVIRUS', '-TEST-FILE!$H+H*'].join('')); } catch (e) {} await wait(4000); let te = ''; try { te = fs.readFileSync(E, 'utf8'); } catch (e) { te = 'bloqué'; } const th = await pj('Get-MpThreatDetection | ForEach-Object { @{r=[string]$_.Resources;p=[string]$_.ProcessName;i=[string]$_.ThreatID} }'); if (st) ok(te === 'bloqué' || th.length, 'témoin : l’antivirus réagit bien', te); try { fs.unlinkSync(E); } catch (e) {}
-  const mp = (await ps("(Get-ChildItem ($env:ProgramData+'\\Microsoft\\Windows Defender\\Platform\\*\\MpCmdRun.exe') -ErrorAction SilentlyContinue | Sort-Object FullName | Select-Object -Last 1).FullName")) || path.join(process.env.ProgramFiles, 'Windows Defender', 'MpCmdRun.exe');
-  const scan = async (f, n) => { const r = await run(mp, ['-Scan', '-ScanType', '3', '-File', f, '-DisableRemediation'], 400000); ok(r.code === 0 && /no threats/i.test(r.out), 'analyse : ' + n, r); };
-  const setup = await get(NEW, 'ZeroLag-Hub-Setup-' + NEW + '.exe'), zip = await get(NEW, 'ZeroLag-Hub-Portable-' + NEW + '.zip'); ok(fs.existsSync(setup) && fs.existsSync(zip), 'téléchargés sans blocage'); await scan(setup, 'installateur'); await scan(zip, 'version portable');
-  await install(NEW); await scan(path.dirname(exe), 'app installée'); const sm = (await pj("Get-AuthenticodeSignature '" + setup.replace(/'/g, "''") + "' | ForEach-Object { @{s=[string]$_.Status} }"))[0]; say('signature de l’installateur : ' + (sm && sm.s));
-  // App en marche : toutes les lectures, le bilan, le nettoyage, les réglages, le Boost
-  await start(); const f = async (n, g) => { const t = Date.now(); try { const r = await g(); say('       ' + n + ' : ' + (Date.now() - t) + ' ms' + (r && r.ok === false ? ' ' + JSON.stringify(r).slice(0, 200) : '')); return r; } catch (e) { ok(false, n + ' : ' + e.message); } };
-  for (const p of ['accueil:accueil', 'jeux:jeux', 'jeux:boost', 'jeux:surcouche', 'optim:windows', 'optim:demarrage', 'optim:detectees', 'optim:services', 'entretien:nettoyage', 'entretien:disques', 'entretien:reparation', 'entretien:pilotes', 'pc:moniteur', 'pc:infos']) { await go(p); await wait(3500); }
-  await f('bilan', () => call('health')); await f('connexion', () => call('netInfo')); await f('jeux', () => call('games')); await f('pilotes', () => call('drvScan')); for (const c of ['tempClean', 'pkgClean', 'werClean', 'browserClean', 'recycleClean']) { await f('nettoyage ' + c + ' (lecture)', () => call('action', c, 'scan')); }
-  await f('nettoyage des fichiers temporaires', () => call('action', 'werClean', 'run')); const ids = await js("ZL_CATALOG.TWEAKS.filter(t => t.kind === 'toggle').map(t => t.id)"); ok(ids.length > 15, ids.length + ' réglages dans l’app'); { const l = ids.filter(i => !/^svc_|nic|wifi|hibern|pagefile/i.test(i)).map(id => ({ id, value: true })), r = await f('réglages (' + l.length + ')', () => call('apply', l)); say('refusés : ' + JSON.stringify((r || []).filter(x => !x.ok)).slice(0, 400)); }
-  const b = await f('Boost', () => call('boost', true)); say('       ' + JSON.stringify(b && b.steps)); await wait(20000); await f('Boost arrêté', () => call('boost', false)); await f('PC d’origine', () => call('restoreOriginal')); await wait(5000); await shot('virus-fin');
-  ok((await procs()).length > 1 && fs.existsSync(exe), 'app toujours ouverte et en place'); ok(!errs.length, 'aucune erreur dans l’app', errs); await scan(path.dirname(exe), 'app après usage'); await scan(path.dirname(store()), 'données de l’app');
-  const all = await pj('Get-MpThreatDetection | ForEach-Object { @{r=[string]$_.Resources;p=[string]$_.ProcessName;i=[string]$_.ThreatID;t=[string]$_.InitialDetectionTime} }'), nm = await pj('Get-MpThreat | ForEach-Object { @{n=[string]$_.ThreatName;i=[string]$_.ThreatID} }'), mine = all.filter(x => !/temoin/i.test(x.r)); ok(!mine.length, 'aucune alerte de l’antivirus (hors témoin)', [mine, nm]);
-  const ev = await pj("Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-Windows Defender/Operational';Id=1006,1007,1015,1116,1117,1121,1122,1125,1126} -ErrorAction SilentlyContinue | ForEach-Object { @{i=$_.Id;m=([string]$_.Message).Substring(0,[Math]::Min(500,([string]$_.Message).Length))} }"); ok(!ev.filter(x => !/EICAR|temoin/i.test(x.m)).length, 'journal de l’antivirus : rien sur ZeroLag', ev.filter(x => !/EICAR|temoin/i.test(x.m))); ws.close(); await kill();
+  const P = +process.env.PART, D = process.env.DOSSIER, V = require('../../package.json').version, setup = path.join(D, 'ZeroLag-Hub-Setup-' + V + '.exe'), zip = path.join(D, 'ZeroLag-Hub-Portable-' + V + '.zip');
+  const st = (await pj('Get-MpComputerStatus | Select-Object AntivirusEnabled,RealTimeProtectionEnabled,BehaviorMonitorEnabled,IoavProtectionEnabled,AntivirusSignatureVersion'))[0] || {}, ig = (await pj('(Get-MpPreference).ExclusionPath')).filter(Boolean); say(JSON.stringify(st)); ok(st.RealTimeProtectionEnabled && !ig.length, 'surveillance en temps réel active, aucun dossier ignoré', [st, ig]);
+  const scan = async (f, n) => { const r = await run(path.join(process.env.ProgramFiles, 'Windows Defender', 'MpCmdRun.exe'), ['-Scan', '-ScanType', '3', '-File', f, '-DisableRemediation'], 300000); ok(r.code === 0 && /no threats/i.test(r.out), 'analyse : ' + n, r); };
+  const f = async (n, g) => { const t = Date.now(); try { const r = await g(); say('       ' + n + ' : ' + (Date.now() - t) + ' ms' + (r && r.ok === false ? ' ' + JSON.stringify(r).slice(0, 200) : '')); return r; } catch (e) { ok(false, n + ' : ' + e.message); } };
+  const g = await reg(); if (g) exe = path.join(path.dirname(g.u.replace(/^"|".*$/g, '')), 'ZeroLag Hub.exe'); if (P > 3) await connect();
+  if (P === 1) { await scan(setup, 'installateur'); await scan(zip, 'version portable'); }
+  if (P === 2) { await install(V, setup); await wait(5000); ok(fs.existsSync(exe), 'programme toujours en place'); await scan(path.dirname(exe), 'app installée'); }
+  if (P === 3) { await start(); for (const p of ['accueil:accueil', 'jeux:jeux', 'jeux:boost', 'jeux:surcouche', 'optim:windows', 'optim:demarrage', 'optim:detectees', 'optim:services', 'entretien:nettoyage', 'entretien:disques', 'entretien:reparation', 'entretien:pilotes', 'pc:moniteur', 'pc:infos']) { await go(p); await wait(3000); } }
+  if (P === 4) { await f('bilan', () => call('health')); await f('connexion', () => call('netInfo')); await f('jeux', () => call('games')); await f('pilotes', () => call('drvScan')); for (const c of ['tempClean', 'pkgClean', 'werClean', 'browserClean', 'recycleClean']) await f('nettoyage ' + c + ' (lecture)', () => call('action', c, 'scan')); await f('nettoyage des rapports d’erreurs', () => call('action', 'werClean', 'run')); }
+  if (P === 5) { const l = (await js("ZL_CATALOG.TWEAKS.filter(t => t.kind === 'toggle').map(t => t.id)")).filter(i => !/^svc_|nic|wifi|hibern|pagefile/i.test(i)).map(id => ({ id, value: true })), r = await f('réglages (' + l.length + ')', () => call('apply', l)); say('refusés : ' + JSON.stringify((r || []).filter(x => !x.ok)).slice(0, 400)); const b = await f('Boost', () => call('boost', true)); say('       ' + JSON.stringify(b && b.steps)); await wait(15000); await f('Boost arrêté', () => call('boost', false)); await f('PC d’origine', () => call('restoreOriginal')); }
+  if (P === 6) {
+    await shot('virus-fin'); ok((await procs()).length > 1 && fs.existsSync(exe), 'app toujours ouverte et en place'); await scan(path.dirname(exe), 'app après usage'); await scan(path.dirname(store()), 'données de l’app');
+    const all = await pj('Get-MpThreatDetection | ForEach-Object { @{r=[string]$_.Resources;p=[string]$_.ProcessName;i=[string]$_.ThreatID;t=[string]$_.InitialDetectionTime} }'), nm = await pj('Get-MpThreat | ForEach-Object { @{n=[string]$_.ThreatName;i=[string]$_.ThreatID} }'); ok(!all.length, 'aucune alerte de l’antivirus', [all, nm]);
+    const ev = await pj("Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-Windows Defender/Operational';Id=1006,1007,1015,1116,1117,1121,1122,1125,1126} -ErrorAction SilentlyContinue | ForEach-Object { @{i=$_.Id;m=([string]$_.Message).Substring(0,[Math]::Min(500,([string]$_.Message).Length))} }"); ok(!ev.length, 'journal de l’antivirus : rien', ev);
+  }
+  if (P > 2) { ok(!errs.length, 'aucune erreur dans l’app', errs); ws.close(); }
 }
 
 async function duree() {
@@ -120,4 +116,4 @@ async function duree() {
   await kill();
 }
 
-({ maj, virus, duree, propre })[process.env.PHASE]().catch(e => ok(false, 'arrêt : ' + e.stack)).then(async () => { console.log(bad ? bad + ' échec(s)' : 'essai publié : tout réussi'); await stop(); process.exit(bad ? 1 : 0); });
+({ maj, virus, duree, propre })[process.env.PHASE]().catch(e => ok(false, 'arrêt : ' + e.stack)).then(async () => { console.log(bad ? bad + ' échec(s)' : 'essai publié : tout réussi'); if (!process.env.PART) await stop(); process.exit(bad ? 1 : 0); });

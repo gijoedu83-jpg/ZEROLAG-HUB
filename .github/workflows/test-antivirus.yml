@@ -1,0 +1,78 @@
+name: Test antivirus (Windows 11 réel)
+# Fichiers compilés par « Build Windows » (numéro du travail dans RUN), sous l'antivirus de Windows. Machine témoin sans ZeroLag, pour savoir d'où vient un blocage.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/test-antivirus.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RUN: '51292025731'
+jobs:
+  temoin:
+    runs-on: windows-11-arm
+    continue-on-error: ${{ startsWith(github.ref, 'refs/heads/claude/') }}
+    timeout-minutes: 20
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Plus aucun dossier ignoré
+        run: |
+          foreach ($x in (Get-MpPreference).ExclusionPath) { Remove-MpPreference -ExclusionPath $x }
+          Start-Sleep 3; "ignorés : " + ((Get-MpPreference).ExclusionPath -join ', '); Get-MpComputerStatus | Format-List AntivirusEnabled,RealTimeProtectionEnabled,AntivirusSignatureVersion
+      - name: Travail ordinaire, 4 minutes
+        timeout-minutes: 7
+        run: |
+          $f = Get-Date; $n = 0; while (((Get-Date) - $f).TotalMinutes -lt 4) { $t = Get-Date; Copy-Item docs/images "$env:RUNNER_TEMP/c$n" -Recurse; powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process | Out-Null"; $n++; if ($n % 10 -eq 1) { "tour $n : " + [int]((Get-Date) - $t).TotalMilliseconds + ' ms' }; Start-Sleep 2 }
+      - name: Fichier d'essai reconnu par tous les antivirus
+        timeout-minutes: 4
+        run: |
+          $p = "$env:RUNNER_TEMP/temoin.txt"; try { [IO.File]::WriteAllText($p, ('X5O!P%@AP[4' + '\PZX54(P^)7CC)7}$' + 'EICAR-STANDARD-ANTIVIRUS' + '-TEST-FILE!$H+H*')) } catch { 'écriture refusée' }; Start-Sleep 6
+          $r = 'lu'; try { [IO.File]::ReadAllText($p) | Out-Null } catch { $r = 'bloqué' }; "témoin : $r, détections : " + @(Get-MpThreatDetection).Count; if ($r -eq 'lu' -and -not @(Get-MpThreatDetection).Count) { exit 1 }
+  zerolag:
+    runs-on: windows-11-arm
+    continue-on-error: ${{ startsWith(github.ref, 'refs/heads/claude/') }}
+    timeout-minutes: 60
+    defaults: { run: { shell: pwsh } }
+    env: { PHASE: virus, DOSSIER: '${{ github.workspace }}\fab' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Plus aucun dossier ignoré
+        run: |
+          foreach ($x in (Get-MpPreference).ExclusionPath) { Remove-MpPreference -ExclusionPath $x }
+          Start-Sleep 3; "ignorés : " + ((Get-MpPreference).ExclusionPath -join ', '); Get-MpComputerStatus | Format-List AntivirusEnabled,RealTimeProtectionEnabled,AntivirusSignatureVersion
+      - name: Fichiers compilés récupérés
+        timeout-minutes: 8
+        uses: actions/download-artifact@v4
+        with: { name: ZeroLag-Hub-Windows, path: fab, run-id: '${{ env.RUN }}', github-token: '${{ github.token }}' }
+      - name: "Fichiers analysés"
+        timeout-minutes: 8
+        run: node tests/win-publie/essai.js
+        env: { PART: '1' }
+      - name: "Installation"
+        timeout-minutes: 10
+        run: node tests/win-publie/essai.js
+        env: { PART: '2' }
+      - name: "App ouverte, toutes les pages"
+        timeout-minutes: 8
+        run: node tests/win-publie/essai.js
+        env: { PART: '3' }
+      - name: "Bilan, connexion, jeux, pilotes, nettoyage"
+        timeout-minutes: 8
+        run: node tests/win-publie/essai.js
+        env: { PART: '4' }
+      - name: "Réglages, Boost, PC d'origine"
+        timeout-minutes: 6
+        run: node tests/win-publie/essai.js
+        env: { PART: '5' }
+      - name: "Analyse finale et journal de l'antivirus"
+        timeout-minutes: 8
+        run: node tests/win-publie/essai.js
+        env: { PART: '6' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: antivirus, path: '${{ runner.temp }}/zlp/img', if-no-files-found: ignore }
