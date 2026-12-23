@@ -48,7 +48,7 @@ Vos réglages et sauvegardes sont conservés, au cas où vous réinstalleriez. P
 
 ## Contrôles avant publication
 - **Antivirus de Windows** : installateur, version portable et app en marche (14 pages, analyses, nettoyage, réglages, Boost, retour à l'origine) sous surveillance active. Aucune alerte.
-- **Mise à jour réelle** depuis la version précédente : réglages, jeux et rapports gardés.
+- **Mise à jour réelle** par le bouton de l'app (essayée de la 1.1.15 à la 1.1.16) et réinstallation par-dessus : réglages gardés.
 - **Écrans** : 1080p, 1440p, 4K, et échelles de Windows de 125 à 200 %.
 
 ## Engagements
