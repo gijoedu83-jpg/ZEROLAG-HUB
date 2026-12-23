@@ -1,0 +1,20 @@
+<p align="center"><img src="https://raw.githubusercontent.com/gijoedu83-jpg/ZEROLAG-HUB/main/build/icon.png" width="96" alt="ZeroLag Hub"></p>
+
+**ZeroLag Hub 1.1.19** : des notifications plus rares, seulement quand elles servent.
+
+### Téléchargement
+- **ZeroLag-Hub-Setup-1.1.19.exe** : installateur (sans droits administrateur, installation pour l'utilisateur).
+- **ZeroLag-Hub-Portable-1.1.19.zip** : version portable, sans installation (à décompresser).
+
+Déjà installé : cliquez sur le bouton de version en bas à gauche pour mettre à jour. Vos réglages, vos jeux et vos rapports sont gardés.
+
+## Moins de notifications
+- **Au lancement d'un jeu** : plus de message « Boost » si le compteur FPS l'affiche déjà dans le jeu.
+- **À la fin d'une partie** : un seul message, l'arrêt du Boost et le rapport ensemble.
+- **Pendant la partie** : une seule alerte d'application gourmande, et la même application n'est pas signalée de nouveau avant 7 jours.
+- **Application déjà mise en retrait par ZeroLag** : plus de message, vous n'avez rien à faire.
+- **Alertes coupées dans les réglages** : la notification « Nouveau jeu reconnu » ne s'affiche plus non plus. La proposition reste sur l'Accueil.
+
+L'installateur n'est pas signé (la signature est payante) : Windows peut afficher un avertissement SmartScreen au premier lancement.
+
+Windows 10 et 11, 64 bits. Les nouveautés récentes (désinstalleur complet, suivi des FPS, test du Boost) sont décrites dans la [version 1.1.18](https://github.com/gijoedu83-jpg/ZEROLAG-HUB/releases/tag/v1.1.18).

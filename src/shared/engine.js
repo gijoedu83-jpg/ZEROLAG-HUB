@@ -930,6 +930,11 @@
       return c;
     }
     /* Pendant la partie : programme gourmand mis en retrait à son tour. */
+    /* Alerte en jeu déjà donnée récemment ? Sinon elle est notée (sur ce PC seulement). */
+    function alertOnce(k, days) {
+      const m = Object.assign({}, S.get('alerted')), t = Date.now(); for (const x in m) if (!(t - m[x] < 30 * 864e5) || m[x] > t) delete m[x];
+      if (m[k] && t - m[k] < days * 864e5) return false; m[k] = t; S.set('alerted', m); return true;
+    }
     async function backAdd(name) {
       const k = String(name || '').toLowerCase().replace(/\.exe$/, ''), st0 = S.get('boostState'); if (!st0 || !backCan(k) || !effConfig(st0.cfgGame).back) return false;
       let done = false; const r = boosting.then(async () => { const st = S.get('boostState'); if (!st) return; const o = ((st.back || {}).set || []).length, n = await backOn(null, st.back, k), s2 = S.get('boostState'); if (!n || !s2) return; done = n.set.length > o; s2.back = n; S.set('boostState', s2); });
@@ -1082,7 +1087,7 @@
     }
     const sessions = () => (S.get('sessions') || []).filter(r => ((r.verdicts || [])[0] || {}).id !== 'short'); // anciens rapports de moins de 2 minutes : plus affichés
 
-    return { retireOld: serial(retireOld), retired, addSession, sessions, trend, boostTest, boostTestStart, boostTestStop, boostTestAdd, drift: serial(drift), driftKeep, winVer, health, netInfo, netPrio, backAdd, backCan, openProcs, ovApps, addGameProc, hiddenGames, unhideGame, renameGame, procWin, svcList, svcHw, volumes, volAction, volCare, idxState, uninstallApp, snapshot, restoreOriginal: serial(restoreOriginal), windowsDefaults: serial(windowsDefaults), original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, mine: () => Object.keys(backups()).filter(id => !id.startsWith('exe:')), states, apply: serial(apply), action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame: serial(removeGame), exeStates,
+    return { retireOld: serial(retireOld), retired, addSession, sessions, trend, boostTest, boostTestStart, boostTestStop, boostTestAdd, drift: serial(drift), driftKeep, winVer, health, netInfo, netPrio, alertOnce, backAdd, backCan, openProcs, ovApps, addGameProc, hiddenGames, unhideGame, renameGame, procWin, svcList, svcHw, volumes, volAction, volCare, idxState, uninstallApp, snapshot, restoreOriginal: serial(restoreOriginal), windowsDefaults: serial(windowsDefaults), original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, mine: () => Object.keys(backups()).filter(id => !id.startsWith('exe:')), states, apply: serial(apply), action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame: serial(removeGame), exeStates,
       cachedGames: () => S.get('gamesCache') || [], boost, gameCfg, gameCfgs, effConfig, markGame, clearGame, boostConfig, closeCandidates, setClose, addCloseExe, monitor, monStop, procCpu, drawing, knownApp, gameSeen, gamesSeen, seenIgnore, seenAdd: async exe => { const g = (S.get('gamesSeen') || []).find(x => low(x.exe) === low(exe)); return g ? addGame(g.exe) : { ok: false, msg: 'Ce jeu n’est plus proposé.' }; }, killProc, isSysProc, boostState: () => S.get('boostState') || null,
       history: () => S.get('history') || [], note: log, backups,
       settings(p) { if (p) S.set('settings', Object.assign({}, S.get('settings'), p)); return Object.assign({ intro: true, restoreFirst: true, tray: true, autoBoost: false, autostart: false, bgAlert: true, boostNotify: true, updCheck: true, homeBars: false }, S.get('settings')); },

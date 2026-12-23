@@ -1860,8 +1860,8 @@
       '<div class="group" style="margin-top:24px">Arrière-plan</div>' +
       opt('tray', 'Rester dans la zone de notification', 'Fermer la fenêtre libère sa mémoire ; ZeroLag Hub reste disponible près de l’horloge (clic droit : Boost, jeux, nettoyage rapide).') +
       opt('autoBoost', 'Boost automatique au lancement d’un jeu', 'Un jeu de la liste « Jeux » démarre → Boost ; il se ferme → tout est rétabli. Contrôle léger toutes les 8 s.') +
-      opt('boostNotify', 'Notifications du Boost', 'Au lancement et à l’arrêt : petite fenêtre en bas à droite, quelques secondes. Ce qui a été fait et la mémoire libérée.') +
-      opt('bgAlert', 'Alerte des applications gourmandes pendant le jeu', 'Pendant un Boost, une mesure toutes les 30 s environ : prévient si une application dépasse 10 % du processeur. Le jeu n’est jamais compté, même absent de votre liste.') +
+      opt('boostNotify', 'Notifications du Boost', 'Un message au lancement, un autre à la fin de la partie, avec le rapport s’il est activé. Rien au lancement si le compteur FPS affiche déjà « BOOST » dans le jeu.') +
+      opt('bgAlert', 'Alertes pendant le jeu', 'Pendant un Boost, une mesure toutes les 30 s environ : prévient si une application dépasse 10 % du processeur ou si un téléchargement occupe la connexion. Une seule fois par partie, sans répéter la même application pendant 7 jours. Propose aussi, après la partie, d’ajouter un jeu absent de votre liste.') +
       opt('autostart', 'Lancer avec Windows', 'Démarre discrètement dans la zone de notification, sans fenêtre.') +
       '<div class="group" style="margin-top:24px">Mises à jour</div>' + updRow() +
       opt('updCheck', 'Rechercher automatiquement', 'Au lancement, à la réouverture et toutes les heures ; toutes les 6 h en arrière-plan (une petite requête, une seule notification par version). Jamais en jeu. Rien n’est téléchargé sans votre accord.') +

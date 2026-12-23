@@ -1,11 +1,11 @@
 /* Fichiers réellement publiés (releases GitHub), sur un vrai Windows. Rien n'est publié ni modifié en ligne.
- * PHASE=maj : 1.1.15 installée, remplie, mise à jour par ses propres boutons, données comparées, puis désinstallation.
+ * PHASE=maj : 1.1.17 installée, remplie, mise à jour par ses propres boutons, données comparées, puis désinstallation.
  * PHASE=virus (PART 1 à 6, DOSSIER des fichiers compilés) : installateur, zip et app en marche sous l'antivirus de Windows (test-antivirus.yml).
  * PHASE=propre : installateur qui vient d'être compilé (SETUP) : désinstallé pendant un Boost, il ne doit rien laisser.
  * PHASE=duree (MODE accueil, jeu, pages ; MIN minutes) : mémoire et processeur de l'app sur la durée. */
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), { execFile, spawn } = require('child_process');
-const T = path.join(process.env.RUNNER_TEMP || require('os').tmpdir(), 'zlp'), REL = 'https://github.com/gijoedu83-jpg/ZEROLAG-HUB/releases/download/', NEW = process.env.V_NEW || '1.1.16', OLD = process.env.V_OLD || '1.1.15', PORT = 9333, L = process.env.LOCALAPPDATA, R = process.env.APPDATA;
+const T = path.join(process.env.RUNNER_TEMP || require('os').tmpdir(), 'zlp'), REL = 'https://github.com/gijoedu83-jpg/ZEROLAG-HUB/releases/download/', NEW = process.env.V_NEW || '1.1.18', OLD = process.env.V_OLD || '1.1.17', PORT = 9333, L = process.env.LOCALAPPDATA, R = process.env.APPDATA;
 fs.mkdirSync(T, { recursive: true });
 let bad = 0; const t0 = Date.now(), say = m => { console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(5) + ' s ' + m); try { fs.writeFileSync(path.join(T, 'etape.txt'), m.trim()); } catch (e) {} }, ok = (c, m, x) => { say((c ? 'OK     ' : 'ÉCHEC  ') + m + (c || x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 900))); if (!c) bad++; return !!c; }, wait = ms => new Promise(r => setTimeout(r, ms));
 const until = async (f, ms, step) => { const e = Date.now() + ms; for (;;) { let v = null; try { v = await f(); } catch (x) {} if (v || Date.now() > e) return v; await wait(step || 300); } };

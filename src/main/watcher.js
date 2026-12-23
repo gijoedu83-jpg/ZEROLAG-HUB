@@ -13,7 +13,8 @@ function create({ engine, run, notify, onChange, onBoost, onEnd, onSeen, onTick,
   let timer = null, games = [], gamesAt = 0, current = null, playing = null, busy = false, n = 0;
   let hot = {}, told = {}; // alertes : application gourmande sur 2 mesures de suite, une seule notification par Boost
   const HOLD_EVERY = 8, RX = 15; // pause de Windows Update revue toutes les ~64 s ; téléchargement signalé à partir de 15 Mb/s
-  let rxHot = false, rxTold = false;
+  let rxHot = false, rxTold = false, appTold = false; // pendant une partie : une alerte au plus de chaque sorte
+  const once = (k, days) => !engine.alertOnce || engine.alertOnce(k, days); // déjà dit récemment : on ne répète pas à chaque partie
   let left = null, runAt = -1, runSet = null; // jeu tout juste retenu : annoncé une fois fermé ; dernière liste des programmes lue
   let isGame = {}, hold = {}, askAt = 0; // programmes reconnus comme le jeu pendant ce Boost ; prochain passage où regarder qui dessine à l'écran
   /* Dossiers de jeux des magasins : ce qui s'y trouve n'est jamais « gourmand », sauf les applications connues (fond d'écran animé…). */
@@ -46,7 +47,7 @@ function create({ engine, run, notify, onChange, onBoost, onEnd, onSeen, onTick,
       if (set.autoBoost || bs || (T && T.step !== 'done') || (engine.boostConfig() || {}).ov === true) await detect(); else playing = null; // pendant un Boost (rapport de partie) ou surcouche : savoir si un jeu tourne
       const back = ((engine.boostConfig && engine.boostConfig()) || {}).back === true;
       if ((set.bgAlert !== false || back) && engine.boostState() && n % ALERT_EVERY === 0) await alerts(set.bgAlert !== false);
-      else if (!engine.boostState()) { hot = {}; told = {}; isGame = {}; hold = {}; askAt = 0; rxHot = rxTold = false; }
+      else if (!engine.boostState()) { hot = {}; told = {}; isGame = {}; hold = {}; askAt = 0; rxHot = rxTold = appTold = false; }
       if (engine.boostState() && engine.holdPause && n % HOLD_EVERY === 0) await engine.holdPause();
       if (left) await leaving();
     } catch (e) { /* silencieux : on réessaie au prochain passage */ }
@@ -57,13 +58,14 @@ function create({ engine, run, notify, onChange, onBoost, onEnd, onSeen, onTick,
   async function leaving() {
     if (runAt !== n) { if (n % ALERT_EVERY) return; const r = await run('tasklist.exe', ['/fo', 'csv', '/nh']); if (!r.out) return; runSet = parseTasklist(r.out); }
     if (runSet.has(base(left))) return;
-    const exe = left; left = null; const g = ((await engine.gamesSeen()) || []).find(x => x.exe === exe); if (!g) return; // ajouté ou ignoré entre-temps
+    const exe = left; left = null; if (engine.settings().bgAlert === false) return onChange(); // alertes coupées : la carte de l'Accueil suffit
+    const g = ((await engine.gamesSeen()) || []).find(x => x.exe === exe); if (!g) return; // ajouté ou ignoré entre-temps
     if (onSeen) onSeen(g); else notify('Nouveau jeu reconnu', g.name + ' n’est pas dans votre liste. Ajoutez-le depuis l’Accueil.'); onChange();
   }
   async function alerts(tell) {
     const apps = engine.procCpu ? await engine.procCpu() : ((await engine.monitor()) || {}).apps; if (!apps) return; // lecture légère en priorité basse
     const mine = new Set([].concat(...[current, playing].filter(Boolean).map(g => [g.exe, g.key || g.exe])).map(x => x.replace(/\.exe$/, '')));
-    if (tell && playing) { const busy = apps.rx >= RX; if (busy && rxHot && !rxTold) { rxTold = true; notify('Connexion occupée', 'Un téléchargement ou une vidéo prend ' + Math.round(apps.rx) + ' Mb/s pendant la partie : mettez-le en pause pour éviter les pics de ping.', 'warn'); } rxHot = busy; }
+    if (tell && playing) { const busy = apps.rx >= RX; if (busy && rxHot && !rxTold) { rxTold = true; if (once('connexion', 1)) notify('Connexion occupée', 'Un téléchargement ou une vidéo prend ' + Math.round(apps.rx) + ' Mb/s pendant la partie : mettez-le en pause pour éviter les pics de ping.', 'warn'); } rxHot = busy; }
     const now = {}, heavy = [], known = k => !!(engine.knownApp && engine.knownApp(k));
     // Le jeu n'est pas toujours dans la liste : dossier de jeu, ou programme qui dessine le plus à l'écran (demandé une seule fois, quand un avertissement allait partir)
     const near = a => { const d = playing && playing.dir, p = String(a.path || '').toLowerCase(); return !!p && (GAMEDIR.test(p) || (!!d && d.split('\\').length > 3 && p.startsWith(d))); };
@@ -82,12 +84,13 @@ function create({ engine, run, notify, onChange, onBoost, onEnd, onSeen, onTick,
       }
       told[k] = 1;
       const low = playing && engine.backAdd ? await engine.backAdd(a.name).catch(() => false) : false; // gourmand deux fois de suite : il passe après le jeu
-      heavy.push({ t: a.name + ' (' + Math.round(a.cpu) + ' %)', low });
+      if (!low) heavy.push({ k, t: a.name + ' (' + Math.round(a.cpu) + ' %)' }); // déjà mise en retrait par ZeroLag : rien à faire pour le joueur, donc rien à dire
     }
     hot = now;
-    // Plusieurs applications à la fois : un seul message pendant la partie
-    if (tell && heavy.length) { const L = heavy.slice(0, 3), one = L.length === 1, names = L.map(x => x.t).join(', ').replace(/, ([^,]*)$/, ' et $1'), low = L.every(x => x.low);
-      notify(one ? 'Application gourmande' : 'Applications gourmandes', names + (one ? ' charge' : ' chargent') + ' le processeur. ' + (low ? 'ZeroLag ' + (one ? 'la' : 'les') + ' fait passer après le jeu jusqu’à la fin de la partie.' : 'Mon PC › Moniteur pour ' + (one ? 'la' : 'les') + ' fermer.'), 'warn'); }
+    // Une seule alerte par partie, et la même application n'est pas signalée deux fois en 7 jours
+    const L = tell && !appTold ? heavy.filter(x => once(x.k, 7)).slice(0, 3) : [];
+    if (L.length) { appTold = true; const one = L.length === 1, names = L.map(x => x.t).join(', ').replace(/, ([^,]*)$/, ' et $1');
+      notify(one ? 'Application gourmande' : 'Applications gourmandes', names + (one ? ' charge' : ' chargent') + ' le processeur. Mon PC › Moniteur pour ' + (one ? 'la' : 'les') + ' fermer.', 'warn'); }
   }
   async function detect() {
       if (Date.now() - gamesAt > 60000) { games = engine.cachedGames(); gamesAt = Date.now(); } // liste en cache : aucune analyse disque en arrière-plan
@@ -112,7 +115,7 @@ function create({ engine, run, notify, onChange, onBoost, onEnd, onSeen, onTick,
       if (found && !current) {
         const st = engine.boostState();
         current = { exe: live(found) || base(found.exe), name: found.name, key: base(found.exe), at: Date.now(), auto: !st || (!!linked && base(found.exe) === linked) };
-        if (!st) { const r = await engine.boost(true, found.exe); if (onBoost) onBoost(found.name, r); else notify('Boost activé', found.name + ' détecté : PC en configuration jeu.'); onChange(); }
+        if (!st) { const r = await engine.boost(true, found.exe); if (onBoost) onBoost(found.name, r, found.exe); else notify('Boost activé', found.name + ' détecté : PC en configuration jeu.'); onChange(); }
       } else if (found && current && base(found.exe) === current.key && live(found) && live(found) !== current.exe) {
         current.exe = live(found); // le lanceur était seul au départ, le vrai jeu vient de démarrer : la mesure passe sur lui
       } else if (!found && current) {

@@ -211,21 +211,22 @@ function seenNote(g) {
     await engine.games().catch(() => {}); gamesChanged(); if (win) win.webContents.send('zl:refresh', 'games'); // liste relue : le Boost automatique le connaît tout de suite
   } });
 }
-function boostNote(name, r) {
-  if (!r || r.already || engine.settings().boostNotify === false) return;
-  notify(name ? 'Boost : ' + name : 'Boost activé', r.summary || (r.steps || []).join(' · '), 'boost');
-}
-const boostEnd = name => { if (engine.settings().boostNotify !== false) notify('Boost arrêté', name ? name + ' est fermé : tout est rétabli.' : 'Tout est rétabli.', 'boost'); };
+const exeKey = x => String(x || '').split('\\').pop().toLowerCase(), playedKey = () => { const c = watcher && (watcher.current() || watcher.playing()); return c ? c.key : ''; };
+const bilan = require('./bilan').create({ notify, wanted: () => engine.settings().boostNotify !== false,
+  counter: k => { k = k || playedKey(); return !!k && (engine.boostConfig() || {}).ov === true && !(engine.settings().noOv || []).includes(k) && !(overlay && overlay.state().userHidden); }, // le compteur FPS affiche déjà « BOOST » dans ce jeu
+  testing: k => { const T = engine.boostTest(); return !!T && T.step !== 'done' && T.key === k; },
+  reporting: () => { const T = engine.boostTest(); return (engine.boostConfig() || {}).report === true || (!!T && T.step === 'on'); } });
+const boostNote = (name, r, exe) => bilan.start(name, r, exeKey(exe)), boostEnd = name => bilan.stop(name);
 /* Test du Boost : partie repérée (r absent) ou terminée. Renvoie true si la partie comptait pour le test. */
 function testStep(r, o) {
   if (!r) { notify('Test du Boost : ' + o.game, (o.boost ? 'Partie avec le Boost' : 'Partie sans Boost') + ' en cours de mesure. Jouez au moins 10 minutes.'); return false; }
   const x = engine.boostTestAdd(r, o.boost, o.key); if (!x) return false;
   if (o.keep && r.verdicts[0].id !== 'short') engine.addSession(r);
   const R = x.s === 'done' ? require('../shared/trend').result(x.T.off, x.T.on) : null, t = 'Test du Boost : ' + x.T.name;
-  if (x.s === 'short') notify(t, 'Partie trop courte pour être fiable. Refaites-la, au moins 10 minutes.', 'warn');
-  else if (x.s === 'nofps') notify(t, 'Les images par seconde n’ont pas pu être mesurées. Ouvrez ZeroLag en administrateur, puis refaites cette partie.', 'warn');
-  else if (x.s === 'next') notify(t, 'Partie sans Boost mesurée. Rejouez dans les mêmes conditions : ZeroLag active le Boost pour vous.');
-  else notify(t, (R.id === 'gain' ? '+' + R.pct + ' % ' + (R.main === 'low' ? 'd’images dans les pires moments.' : 'd’images en moyenne.') : R.t + '.') + ' Résultat dans Jeux › Rapports de partie.');
+  if (x.s === 'short') bilan.end(t, 'Partie trop courte pour être fiable. Refaites-la, au moins 10 minutes.', 'warn');
+  else if (x.s === 'nofps') bilan.end(t, 'Les images par seconde n’ont pas pu être mesurées. Ouvrez ZeroLag en administrateur, puis refaites cette partie.', 'warn');
+  else if (x.s === 'next') bilan.end(t, 'Partie sans Boost mesurée. Rejouez dans les mêmes conditions : ZeroLag active le Boost pour vous.');
+  else bilan.end(t, (R.id === 'gain' ? '+' + R.pct + ' % ' + (R.main === 'low' ? 'd’images dans les pires moments.' : 'd’images en moyenne.') : R.t + '.') + ' Résultat dans Jeux › Rapports de partie.');
   if (!quitting) { applySettings(); refreshUi(); } return true; // ZeroLag se ferme : la partie est gardée, rien n'est relancé
 }
 function refreshUi() { if (win) win.webContents.send('zl:refresh'); buildTray(); }
@@ -269,7 +270,7 @@ const LAUNCH_URI = /^(steam:\/\/rungameid\/\d{1,20}|com\.epicgames\.launcher:\/\
 async function startGame(exe, name) {
   const r = await engine.boost(true, exe); if (!r.already) engine.markGame(exe);
   const err = await openGame(exe);
-  if (err) { if (!r.already) await engine.boost(false); } else { boostNote(name, r); }
+  if (err) { if (!r.already) await engine.boost(false); } else { boostNote(name, r, exe); }
   applySettings(); return err;
 }
 function gamesChanged() { if (watcher) watcher.refreshGames(); buildTray(); }
@@ -529,7 +530,7 @@ app.whenReady().then(async () => {
     pcInfo: () => { const { screen } = require('electron'); return { ramGb: Math.round(require('os').totalmem() / 1073741824), hz: Math.round(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).displayFrequency || 0) }; }, // écran où se trouve la souris au lancement du jeu
     fpsStart: fpsStartFor, onBattery: () => require('electron').powerMonitor.isOnBatteryPower(),
     onTest: testStep,
-    onReport: r => { const d = engine.addSession(r), v = r.verdicts[0]; if (v) notify('Rapport de partie' + (r.game ? ' : ' + r.game : ''), (d ? d.pct + (d.k === 'avg' ? ' % d’images en moins sur vos dernières parties' : ' % de moins dans les pires moments sur vos dernières parties') : v.t) + '. Détail dans Jeux › Rapports de partie.', d ? 'warn' : ''); refreshUi(); } });
+    onReport: r => { const d = engine.addSession(r), v = r.verdicts[0]; if (v) bilan.end('Rapport de partie' + (r.game ? ' : ' + r.game : ''), (d ? d.pct + (d.k === 'avg' ? ' % d’images en moins sur vos dernières parties' : ' % de moins dans les pires moments sur vos dernières parties') : v.t) + '. Détail dans Jeux › Rapports de partie.', d ? 'warn' : ''); refreshUi(); } });
   sessionRec.start();
   // Surcouche en jeu (choix séparé du rapport de partie) : fenêtre transparente sur l'écran du jeu, rien d'injecté
   overlay = require('./overlay').create({ metrics: () => app.getAppMetrics(), BrowserWindow, screen: require('electron').screen, globalShortcut: require('electron').globalShortcut, engine, session: sessionRec, notify,
