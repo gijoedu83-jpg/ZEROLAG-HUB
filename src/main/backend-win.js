@@ -100,9 +100,11 @@ function create({ store, shell }) {
     /* Ligne de désinstallation lue dans le registre : lancée par « start » (Windows demande l'élévation si besoin). */
     runLine(line) {
       let l = String(line || '').trim();
-      if (!l || /[\r\n&|<>^%]/.test(l)) throw new Error('Commande de désinstallation refusée');
       if (l[0] !== '"') { const m = l.match(/^(.+?\.exe)(.*)$/i); if (m) l = '"' + m[1] + '"' + m[2]; }
-      spawn(sys32('cmd.exe'), ['/d', '/c', 'start "" ' + l], { windowsVerbatimArguments: true, detached: true, stdio: 'ignore', windowsHide: true }).unref();
+      const m = l.match(/^"([^"]*)"([^]*)$/) || [0, '', l]; // « & » et « ^ » : permis dans le chemin, entre guillemets
+      if (!l || /[\r\n|<>%]/.test(l) || /[&^]/.test(m[2])) throw new Error('Commande de désinstallation refusée');
+      const p = spawn(sys32('cmd.exe'), ['/d', '/c', 'start "" ' + l], { windowsVerbatimArguments: true, detached: true, stdio: 'ignore', windowsHide: true });
+      p.on('error', () => {}); p.unref(); return p.pid;
     },
     async open(target) {
       if (/^ms-settings:|^https:/.test(target)) return shell.openExternal(target);

@@ -644,7 +644,7 @@ function fakeBackend(admin) {
   if (bad) process.exitCode = 1;
 })();
 
-for (const f of ['net.test.js', 'boost.test.js', 'suivi.test.js']) { const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, f)], { encoding: 'utf8' }); console.log(r.stdout.trim()); ok(r.status === 0, 'tests/' + f + ' ' + r.stderr); }
+for (const f of ['net.test.js', 'boost.test.js', 'suivi.test.js', 'uninstall.test.js']) { const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, f)], { encoding: 'utf8' }); console.log(r.stdout.trim()); ok(r.status === 0, 'tests/' + f + ' ' + r.stderr); }
 { const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'maj.js')], { encoding: 'utf8' }); console.log(r.stdout.trim()); ok(r.status === 0, 'étapes de mise à jour (tests/maj.js) ' + r.stderr); }
 /* Mises à jour : seule connexion, limitée au module updater (electron-updater, dépôt public) ; rien sans accord. */
 (() => {

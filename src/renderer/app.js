@@ -28,7 +28,7 @@
     shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>', wrench: '<path d="M14.5 6.5a4 4 0 0 0 5 5L13 18a2.1 2.1 0 0 1-3-3z"/><path d="M14.5 6.5L17 4l3 3-2.5 2.5"/>',
     refresh: '<path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/>', save: '<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>', globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
     plug: '<path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"/>', search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>', gear: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
-    left: '<path d="M15 5l-7 7 7 7"/>', right: '<path d="M9 5l7 7-7 7"/>', lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', ok: '<path d="M5 12.5l4.5 4.5L19 7"/>',
+    sort: '<path d="M8 5v14M8 19l-3-3M8 19l3-3M16 19V5M16 5l-3 3M16 5l3 3"/>', left: '<path d="M15 5l-7 7 7 7"/>', right: '<path d="M9 5l7 7-7 7"/>', lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', ok: '<path d="M5 12.5l4.5 4.5L19 7"/>',
     play: '<path d="M7 4l13 8-13 8z"/>', bolt: '<path d="M13.5 2L5 13.5h6L9.5 22 19 9.5h-6.2z"/>', chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', plus: '<path d="M12 5v14M5 12h14"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', folder: '<path d="M3 6h6l2 2h10v11H3z"/>'
   };
   Object.assign(IC, {
@@ -215,7 +215,7 @@
     h = nb(h);
     const y = v.scrollTop;
     if (soft) { morph(v, h); return; } // mise à jour en place (mesures en direct) : barres animées, survol et défilement conservés
-    const foc = anim ? null : fMark(document.activeElement, v); v.innerHTML = h; names(v); fBack(foc, v);
+    const foc = anim ? null : fMark(document.activeElement, v); v.innerHTML = h; names(v); fBack(foc, v); { const i = document.activeElement; if (i && i.id === 'unQ') i.setSelectionRange(i.value.length, i.value.length); }
     v.style.setProperty('--t', anim ? '0ms' : '-' + Math.round(performance.now() - (S.inAt || 0)) + 'ms');
     if (anim) { const o = C.TABS.flatMap(t => t.subs.map(x => x.id)), a = o.indexOf(S.inSub), b = o.indexOf(S.sub), g = a < 0 || a === b ? 0 : b > a ? 1 : -1, sm = S.inTab === S.tab; v.style.setProperty('--dx', (sm ? g * 28 : 0) + 'px'); v.style.setProperty('--dy', (sm && g ? 0 : g ? g * 18 : 12) + 'px'); S.inSub = S.sub; S.inTab = S.tab; }
     if (anim) { S.inAt = performance.now(); v.classList.remove('fade'); void v.offsetWidth; v.classList.add('fade'); v.scrollTop = 0; clearTimeout(S.inT); S.inT = setTimeout(() => v.classList.remove('fade'), 520); } else v.scrollTop = y;
@@ -593,9 +593,96 @@
     return confirmDlg('Navigateurs : ' + m.label.replace('+ ', 'cache + ').toLowerCase(), (m.c || m.d) + ' Continuer ?');
   }
 
+  /* ---------- Applications : tout ce qui est installé (désinstaller, restes) et celles à régler pour le jeu ---------- */
+  const UN_SORT = { nom: ['Nom', (a, b) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base', numeric: true })], taille: ['Taille', (a, b) => b.size - a.size], date: ['Date', (a, b) => (b.date || 0) - (a.date || 0)] };
+  const UN_CARE = { driver: ['Pilote', 'Votre matériel peut en avoir besoin.'], runtime: ['Utile à d’autres programmes', 'Des jeux ou d’autres programmes peuvent s’en servir.'], anti: ['Anti-triche', 'Certains jeux refusent de se lancer sans lui.'], xbox: ['Jeux Xbox', 'Utile aux jeux du Microsoft Store et du Game Pass.'] };
+  const unSel = () => (S.unSel = S.unSel || new Set());
+  const unOk = a => a.st !== 'lock' && a.st !== 'off';
+  const unList = () => { const q = fold((S.unQ || '').trim()).split(/\s+/).filter(Boolean), k = UN_SORT[S.unSort || 'nom'][1], n = UN_SORT.nom[1]; return (S.un || []).filter(a => { const f = fold(a.name + ' ' + a.pub); return q.every(w => f.includes(w)); }).sort((a, b) => k(a, b) || n(a, b)); };
+  function vAll() {
+    if (!S.un) return S.unErr ? '<div class="empty">' + esc(S.unErr) + '</div>' : '<div class="empty">Lecture des applications installées…</div>';
+    const L = unList(), sel = unSel(), on = S.un.filter(a => sel.has(a.id)), sz = on.reduce((t, a) => t + a.size, 0);
+    const row = a => { const c = UN_CARE[a.care], s = sel.has(a.id), i = S.un.indexOf(a);
+      return '<div class="un-r' + (s ? ' sel' : '') + (unOk(a) ? '' : ' off') + '"' + (unOk(a) ? ' data-unc="' + i + '"' : '') + '>' + (unOk(a) ? '<button class="cx" role="checkbox" aria-checked="' + s + '" aria-label="Choisir ' + esc(a.name) + '" data-unc="' + i + '">' + icon('ok') + '</button>' : '<span></span>') + '<span class="app-logo">' + esc((a.name.match(/[\p{L}\p{N}]/u) || ['?'])[0].toUpperCase()) + '</span>' +
+        '<div class="nm"><b title="' + esc(a.name) + '">' + esc(a.name) + '</b>' + (a.st === 'lost' ? '<span class="badge adm" title="Le programme de désinstallation n’existe plus : ZeroLag peut retirer ce qu’il en reste">Désinstalleur absent</span>' : '') + (a.store ? '<span class="badge rb">Microsoft Store</span>' : '') + (c ? '<span class="badge rb" title="' + esc(c[1]) + '">' + esc(c[0]) + '</span>' : '') + (a.run ? '<span class="badge live">En cours</span>' : '') + '<small>' + esc([a.pub || 'Éditeur inconnu', a.ver].filter(Boolean).join(' · ')) + '</small></div>' +
+        '<span class="sz">' + (a.size ? fmtB(a.size) : '') + '</span><span class="dt">' + (a.date ? new Date(a.date).toLocaleDateString('fr-FR') : '') + '</span>' +
+        (a.st === 'lock' ? '<span class="un-n">Gardée par Windows</span>' : a.st === 'off' ? '<span class="un-n" title="Branchez le disque où elle est installée">Disque débranché</span>' : '<button class="btn out" data-un="' + i + '">' + icon('trash') + (a.st === 'lost' ? 'Retirer' : 'Désinstaller') + '</button>') + '</div>'; };
+    return '<div class="card un-l">' + (L.length ? L.map(row).join('') : '<div class="empty">Aucune application ne correspond à « ' + esc((S.unQ || '').trim()) + ' ».</div>') + '</div>' +
+      (on.length ? '<div class="un-f"><b>' + on.length + (on.length > 1 ? ' choisies' : ' choisie') + '</b><span>' + (sz ? fmtB(sz) : '') + (on.length > 1 ? (sz ? ' · ' : '') + 'désinstallées l’une après l’autre' : '') + '</span><button class="btn" data-act="unNone">Annuler</button><button class="btn pri" data-act="unGo">' + icon('trash') + 'Désinstaller</button></div>' : '');
+  }
+  async function unLoad() {
+    return share('un', async () => {
+      S.unAt = Date.now(); try { S.un = await api('unList'); S.unErr = ''; } catch (e) { S.unErr = 'Windows n’a pas donné la liste. Cliquez sur « Actualiser ».'; if (S.sub === 'detectees') render(false, true); return; }
+      const ids = new Set(S.un.map(a => a.id)); for (const x of [...unSel()]) if (!ids.has(x)) S.unSel.delete(x); if (S.sub === 'detectees') render(false, true);
+      api('unSizes').then(z => { let n = 0; for (const a of S.un || []) if (z && z[a.id]) { a.size = z[a.id]; n++; } if (n && S.sub === 'detectees' && S.tab === 'optim') render(false, true); }).catch(() => {});
+    });
+  }
+  const unNames = L => L.map(a => a.name).join(', ');
+  /* Demande l'accord, lance les programmes de désinstallation l'un après l'autre, puis cherche ce qu'ils ont laissé. */
+  async function unAsk(L) {
+    if (S.unBusy || !L.length) return; const one = L.length === 1 ? L[0] : null, go = L.filter(a => a.st !== 'lost'), direct = go.filter(a => a.direct), care = L.filter(a => a.care), run = go.filter(a => a.run && !a.direct);
+    if (go.length) {
+      const p = t => '<p>' + t + '</p>', b = l => '<b>' + esc(unNames(l)) + '</b>';
+      const h = one ? p(one.direct ? 'Attention : ' + esc(one.name) + ' se désinstalle directement, sans autre fenêtre. La suppression commence dès que vous cliquez sur « Désinstaller maintenant ».' + (one.run ? ' Il sera fermé.' : '') + ' Ses réglages locaux peuvent être supprimés.' : 'Le programme de désinstallation de ' + esc(one.name) + ' va s’ouvrir : suivez ses étapes, rien n’est supprimé avant votre validation.' + (one.run ? ' Fermez d’abord ' + esc(one.name) + '.' : '')) + p('ZeroLag cherche ensuite ce qui a été laissé, et vous choisissez.')
+        : p('Les programmes de désinstallation s’ouvrent l’un après l’autre : suivez leurs étapes. ZeroLag cherche ensuite ce qu’ils ont laissé, et vous choisissez.') + '<ul class="ret-l">' + L.map(a => '<li>' + esc(a.name) + '</li>').join('') + '</ul>' + (direct.length ? p('Sans autre fenêtre, supprimé dès leur tour : ' + b(direct) + '.') : '') + (run.length ? p('À fermer d’abord : ' + b(run) + '.') : '');
+      const w = care.length ? '<div class="un-w">' + icon('alert') + '<span>' + care.map(a => (one ? '' : '<b>' + esc(a.name) + '</b> : ') + UN_CARE[a.care][1]).join('<br>') + '</span></div>' : '';
+      if (!(await modal(one ? 'Désinstaller ' + one.name + ' ?' : 'Désinstaller ' + L.length + ' applications ?', h + w, [{ label: 'Annuler', value: false, cls: 'ghost' }, { label: one && one.direct ? 'Désinstaller maintenant' : 'Désinstaller', value: true, cls: 'pri' }]))) return;
+    }
+    S.unBusy = true; const res = L.map(() => ''); let stop = false;
+    try {
+      for (let i = 0; i < L.length && !stop; i++) for (let again = true; again;) {
+        again = false; const a = L[i]; let r; try { r = await api('unStart', a.id); } catch (e) { r = { ok: false, msg: errTxt(e) }; }
+        if (!r.ok) { toast('Désinstallation impossible', a.name + ' : ' + (r.msg || 'refus de Windows'), 'bad'); res[i] = 'err'; break; }
+        if (r.settings) { toast('Paramètres de Windows ouverts', 'Cherchez ' + a.name + ' dans la liste, puis « Désinstaller ».'); res[i] = 'set'; stop = L.length > 1; break; }
+        const s = await unWait(a, i, L, res); res[i] = s.st; if (s.st === 'gone') break; if (s.st === 'stop') { stop = true; break; } if (s.st === 'skip') break;
+        const more = i < L.length - 1; again = await modal(a.name + ' est toujours installé', '<p>' + (s.st === 'err' ? 'Windows a refusé : ' + esc(String(s.msg || '').slice(0, 300)) : 'L’opération a été annulée, ou s’est arrêtée avant la fin.') + '</p>', [{ label: more ? 'Passer à la suivante' : 'Fermer', value: false, cls: 'ghost' }, { label: 'Réessayer', value: true, cls: 'pri' }]) === true;
+      }
+    } finally { S.unBusy = false; }
+    const done = L.filter((a, i) => res[i] === 'gone'); for (const a of done) unSel().delete(a.id);
+    if (done.length) await unRest(); S.appsAt = 0; S.startupAt = 0; await unLoad(); loadFor();
+  }
+  /* Attend la fin du programme de l'éditeur ; se ferme toute seule. */
+  async function unWait(a, i, L, res) {
+    const direct = a.direct, n = L.length, txt = s => (direct ? 'Suppression en cours, sans autre fenêtre.' : s && s.idle ? 'La réponse se donne dans la fenêtre du lanceur du jeu.' : s && s.wait ? 'Désinstallé. Fermez la dernière fenêtre pour continuer.' : 'Suivez les étapes dans la fenêtre qui s’est ouverte. ZeroLag continue tout seul à la fin.');
+    for (;;) {
+      let fin = null; const w = modal(n > 1 ? 'Désinstallation ' + (i + 1) + ' sur ' + n : 'Désinstallation en cours', '<div class="un-p"><i></i><div><b>' + esc(a.name) + '</b><span>' + txt() + '</span></div></div>' + (n > 1 ? '<ul class="un-ql">' + L.map((x, k) => '<li class="' + (k < i ? (res[k] === 'gone' ? 'ok' : 'no') : k === i ? 'cur' : '') + '">' + (k < i ? icon(res[k] === 'gone' ? 'ok' : 'x') : '<i></i>') + esc(x.name) + '</li>').join('') + '</ul>' : ''),
+        [{ label: n > 1 ? 'Tout arrêter' : 'Ne plus attendre', value: 'stop', cls: 'ghost' }].concat(n > 1 ? [{ label: 'Passer', value: 'skip' }] : [], direct ? [] : [{ label: 'C’est terminé', value: 'end' }])), box = $('#modal').firstElementChild;
+      (async () => { while (box.isConnected) { await new Promise(r => setTimeout(r, 600)); const s = await api('unState').catch(() => null); if (!box.isConnected) return; if (s && s.st !== 'run') { fin = s; $('#modal').cancel(); return; } const t = box.querySelector('.un-p span'), v = nb(esc(txt(s))); if (t && t.innerHTML !== v) t.innerHTML = v; } })();
+      const v = await w; if (fin) return fin; if (v === 'stop' || v === 'skip') { await api('unStop'); return { st: v }; } // le programme de l'éditeur reste ouvert : ZeroLag ne l'attend plus
+      if (v === 'end') { const s = await api('unState', true); if (s.st !== 'run') return s; }
+    }
+  }
+  /* Restes : rien n'est nettoyé sans une case cochée. */
+  async function unRest() {
+    const w = modal('Recherche des restes', '<div class="un-p"><i></i><div><b>Dossiers, registre, raccourcis…</b><span>Quelques secondes. Rien n’est modifié.</span></div></div>', []), box = $('#modal').firstElementChild; let R; try { R = await api('unLeft'); } catch (e) { R = null; } if (box.isConnected) $('#modal').cancel(); await w;
+    const names = (R && R.apps) || [], who = names.length > 1 ? names.length + ' applications' : names[0] || '', it = (R && R.items) || [], lost = it.some(x => x.t === 'Entrée dans la liste de Windows');
+    if (!it.length) { await api('unKeep'); return toast(names.length > 1 ? who + ' désinstallées' : who ? who + ' désinstallé' : 'Désinstallation terminée', R ? 'Aucun reste trouvé.' : 'La recherche des restes a échoué.', R ? '' : 'warn'); }
+    S.unX = { R, sel: new Set(it.filter(x => x.safe).map(x => x.n)) };
+    const row = x => '<button class="un-x' + (x.sure ? '' : ' w') + (S.unX.sel.has(x.n) ? ' sel' : '') + '" role="checkbox" aria-checked="' + S.unX.sel.has(x.n) + '"' + (x.need ? ' disabled' : ' data-unx="' + x.n + '"') + '><span class="cx">' + icon(x.need ? 'lock' : 'ok') + '</span><span class="ic">' + icon(x.k === 'dir' ? 'folder' : x.k === 'reg' ? 'gear' : 'ext') + '</span><span class="tx"><b>' + esc(x.t) + '</b><small title="' + esc(x.p) + '">' + (names.length > 1 ? esc(names[x.i]) + ' · ' : '') + esc(x.p) + (x.d ? ' : ' + esc(x.d) : '') + '</small></span><em>' + (x.k === 'reg' ? (x.vals ? x.vals + (x.vals > 1 ? ' valeurs' : ' valeur') : '') : x.bytes ? (x.more ? '> ' : '') + fmtB(x.bytes) : '') + '</em></button>';
+    const grp = (t, l) => (l.length ? '<div class="un-g">' + t + '</div>' + l.map(row).join('') : ''), n = it.length, need = it.filter(x => x.need), pl = names.length > 1;
+    const v = await modal((lost && !pl ? 'Retirer ' : 'Restes de ') + who, '<p>' + (lost && !pl ? esc(who) + ' n’a plus de désinstalleur. Voici ce qu’il en reste' : pl ? 'Elles ont laissé ' + n + ' éléments' : esc(who) + ' est désinstallé, mais il a laissé ' + n + (n > 1 ? ' éléments' : ' élément')) + '. Les dossiers vont à la Corbeille et le registre est enregistré avant : rien n’est perdu.</p>' +
+      grp('Sûrs', it.filter(x => x.sure && !x.need)) + grp('À vous de voir', it.filter(x => !x.sure && !x.need)) + grp('Droits administrateur requis', need), [{ label: 'Tout garder', value: false, cls: 'ghost' }].concat(need.length ? [{ label: icon('lock') + 'Relancer en admin', value: 'admin' }] : [], [{ label: '<span id="unXb">' + unXl() + '</span>', value: true, cls: 'pri' }]), 'un');
+    const sel = [...S.unX.sel]; S.unX = null;
+    if (v === 'admin') { await api('unPend'); return relaunch(); }
+    if (v !== true || !sel.length) { await api('unKeep'); return toast(lost && !pl ? 'Rien n’a été changé' : pl ? 'Applications désinstallées' : who + ' désinstallé', lost && !pl ? '' : 'Les restes sont gardés.'); }
+    const box2 = modal('Nettoyage des restes', '<div class="un-p"><i></i><div><b>' + esc(who) + '</b><span>Envoi à la Corbeille…</span></div></div>', []), b2 = $('#modal').firstElementChild; let c; try { c = await api('unClean', sel); } catch (e) { c = { left: [errTxt(e)] }; } if (b2.isConnected) $('#modal').cancel(); await box2;
+    const t = [c.bytes ? fmtB(c.bytes) + ' à la Corbeille' : c.dirs || c.links ? 'Mis à la Corbeille' : '', c.keys ? 'registre enregistré (Réglages › Historique)' : ''].filter(Boolean).join(' · '), l = (c.left || []).length;
+    toast(l ? 'Restes nettoyés en partie' : 'Restes nettoyés', (t ? t + '.' : '') + (l ? ' Gardé' + (l > 1 ? 's' : '') + ' : ' + c.left.slice(0, 2).join(', ') + (l > 2 ? '…' : '') + ' (utilisé, ou trop gros pour la Corbeille).' : ''), l ? 'warn' : '');
+  }
+  /* Relance en administrateur demandée depuis la fenêtre des restes : elle revient toute seule. */
+  async function unBack() {
+    let n = 0; try { n = await api('unPending'); } catch (e) {} if (!n) return; while (!$('#modal').hidden) await new Promise(r => setTimeout(r, 500));
+    S.unTab = 'tout'; go('optim', 'detectees'); await unRest(); S.unAt = 0; loadFor();
+  }
+  const unXl = () => { const s = S.unX.sel, b = S.unX.R.items.filter(x => s.has(x.n)).reduce((t, x) => t + x.bytes, 0); return icon('trash') + (b ? 'Nettoyer (' + fmtB(b) + ')' : 'Nettoyer'); };
+  const unTab = () => S.unTab || 'tout';
+
   function vApps() {
-    let h = '<div class="bar-top"><h1 class="h1">Applications <em>détectées</em></h1><span class="grow"></span><button class="btn" data-act="reloadApps">' + icon('refresh') + 'Actualiser</button></div>';
-    h += '<p class="lead">Lanceurs, messageries, logiciels de périphériques : réglez leur démarrage, fermez-les pendant le jeu et appliquez les bons réglages.</p>';
+    const all = unTab() === 'tout', tab = (k, t, n) => '<button data-untab="' + k + '" class="' + (unTab() === k ? 'on' : '') + '">' + t + (n === undefined ? '' : '<i>' + n + '</i>') + '</button>';
+    let h = '<div class="bar-top"><h1 class="h1">Vos <em>applications</em></h1><span class="grow"></span><button class="btn" data-act="reloadApps">' + icon('refresh') + 'Actualiser</button></div>';
+    h += '<p class="lead">' + (all ? 'Tout ce qui est installé sur ce PC. La désinstallation passe par le programme de l’éditeur, puis ZeroLag cherche ce qu’il a laissé.' : 'Lanceurs, messageries, logiciels de périphériques : réglez leur démarrage, fermez-les pendant le jeu et appliquez les bons réglages.') + '</p>';
+    h += '<div class="un-bar"><div class="un-seg">' + tab('jeu', 'À régler pour le jeu', S.apps ? S.apps.length : undefined) + tab('tout', 'Toutes', S.un ? S.un.length : undefined) + '</div>' + (all ? '<label class="un-q">' + icon('search') + '<input id="unQ" type="text" spellcheck="false" autocomplete="off" placeholder="Chercher une application" aria-label="Chercher une application" value="' + esc(S.unQ || '') + '"></label><button class="un-so" data-act="unSort" title="Changer l’ordre : nom, taille, date d’installation">' + icon('sort') + UN_SORT[S.unSort || 'nom'][0] + '</button>' : '') + '</div>';
+    if (all) return h + vAll();
     if (!S.apps) return h + '<div class="empty">Recherche des applications installées…</div>';
     if (!S.apps.length) return h + '<div class="empty">Aucune application connue détectée.</div>';
     return h + '<div class="grid apps-g">' + S.apps.map(a => {
@@ -1733,9 +1820,9 @@
       '<div class="row"><div><div class="row-t">Tout est réversible</div><div class="row-d">Chaque valeur est sauvegardée avant d’être modifiée ; désactiver une optimisation remet exactement la valeur d’origine.</div></div></div>');
   function vHistory() {
     const h = S.history || [], day = t => new Date(t).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-    const IC = [[/boost/, 'bolt'], [/clean|nettoy/i, 'trash'], [/^exe:/, 'play'], [/svc|service/i, 'gear'], [/startup|démarrage/i, 'win']], days = [...new Set(h.map(e => day(e.at)))];
+    const IC = [[/boost/, 'bolt'], [/clean|nettoy|^un(inst|reg|left)/i, 'trash'], [/^exe:/, 'play'], [/svc|service/i, 'gear'], [/startup|démarrage/i, 'win']], days = [...new Set(h.map(e => day(e.at)))];
     return '<div class="bar-top"><h1 class="h1">Historique et <em>restauration</em></h1><span class="grow"></span><button class="btn" data-act="openBackups">' + icon('folder') + 'Sauvegardes du registre</button></div><p class="lead">Annuler, revenir en arrière et voir tout ce que ZeroLag Hub a changé sur ce PC.</p><div class="rst">' + restoreHtml() + '</div><h3 class="sec-t">Historique des modifications</h3>' +
-      (h.length ? days.map(d => { const l = h.filter(e => day(e.at) === d); return '<section class="pan hday"><header class="pan-h">' + icon('history') + '<h2>' + esc(d) + '<span class="pan-n">' + l.length + ' modification' + (l.length > 1 ? 's' : '') + '</span></h2></header>' + l.map(e => '<div class="hrow"><time>' + new Date(e.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + '</time><span class="ri">' + icon((IC.find(x => x[0].test((e.id || '') + ' ' + e.title)) || [0, 'gear'])[1]) + '</span><b>' + esc(e.title) + '</b><span class="hw">' + esc(e.what) + '</span></div>').join('') + '</section>'; }).join('') : '<div class="empty">Aucune modification pour l’instant.</div>');
+      (h.length ? days.map(d => { const l = h.filter(e => day(e.at) === d); return '<section class="pan hday"><header class="pan-h">' + icon('history') + '<h2>' + esc(d) + '<span class="pan-n">' + l.length + ' modification' + (l.length > 1 ? 's' : '') + '</span></h2></header>' + l.map(e => '<div class="hrow"><time>' + new Date(e.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + '</time><span class="ri">' + icon((IC.find(x => x[0].test((e.id || '') + ' ' + e.title)) || [0, 'gear'])[1]) + '</span><b>' + esc(e.title) + '</b><span class="hw">' + esc(e.what) + (/^unreg:/.test(e.id || '') ? '<button class="lk" data-unreg="' + esc(e.id.slice(6)) + '" title="Remet les clés de registre enregistrées avant ce nettoyage">Remettre le registre</button>' : '') + '</span></div>').join('') + '</section>'; }).join('') : '<div class="empty">Aucune modification pour l’instant.</div>');
   }
   function updRow() {
     const u = S.upd, st = u.status;
@@ -1779,7 +1866,7 @@
     { go: 'optim:windows', t: 'Réglages Windows', k: 'optimiser optimisation performances latence souris clavier touches rémanentes alimentation énergie visuel affichage réseau dns arrière-plan', d: 'Les ' + C.TWEAKS.filter(t => isSec(t.sub)).length + ' réglages de Windows utiles au jeu, en ' + C.SECS.length + ' sections.' },
     { go: 'optim:reseau', t: 'Connexion : Wi-Fi et Ethernet', k: 'wifi wi-fi ethernet câble connexion internet ping latence lag signal débit box réseau vitesse coupure 5 ghz bande vpn', d: 'Mesurer la liaison avec la box, corriger ce qui la ralentit, régler la carte réseau.' },
     { go: 'optim:demarrage', t: 'Applications au démarrage', k: 'démarrage lent boot allumage ouverture session programmes automatique', d: 'Choisir les programmes lancés avec Windows.' },
-    { go: 'optim:detectees', t: 'Applications détectées', k: 'désinstaller supprimer application logiciel discord steam fermer gourmand', d: 'Désinstaller, fermer pendant le jeu, bons réglages de chaque application.' },
+    { go: 'optim:detectees', t: 'Vos applications', k: 'désinstaller désinstalleur supprimer retirer restes application applications logiciel programme discord steam fermer gourmand store', d: 'Désinstaller, fermer pendant le jeu, bons réglages de chaque application.' },
     { go: 'optim:services', t: 'Services Windows', k: 'services arrière-plan imprimante bluetooth désactiver', d: 'Services facultatifs, expliqués un par un ; tri guidé.' },
     { go: 'entretien:nettoyage', t: 'Nettoyage', k: 'nettoyer libérer place espace disque plein cache temporaires corbeille shaders navigateur', d: 'Libérer de la place : fichiers temporaires, caches, corbeille.' },
     { go: 'entretien:disques', t: 'Disques', k: 'disque ssd hdd trim défragmenter chkdsk erreurs espace stockage indexation', d: 'Espace libre, TRIM, défragmentation, vérification.' },
@@ -1830,6 +1917,7 @@
       if (S.tab === 'entretien' && S.sub === 'nettoyage' && Date.now() - (S.scanAt || 0) > 60000) jobs.push(scanAll());
       if (S.tab === 'entretien' && S.sub === 'reparation' && S.info.admin) jobs.push(getRp());
       if (S.tab === 'entretien' && S.sub === 'disques' && (!S.vols || Date.now() - (S.volsAt || 0) > 60000)) { S.volsAt = Date.now(); jobs.push(api('volumes').then(r => { S.vols = r; render(); }), api('idxState').then(r => { S.idx = r; render(); }), getCare()); } // relu après 1 min : espace libre à jour
+      if (S.sub === 'detectees' && !S.unBusy && (!S.un || old('unAt'))) jobs.push(unLoad());
       if ((S.tab === 'jeux' || S.sub === 'detectees') && (!S.apps || old('appsAt'))) S.appsAt = Date.now(), jobs.push(getApps(true).then(() => render()));
       if (S.tab === 'jeux' || S.tab === 'accueil') jobs.push(getGames().then(() => S.tab === 'jeux' && S.sub === 'jeux' && !S.boost && Date.now() - (S.gamesAt || 0) > 300000 ? (render(), gamesAgain()) : null).then(() => render()));
       if (S.tab === 'jeux') jobs.push(api('gameCfgs').then(r => { S.gameCfgs = r || {}; render(false, true); }).catch(() => {}));
@@ -2057,9 +2145,14 @@
     b.classList.add('ho'); u.hidden = t.hidden = false; u.style.left = t.style.left = px + '%'; t.classList.toggle('r', px > 70); t.textContent = dMois(L[i].at) + ' : ' + L[i].f + ' FPS, 1% low ' + L[i].l + ' · ' + dur(L[i].d);
   });
   document.addEventListener('click', async e => {
-    const el = e.target.closest('button, [data-go]');
+    const el = e.target.closest('button, [data-go], .un-r[data-unc]');
     if (!el) return;
     const d = el.dataset;
+    if (d.untab) { S.unTab = d.untab; render(); return loadFor(); }
+    if (d.un !== undefined) return unAsk([S.un[+d.un]]);
+    if (d.unc !== undefined) { const a = S.un[+d.unc], s = unSel(); s.has(a.id) ? s.delete(a.id) : s.add(a.id); return render(false, true); }
+    if (d.unx !== undefined) { const s = S.unX && S.unX.sel, n = +d.unx; if (!s) return; s.has(n) ? s.delete(n) : s.add(n); el.classList.toggle('sel', s.has(n)); el.setAttribute('aria-checked', s.has(n)); const b = $('#unXb'); b.innerHTML = nb(unXl()); b.parentNode.disabled = !s.size; return; }
+    if (d.unreg) { const r = await api('unRestore', d.unreg); toast(r.ok ? 'Registre remis comme avant' : 'Registre pas remis', r.ok ? 'Les dossiers se remettent depuis la Corbeille.' : r.msg, r.ok ? '' : 'warn'); if (r.ok) { S.history = await api('history'); render(); } return; }
     if (d.trg !== undefined) { S.trGame = d.trg; return render(); }
     if (d.trok !== undefined) { S.settings = await api('settings', { trendOk: Object.assign({}, S.settings.trendOk, { [d.trok]: +d.at }) }); return render(); }
     if (d.btg) { S.btGame = d.btg; for (const x of document.querySelectorAll('[data-btg]')) x.classList.toggle('on', x === el); return; }
@@ -2090,7 +2183,8 @@
     if (d.hpreset) { S.pdHide = false; if (S.homePreset !== d.hpreset) S.pdSkip = null; S.homePreset = d.hpreset; return render(); }
     if (d.pdskip) { const k = S.pdSkip = S.pdSkip || new Set(); k.has(d.pdskip) ? k.delete(d.pdskip) : k.add(d.pdskip); return render(); }
     if (d.vol) return volRun(d.vol, d.vk);
-    if (d.uninst) { const a = (S.apps || []).find(x => x.id === d.uninst); if (!a) return;
+    if (d.uninst) { const a = (S.apps || []).find(x => x.id === d.uninst); if (!a) return; if (!S.un) { el.classList.add('busy'); await unLoad(); el.classList.remove('busy'); }
+      const u = (S.un || []).find(x => a.full && x.name === a.full && unOk(x)); if (u) return unAsk([u]); // même suite que dans « Toutes »
       const txt = a.uninstDirect
         ? 'Attention : ' + a.name + ' se désinstalle directement, sans autre fenêtre ni confirmation. La suppression commence dès que vous cliquez sur « Désinstaller maintenant ». ' + (a.running ? a.name + ' sera fermé. ' : '') + 'Ses réglages locaux peuvent être supprimés.'
         : 'Le programme de désinstallation de ' + a.name + ' va s’ouvrir : suivez ses étapes, rien n’est supprimé avant votre validation. ' + (a.running ? 'Fermez d’abord ' + a.name + '. ' : '') + 'Ses réglages et fichiers personnels peuvent être supprimés.';
@@ -2188,7 +2282,10 @@
       case 'pickHeavy': { const cfg = await api('boostConfig'), l = heavyOpen(cfg); if (!l.length) return render(); S.boostCfg = await api('boostConfig', { close: (cfg.close || []).concat(l.map(x => x.id)) }); render(); toast(l.length > 1 ? 'Applications choisies' : 'Application choisie', l.map(x => x.name).join(', ') + ' : fermée' + (l.length > 1 ? 's' : '') + ' au prochain Boost.'); return; }
       case 'addClose': { const r = await api('addCloseApp'); if (r && r.close) { S.boostCfg = r; S.cands = await api('closeCandidates'); render(); } return; }
       case 'reloadCands': S.cands = null; render(); S.cands = await api('closeCandidates'); return render();
-      case 'reloadApps': S.apps = null; S.startup = null; render(); return loadFor();
+      case 'reloadApps': if (unTab() === 'tout') S.un = null; else { S.apps = null; S.startup = null; } render(); return loadFor();
+      case 'unNone': unSel().clear(); return render(false, true);
+      case 'unGo': return unAsk(S.un.filter(a => unSel().has(a.id)));
+      case 'unSort': { const k = Object.keys(UN_SORT); S.unSort = k[(k.indexOf(S.unSort || 'nom') + 1) % k.length]; return render(false, true); }
       case 'cleanAll': return cleanAll();
       case 'homeClean': return homeClean();
       case 'addGameProc': {
@@ -2235,6 +2332,7 @@
   });
   $('#cta').addEventListener('click', () => (Object.keys(S.pending).length ? applyPending() : toggleBoost()));
   $('#ctaMore').addEventListener('click', e => { e.stopPropagation(); playMenu(); });
+  $('#view').addEventListener('input', e => { if (e.target.id === 'unQ') { S.unQ = e.target.value; render(false, true); } });
   $('#search').addEventListener('input', e => { S.search = e.target.value; render(); wishes(true); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#modal').hidden) { if ($('#modal').cancel) $('#modal').cancel(); } else if (S.search || inSearch()) { S.search = ''; $('#search').value = ''; leaveSearch(); closeSearch(); render(); } } if (e.ctrlKey && e.key === 'f') { e.preventDefault(); openSearch(); } });
   /* Recherche : loupe à droite des onglets, ouverte au clic ou par Ctrl+F ; en petite fenêtre, le champ prend la ligne des sous-onglets. */
@@ -2323,7 +2421,7 @@
     // Animation (1,6 s) puis logo complet visible au moins 1,8 s ; relance en administrateur : l'animation va au bout, sans attente de plus
     const wait = nointro || quiet || (reload && !S.settings.intro) ? 0 : Math.max(0, (reload ? 1900 : 3400) - (Date.now() - t0));
     setTimeout(() => intro.classList.add('out'), wait); setTimeout(() => intro.remove(), wait + 1500); // images et animations libérées
-    setTimeout(retiredCheck, wait + 900); setTimeout(driftLoad, 300);
+    setTimeout(unBack, wait + 600); setTimeout(retiredCheck, wait + 900); setTimeout(driftLoad, 300);
     document.documentElement.dataset.ready = '1';
   }
   boot().catch(e => { document.body.insertAdjacentHTML('beforeend', '<div class="toast bad" style="position:fixed;left:30px;bottom:30px">Démarrage impossible : ' + esc(e.message) + '</div>'); });

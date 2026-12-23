@@ -86,7 +86,7 @@ function updFound(st) {
   if (st.status === 'available' && backend && backend.store.get('updSeen') !== st.version) { backend.store.set('updSeen', st.version); if (!winSeen()) notify('Version ' + st.version + ' disponible', 'Ouvrez ZeroLag Hub pour la télécharger, quand vous voulez.'); }
   buildTray();
 }
-let updater = null, drivers = null, sessionRec = null, overlay = null, awake = null, win = null, engine = null, backend = null, tray = null, watcher = null, quitting = false, opened = 0;
+let updater = null, drivers = null, uninst = null, sessionRec = null, overlay = null, awake = null, win = null, engine = null, backend = null, tray = null, watcher = null, quitting = false, opened = 0;
 
 /* Fenêtre : 1240 × 860 au premier lancement (réduite si l'écran est plus petit), puis taille et place laissées par l'utilisateur.
  * Écran débranché ou résolution changée : ramenée dans la zone visible. */
@@ -157,7 +157,7 @@ function createWindow() {
 }
 let crashAt = 0, crashing = false, restTimer = null;
 /* Fenêtre cachée depuis 5 min : mémoire rendue. Repoussé si une demande est en cours : son résultat ne doit pas être perdu. */
-function freeLater(w) { clearTimeout(hideTimer); hideTimer = setTimeout(() => { if (!w || w.isDestroyed() || w.isVisible()) return; if (inflight) return freeLater(w); w.destroy(); }, HIDE_MS); }
+function freeLater(w) { clearTimeout(hideTimer); hideTimer = setTimeout(() => { if (!w || w.isDestroyed() || w.isVisible()) return; if (inflight || (uninst && uninst.busy())) return freeLater(w); w.destroy(); }, HIDE_MS); }
 /* « Lancer avec Windows » : écrit seulement si nécessaire. Coupé ou remis depuis le Gestionnaire des tâches ou la page Démarrage : ce choix est repris
  * (avant : l'entrée était réactivée à chaque changement de réglage et à chaque Boost). */
 function loginItem(force) {
@@ -180,7 +180,7 @@ async function doQuit() {
     drivers.stop();
   }
   quitting = true; if (win && !win.isDestroyed()) win.hide(); if (tray) { tray.destroy(); tray = null; } // tout disparaît tout de suite, le Boost est rendu derrière
-  gpuLiveStop(); if (watcher) watcher.stop(); try { engine.monStop(); } catch (e) {} if (overlay) overlay.stop(); if (sessionRec) sessionRec.stop(); require('./fps').stopAll(); // rapport de la partie en cours enregistré
+  gpuLiveStop(); if (uninst) uninst.stop(); if (watcher) watcher.stop(); try { engine.monStop(); } catch (e) {} if (overlay) overlay.stop(); if (sessionRec) sessionRec.stop(); require('./fps').stopAll(); // rapport de la partie en cours enregistré
   // Quitter pendant un Boost : tout est rétabli avant de fermer (alimentation, services, priorité, applications).
   // Relance en administrateur pendant une partie : le Boost reste en place, la nouvelle instance le reprend.
   try { if (engine && engine.boostState() && !keepBoost) await Promise.race([engine.boost(false), sleep(8000)]); } catch (e) {}
@@ -338,6 +338,7 @@ app.whenReady().then(async () => {
   engine = createEngine(backend);
   let okReady; const readyP = new Promise(r => { okReady = r; }); // fenêtre affichée tout de suite ; ses demandes attendent la fin de la préparation (droits, Boost à rendre)
   drivers = require('./drivers').create({ backend, engine, log: engine.note });
+  uninst = require('./uninstall').create({ b: backend, log: engine.note, store, shell, games: () => (engine.cachedGames() || []).map(g => g.exe), desktop: app.getPath('desktop'), backups: path.join(app.getPath('userData'), 'backups') });
   backend.gpuLink = require('./gputemp').link;
   backend.wuBusy = () => drivers.busy(); backend.onBattery = () => require('electron').powerMonitor.isOnBatteryPower(); // le Boost ne met pas Windows Update en pause pendant une installation de pilotes
   let retireP = Promise.resolve(); // fonctions retirées : valeur d’origine rétablie si une ancienne version les avait appliquées
@@ -361,7 +362,9 @@ app.whenReady().then(async () => {
     svcHw: () => engine.svcHw(),
     health: () => engine.health(), netInfo: () => engine.netInfo(),
     // Seule connexion en ligne de l'app, à la demande (cœur de l'app ; l'interface reste sans accès extérieur).
-    uninstallApp: id => engine.uninstallApp(id), idxState: () => engine.idxState(), volumes: () => engine.volumes(), volAction: (l, k, v) => engine.volAction(l, k, v), volCare: () => engine.volCare(), rpLast: () => backend.ps('rpLast'), consoles: () => backend.consoles(), fpsDiag: () => require('./fps').diag(),
+    uninstallApp: id => engine.uninstallApp(id),
+    unList: () => uninst.list(), unSizes: () => uninst.sizes(), unStart: id => uninst.start(id), unState: f => uninst.state(!!f), unStop: () => { uninst.stop(); return true; }, unLeft: () => uninst.leftovers(), unClean: l => uninst.clean(l), unKeep: () => uninst.keep(), unPend: () => uninst.pend(), unPending: () => uninst.pending(), unRestore: f => uninst.restore(f),
+    idxState: () => engine.idxState(), volumes: () => engine.volumes(), volAction: (l, k, v) => engine.volAction(l, k, v), volCare: () => engine.volCare(), rpLast: () => backend.ps('rpLast'), consoles: () => backend.consoles(), fpsDiag: () => require('./fps').diag(),
     apply: (changes, label) => engine.apply(changes, label),
     drift: () => engine.drift(), driftKeep: ids => engine.driftKeep(ids), // réglages posés par ZeroLag et changés ensuite en dehors de l'app
     action: (id, phase, params) => engine.action(id, phase, params),

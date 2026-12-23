@@ -86,6 +86,53 @@ J @($L)`,
 $p=@('HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*')
 J @(Get-ItemProperty -Path $p | Where-Object { $_.DisplayName } | ForEach-Object { @{name=[string]$_.DisplayName; version=[string]$_.DisplayVersion; loc=[string]$_.InstallLocation; u=[string]$_.UninstallString} })`,
 
+  /* Désinstalleur : tout ce qui est installé, comme la liste de Windows (sans les composants et les correctifs qu'elle masque aussi). */
+  programs: String.raw`
+$L=New-Object System.Collections.ArrayList
+foreach($r in 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall','HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'){
+  foreach($k in @(Get-ChildItem -LiteralPath $r)){
+    $n=[string]$k.GetValue('DisplayName'); if(-not $n -or $k.GetValue('SystemComponent') -eq 1 -or $k.GetValue('ParentKeyName') -or $k.GetValue('ParentDisplayName') -or [string]$k.GetValue('ReleaseType') -match 'Update|Hotfix|Service Pack'){ continue }
+    $l=[string]$k.GetValue('InstallLocation'); $d=[string]$k.GetValue('InstallDate')
+    if($d -notmatch '^\d{8}$'){ $d=''; if($l -and (Test-Path -LiteralPath $l.Trim([char]34))){ $d=[string][int64]((Get-Item -LiteralPath $l.Trim([char]34) -Force).CreationTimeUtc-[datetime]'1970-01-01').TotalMilliseconds } }
+    [void]$L.Add(@{key=$r+'\'+$k.PSChildName; name=$n; pub=[string]$k.GetValue('Publisher'); ver=[string]$k.GetValue('DisplayVersion'); kb=[double]$k.GetValue('EstimatedSize'); date=$d; loc=$l; icon=[string]$k.GetValue('DisplayIcon'); u=[string]$k.GetValue('UninstallString'); lock=($k.GetValue('NoRemove') -eq 1)})
+  }
+}
+J @($L)`,
+  // Applications du Microsoft Store visibles dans le menu Démarrer (pas les composants)
+  storeApps: String.raw`
+$n=@{}; foreach($s in @(Get-StartApps)){ $i=([string]$s.AppID).Split('!'); if($i.Count -eq 2 -and -not $n[$i[0]]){ $n[$i[0]]=[string]$s.Name } }
+J @(Get-AppxPackage | Where-Object { -not $_.IsFramework -and -not $_.IsResourcePackage -and [string]$_.SignatureKind -match 'Store|Developer' -and $n[$_.PackageFamilyName] } | ForEach-Object { @{full=[string]$_.PackageFullName; fam=[string]$_.PackageFamilyName; pkg=[string]$_.Name; name=$n[$_.PackageFamilyName]; pub=[string]$_.Publisher; ver=[string]$_.Version; loc=[string]$_.InstallLocation; lock=[bool]$_.NonRemovable} })`,
+  storeRemove: "try { Remove-AppxPackage -Package $P.id -ErrorAction Stop; $l=@(Get-AppxPackage | Where-Object { $_.PackageFullName -eq $P.id }).Count; J @{ok=($l -eq 0); msg=''} } catch { J @{ok=$false; msg=[string]$_.Exception.Message} }",
+  dirSizes: "$t=[Diagnostics.Stopwatch]::StartNew(); $r=New-Object System.Collections.ArrayList; foreach($d in @($P.l)){ if($t.Elapsed.TotalSeconds -gt $P.s){ [void]$r.Add(0) } else { [void]$r.Add((sz $d)) } }; J @($r)",
+  keyHere: 'J ([bool](Test-Path -LiteralPath $P.key))',
+  // Suit le programme de désinstallation et tout ce qu'il lance (beaucoup se copient ailleurs puis se relancent) jusqu'à sa fin
+  uninstWatch: String.raw`
+$K=@{}; if($P.pid){ $K[[int]$P.pid]=1 }; $t0=([datetime]'1970-01-01').AddMilliseconds([double]$P.at-1000).ToLocalTime()
+while(Get-Process -Id $P.pp){
+  $w=@(Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,Name,CreationDate); $on=@{}; foreach($x in $w){ $on[[int]$x.ProcessId]=1 }
+  $all=@($w | Where-Object { $_.CreationDate -gt $t0 })
+  # Celui qui l'a lancé est déjà fermé : copie du programme de désinstallation
+  foreach($x in $all){ if($x.Name -match '^(au_|un_[a-z]|_iu|_unins|unins\d|uninst)' -or -not $on[[int]$x.ParentProcessId]){ $K[[int]$x.ProcessId]=1 } }
+  do { $add=0; foreach($x in $all){ $i=[int]$x.ProcessId; if(-not $K[$i] -and $K[[int]$x.ParentProcessId]){ $K[$i]=1; $add++ } } } while($add)
+  J @{n=@($all | Where-Object { $K[[int]$_.ProcessId] } | ForEach-Object { [string]$_.Name }); key=[bool](Test-Path -LiteralPath $P.key); exe=[bool]($P.exe -and (Test-Path -LiteralPath $P.exe))}
+  Start-Sleep -Milliseconds 500
+}`,
+  // Clés de registre portant le nom exact du programme, seules ou sous le nom de son éditeur
+  regLeft: String.raw`
+function plat($s){ [regex]::Replace(([string]$s).Normalize('FormD'),'\p{Mn}','').ToLowerInvariant() -replace '[^\p{L}\p{N}+#]','' }
+function cnt($k){ $t=$k.ValueCount; foreach($c in @(Get-ChildItem -LiteralPath $k.PSPath -Recurse)){ $t+=$c.ValueCount; if($t -gt 5000){ break } }; $t }
+$L=New-Object System.Collections.ArrayList
+foreach($h in @($P.here)){ if($h -and (Test-Path -LiteralPath $h)){ [void]$L.Add(@{i=-1; key=$h; n=(cnt (Get-Item -LiteralPath $h))}) } }
+foreach($r in 'HKCU:\Software','HKLM:\SOFTWARE','HKLM:\SOFTWARE\WOW6432Node'){
+  foreach($k in @(Get-ChildItem -LiteralPath $r)){ $f=plat $k.PSChildName; if(-not $f){ continue }
+    foreach($a in @($P.apps)){
+      if(@($a.names) -contains $f){ [void]$L.Add(@{i=$a.i; key=$r+'\'+$k.PSChildName; n=(cnt $k)}) }
+      elseif(@($a.pubs) -contains $f){ foreach($c in @(Get-ChildItem -LiteralPath $k.PSPath)){ if(@($a.names) -contains (plat $c.PSChildName)){ [void]$L.Add(@{i=$a.i; key=$r+'\'+$k.PSChildName+'\'+$c.PSChildName; n=(cnt $c)}) } } }
+    }
+  }
+}
+J @($L)`,
+
   /* Moniteur : compteurs de performance via CIM (noms non traduits, contrairement à Get-Counter sur un Windows français). */
   monitor: String.raw`$cores=[Environment]::ProcessorCount
 $os=Get-CimInstance Win32_OperatingSystem
