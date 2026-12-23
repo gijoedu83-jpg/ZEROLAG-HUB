@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['claude/**']
-    paths: ['tests/win-ov/**', '.github/workflows/test-surcouche.yml', 'src/main/fps.js', 'src/main/front.js', 'src/main/overlay.js', 'src/main/ps-scripts.js']
+    paths: ['tests/win-ov/**', '.github/workflows/test-surcouche.yml', 'src/main/fps.js', 'src/main/front.js', 'src/main/overlay.js', 'src/main/ps-scripts.js', 'src/main/session.js']
 permissions:
   contents: read
 jobs:
@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 15
     strategy:
       fail-fast: false
-      matrix: { part: [fenetres, charge, tache], essai: [1], include: [{ part: charge, essai: 2 }, { part: charge, essai: 3 }] } # charge : trois fois, un silence isolé vient souvent de la machine
+      matrix: { part: [fenetres, charge, tache, mesure], essai: [1], include: [{ part: charge, essai: 2 }, { part: charge, essai: 3 }] } # charge : trois fois, un silence isolé vient souvent de la machine
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -36,7 +36,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          PART=${{ matrix.part }} ZLT="$RUNNER_TEMP/zlt" timeout 150 npx electron tests/win-ov/probe.js 2>&1 | cat
+          PART=${{ matrix.part }} ZLT="$RUNNER_TEMP/zlt" timeout 240 npx electron tests/win-ov/probe.js 2>&1 | cat
       - uses: actions/upload-artifact@v4
         if: always() && matrix.part == 'fenetres'
         with: { name: captures, path: '${{ runner.temp }}/zlt/img', if-no-files-found: ignore }

@@ -33,7 +33,7 @@ function create({ open, fallback, now, later }) {
 /* Fenêtre réelle (Electron). */
 function opener({ BrowserWindow, screen }) {
   return n => {
-    const wa = screen().getPrimaryDisplay().workArea, W = 400, H = 118;
+    const wa = screen().getPrimaryDisplay().workArea, W = 400, H = 124;
     const w = new BrowserWindow({ width: W, height: H, x: wa.x + wa.width - W - 12, y: wa.y + wa.height - H - 12, frame: false, transparent: true, resizable: false, movable: false,
       focusable: false, skipTaskbar: true, alwaysOnTop: true, show: false, hasShadow: false, backgroundColor: '#00000000',
       webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false } });

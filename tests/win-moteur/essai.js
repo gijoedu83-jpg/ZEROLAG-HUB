@@ -92,6 +92,17 @@ const plan = async () => ((await run('powercfg.exe', ['/getactivescheme'])).out.
     ok((await run('sc.exe', ['query', 'WSearch'])).out.length > 0, 'état des services lu', E.boostState().paused); await E.boost(false); ok(await plan() === m, 'mode du fabricant retrouvé', await plan());
     await E.apply([{ id: 'powerPlan', value: 2 }]); const u = await plan(); const x = await E.restoreOriginal(); ok(x.ok, 'PC d’origine restauré', x); ok((await run('powercfg.exe', ['/list'])).out.toLowerCase().includes(u) === (u === C.POWER.ultimate), 'mode créé par ZeroLag retiré ; celui de Windows (Entreprise), jamais', u); await run('powercfg.exe', ['/delete', m]);
   });
+  // Réglages posés par ZeroLag puis changés dehors : repérés, datés, remis (1.1.18)
+  await part('Réglages annulés en dehors de ZeroLag', async () => {
+    const E2 = createEngine(be), L = [{ id: 'mouseAccel', value: true }, { id: 'widgets', value: true }, { id: 'powerPlan', value: 1 }, { id: 'transparency', value: true }], s0 = await E2.states(L.map(x => x.id)); console.log('      avant : ' + JSON.stringify(s0));
+    const r = await E2.apply(L), posed = r.filter(x => x.ok).map(x => x.id); ok(posed.length >= 3, 'réglages posés', r); await E2.states(); let t = Date.now(); eqs(await E2.drift(), [], 'tout est en place : rien à signaler'); console.log('      contrôle après une lecture complète : ' + (Date.now() - t) + ' ms');
+    execFileSync('reg.exe', ['add', 'HKCU\\Control Panel\\Mouse', '/v', 'MouseSpeed', '/t', 'REG_SZ', '/d', '1', '/f'], { stdio: 'ignore' }); execFileSync('powercfg.exe', ['/setactive', 'SCHEME_BALANCED']);
+    const E3 = createEngine(be); t = Date.now(); let d = await E3.drift(); console.log('      contrôle seul : ' + (Date.now() - t) + ' ms'); eqs(d.map(x => x.id).sort(), ['mouseAccel', 'powerPlan'], 'souris et alimentation changées dehors : repérées'); ok(d.every(x => !x.win), 'même Windows : pas attribué à une mise à jour', d);
+    const ver = await E3.winVer(); ok(/^\d{5}\.\d+$/.test(ver), 'version de Windows', ver); { const W = store.get('wanted'); for (const k in W) W[k].w = '10000.1'; store.set('wanted', W); } const u = await be.ps('winUpdAt'); ok(u && u.ok && (u.d === '' || /^\d{4}-\d\d-\d\d$/.test(u.d)), 'date de la dernière mise à jour de Windows', u);
+    d = await createEngine(be).drift(); ok(d.length === 2 && d.every(x => x.win && x.d === u.d), 'Windows mis à jour depuis : dit, avec la date', d); await E3.apply(d.map(x => ({ id: x.id, value: x.v }))); eqs(await createEngine(be).drift(), [], 'remis : plus rien à signaler');
+    await E3.apply(L.map(x => ({ id: x.id, value: x.id === 'powerPlan' ? 0 : false }))); eqs(await E3.states(L.map(x => x.id)), s0, 'essai terminé : machine comme avant'); eqs(await createEngine(be).drift(), [], 'annulés dans ZeroLag : rien à signaler');
+    const g = await require('../../src/main/pcsig').read(be.regGet, E3.winVer); ok(g.win === ver, 'carte graphique, pilote et Windows notés avec une partie', g);
+  });
   await part('Services', async () => {
     const q = async () => [await E._H.svc.startType('Spooler'), /RUNNING/.test((await run('sc.exe', ['query', 'Spooler'])).out)]; await run('sc.exe', ['config', 'Spooler', 'start=', 'auto']); await run('sc.exe', ['start', 'Spooler']); await until(async () => (await q())[1], 10000);
     let r = await E.apply([{ id: 'svc_Spooler', value: true }]); await until(async () => !(await q())[1], 10000); ok(r[0].ok && (await q()).join() === 'disabled,false', 'service coupé', await q());

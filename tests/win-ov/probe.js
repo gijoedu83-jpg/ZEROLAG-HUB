@@ -61,5 +61,20 @@ async function tache() {
   const left = await ps('@(Get-Process PresentMon* -ErrorAction SilentlyContinue).Count'); ok(left === '0', 'aucun PresentMon restant : ' + left);
   const d = await BW.ps('fpsTaskRemove', { name }); ok(await ps("@(Get-ScheduledTask | Where-Object { $_.TaskName -like 'ZeroLag Hub - mesure*' }).Count") === '0', 'tâches retirées ' + JSON.stringify(d)); g.kill();
 }
+/* Test du Boost et rapport : le vrai enregistreur suit un vrai jeu SANS Boost, puis son coût est mesuré (processeur de ZeroLag, de PresentMon et de PowerShell). */
+async function mesure() {
+  const { createEngine } = require('../../src/shared/engine'), TR = require('../../src/shared/trend'), store = require(path.join(R, 'store')).create(path.join(D, 'donnees')), be = BW.create({ store, shell: {} }); await be.init();
+  store.set('gamesCache', [{ exe: path.join(D, EXE), name: 'ZL Jeu', store: 'Ajouté' }]); const E = createEngine(be); let bs = null; E.boostState = () => bs; TR.TEST_MIN = 60000; ok(E.boostTestStart(path.join(D, EXE)), 'test du Boost commencé');
+  const cpu = async () => { const o = await ps("$s=0; Get-CimInstance Win32_Process -Filter \"Name like 'PresentMon%' or Name='powershell.exe'\" | Where-Object { $_.ProcessId -ne $PID } | ForEach-Object { $s+=($_.KernelModeTime+$_.UserModeTime)/10000 }; [int]$s"), c = process.cpuUsage(); return { ext: +o || 0, me: (c.user + c.system) / 1000 }; };
+  const g = start(); await wait(3000); const N = os.cpus().length, sample = async s => { const a = await cpu(), t = Date.now(), f = []; for (let i = 0; i < s; i++) { await wait(1000); f.push(real()); } const b = await cpu(), d = Date.now() - t; return { ms: b.me - a.me + Math.max(0, b.ext - a.ext), d, pct: 100 * (b.me - a.me + Math.max(0, b.ext - a.ext)) / d, fps: f.reduce((x, y) => x + y, 0) / f.length }; };
+  const vide = await sample(20), said = []; let res = null;
+  const S = require(path.join(R, 'session')).create({ engine: E, ps: be.ps, stream: (n, p, d, e) => BW.psStream(n, p, d, e, { low: true }), gameKey: () => EXE, gameName: () => 'ZL Jeu', gameExe: () => EXE, pcSig: () => require(path.join(R, 'pcsig')).read(be.regGet, E.winVer), pcInfo: () => ({}),
+    fpsStart: exe => { const h = F.start(exe, { admin: true }); return h ? { h } : { why: 'start' }; }, onReport: () => said.push('rapport'), onTest: (r, o) => { if (!r) { said.push('vu'); return false; } const x = E.boostTestAdd(r, o.boost, o.key); if (x) { said.push(x.s); res = r; return true; } return false; } });
+  S.start(); await until(() => S.live() && S.live().f, 40000); ok(S.live() && S.live().f && near(S.live().f.fps, real(), 0.05), 'partie sans Boost mesurée en direct ' + JSON.stringify(S.live() && S.live().f && S.live().f.fps) + ' / réels ' + real()); await wait(5000);
+  const plein = await sample(45), un = plein.pct - vide.pct; await until(() => Date.now() - 0 && S._sess() && S._sess().samples.length >= 14, 40000); g.kill(); await wait(1500); S.stop(); await wait(300);
+  ok(said.join() === 'vu,next' && E.boostTest().step === 'on', 'partie sans Boost retenue pour le test, aucun rapport ajouté : ' + said + ' ' + JSON.stringify(E.boostTest())); ok(res && res.pc && res.pc.win, 'version de Windows notée ' + JSON.stringify(res && res.pc));
+  console.log('COÛT des mesures d’une partie : ' + un.toFixed(1) + ' % d’un cœur, soit ' + (un / N).toFixed(2) + ' % de ce processeur (' + N + ' cœurs) | sans mesure ' + vide.pct.toFixed(1) + ' %, avec ' + plein.pct.toFixed(1) + ' % | jeu : ' + vide.fps.toFixed(1) + ' puis ' + plein.fps.toFixed(1) + ' FPS'); ok(un < 25, 'mesures légères'); ok(near(plein.fps, vide.fps, 0.03), 'le jeu garde ses images par seconde');
+  F.stopAll();
+}
 app.on('window-all-closed', () => {}); // le compteur détruit sa fenêtre entre deux parties : l'essai continue
-app.whenReady().then(async () => { await ({ fenetres, charge, tache })[PART](); console.log(bad ? bad + ' échec(s)' : 'tout est bon'); setTimeout(() => app.exit(bad ? 1 : 0), 500); }).catch(e => { console.log('ERREUR', e.stack); app.exit(1); });
+app.whenReady().then(async () => { await ({ fenetres, charge, tache, mesure })[PART](); console.log(bad ? bad + ' échec(s)' : 'tout est bon'); setTimeout(() => app.exit(bad ? 1 : 0), 500); }).catch(e => { console.log('ERREUR', e.stack); app.exit(1); });
