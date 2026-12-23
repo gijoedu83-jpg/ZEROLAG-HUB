@@ -25,7 +25,10 @@ async function app() {
   const c = spawn(path.join(T, 'signe', 'ZeroLag Hub.exe'), ['--remote-debugging-port=' + PORT, '--remote-allow-origins=*'], { stdio: 'ignore' }); let dead = ''; c.on('error', e => { dead = 'REFUSÉ (' + e.code + ')'; }); c.on('exit', x => { dead = dead || 'fermée, code ' + x; });
   let p = null; for (let i = 0; i < 240 && !p && !dead; i++) { await wait(500); try { p = (await (await fetch('http://127.0.0.1:' + PORT + '/json/list')).json()).find(x => x.type === 'page' && /index\.html/.test(x.url)); } catch (e) {} }
   const b = await blocked(); say('app signée : ' + (p ? 'ouverte' : dead || 'injoignable') + (b.length ? ' | refusés : ' + b.join(', ') : '')); if (!p) return;
-  const ws = new WebSocket(p.webSocketDebuggerUrl); await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; }); let n = 0; const w = new Map(); ws.onmessage = m => { const d = JSON.parse(m.data); if (w.has(d.id)) { w.get(d.id)(d.result); w.delete(d.id); } };
+  let ws = null; for (let i = 0; i < 20 && !ws; i++) { // page rechargée ou app relancée pendant le démarrage : nouvelle adresse
+    try { const q = (await (await fetch('http://127.0.0.1:' + PORT + '/json/list')).json()).find(x => x.type === 'page' && /index\.html/.test(x.url)), k = new WebSocket(q.webSocketDebuggerUrl); await new Promise((r, j) => { k.onopen = r; k.onerror = () => j(new Error('port')); }); ws = k; } catch (e) { await wait(1500); }
+  }
+  if (!ws) { say('app injoignable après son ouverture : ' + (dead || 'toujours en marche')); return; } let n = 0; const w = new Map(); ws.onmessage = m => { const d = JSON.parse(m.data); if (w.has(d.id)) { w.get(d.id)(d.result); w.delete(d.id); } };
   const js = c => Promise.race([new Promise(r => { w.set(++n, r); ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression: c, awaitPromise: true, returnByValue: true } })); }), wait(90000).then(() => ({ exceptionDetails: { text: 'sans réponse' } }))]);
   await wait(8000);
   for (const [t, c] of [['infos', "call('info')"], ['états', "call('states', ['mouseAccel','menuDelay'])"], ['réglage appliqué', "call('apply', [{ id: 'menuDelay', on: true }])"], ['état relu', "call('states', ['menuDelay'])"], ['mesure des FPS', "call('fpsTask')"]]) { const r = await js('zlBridge.' + c); say('  ' + t + ' : ' + (r.exceptionDetails ? 'ERREUR ' + ((r.exceptionDetails.exception || {}).description || r.exceptionDetails.text).split('\n')[0] : JSON.stringify(r.result.value).slice(0, 220))); }
@@ -38,7 +41,7 @@ async function app() {
   await probe('version portable 1.1.19 non signée', path.join(T, 'nu', 'ZeroLag Hub.exe'), [], 8000);
   say('mesure des FPS (PresentMon) : ' + JSON.stringify((await run(path.join(T, 'nu', 'resources', 'presentmon', 'PresentMon.exe'), ['--help'], 15000)).code));
   await policy('b'); say('règle a retirée : ' + (await citool(['--remove-policy', ids.a])).code); await wait(3000); since = new Date().toISOString();
-  await app();
+  try { await app(); } catch (e) { say('ERREUR app ' + (e && e.message || e)); }
   const I = path.join(process.env.LOCALAPPDATA, 'Programs', 'zerolag-hub'); const v = await probe('installateur signé', path.join(T, 'setup-signe.exe'), ['/S'], 240000);
   say('installé : ' + fs.existsSync(path.join(I, 'ZeroLag Hub.exe')) + ' ' + v); const un = path.join(I, 'Uninstall ZeroLag Hub.exe'); if (fs.existsSync(un)) await probe('désinstallation (fichier non signé à part)', un, ['/S', '_?=' + I], 120000);
   await citool(['--remove-policy', ids.b]); say('mesure terminée');
