@@ -1,12 +1,12 @@
 /* Rapport de partie : mesures légères prises pendant le Boost, seulement quand un jeu de la liste tourne
- * (menus du lanceur et bureau exclus).
+ * (menus du lanceur et bureau exclus). Sans Boost : seulement la première partie d'un test du Boost, demandé par l'utilisateur.
  * Processeur et mémoire : lus par Node (aucun programme lancé). Carte graphique : un seul PowerShell en priorité basse
  * pour toute la partie (une lecture toutes les 15 s), arrêté avec la partie. Rien n'est envoyé en ligne. */
 'use strict';
 const os = require('os');
 const R = require('../shared/session-report.js');
 
-function create({ engine, ps, stream, gameName, gameExe, gameAlt, fpsStart, gpuTemp, pcInfo, onBattery, onReport, every = 5000, gpuEvery = 15000, gap = 45000 }) {
+function create({ engine, ps, stream, gameName, gameExe, gameAlt, gameKey, fpsStart, gpuTemp, pcInfo, pcSig, onBattery, onReport, onTest, every = 5000, gpuEvery = 15000, gap = 45000 }) {
   let lastT = null, tAt = 0, tBusy = false;
   let timer = null, sess = null, prev = null, gpuAt = 0, gpuBusy = false, lastGpu = null, gpuS = null, fps = null;
   /* Images par seconde (PresentMon) : lancé quand le jeu est détecté, arrêté avec la partie. Mesure perdue en route : 3 essais au plus, espacés. */
@@ -47,24 +47,28 @@ function create({ engine, ps, stream, gameName, gameExe, gameAlt, fpsStart, gpuT
     const s = sess; sess = null; prev = null; lastGpu = null; gpuStop();
     if (!s || s.samples.length < 2) return; // aucun jeu détecté pendant le Boost : pas de rapport plutôt qu'un rapport trompeur
     const r = R.report(s.samples, Object.assign({ game: s.game, exe: s.fpsExe || s.exe, fps: s.fpsRes || null, fpsWhy: s.fpsRes ? '' : s.fpsWhy || '' }, s.pc));
-    if (onReport && r.verdicts[0].id !== 'short') onReport(r); // moins de 2 minutes : rien à en dire, pas de rapport
+    const o = { boost: s.key !== 'test', key: s.gkey || '', keep: s.keep };
+    if (onTest && onTest(r, o) === true) return; // test du Boost : la partie compte pour le test, même courte (elle est alors à refaire)
+    if (onReport && s.keep && r.verdicts[0].id !== 'short') onReport(r); // moins de 2 minutes : rien à en dire, pas de rapport
   }
   const bare = p => String(p || '').split(/[\\/]/).pop().toLowerCase().replace(/\.exe$/, '');
   function open(key) { sess = { key, samples: [], game: '', own: new Set() }; prev = null; cpuNow(); }
   function tick() {
-    const st = engine.boostState(), on = !!st && engine.boostConfig().report === true;
-    if (!on) { if (sess) finish(); return; }
-    if (!sess || sess.key !== st.at) { if (sess) finish(); open(st.at); return; }
+    // Rapport activé : parties avec le Boost. Test du Boost : le jeu testé seulement, sans Boost puis avec, même si les rapports sont désactivés.
+    const st = engine.boostState(), rep = !!st && engine.boostConfig().report === true, T = engine.boostTest ? engine.boostTest() : null, test = !!T && T.step === (st ? 'on' : 'off'), key = st ? st.at : 'test';
+    if (!rep && !test) { if (sess) finish(); return; }
+    if (!sess || sess.key !== key) { if (sess) finish(); open(key); return; }
     const c = cpuNow();
-    const g = gameName && gameName();
+    const mine = test && !!gameKey && gameKey() === T.key, g = (rep || mine) && gameName ? gameName() : '';
     if (!g) { // jeu pas lancé, ou fermé : rien n'est compté ; absent plus de 45 s = partie terminée (Boost manuel laissé en marche)
       gpuStop(); lastGpu = null; sess.away = sess.away || Date.now();
-      if (sess.game && Date.now() - sess.away >= gap) { finish(); open(st.at); }
+      if (sess.game && Date.now() - sess.away >= gap) { finish(); open(key); }
       return;
     }
-    if (sess.game && sess.game !== g) { finish(); open(st.at); return; } // autre jeu pendant le même Boost : un rapport par jeu, jamais de mesures mélangées
-    sess.away = 0; sess.game = g; const exe = gameExe && gameExe(); if (exe) { sess.exe = exe; sess.own.add(bare(exe)); }
-    if (!sess.pc) { sess.pc = {}; try { if (gameAlt) for (const x of gameAlt()) sess.own.add(bare(x)); if (pcInfo) sess.pc = pcInfo() || {}; } catch (e) {} }
+    if (sess.game && sess.game !== g) { finish(); open(key); return; } // autre jeu pendant le même Boost : un rapport par jeu, jamais de mesures mélangées
+    if (!sess.game && mine && onTest) onTest(null, { boost: !!st, key: T.key, game: g });
+    sess.away = 0; sess.game = g; sess.keep = rep; if (gameKey) sess.gkey = gameKey(); const exe = gameExe && gameExe(); if (exe) { sess.exe = exe; sess.own.add(bare(exe)); }
+    if (!sess.pc) { sess.pc = {}; try { if (gameAlt) for (const x of gameAlt()) sess.own.add(bare(x)); if (pcInfo) sess.pc = pcInfo() || {}; } catch (e) {} const me = sess; if (pcSig) pcSig().then(x => { me.pc.pc = x; }).catch(() => {}); }
     gpuStart(); fpsOn(sess.exe);
     // Température NVIDIA : une lecture toutes les 15 s (nvidia-smi, priorité basse)
     if (gpuTemp && !tBusy && Date.now() - tAt >= gpuEvery) { tAt = Date.now(); tBusy = true; gpuTemp.read().then(r => { lastT = r; }).catch(() => {}).then(() => { tBusy = false; }); }
@@ -86,7 +90,7 @@ function create({ engine, ps, stream, gameName, gameExe, gameAlt, fpsStart, gpuT
     live() {
       if (!sess || !sess.game || !gameName || !gameName()) return null;
       const S = sess.samples, l = sess.last || {}, back = k => { for (let i = S.length - 1; i >= Math.max(0, S.length - 8); i--) if (typeof S[i][k] === 'number') return S[i][k]; return undefined; };
-      return { game: sess.game, exe: sess.exe || '', f: fps && fps.live ? fps.live() : null, fpsWhy: fps ? '' : (sess.fpsWhy || ''), fpsDiag: fps && fps.why ? fps.why() : '', cpu: l.cpu, gpu: back('gpu'), gt: back('gt') };
+      return { game: sess.game, key: sess.gkey || '', boost: sess.key !== 'test', exe: sess.exe || '', f: fps && fps.live ? fps.live() : null, fpsWhy: fps ? '' : (sess.fpsWhy || ''), fpsDiag: fps && fps.why ? fps.why() : '', cpu: l.cpu, gpu: back('gpu'), gt: back('gt') };
     },
     _tick: tick, _sess: () => sess, _gpu: () => gpuS, _fps: () => fps
   };

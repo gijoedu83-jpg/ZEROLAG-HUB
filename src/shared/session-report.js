@@ -7,6 +7,7 @@
  *   bat : PC sur batterie · nw : trafic de la connexion, tous programmes confondus { rx, tx } en Mb/s (moyenne sur 15 s)
  *   lim : % Performance Limit du processeur (100 = aucune limite) · pg : pings de la box { n, ok, t: [ms], wifi } · fps : moyenne sur 5 s
  * info.fps = { fps, low1, med, frames, long, pause } (PresentMon, toute la partie) ou absent ; info.fpsWhy : raison de l'absence
+ * info.pc = { gn, gv, win } : carte graphique, version du pilote, version de Windows (suivi des FPS par jeu)
  * info.ramGb, info.hz : mémoire installée et fréquence de l'écran du jeu (les seuils et les textes en dépendent)
  */
 (function (root) {
@@ -65,7 +66,7 @@
       ram: Math.round(Math.max(0, ...s.map(x => x.ram || 0))),
       gpu: g.length ? Math.round(avg(g.map(x => x.gpu))) : null,
       vram: vr.length ? Math.round(Math.max(0, ...vr.map(x => x.vram))) : null,
-      exe: info.exe || '', fps: info.fps || null, fpsWhy: info.fps ? '' : info.fpsWhy || '', thr: null, net: null,
+      exe: info.exe || '', pc: info.pc || undefined, fps: info.fps || null, fpsWhy: info.fps ? '' : info.fpsWhy || '', thr: null, net: null,
       verdicts: []
     };
     // Bridage : part des mesures où Windows limitait la fréquence du processeur (chaleur ou alimentation)

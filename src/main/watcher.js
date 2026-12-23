@@ -38,8 +38,8 @@ function create({ engine, run, notify, onChange, onBoost, onTick, intervalMs, mi
     try {
       const set = engine.settings();
       n++;
-      const bs = engine.boostState();
-      if (set.autoBoost || bs || (engine.boostConfig() || {}).ov === true) await detect(); else playing = null; // pendant un Boost (rapport de partie) ou surcouche : savoir si un jeu tourne
+      const bs = engine.boostState(), T = engine.boostTest ? engine.boostTest() : null;
+      if (set.autoBoost || bs || (T && T.step !== 'done') || (engine.boostConfig() || {}).ov === true) await detect(); else playing = null; // pendant un Boost (rapport de partie) ou surcouche : savoir si un jeu tourne
       const back = ((engine.boostConfig && engine.boostConfig()) || {}).back === true;
       if ((set.bgAlert !== false || back) && engine.boostState() && n % ALERT_EVERY === 0) await alerts(set.bgAlert !== false);
       else if (!engine.boostState()) { hot = {}; told = {}; rxHot = rxTold = false; }
@@ -77,7 +77,9 @@ if (!hot[k] || told[k]) continue; told[k] = 1;
       const live = g => (g.alt || []).map(base).concat([base(g.exe)], (g.also || []).map(base)).find(n => running.has(n) && really(g, n)); // also : autres versions du jeu (DirectX 11, Vulkan…)
       { const p = list.find(live); playing = p ? { exe: live(p), name: p.name, key: base(p.exe) } : null; }
       if (bs && playing && engine.netPrio) await engine.netPrio(playing.key).catch(() => {}); // Boost déjà actif : la priorité réseau suit le jeu en cours
-      const found = (linked && running.has(linked) ? list.find(g => base(g.exe) === linked && really(g, linked)) : null) || (engine.settings().autoBoost ? list.find(g => live(g) && !(engine.settings().noAuto || []).includes(base(g.exe))) : null);
+      // Test du Boost : première partie sans Boost (le Boost automatique attend), deuxième avec, même si le Boost automatique est désactivé
+      const T = engine.boostTest ? engine.boostTest() : null, set = engine.settings(), auto = g => { const k = base(g.exe); return T && T.step !== 'done' && k === T.key ? T.step === 'on' : !!set.autoBoost && !(set.noAuto || []).includes(k); };
+      const found = (linked && running.has(linked) ? list.find(g => base(g.exe) === linked && really(g, linked)) : null) || (set.autoBoost || (T && T.step === 'on') ? list.find(g => auto(g) && live(g)) : null);
       // Jeu lancé par « Jouer » qui ne démarre jamais (lanceur fermé, erreur) : on ne bloque pas le Boost, il reste manuel après 3 min
       // hold : client du jeu encore ouvert (League of Legends : la partie démarre bien après) : le Boost l'attend
       if (!found && !current && linked && Date.now() - (bs.gameAt || 0) > 180000 && !list.some(g => base(g.exe) === linked && g.hold && running.has(base(g.hold)))) engine.clearGame();

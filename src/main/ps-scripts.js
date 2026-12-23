@@ -313,6 +313,8 @@ ipconfig /renew | Out-Null; $ip=@()
 for($i=0; $i -lt 12; $i++){ $ip=@(Get-NetIPAddress -AddressFamily IPv4 -PrefixOrigin Dhcp -AddressState Preferred | ForEach-Object { [string]$_.IPAddress }); if($ip.Count){ break }; Start-Sleep -Milliseconds 500 }
 if($ip.Count){ J @{ok=$true; msg=('Adresse reçue de la box : '+($ip -join ', '))} } else { J @{ok=$false; msg='Aucune adresse reçue : redémarrez la box, puis le PC.'} }`,
   /* Dernier point de restauration (administrateur) */
+  // Date de la dernière mise à jour de Windows installée (AAAA-MM-JJ), lue seulement quand la version de Windows a changé
+  winUpdAt: String.raw`$m=$null; foreach($q in @(Get-CimInstance Win32_QuickFixEngineering)){ $t=$null; if($q.InstalledOn -is [datetime]){ $t=$q.InstalledOn } elseif($q.InstalledOn){ try { $t=[datetime]::Parse([string]$q.InstalledOn,[Globalization.CultureInfo]::InvariantCulture) } catch {} }; if($t -and $t -le (Get-Date) -and (-not $m -or $t -gt $m)){ $m=$t } }; $d=''; if($m){ $d=$m.ToString('yyyy-MM-dd',[Globalization.CultureInfo]::InvariantCulture) }; J @{ok=$true; d=$d}`,
   rpLast: String.raw`$r=@(Get-ComputerRestorePoint | Sort-Object SequenceNumber); $d=$null; if($r.Count){ $d=[int]((Get-Date)-$r[-1].ConvertToDateTime($r[-1].CreationTime)).TotalDays }; J @{ok=$true; n=$r.Count; days=$d}`,
   /* Lecteurs internes et disques externes. Type « non précisé » : NVMe ou vitesse de rotation. Usure et température : administrateur seulement. */
   volumes: String.raw`$Vols=New-Object System.Collections.ArrayList; $sd=$env:SystemDrive.Substring(0,1); $Pds=@(Get-PhysicalDisk); $Rc=@{}

@@ -224,6 +224,18 @@ function boostNote(name, r) {
   if (!r || r.already || engine.settings().boostNotify === false) return;
   notify(name ? 'Boost : ' + name : 'Boost activé', r.summary || (r.steps || []).join(' · '), 'boost');
 }
+/* Test du Boost : partie repérée (r absent) ou terminée. Renvoie true si la partie comptait pour le test. */
+function testStep(r, o) {
+  if (!r) { notify('Test du Boost : ' + o.game, (o.boost ? 'Partie avec le Boost' : 'Partie sans Boost') + ' en cours de mesure. Jouez au moins 10 minutes.'); return false; }
+  const x = engine.boostTestAdd(r, o.boost, o.key); if (!x) return false;
+  if (o.keep && r.verdicts[0].id !== 'short') engine.addSession(r);
+  const R = x.s === 'done' ? require('../shared/trend').result(x.T.off, x.T.on) : null, t = 'Test du Boost : ' + x.T.name;
+  if (x.s === 'short') notify(t, 'Partie trop courte pour être fiable. Refaites-la, au moins 10 minutes.', 'warn');
+  else if (x.s === 'nofps') notify(t, 'Les images par seconde n’ont pas pu être mesurées. Ouvrez ZeroLag en administrateur, puis refaites cette partie.', 'warn');
+  else if (x.s === 'next') notify(t, 'Partie sans Boost mesurée. Rejouez dans les mêmes conditions : ZeroLag active le Boost pour vous.');
+  else notify(t, (R.id === 'gain' ? '+' + R.pct + ' % ' + (R.main === 'low' ? 'd’images dans les pires moments.' : 'd’images en moyenne.') : R.t + '.') + ' Résultat dans Jeux › Rapports de partie.');
+  if (!quitting) { applySettings(); refreshUi(); } return true; // ZeroLag se ferme : la partie est gardée, rien n'est relancé
+}
 function refreshUi() { if (win) win.webContents.send('zl:refresh'); buildTray(); }
 
 async function toggleBoost() {
@@ -311,7 +323,8 @@ function applySettings() {
   const set = engine.settings();
   loginItem();
   const bc = engine.boostConfig() || {};
-  if (set.autoBoost || engine.boostState() || bc.ov === true || bc.report === true) watcher.start(); else watcher.stop(); // surveillance seulement si utile (Boost auto, Boost en cours, compteur FPS ou rapport)
+  const T = engine.boostTest(), test = !!T && T.step !== 'done';
+  if (set.autoBoost || engine.boostState() || bc.ov === true || bc.report === true || test) watcher.start(); else watcher.stop(); // surveillance seulement si utile (Boost auto, Boost en cours, compteur FPS, rapport ou test du Boost)
   keepAwake(); buildTray();
 }
 /* Seulement un jeu de la liste en cours pendant un Boost : un Boost oublié ne garde pas l'écran allumé toute la nuit. */
@@ -363,7 +376,8 @@ app.whenReady().then(async () => {
     health: () => engine.health(), netInfo: () => engine.netInfo(),
     // Seule connexion en ligne de l'app, à la demande (cœur de l'app ; l'interface reste sans accès extérieur).
     uninstallApp: id => engine.uninstallApp(id), idxState: () => engine.idxState(), volumes: () => engine.volumes(), volAction: (l, k, v) => engine.volAction(l, k, v), volCare: () => engine.volCare(), rpLast: () => backend.ps('rpLast'), consoles: () => backend.consoles(), fpsDiag: () => require('./fps').diag(),
-    apply: changes => engine.apply(changes),
+    apply: (changes, label) => engine.apply(changes, label),
+    drift: () => engine.drift(), driftKeep: ids => engine.driftKeep(ids), // réglages posés par ZeroLag et changés ensuite en dehors de l'app
     action: (id, phase, params) => engine.action(id, phase, params),
     startupList: () => engine.startupList(),
     startupSet: (item, on) => engine.startupSet(item, on),
@@ -374,10 +388,23 @@ app.whenReady().then(async () => {
     unhideGame: exe => { const r = engine.unhideGame(exe); gamesChanged(); return r; }, renameGame: (exe, name) => { const r = engine.renameGame(exe, name); gamesChanged(); return r; },
     gamesKnown: () => engine.cachedGames(),
     exeStates: exe => engine.exeStates(exe),
-    sessions: () => engine.sessions(),
+    sessions: () => engine.sessions(), trend: () => engine.trend(),
+    // Test du Boost : une partie sans, une partie avec (run : le jeu testé est en cours de mesure)
+    boostTest: () => { const T = engine.boostTest(), lv = T && T.step !== 'done' && sessionRec ? sessionRec.live() : null; return T ? Object.assign(T, { run: !!(lv && lv.key === T.key && lv.boost === (T.step === 'on')) }) : null; },
+    boostTestStart: exe => { const T = engine.boostTestStart(exe); applySettings(); return T; },
+    boostTestStop: () => { engine.boostTestStop(); applySettings(); return true; },
+    async boostTestPlay() {
+      const T = engine.boostTest(); if (!T || T.step === 'done') return { ok: false, msg: 'Aucun test en cours.' };
+      let err; if (T.step === 'on') err = await startGame(T.exe, T.name); else { if (engine.boostState()) await engine.boost(false); applySettings(); err = await openGame(T.exe); refreshUi(); }
+      return { ok: !err, msg: err };
+    },
     boost: async on => { const r = await engine.boost(on); applySettings(); return r; },
     monitor: since => (win && !win.isDestroyed() && win.isVisible() && !win.isMinimized() ? engine.monitor(+since || 0) : null), // fenêtre cachée ou réduite : aucune mesure (arrêt seul après 1 min)
     copyText: (t, h) => { const c = require('electron').clipboard, s = x => String(x || '').slice(0, 12000); if (h) c.write({ text: s(t), html: s(h) }); else c.writeText(s(t)); return true; }, // « Copier ma configuration »
+    copyImage: d => { // rapport ou test du Boost en image : dessinée dans la page, copiée telle quelle, jamais envoyée
+      if (typeof d !== 'string' || d.length > 12e6 || !/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(d)) return false;
+      const im = nativeImage.createFromDataURL(d); if (im.isEmpty()) return false; require('electron').clipboard.writeImage(im); return true;
+    },
     /* Mini-moniteur de l'Accueil : processeur et mémoire lus par Node (aucun PowerShell), carte graphique seulement si demandé. */
     async quickStats(withGpu) {
       const os = require('os');
@@ -496,9 +523,11 @@ app.whenReady().then(async () => {
     gameName: () => { const c = watcher && (watcher.current() || watcher.playing()); return c ? c.name : ''; }, // seulement un jeu en cours
     gameExe: () => { const c = watcher && (watcher.current() || watcher.playing()); return c ? c.exe : ''; },
     gameAlt: () => { const c = watcher && (watcher.current() || watcher.playing()), g = c && (engine.cachedGames() || []).find(x => String(x.exe).split('\\').pop().toLowerCase() === c.key); return g ? [g.exe, g.real].concat(g.alt || [], g.also || []).filter(Boolean) : []; },
+    gameKey: () => { const c = watcher && (watcher.current() || watcher.playing()); return c ? c.key : ''; }, pcSig: () => require('./pcsig').read(backend.regGet, engine.winVer),
     pcInfo: () => { const { screen } = require('electron'); return { ramGb: Math.round(require('os').totalmem() / 1073741824), hz: Math.round(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).displayFrequency || 0) }; }, // écran où se trouve la souris au lancement du jeu
     fpsStart: fpsStartFor, onBattery: () => require('electron').powerMonitor.isOnBatteryPower(),
-    onReport: r => { engine.addSession(r); const v = r.verdicts[0]; if (v) notify('Rapport de partie' + (r.game ? ' : ' + r.game : ''), v.t + '. Détail dans Jeux › Rapports de partie.'); refreshUi(); } });
+    onTest: testStep,
+    onReport: r => { const d = engine.addSession(r), v = r.verdicts[0]; if (v) notify('Rapport de partie' + (r.game ? ' : ' + r.game : ''), (d ? d.pct + (d.k === 'avg' ? ' % d’images en moins sur vos dernières parties' : ' % de moins dans les pires moments sur vos dernières parties') : v.t) + '. Détail dans Jeux › Rapports de partie.', d ? 'warn' : ''); refreshUi(); } });
   sessionRec.start();
   // Surcouche en jeu (va avec le rapport de partie) : fenêtre transparente sur l'écran du jeu, rien d'injecté
   overlay = require('./overlay').create({ metrics: () => app.getAppMetrics(), BrowserWindow, screen: require('electron').screen, globalShortcut: require('electron').globalShortcut, engine, session: sessionRec, notify,

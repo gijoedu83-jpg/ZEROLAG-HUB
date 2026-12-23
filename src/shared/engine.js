@@ -11,6 +11,7 @@
   const C = typeof module !== 'undefined' && module.exports ? require('./catalog.js') : root.ZL_CATALOG;
   const NET = typeof module !== 'undefined' && module.exports ? require('./netcard.js') : root.ZL_NET;
   const HW = typeof module !== 'undefined' && module.exports ? require('./hardware.js') : root.ZL_HW;
+  const TR = typeof module !== 'undefined' && module.exports ? require('./trend.js') : root.ZL_TREND;
   const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
   function norm(t, v) {
@@ -264,11 +265,13 @@
       if (t.handler) await H[t.handler].set(t, value);
       else if (value) { await backupOps(t.id, t.ops); await writeOps(t.ops); }
       else await restoreOps(t.id, t.ops);
+      want(t, value);
       log(t.id, t.title, t.kind === 'choice' ? t.options[value] : (value ? 'activé' : 'désactivé'));
     }
     const retiredOf = id => (C.RETIRED || []).find(t => t.id === id) || C.exeRetired(id);
     const find = id => C.byId(id) || (String(id).startsWith('exe:') ? C.exeTweaks(id.split(':').slice(2).join(':')).find(x => x.id === id) : null);
 
+    let lastAll = null; // dernière lecture complète : réutilisée quelques secondes pour voir les réglages changés dehors
     async function states(ids) {
       const out = {};
       // Les services (onglet Services, ~25 appels sc.exe) ne sont lus qu’à l’ouverture de l’onglet : svcList().
@@ -277,9 +280,49 @@
       let i = 0;
       const work = async () => { while (i < list.length) { const t = list[i++]; try { out[t.id] = await state(t); } catch (e) { out[t.id] = { err: e.message }; } } };
       await Promise.all(Array.from({ length: Math.min(6, list.length) }, work));
+      if (!ids) lastAll = { at: Date.now(), out };
       return out;
     }
-    async function apply(changes) {
+
+    /* ---- réglages posés par ZeroLag et changés ensuite en dehors de l'app (mise à jour de Windows, pilote, autre logiciel, utilisateur) ----
+     * wanted[id] = { v: valeur choisie dans ZeroLag, ok: vue en place au moins une fois, w: version de Windows à ce moment }. Lecture seule : rien n'est remis sans clic.
+     * DNS (dépend du réseau utilisé) et réglages propres à un jeu : pas suivis. */
+    const watched = t => !!t && t.handler !== 'dns' && !String(t.id).startsWith('exe:');
+    function want(t, v) {
+      lastAll = null; if (!watched(t)) return;
+      const W = S.get('wanted') || {}; if (v === false || (t.kind === 'choice' && !(v > (t.def || 0)))) { if (!W[t.id]) return; delete W[t.id]; } else W[t.id] = { v };
+      S.set('wanted', W);
+    }
+    async function winVer() { const K = 'HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion', [a, c] = await Promise.all(['CurrentBuildNumber', 'UBR'].map(n => b.regGet(K, n).catch(() => null))); return a ? a.data + (c ? '.' + c.data : '') : ''; }
+    /* Carte réseau : seulement les cartes réglées par ZeroLag. Une autre carte branchée depuis n'a rien d'« annulé » ; le mode d'économie du Wi-Fi suit le mode d'alimentation. */
+    async function nicLost(t) { const o = backups()[t.id], l = NET.plan(t.id, await H.nic.read()); return !!o && (o.nic || []).some(y => l.some(x => x.id === y.id && x.k === y.k && !x.ok)); }
+    async function drift() {
+      if (S.get('boostState')) return null; // pendant un Boost, des réglages sont prêtés : on ne juge pas
+      let W = S.get('wanted'); const first = !W, ids = first ? Object.keys(backups()).filter(id => watched(C.byId(id))) : Object.keys(W); W = W || {};
+      if (first && !ids.length) { S.set('wanted', {}); return []; }
+      if (!ids.length) return [];
+      const st = lastAll && Date.now() - lastAll.at < 15000 ? Object.assign({}, lastAll.out) : {}, miss = ids.filter(id => C.byId(id) && !(id in st)); if (miss.length) Object.assign(st, await states(miss));
+      const ver = await winVer(), out = []; let dirty = first;
+      for (const id of ids) {
+        const t = C.byId(id), v = st[id]; if (!t) { delete W[id]; dirty = true; continue; } // réglage retiré de ZeroLag
+        if (v === undefined || v === null || (v && v.err)) continue; // illisible, ou matériel absent : rien à dire
+        if (first) { if (v === true || (t.kind === 'choice' && v > (t.def || 0))) W[id] = { v, ok: 1, w: ver }; continue; } // première fois : suivi à partir de ce qui est en place aujourd'hui
+        if (v === W[id].v) { if (!W[id].ok || (ver && W[id].w !== ver)) { W[id] = { v, ok: 1, w: ver || W[id].w }; dirty = true; } continue; }
+        if (!W[id].ok) continue; // jamais vu en place : refusé par Windows, pas annulé
+        if (t.handler === 'nic' && !(await nicLost(t))) continue;
+        out.push({ id, v: W[id].v, now: v, win: !!(ver && W[id].w && W[id].w !== ver) });
+      }
+      if (dirty) S.set('wanted', W);
+      if (out.some(x => x.win)) { // Windows mis à jour depuis : date lue une seule fois par version
+        let u = S.get('winUpd'); if (!u || u.v !== ver) { const q = await b.ps('winUpdAt').catch(() => null); u = { v: ver, d: (q && q.d) || '' }; S.set('winUpd', u); }
+        for (const x of out) if (x.win) x.d = u.d;
+      }
+      return out;
+    }
+    /* « Garder ainsi » : ces réglages ne sont plus suivis, jusqu'à ce qu'ils soient remis dans ZeroLag. */
+    function driftKeep(ids) { const W = S.get('wanted') || {}; for (const id of [].concat(ids || [])) delete W[id]; S.set('wanted', W); return true; }
+
+    async function apply(changes, label) {
       await snapshot();
       const res = [];
       for (const ch of changes) {
@@ -289,6 +332,7 @@
         catch (e) { res.push({ id: t.id, ok: false, err: e.message, code: e.code }); }
       }
       const net = await H.nic.flush(); if (net) for (const r of res) if (r.ok && (find(r.id) || {}).handler === 'nic') r.net = net;
+      if (label && res.some(r => r.ok)) log('preset', 'Profil d’optimisation', String(label).slice(0, 30));
       return res;
     }
 
@@ -341,6 +385,7 @@
     }
     function clearTweakBackups() { const bk = backups(); for (const id in bk) if (C.byId(id) || retiredOf(id)) delete bk[id]; S.set('backups', bk); }
     async function restoreOriginal() {
+      S.set('wanted', {}); // retour voulu : plus rien à surveiller
       const snap = S.get('original');
       if (!snap) return { ok: false, msg: 'Aucun profil d’origine enregistré' };
       if (S.get('boostState')) await boost(false); // sinon l'arrêt du Boost déferait ensuite une partie de la restauration
@@ -365,6 +410,7 @@
       return { ok: !errs.length, done, skipped, errs: errs.slice(0, 5), partial: skipped > 0 };
     }
     async function windowsDefaults() {
+      S.set('wanted', {});
       if (S.get('boostState')) await boost(false);
       const adm = b.isAdmin(); let done = 0, skipped = 0; const errs = [];
       const tryDo = async (fn, needAdm) => { if (needAdm && !adm) { skipped++; return; } try { await fn(); done++; } catch (e) { errs.push(e.message); } };
@@ -564,6 +610,8 @@
       if (c) { c.name = nm; if (same) delete c.orig; else c.orig = orig; S.set('customGames', custom); } else { if (same) delete names[k]; else names[k] = nm; S.set('gameNames', names); }
       g.name = nm; if (same) delete g.orig; else g.orig = orig; S.set('gamesCache', cache);
       const own = new Set(gameNames(g)), ses = S.get('sessions') || []; if (ses.some(r => r.game === was)) S.set('sessions', ses.map(r => (r.game === was && (!r.exe || own.has(bname(r.exe))) ? Object.assign({}, r, { game: nm }) : r)));
+      const tr = S.get('trend') || []; if (tr.some(r => r.g === was)) S.set('trend', tr.map(r => (r.g === was && (!r.x || own.has(r.x)) ? Object.assign({}, r, { g: nm }) : r)));
+      const T = S.get('boostTest'); if (T && low(T.exe) === low(exe)) { T.name = nm; S.set('boostTest', T); }
       return { ok: true, name: nm, was };
     }
     async function procWin(exe) { return [].concat((await b.ps('procWin', { n: String(exe).replace(/\.exe$/i, '') })) || []); }
@@ -974,11 +1022,36 @@
     let boosting = Promise.resolve();
     const boost = (on, exe) => { const r = boosting.then(() => boostRun(on, exe)); boosting = r.catch(() => {}); return r; };
 
-    /* Rapports de partie (gardés sur le PC, 20 derniers). */
-    function addSession(r) { const l = S.get('sessions') || []; l.unshift(r); S.set('sessions', l.slice(0, 20)); log('session', 'Rapport de partie', (r.verdicts[0] || {}).t || ''); return true; }
+    /* Rapports de partie (gardés sur le PC, 20 derniers) et suivi des FPS par jeu (quelques nombres par partie, gardés plus longtemps).
+     * Renvoie la baisse durable qui vient d'apparaître pour ce jeu (dite une seule fois), sinon null. */
+    function addSession(r) {
+      const l = S.get('sessions') || []; l.unshift(r); S.set('sessions', l.slice(0, 20)); log('session', 'Rapport de partie', (r.verdicts[0] || {}).t || '');
+      const o = TR.rec(r); if (!o) return null;
+      const T = TR.add(trend(), o); S.set('trend', T);
+      const g = TR.games(T).find(x => x.key === o.g.toLowerCase()), d = g && TR.drop(g.list), told = S.get('trendTold') || {}; if (!d || told[g.key] === d.since) return null;
+      told[g.key] = d.since; S.set('trendTold', told); return d;
+    }
+    /* Première fois : les rapports déjà gardés donnent les premiers points. */
+    function trend() { const t = S.get('trend'); return t || (S.get('sessions') || []).filter(r => r.v === 2).map(TR.rec).filter(Boolean); }
+
+    /* Test du Boost : une partie sans, une partie avec, sur le même jeu. { exe, key, name, at, step: 'off' | 'on' | 'done', off, on } ; abandonné seul après 7 jours. */
+    function boostTest() { const T = S.get('boostTest'); if (T && T.step !== 'done' && Date.now() - (T.seen || T.at) > 7 * 864e5) { S.set('boostTest', null); return null; } return T || null; }
+    function boostTestStart(exe) {
+      const g = (S.get('gamesCache') || []).find(x => low(x.exe) === low(exe)); if (!g) return null;
+      S.set('boostTest', { exe: g.exe, key: gameKey(g.exe), name: g.name, at: Date.now(), step: 'off' }); return boostTest();
+    }
+    function boostTestStop() { S.set('boostTest', null); return true; }
+    /* Partie du jeu testé terminée. Renvoie ce qu'il faut dire : trop courte, FPS non lus, première partie faite, test fini (null : ne concerne pas le test). */
+    function boostTestAdd(r, boosted, key) {
+      const T = boostTest(); if (!T || T.step === 'done' || key !== T.key || (T.step === 'on') !== !!boosted) return null;
+      if (r.dur < TR.TEST_MIN) return { s: 'short', T };
+      const o = TR.rec(r); if (!o) return { s: 'nofps', T };
+      T[T.step] = o; T.seen = Date.now(); T.step = T.step === 'off' ? 'on' : 'done'; S.set('boostTest', T);
+      return { s: T.step === 'on' ? 'next' : 'done', T };
+    }
     const sessions = () => (S.get('sessions') || []).filter(r => ((r.verdicts || [])[0] || {}).id !== 'short'); // anciens rapports de moins de 2 minutes : plus affichés
 
-    return { retireOld: serial(retireOld), retired, addSession, sessions, health, netInfo, netPrio, backAdd, backCan, openProcs, ovApps, addGameProc, hiddenGames, unhideGame, renameGame, procWin, svcList, svcHw, volumes, volAction, volCare, idxState, uninstallApp, snapshot, restoreOriginal: serial(restoreOriginal), windowsDefaults: serial(windowsDefaults), original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, mine: () => Object.keys(backups()).filter(id => !id.startsWith('exe:')), states, apply: serial(apply), action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame: serial(removeGame), exeStates,
+    return { retireOld: serial(retireOld), retired, addSession, sessions, trend, boostTest, boostTestStart, boostTestStop, boostTestAdd, drift: serial(drift), driftKeep, winVer, health, netInfo, netPrio, backAdd, backCan, openProcs, ovApps, addGameProc, hiddenGames, unhideGame, renameGame, procWin, svcList, svcHw, volumes, volAction, volCare, idxState, uninstallApp, snapshot, restoreOriginal: serial(restoreOriginal), windowsDefaults: serial(windowsDefaults), original: () => { const o = S.get('original'); return o ? { at: o.at } : null; }, mine: () => Object.keys(backups()).filter(id => !id.startsWith('exe:')), states, apply: serial(apply), action, startupList, startupSet, detectApps, closeApp, games, addGame, removeGame: serial(removeGame), exeStates,
       cachedGames: () => S.get('gamesCache') || [], boost, gameCfg, gameCfgs, effConfig, markGame, clearGame, boostConfig, closeCandidates, setClose, addCloseExe, monitor, monStop, procCpu, killProc, isSysProc, boostState: () => S.get('boostState') || null,
       history: () => S.get('history') || [], note: log, backups,
       settings(p) { if (p) S.set('settings', Object.assign({}, S.get('settings'), p)); return Object.assign({ intro: true, restoreFirst: true, tray: true, autoBoost: false, autostart: false, bgAlert: true, boostNotify: true, updCheck: true, homeBars: false }, S.get('settings')); },
