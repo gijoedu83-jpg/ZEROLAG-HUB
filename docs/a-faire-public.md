@@ -1,25 +1,19 @@
-# Passage du dépôt en public : ce qu'il reste à faire (réglages GitHub)
+# Dépôt public : réglages GitHub
 
-Déjà fait (session du 21/12) : exécutions et artefacts Actions supprimés, anciennes releases et étiquettes supprimées par le workflow (option « nettoyer »), release v0.3.0 republiée depuis le nouvel historique (Setup .exe, Portable .zip, latest.yml, .blockmap).
+État vérifié le 23/12. Ces réglages se font dans GitHub, pas depuis Claude.
 
-Ces réglages ne peuvent pas être faits depuis Claude : ils se font dans GitHub.
+## Déjà en place (vérifié)
+- Détection des secrets et blocage à l'envoi, alertes et mises à jour Dependabot.
+- `main` protégée : pas de suppression ni d'envoi forcé.
+- Fabrication : jeton en lecture seule partout, écriture seulement pour l'étape de publication ; paquets installés à l'identique (`npm ci`) sans accès au jeton.
+- Pas de wiki ni de pages ; aucun secret, courriel ni chemin personnel dans les fichiers, les images et l'app livrée.
 
-## Avant de rendre le dépôt public
-1. **Compte** › Settings › Emails : cocher « Keep my email addresses private » et « Block command line pushes that expose my email ».
-2. **Dépôt** › **Settings** › (colonne de gauche) **Actions** › **General** :
-   - section **« Approval for running fork pull request workflows from contributors »** (ancien nom : « Fork pull request workflows from outside collaborators ») : choisir **« Require approval for all external contributors »**, puis **Save** ;
-   - section **« Workflow permissions »** (en bas de la page) : choisir **« Read repository contents and packages permissions »**, laisser décoché « Allow GitHub Actions to create and approve pull requests », puis **Save**.
-3. **Dépôt** › **Settings** › (colonne de gauche) **Advanced Security** (ancien nom : « Code security and analysis ») :
-   - **« Dependabot alerts »** → **Enable** ;
-   - **« Dependabot security updates »** → **Enable**.
-
-## Rendre public
-4. **Dépôt** › Settings › General › Danger Zone › Change visibility → Public.
-
-## Après le passage en public
-5. Settings › **Advanced Security** : **« Secret Protection »** (ou « Secret scanning ») → **Enable**, puis **« Push protection »** → **Enable**.
-6. Settings › Branches › Add branch ruleset (ou « Add rule ») sur `main` : bloquer le push forcé et la suppression.
-7. Vérifier : ouvrir l'app installée 0.3.0, cliquer sur le bouton de version en bas → « À jour ».
+## À faire par le propriétaire
+1. **Compte** › Settings › Emails : « Keep my email addresses private » et « Block command line pushes that expose my email ».
+2. **Compte** › Settings › Password and authentication : double authentification.
+3. **Dépôt** › Settings › Actions › General : « Require approval for all external contributors » et « Read repository contents and packages permissions ».
+4. **Dépôt** › Settings › Advanced Security : « Private vulnerability reporting » → Enable (signalement discret d'une faille).
+5. **Dépôt** › Settings › Collaborators, Deploy keys, Webhooks : rien d'inconnu.
 
 ## Pour chaque nouvelle version
 - Demander à Claude : version X.Y.Z + texte `docs/release-X.Y.Z.md`, fusion dans `main`.
