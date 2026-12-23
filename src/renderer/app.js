@@ -1567,8 +1567,7 @@
     const sold = (pcProf() || {}).ramRated || 0;
     add('Mémoire', J([g(s.ram) + (p.rt ? ' ' + p.rt : ''), s.modules ? (p.msz ? s.modules + ' × ' + p.msz + ' Go' : s.modules + ' barrette' + (s.modules > 1 ? 's' : '')) : '', s.ramMhz ? s.ramMhz + ' MHz' + (sold >= s.ramMhz + 200 ? ' (vendue ' + sold + ')' : '') : '']));
     if (p.board) add('Carte mère', J([p.board.replace(/\s*\([^)]*\)\s*$/, ''), s.bios && s.bios.ver ? 'BIOS ' + s.bios.ver + (s.bios.date ? ' (' + frDate(s.bios.date) + ')' : '') : '']));
-    const md = [].concat(s.modes || []).filter(m => m && m.w), ms = p.mons, f = m => m && m.w ? m.w + ' × ' + m.h + (m.hz ? ' à ' + m.hz + ' Hz' : '') : '';
-    const sc = ms.length ? ms.map((m, i) => J([(m.name || 'Écran') + (m.inch ? ' ' + m.inch + '"' : ''), ms.length === md.length ? f(md[i]) : i === 0 ? f(p.out) : ''])) : md.map(f);
+    const sc = HW.screens(p.mons, s.displays, s.modes, p.out).filter(m => !m.off).map(m => J([(m.name || (m.w ? '' : 'Écran')) + (m.inch ? ' ' + m.inch + '"' : ''), m.w ? m.w + ' × ' + m.h + (m.hz ? ' à ' + m.hz + ' Hz' : '') : ''].map(x => x.trim())));
     add(sc.length > 1 ? 'Écrans' : 'Écran', sc);
     add('Stockage', (s.disks || []).map(d => J([d.name, ({ SSD: 'SSD', HDD: 'Disque dur' }[d.media] || d.media || 'Disque') + (d.bus ? ' ' + d.bus : ''), d.size ? soldB(d.size) : ''])));
     add('Système', J([String(s.os || '').replace(/^Microsoft\s+/, '') + ' ' + (s.ver || ''), 'build ' + s.build, s.laptop ? 'PC portable' : '']));
@@ -1591,11 +1590,9 @@
     const up = s.uptime >= 1440 ? Math.floor(s.uptime / 1440) + ' j ' + Math.floor(s.uptime % 1440 / 60) + ' h' : Math.floor(s.uptime / 60) + ' h ' + s.uptime % 60 + ' min';
     const tot = (s.disks || []).reduce((t, d) => t + (d.size || 0), 0);
     // Écrans : nom et taille, et pour chacun sa définition et sa fréquence (lues dans la configuration d'affichage de Windows)
-    const modes = [].concat(s.modes || []).filter(m => m && m.w), mons = p.mons;
-    const mode = m => m && m.w ? m.w + '×' + m.h + (m.hz ? ' · ' + m.hz + ' Hz' : '') : '';
-    const scr = mons.length ? mons.map((m, i) => [(m.name || 'Écran ' + (i + 1)) + (m.inch ? ' · ' + m.inch + '"' : ''), mons.length === modes.length ? mode(modes[i]) : (i === 0 ? mode(p.out.w ? { w: p.out.w, h: p.out.h, hz: p.out.hz } : modes[0]) : '')])
-      : modes.length ? modes.map((m, i) => ['Écran ' + (i + 1), mode(m)]) : [['Affichage', p.out.w ? mode({ w: p.out.w, h: p.out.h, hz: p.out.hz }) : 'Non détecté']];
-    const scrBig = (mons.length || modes.length || 1) > 1 ? (mons.length || modes.length) + ' écrans' : (mode(modes[0]) || mode({ w: p.out.w, h: p.out.h, hz: p.out.hz }) || 'Écran');
+    const L = HW.screens(p.mons, s.displays, s.modes, p.out), mode = m => m.off ? 'Éteint ou dupliqué' : m.w ? m.w + '×' + m.h + (m.hz ? ' · ' + m.hz + ' Hz' : '') : '';
+    const scr = L.length ? L.map((m, i) => [(m.name || (L.length > 1 ? 'Écran ' + (i + 1) : 'Affichage')) + (m.inch ? ' · ' + m.inch + '"' : ''), mode(m)]) : [['Affichage', 'Non détecté']];
+    const scrBig = L.length > 1 ? L.length + ' écrans' : (L[0] && mode(L[0])) || 'Écran';
     // Stockage : une tuile par disque (barre d'espace utilisé + lecteurs)
     const dk = (s.disks || []).map(d => {
       const vs = (S.vols || []).filter(v => v.disk && v.disk === d.name), sz = vs.reduce((t, v) => t + v.size, 0), fr = vs.reduce((t, v) => t + v.free, 0), pc = sz ? Math.round((sz - fr) / sz * 100) : 0;
@@ -1603,11 +1600,11 @@
         (vs.length ? '<div class="vol-bar' + (vs.some(volLow) ? ' low' : '') + '"><i style="width:' + pc + '%"></i></div><div class="sys-dk-f">' + vs.map(v => '<span><b>' + esc(v.l) + ':</b> ' + fmtB(v.free) + ' libres</span>').join('') + '</div>' : '<div class="sys-dk-f"><span>' + (S.vols ? 'Aucun lecteur' : 'Lecture…') + '</span></div>') + '</div>';
     }).join('');
     return '<div class="bar-top"><h1 class="h1">Votre <em>configuration</em></h1><span class="grow"></span><button class="btn" data-act="copySys" title="Copie votre configuration, mise en forme pour Discord et Reddit (gras, citation). Aucune donnée personnelle.">' + icon('copy') + 'Copier ma configuration</button></div><div class="sys-grid">' +
-      card('chip', 'Processeur', cpuName(s), [['Cœurs / threads', s.cores + ' / ' + s.threads], ['Fréquence max.', (s.mhz / 1000).toFixed(2).replace('.', ',') + ' GHz']]) +
-      card('gpu', 'Carte graphique', p.gpu.name || '?', [['Mémoire vidéo', p.vram ? fmtB(p.vram.bytes) : '?'], ['Pilote', p.gpu.driver || '?']].concat(S.rebar && rebarGpu() ? [['Resizable BAR', S.rebar.on ? 'Actif' : 'Inactif']] : [])) +
+      card('chip', 'Processeur', cpuName(s), [['Cœurs / threads', s.cores + ' / ' + s.threads], ['Fréquence de base', (s.mhz / 1000).toFixed(2).replace('.', ',') + ' GHz']]) +
+      card('gpu', 'Carte graphique', p.gpu.name || '?', [['Mémoire vidéo', p.vram ? fmtB(p.vram.bytes) : '?'], ['Pilote', nvDrv(p.gpu.name, p.gpu.driver) || '?']].concat(S.rebar && rebarGpu() ? [['Resizable BAR', S.rebar.on ? 'Actif' : 'Inactif']] : [])) +
       card('ram', 'Mémoire', fmtB(s.ram) + (p.rt ? ' ' + p.rt : ''), [].concat(s.modules ? [['Barrettes', s.modules + (p.msz ? ' × ' + p.msz + ' Go' : '')]] : [], s.ramMhz ? [['Vitesse', s.ramMhz + ' MHz' + ((pcProf() || {}).ramRated >= s.ramMhz + 200 ? ' (vendue ' + pcProf().ramRated + ')' : '')]] : [], s.ramFree ? [['Libre maintenant', fmtB(s.ramFree)]] : [])) +
       card('board', 'Carte mère', p.board || s.model || '?', [].concat(s.bios && s.bios.ver ? [['BIOS', s.bios.ver]] : [], s.bios && s.bios.date ? [['Date du BIOS', frDate(s.bios.date)]] : [])) +
-      card('screen', mons.length > 1 || modes.length > 1 ? 'Écrans' : 'Écran', scrBig, scr) +
+      card('screen', L.length > 1 ? 'Écrans' : 'Écran', scrBig, scr) +
       card('win', 'Windows', String(s.os || '').replace(/^Microsoft\s+/, ''), [['Version', s.ver + ' · build ' + s.build], ['Type', s.laptop ? 'Portable' : 'PC fixe'], ['Démarré depuis', up]]) +
       '<div class="card sys-c sys-wide"><div class="sys-h"><span class="ico">' + icon('disk') + '</span><div><div class="sys-t">Stockage</div><div class="big">' + (s.disks || []).length + ' disque' + ((s.disks || []).length > 1 ? 's' : '') + ' · ' + fmtB(tot) + '</div></div></div><div class="sys-dks">' + dk + '</div></div>' +
       '</div>' + (s.uptime > 10080 ? '<div class="card" style="margin-top:14px;border-left:3px solid var(--warn)"><b>Conseil :</b> votre PC n’a pas redémarré depuis plus d’une semaine. Un redémarrage libère la mémoire et applique les mises à jour en attente.</div>' : '');

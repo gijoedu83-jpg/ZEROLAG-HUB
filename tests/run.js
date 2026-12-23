@@ -301,6 +301,11 @@ function fakeBackend(admin) {
   ok(!(await E.closeCandidates()).some(c => c.id === 'proc:stremio') && E.boostConfig().close.length === 0, 'décocher retire l’application ajoutée');
 
   { // disques : seulement ce qui sert au type et au format
+    { console.log('Écrans'); const X = require('../src/shared/hardware.js').screens, M = [{ name: 'PL2083H', inch: 19 }, { name: 'Odyssey G60SD', inch: 27 }], r = (...a) => X(...a).map(m => m.off ? 'éteint' : m.w ? m.w + 'x' + m.h + '@' + m.hz : '?').join(' ');
+      eq(r(M, [{ name: 'Odyssey G60SD', w: 2560, h: 1440, hz: 359 }], [{ w: 2560, h: 1440, hz: 360 }]), 'éteint 2560x1440@360', 'un seul écran allumé : sa définition n’est jamais donnée à l’autre');
+      eq(r(M, [{ name: 'Odyssey G60SD', w: 2561, h: 1439, hz: 359.98 }, { name: 'PL2083H', w: 1600, h: 900, hz: 59 }], []), '1600x900@60 2560x1440@360', 'associés par le nom, pas par l’ordre ; arrondis de l’échelle corrigés');
+      eq(r(M, [{ name: 'Odyssey G60SD', w: 2560, h: 1440, hz: 360 }, { name: '', w: 1600, h: 900, hz: 60 }], []), '1600x900@60 2560x1440@360', 'nom absent : le dernier écran prend la dernière définition');
+      eq(r(M, [], [{ w: 2560, h: 1440, hz: 360 }]), '? ?', 'rien de sûr : rien d’affiché'); eq(r([{ name: '', inch: 15 }], [{ name: '', w: 1920, h: 1080, hz: 143 }]), '1920x1080@144', 'portable'); eq(r([], [], [], { w: 1024, h: 768, hz: 64 }), '1024x768@64', 'machine virtuelle'); eq(r([{ name: 'A' }, { name: 'A' }], [{ name: 'A', w: 1920, h: 1080, hz: 60 }, { name: 'A', w: 2560, h: 1440, hz: 144 }]), '1920x1080@60 2560x1440@144', 'deux écrans du même modèle'); }
     console.log('Disques'); const HW = require('../src/shared/hardware.js'), v = o => Object.assign({ size: 1e12, fs: 'NTFS', ph: 'Healthy', op: 'OK', bus: 'SATA' }, o), k = o => { const r = HW.diskOps(v(o)); return [r.opt, r.check, r.fix].join('/'); };
     eq([k({ media: 'SSD' }), k({ media: 'HDD' }), k({ media: 'Unspecified', bus: 'RAID' }), k({ media: 'HDD', fs: 'exFAT' }), k({ media: 'SSD', fs: 'ReFS' }), k({ media: 'SSD', fs: 'exFAT', bus: 'USB' }), k({ media: 'HDD', fs: 'FAT32' })],
       ['trim/scan/false', 'defrag/scan/false', 'auto/scan/false', '/read/false', 'trim//false', 'trim/read/false', 'defrag/read/false'], 'actions selon SSD, disque dur, RAID, exFAT, ReFS, USB, FAT32');

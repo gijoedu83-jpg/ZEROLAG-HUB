@@ -412,7 +412,10 @@ app.whenReady().then(async () => {
     boostState: () => engine.boostState(),
     history: () => engine.history(),
     settings: p => { const r = engine.settings(p); if (p) { if ('autostart' in p) loginItem(true); applySettings(); } return r; },
-    sysinfo: async () => (uiCache.sys = await engine.sysinfo()),
+    sysinfo: async () => { // écrans allumés, avec leur nom : Windows ne relie pas ses propres listes entre elles
+      const r = await engine.sysinfo(); if (r) try { const { screen } = require('electron'); r.displays = screen.getAllDisplays().map(d => { const b = process.platform === 'win32' ? screen.dipToScreenRect(null, d.bounds) : d.bounds; return { name: d.label || '', w: b.width, h: b.height, hz: d.displayFrequency }; }); } catch (e) {}
+      return (uiCache.sys = r);
+    },
     closeCandidates: () => engine.closeCandidates(),
     openProcs: () => engine.openProcs(), ovApps: () => engine.ovApps(), addGameProc: exe => engine.addGameProc(exe),
     setClose: (id, on, meta) => engine.setClose(id, on, meta),

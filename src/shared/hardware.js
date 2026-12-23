@@ -52,6 +52,21 @@
   /* Mémoire vive presque pleine au moment de l'analyse. */
   const ramFull = (ram, free) => !!ram && !!free && (free < 1.5 * GB || (free < 3 * GB && free < ram * 0.15));
   const win11 = build => !Number(build) || Number(build) >= 22000;
-  const api = { norm, dedicated, hags, support, ramRated, ramSerie, hybrid, space, diskOps, ramFull, win11 };
+  /* Définition et fréquence de chaque écran. mons : écrans branchés (nom, taille) ; disp : écrans allumés, avec leur nom (Electron) ; modes : dernières fréquences exactes notées par Windows.
+   * Associés par leur nom, jamais par leur ordre : les deux listes n'ont pas le même. Rien n'est deviné ; un écran branché mais éteint est dit « off ». */
+  const RATES = new Set([60, 75, 100, 120, 144, 160, 165, 170, 175, 180, 200, 240, 260, 280, 300, 320, 360, 390, 400, 480, 500, 520, 540, 600]);
+  const WIDE = [1280, 1360, 1366, 1440, 1536, 1600, 1680, 1920, 2048, 2160, 2256, 2400, 2560, 2736, 2880, 3000, 3072, 3200, 3440, 3840, 5120, 7680], HIGH = [720, 768, 800, 864, 900, 960, 1024, 1050, 1080, 1200, 1280, 1440, 1504, 1536, 1600, 1620, 1800, 1824, 1920, 2000, 2160, 2560, 2880, 3840, 4320];
+  const snap = (v, l) => { v = Math.round(v) || 0; const x = l.find(n => Math.abs(n - v) <= 2); return x || v; }; // l'échelle de Windows (125, 150 %) arrondit au point près
+  function screens(mons, disp, modes, out) {
+    const A = x => [].concat(x || []).filter(Boolean), key = n => norm(n).toLowerCase(), M = A(modes).filter(m => m.w);
+    const fit = d => { if (!d || !d.w) return {}; const w = snap(d.w, WIDE.concat(HIGH)), h = snap(d.h, HIGH.concat(WIDE)); let hz = Math.round(d.hz) || 0; const m = M.find(x => x.w === w && x.h === h && Math.abs(x.hz - hz) <= 1); if (m) hz = m.hz; if (!RATES.has(hz) && RATES.has(hz + 1)) hz++; return { w, h, hz }; }; // 359,98 Hz est annoncé 359
+    const L = A(mons).map(m => ({ name: m.name || '', inch: m.inch || 0 })), D = A(disp).filter(d => d.w).map(d => ({ d, name: key(d.name) }));
+    if (!L.length) return (D.length ? D.map(x => Object.assign({ name: x.d.name || '', inch: 0 }, fit(x.d))) : M.length ? M.map(m => Object.assign({ name: '', inch: 0 }, fit(m))) : out && out.w ? [Object.assign({ name: '', inch: 0 }, fit(out))] : []);
+    if (!D.length) return L.map(m => (L.length === 1 ? Object.assign(m, fit(M[0] || out)) : m));
+    for (const m of L) { const i = m.name ? D.findIndex(x => x.name && x.name === key(m.name)) : -1; if (i >= 0) { Object.assign(m, fit(D[i].d)); D.splice(i, 1); } }
+    const left = L.filter(m => !m.w); if (left.length === 1 && D.length === 1) Object.assign(left[0], fit(D[0].d)); else if (!D.length) left.forEach(m => { m.off = true; });
+    return L;
+  }
+  const api = { screens, norm, dedicated, hags, support, ramRated, ramSerie, hybrid, space, diskOps, ramFull, win11 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ZL_HW = api;
 })(typeof window !== 'undefined' ? window : this);

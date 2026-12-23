@@ -54,7 +54,8 @@ $os=Get-CimInstance Win32_OperatingSystem
 $gpus=@(Get-CimInstance Win32_VideoController | ForEach-Object { $age=-1; if($_.DriverDate){ $age=[int]((Get-Date)-$_.DriverDate).TotalDays }; @{name=[string]$_.Name; driver=[string]$_.DriverVersion; hz=$_.CurrentRefreshRate; maxHz=$_.MaxRefreshRate; drvAge=$age; w=$_.CurrentHorizontalResolution; h=$_.CurrentVerticalResolution} })
 foreach($x in $gpus){ if($x.w){ $mh=[int](Get-CimInstance CIM_VideoControllerResolution -Filter ('HorizontalResolution='+$x.w+' AND VerticalResolution='+$x.h) | Measure-Object -Property RefreshRate -Maximum).Maximum; if($mh -gt 0){ $x.modeHz=$mh } } }
 $vram=@(Get-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}\\0*' | Where-Object { $_.'HardwareInformation.qwMemorySize' } | ForEach-Object { @{name=[string]$_.DriverDesc; bytes=[int64]$_.'HardwareInformation.qwMemorySize'} })
-$disks=@(Get-PhysicalDisk | ForEach-Object { @{name=[string]$_.FriendlyName; media=[string]$_.MediaType; bus=[string]$_.BusType; size=[int64]$_.Size} })
+$pdk=@(Get-PhysicalDisk); $rdk=@($pdk | Where-Object { [string]$_.BusType -notlike '*Virtual*' }); if($rdk.Count){ $pdk=$rdk }
+$disks=@($pdk | ForEach-Object { @{name=[string]$_.FriendlyName; media=[string]$_.MediaType; bus=[string]$_.BusType; size=[int64]$_.Size} })
 $c=Get-PSDrive ($env:SystemDrive.Substring(0,1))
 $mods=@(Get-CimInstance Win32_PhysicalMemory)
 $sm=''; try { $dn=(Get-Partition -DriveLetter $env:SystemDrive.Substring(0,1) | Get-Disk).Number; $sm=[string](Get-PhysicalDisk | Where-Object { $_.DeviceId -eq [string]$dn } | Select-Object -First 1).MediaType } catch {}
@@ -338,7 +339,7 @@ J @{ok=$true; task=$t; trim=([int]$tr -ne 1); ss=([int]$ss -eq 1)}`,
 if(Get-ScheduledTask @n){ Enable-ScheduledTask @n | Out-Null }; $x=Get-ScheduledTask @n
 if($x -and [string]$x.State -eq 'Disabled'){ J @{ok=$false; msg='Windows a refusé la réactivation'} } else { J @{ok=$true; msg='Entretien automatique des disques réactivé'} }`,
   hlDisks: String.raw`$Out=New-Object System.Collections.ArrayList
-foreach($d in Get-PhysicalDisk){ $rc=$d | Get-StorageReliabilityCounter
+foreach($d in @(Get-PhysicalDisk | Where-Object { [string]$_.BusType -notlike '*Virtual*' })){ $rc=$d | Get-StorageReliabilityCounter
   [void]$Out.Add(@{n=[string]$d.FriendlyName; m=[string]$d.MediaType; h=[string]$d.HealthStatus; wear=$(if($rc){$rc.Wear}else{$null}); temp=$(if($rc){$rc.Temperature}else{$null}); tmax=$(if($rc){$rc.TemperatureMax}else{$null}); rerr=$(if($rc){$rc.ReadErrorsUncorrected}else{$null})}) }
 J @{ok=$true; list=@($Out)}`,
   hlEvents: String.raw`$t0=(Get-Date).AddDays(-30)
