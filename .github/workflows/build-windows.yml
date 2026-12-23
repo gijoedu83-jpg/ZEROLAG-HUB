@@ -47,6 +47,9 @@ jobs:
             dist/latest.yml
             dist/*.blockmap
           retention-days: 14
+      - name: Fichier compilé installé, Boost lancé, puis désinstallé sans rien laisser
+        run: node tests/win-publie/essai.js
+        env: { PHASE: propre }
       - name: Suppression des anciennes releases (sur demande, depuis main)
         if: ${{ inputs.publier && inputs.nettoyer && github.ref == 'refs/heads/main' }}
         shell: bash

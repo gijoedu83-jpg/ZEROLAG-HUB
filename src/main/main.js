@@ -13,9 +13,23 @@ const HIDDEN = process.argv.includes('--hidden');
 app.setAppUserModelId('com.zerolag.hub');
 // --elevated : relance en administrateur ; l'ancienne fenêtre peut encore tourner une fraction de seconde → on attendra le verrou.
 const ELEVATED = process.argv.includes('--elevated');
-let gotLock = app.requestSingleInstanceLock();
+// --menage : lancé par le désinstalleur, sans fenêtre (build/installer.nsh)
+const MENAGE = process.argv.includes('--menage');
+if (MENAGE) app.disableHardwareAcceleration();
+let gotLock = MENAGE || app.requestSingleInstanceLock();
 if (!gotLock && !ELEVATED) { app.quit(); process.exit(0); }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+/* Désinstallation : Boost resté actif rendu, démarrage avec Windows retiré ; en administrateur, mesure des FPS retirée. Jamais plus de 40 s. */
+async function menage() {
+  const work = (async () => {
+    const store = storeMod.create(app.getPath('userData')); backend = backendWin.create({ store, shell }); engine = createEngine(backend); await backend.init();
+    if (!store.fresh && engine.boostState()) await engine.boost(false).catch(() => {});
+    app.setLoginItemSettings({ openAtLogin: false, args: ['--hidden'] });
+    if (backend.isAdmin()) await backend.ps('fpsTaskRemove', { name: FPS_TASK.name }).catch(() => {});
+  })();
+  try { await Promise.race([work, sleep(40000)]); } catch (e) {}
+  app.exit(0);
+}
 
 const HIDE_MS = (!app.isPackaged && +process.env.ZL_HIDE_MS) || 5 * 60000; // ZL_HIDE_MS : essais seulement
 let hideTimer = null, inflight = 0; // inflight : demandes de l'interface en cours (nettoyage, analyse…)
@@ -79,9 +93,12 @@ let updater = null, drivers = null, sessionRec = null, overlay = null, awake = n
 function winBox() {
   const { screen } = require('electron'), m = backend && backend.store.get('winBox'), d = m && [m.x, m.y, m.width, m.height].every(Number.isFinite) ? screen.getDisplayMatching(m) : screen.getPrimaryDisplay(), a = d.workArea;
   const width = Math.min(m && m.width >= 1000 ? m.width : 1240, a.width), height = Math.min(m && m.height >= 600 ? m.height : 860, a.height);
-  if (!m || !Number.isFinite(m.x) || !Number.isFinite(m.y)) return { width, height };
-  return { width, height, x: Math.max(a.x, Math.min(m.x, a.x + a.width - width)), y: Math.max(a.y, Math.min(m.y, a.y + a.height - height)) };
+  const min = { minWidth: Math.min(1000, a.width), minHeight: Math.min(600, a.height) }; // petit écran agrandi par Windows : jamais plus grande que l'écran
+  if (!m || !Number.isFinite(m.x) || !Number.isFinite(m.y)) return { width, height, ...min };
+  return { width, height, ...min, x: Math.max(a.x, Math.min(m.x, a.x + a.width - width)), y: Math.max(a.y, Math.min(m.y, a.y + a.height - height)) };
 }
+/* Sous 1000 × 600 (petit écran agrandi à 150 % ou plus par Windows), l'interface est réduite d'autant : rien ne se chevauche, tout reste atteignable. */
+function fitZoom(w) { const [cw, ch] = w.getContentSize(); if (w.isMinimized() || cw < 300) return; const z = Math.max(.6, Math.min(1, cw / 1000, ch / 600)); if (Math.abs(w.webContents.getZoomFactor() - z) > .004) w.webContents.setZoomFactor(z); }
 function keepBox(w) { // enregistré une fois le déplacement fini ; plein écran : la taille d'avant est gardée
   let t = null; const put = () => { if (w.isDestroyed() || !backend) return; const o = backend.store.get('winBox') || {}; backend.store.set('winBox', Object.assign({}, w.getNormalBounds(), { max: w.isMinimized() ? !!o.max : w.isMaximized() })); }, later = () => { clearTimeout(t); t = setTimeout(put, 600); };
   for (const e of ['resize', 'move', 'maximize', 'unmaximize']) w.on(e, later);
@@ -90,7 +107,7 @@ function keepBox(w) { // enregistré une fois le déplacement fini ; plein écra
 function createWindow() {
   const box = winBox();
   win = new BrowserWindow({
-    ...box, minWidth: 1000, minHeight: 600,
+    ...box,
     frame: false, backgroundColor: '#06080c', show: false, title: 'ZeroLag Hub',
     icon: ICON,
     webPreferences: {
@@ -105,8 +122,9 @@ function createWindow() {
   const q = ELEVATED || (opened && uiCache.states) ? { nointro: '1' } : opened ? { reload: '1' } : undefined;
   opened++;
   win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'), q ? { query: q } : undefined);
-  if (box.x !== undefined) win.setBounds(box); // écrans à échelles différentes (100 % / 150 %) : taille recalculée pour le bon écran
+  if (box.x !== undefined) win.setBounds({ x: box.x, y: box.y, width: box.width, height: box.height }); // écrans à échelles différentes (100 % / 150 %) : taille recalculée pour le bon écran
   keepBox(win);
+  const w = win; for (const e of ['resize', 'show']) w.on(e, () => { if (!w.isDestroyed()) fitZoom(w); }); w.webContents.on('dom-ready', () => fitZoom(w));
   win.once('ready-to-show', () => { const m = backend && backend.store.get('winBox'); if (m && m.max) win.maximize(); win.show(); });
   // Aucune navigation ni fenêtre externe depuis l'interface.
   win.webContents.on('will-navigate', e => e.preventDefault());
@@ -311,6 +329,7 @@ app.on('second-instance', (e, argv) => {
 });
 
 app.whenReady().then(async () => {
+  if (MENAGE) return menage();
   for (let i = 0; !gotLock && i < 40; i++) { await sleep(250); gotLock = app.requestSingleInstanceLock(); }
   if (!gotLock) { app.quit(); return; }
   const store = storeMod.create(app.getPath('userData'));
@@ -491,6 +510,7 @@ app.whenReady().then(async () => {
       alone: () => require('electron').screen.getAllDisplays().length === 1 }) });
   overlay.start();
   updater = createUpdater({ app, onChange: updFound, store: backend.store });
+  setTimeout(() => updater.tidy(), 90000); // après une mise à jour, l'installateur est encore ouvert quelques instants
   setTimeout(() => updAuto(true), 20000);
   setInterval(() => updAuto(), 10 * 60e3); // aussi après un jeu, une sortie de veille ou un retour d'Internet
   jumpList();

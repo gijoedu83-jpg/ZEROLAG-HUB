@@ -79,14 +79,28 @@
     $('#toasts').appendChild(t);
     setTimeout(() => { t.style.transition = 'opacity .3s'; t.style.opacity = '0'; setTimeout(() => t.remove(), 320); }, kind === 'bad' ? 6000 : 4200);
   }
+  /* Clavier : l'élément choisi le reste quand la page est redessinée ; une fenêtre prend la main, puis la rend. */
+  const fKey = e => e.tagName + [...e.attributes].filter(a => /^(data-|id$)/.test(a.name)).map(a => a.name + '=' + a.value).join('|');
+  const fMark = (e, root) => { if (!e || !root.contains(e) || e === root) return null; const k = fKey(e), l = [...root.querySelectorAll(e.tagName)]; return { k, tag: e.tagName, n: l.filter(x => fKey(x) === k).indexOf(e), i: l.indexOf(e), len: l.length }; };
+  const fBack = (f, root) => { if (!f) return; const l = [...root.querySelectorAll(f.tag)], e = l.filter(x => fKey(x) === f.k)[f.n] || (l.length === f.len ? l[f.i] : null); if (e) e.focus({ preventScroll: true }); };
+  /* Interrupteurs : nom et état lus par les lecteurs d'écran, pris dans le texte de leur ligne. */
+  const first = e => { const n = e && [...e.childNodes].find(x => x.nodeType === 3 && x.data.trim()); return n ? n.data.trim() : e ? e.textContent.trim() : ''; };
+  function names(root) {
+    for (const b of root.querySelectorAll('.sw')) {
+      b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', b.classList.contains('on')); if (b.hasAttribute('aria-label')) continue;
+      const l = b.closest('label[title]'), g = b.closest('.game'), r = b.closest('.row, .opt, label'), w = l ? l.title.split(' : ')[0] : r ? first(r.querySelector('.row-t') || r.querySelector('h4') || r.querySelector('span') || r) : '', c = !g && r && b.closest('.card'), t = c && r.classList.contains('opt') ? first(c.querySelector('h4')) : g ? first(g.querySelector('h4')) : '';
+      if (w) b.setAttribute('aria-label', w + (t ? ', ' + t : ''));
+    }
+  }
   function modal(title, body, buttons, cls) {
     return new Promise(res => {
-      const m = $('#modal');
-      m.innerHTML = nb('<div class="dlg' + (cls ? ' ' + cls : '') + '"><div class="dlg-h">' + esc(title) + '</div><div class="dlg-b">' + body + '</div><div class="dlg-f">' +
-        buttons.map((b, i) => '<button class="btn ' + (b.cls || '') + '" data-i="' + i + '">' + b.label + '</button>').join('') + '</div></div>');
-      m.hidden = false;
-      const done = v => { m.hidden = true; m.innerHTML = ''; m.cancel = null; res(v); };
+      const m = $('#modal'), app = $('#app');
       if (m.cancel) m.cancel(); // une autre fenêtre était ouverte : elle compte comme fermée
+      const from = document.activeElement, mark = fMark(from, app);
+      m.innerHTML = nb('<div class="dlg' + (cls ? ' ' + cls : '') + '" role="dialog" aria-modal="true" aria-label="' + esc(title) + '" tabindex="-1"><div class="dlg-h">' + esc(title) + '</div><div class="dlg-b">' + body + '</div><div class="dlg-f">' +
+        buttons.map((b, i) => '<button class="btn ' + (b.cls || '') + '" data-i="' + i + '">' + b.label + '</button>').join('') + '</div></div>');
+      names(m); m.hidden = false; app.inert = true; m.firstElementChild.focus({ preventScroll: true }); // le clavier reste dans la fenêtre
+      const done = v => { m.hidden = true; m.innerHTML = ''; m.cancel = null; app.inert = false; if (mark && !(from.closest && from.closest('#searchBox'))) { if (from.isConnected) from.focus({ preventScroll: true }); else fBack(mark, app); } res(v); };
       m.cancel = () => done(null); // touche Échap
       m.onclick = e => {
         const b = e.target.closest('[data-i]'), mv = e.target.closest('[data-mv]');
@@ -175,7 +189,7 @@
   /* ---------- vues ---------- */
   /* Mise à jour en place : seuls les textes et attributs qui changent sont modifiés, les éléments restent les mêmes
    * (les barres glissent grâce à leur transition au lieu de sauter, sans clignotement ni perte du survol). */
-  function morph(el, html) { const t = document.createElement('template'); t.innerHTML = html; morphKids(el, t.content); }
+  function morph(el, html) { const t = document.createElement('template'); t.innerHTML = html; names(t.content); morphKids(el, t.content); }
   function morphKids(a, b) {
     const ac = a.childNodes, bc = [...b.childNodes];
     if (ac.length !== bc.length) { a.replaceChildren(...bc); return; }
@@ -201,7 +215,7 @@
     h = nb(h);
     const y = v.scrollTop;
     if (soft) { morph(v, h); return; } // mise à jour en place (mesures en direct) : barres animées, survol et défilement conservés
-    v.innerHTML = h;
+    const foc = anim ? null : fMark(document.activeElement, v); v.innerHTML = h; names(v); fBack(foc, v);
     v.style.setProperty('--t', anim ? '0ms' : '-' + Math.round(performance.now() - (S.inAt || 0)) + 'ms');
     if (anim) { const o = C.TABS.flatMap(t => t.subs.map(x => x.id)), a = o.indexOf(S.inSub), b = o.indexOf(S.sub), g = a < 0 || a === b ? 0 : b > a ? 1 : -1, sm = S.inTab === S.tab; v.style.setProperty('--dx', (sm ? g * 28 : 0) + 'px'); v.style.setProperty('--dy', (sm && g ? 0 : g ? g * 18 : 12) + 'px'); S.inSub = S.sub; S.inTab = S.tab; }
     if (anim) { S.inAt = performance.now(); v.classList.remove('fade'); void v.offsetWidth; v.classList.add('fade'); v.scrollTop = 0; clearTimeout(S.inT); S.inT = setTimeout(() => v.classList.remove('fade'), 520); } else v.scrollTop = y;
@@ -623,11 +637,11 @@
   async function gcfgOpen(g) {
     S.gcfgExe = g.exe;
     if (!S.boostCfg) { try { S.boostCfg = await api('boostConfig'); } catch (e) {} }
-    if (!S.cands) getCands().then(() => { const b = $('#modal .dlg-b'); if (b && S.gcfgExe === g.exe) b.innerHTML = nb(gcfgBody()); });
+    if (!S.cands) getCands().then(() => { if (S.gcfgExe === g.exe) gcfgPaint(); });
     const p = modal('Boost pour ' + g.name, gcfgBody(), [{ label: 'Fermer', cls: 'pri' }], 'gcfg'); await p;
     S.gcfgExe = null; render(false, true);
   }
-  function gcfgPaint() { const b = $('#modal .dlg-b'); if (b) b.innerHTML = nb(gcfgBody()); }
+  function gcfgPaint() { const b = $('#modal .dlg-b'); if (!b) return; const f = fMark(document.activeElement, b); b.innerHTML = nb(gcfgBody()); names(b); fBack(f, b); }
   async function gcfgSet(k) {
     const exe = S.gcfgExe; if (!exe) return; const c = gcfgOf(exe);
     if (k === 'on') await api('gameCfg', exe, c ? null : {});
@@ -1915,6 +1929,9 @@
     m.className = 'menu';
     m.innerHTML = '<h5>Jouer avec Boost</h5>' + (S.games.length ? S.games.map((g, i) => '<button data-play="' + i + '">' + icon('play') + esc(g.name) + '<small>' + esc(g.store) + '</small></button>').join('') : '<div class="empty">Aucun jeu trouvé</div>');
     document.body.appendChild(m);
+    // Clavier : premier jeu choisi, flèches pour changer, Échap pour fermer et revenir au bouton
+    const l = [...m.querySelectorAll('button')]; if (l[0]) l[0].focus({ preventScroll: true });
+    m.onkeydown = e => { const i = l.indexOf(document.activeElement), k = { ArrowDown: i + 1, ArrowUp: i - 1 + l.length }[e.key]; if (k !== undefined && l.length) { e.preventDefault(); l[k % l.length].focus(); } else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); m.remove(); $('#ctaMore').focus(); } };
     setTimeout(() => document.addEventListener('click', function off(e) { if (!m.contains(e.target)) { m.remove(); document.removeEventListener('click', off); } }), 0);
   }
   /* Jeu ajouté (fichier ou jeu ouvert) : toujours une réponse claire, même refusé ou déjà présent. */

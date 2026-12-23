@@ -34,7 +34,13 @@ function createUpdater({ app, onChange, store }) {
       status: 'error', version: state.version, msg: /404|Not Found|No published/i.test(String(e && e.message)) ? 'Aucune version publiée trouvée.' : 'Serveur de mise à jour injoignable. Réessayez plus tard.' }));
     return au;
   }
+  /* Installateur de la dernière mise à jour (plus de 100 Mo) : inutile une fois installé. « installer.exe », à côté, sert à ne télécharger que les différences la fois suivante : gardé. */
+  function tidy() {
+    if (!installed() || !process.env.LOCALAPPDATA || state.status === 'downloading' || state.status === 'ready') return false;
+    try { fs.rmSync(path.join(process.env.LOCALAPPDATA, 'zerolag-hub-updater', 'pending'), { recursive: true, force: true }); return true; } catch (e) { return false; } // encore utilisé : prochaine ouverture
+  }
   return {
+    tidy,
     state: () => Object.assign({ portable: app.isPackaged && !installed(), dev: !app.isPackaged, page: REPO }, state),
     /* kind : open, front ou back (voir GAP). Échec (Wi-Fi pas encore prêt, PC qui sort de veille) : nouvel essai dès 5 min après. */
     due(kind) { const n = Date.now(), ago = n - last; return (ago < 0 || ago >= GAP[kind]) && (n < tried || n - tried >= RETRY); },

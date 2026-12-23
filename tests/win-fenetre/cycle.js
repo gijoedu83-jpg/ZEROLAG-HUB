@@ -16,7 +16,7 @@ if (P === 'fin') (async () => {
   process.exit(bad ? 1 : 0);
 })();
 else (() => {
-  const { app, BrowserWindow } = require('electron'); app.setPath('userData', path.join(D, 'donnees'));
+  const { app, BrowserWindow } = require('electron'); app.setPath('userData', path.join(D, P === 'e' ? 'ech' + process.pid : 'donnees'));
   if (fs.existsSync(ATT) && !process.env.ZL_SECOND && process.argv.every(a => a !== '--hidden')) { fs.unlinkSync(ATT); app.whenReady().then(() => { fs.writeFileSync(RE, 'relancée ' + JSON.stringify(process.argv.slice(1))); app.exit(0); }); }
   else {
     const second = (...a) => spawn(process.execPath, [process.argv[1], ...a], { env: Object.assign({}, process.env, { ZL_SECOND: '1' }), stdio: 'ignore', detached: true }).unref();
@@ -32,6 +32,12 @@ else (() => {
     const num = async s => js('[...document.querySelectorAll(' + JSON.stringify(s) + ')].map(x => x.textContent)');
     (async () => {
       await app.whenReady();
+      if (P === 'e') { // écran agrandi par Windows (150 %, 200 %) : fenêtre entière à l'écran, rien de coupé
+        ok(await until(isReady, 60000), 'app prête'); const { screen } = require('electron'), a = screen.getPrimaryDisplay(), w = main(), b = w.getBounds(), css = await js('[innerWidth, innerHeight]'); console.log('       écran ' + a.workArea.width + ' × ' + a.workArea.height + ' à ' + a.scaleFactor * 100 + ' %, fenêtre ' + b.width + ' × ' + b.height + ', interface ' + css.join(' × '));
+        ok(b.width <= a.workArea.width && b.height <= a.workArea.height && b.x >= a.workArea.x && b.y >= a.workArea.y, 'fenêtre entière dans l’écran', [b, a.workArea]); ok(css[0] >= 990, 'interface à sa largeur minimale ou plus', css);
+        for (const g of ['accueil:accueil', 'jeux:surcouche', 'optim:windows', 'entretien:reparation']) { await go(g); await wait(900); ok(!(await js('document.documentElement.scrollWidth > innerWidth + 1')), g + ' : rien hors de la fenêtre'); fs.mkdirSync(path.join(process.env.ZLT, 'img'), { recursive: true }); fs.writeFileSync(path.join(process.env.ZLT, 'img', 'ech' + a.scaleFactor + '-' + g.replace(':', '-') + '.png'), (await w.webContents.capturePage()).toPNG()); }
+        const c = await js("(() => { const r = document.querySelector('#cta').getBoundingClientRect(); return [r.right, r.bottom]; })()"); ok(c[0] <= css[0] + 1 && c[1] <= css[1] + 1, 'bouton Boost entièrement visible', c); console.log(bad ? bad + ' échec(s)' : 'cycle e : tout réussi'); app.exit(bad ? 1 : 0); return;
+      }
       if (P === 'a') {
         const w0 = await until(() => main() && main().isVisible() && main(), 20000, 50), tv = Date.now() - T0; ok(w0, 'fenêtre affichée en ' + tv + ' ms'); const early = !(await isReady().catch(() => false)); ok(early, 'fenêtre visible (logo) avant la fin de la préparation');
         ok(await until(isReady, 60000), 'app prête en ' + (Date.now() - T0) + ' ms');

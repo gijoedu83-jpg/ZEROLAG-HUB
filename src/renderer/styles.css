@@ -517,7 +517,7 @@ svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1
 
 /* ---------- Bouton BOOST : mention « manuel » discrète ---------- */
 .cta-lbl { display: flex; flex-direction: column; align-items: center; gap: 3px; line-height: 1; }
-.cta-lbl small { font: 800 italic 9.5px/1 var(--disp); letter-spacing: 3.2px; padding-left: 3.2px; opacity: .62; }
+.cta-lbl small { font: 800 italic 9.5px/1 var(--disp); letter-spacing: 3.2px; padding-left: 3.2px; opacity: .85; }
 .cta-lbl small[hidden] { display: none; }
 
 /* ---------- Bouton BOOST incandescent (déplacements et opacité seulement) ---------- */
@@ -763,7 +763,7 @@ body[data-tab=accueil] .pdiff .pcost, body[data-tab=accueil] .pdiff .pd-adapt { 
 /* Bouton « Rapports » de l'accueil : cloche + pastille de rapports non lus (comme une notification) */
 .rp-btn .bell { position: relative; display: inline-flex; }
 .rp-btn .bell svg { margin: 0; }
-.rp-btn .unread { position: absolute; top: -8px; right: -9px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: #ff4d5e; color: #fff; font: 800 10.5px/17px var(--ui, inherit); font-style: normal; text-align: center; box-shadow: 0 0 0 2px var(--panel, #0d131b); }
+.rp-btn .unread { position: absolute; top: -8px; right: -9px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: #d8303f; color: #fff; font: 800 10.5px/17px var(--ui, inherit); font-style: normal; text-align: center; box-shadow: 0 0 0 2px var(--panel, #0d131b); }
 .rp-btn .bell + * , .rp-btn { gap: 10px; }
 .rp-btn .bell { margin-right: 6px; }
 .rp-btn .rp-l { font-style: normal; }
@@ -1510,3 +1510,10 @@ button.proc { width: 100%; font: inherit; color: inherit; text-align: left; } bu
 .net-k .bad b { color: var(--warn); }
 .net-i { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); } .net-i > svg { width: 18px; height: 18px; flex: none; color: var(--c1); } .net-i.bad > svg { color: var(--warn); } .net-i.good > svg { color: #3df09a; }
 .net-i > div { flex: 1; min-width: 0; } .net-i b { display: block; font-size: 13.5px; color: #f1f7fb; } .net-i small { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.45; color: #a9b6c4; } .net-i .btn { flex: none; }
+
+/* Fenêtre ouverte au clavier : elle reçoit la sélection elle-même, sans contour autour de tout le cadre */
+.dlg:focus { outline: none; }
+/* Grandes fenêtres : trois cartes sur toute la largeur, comme les autres pages */
+@media (min-width: 1500px) { .vols { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* Fenêtre étroite : deux boutons et l'étiquette tiennent dans la carte */
+@media (max-width: 1180px) { .act-f .btn { padding: 0 12px; } .act-f { flex-wrap: wrap; row-gap: 8px; } }

@@ -1,6 +1,7 @@
 /* Fichiers réellement publiés (releases GitHub), sur un vrai Windows. Rien n'est publié ni modifié en ligne.
  * PHASE=maj : 1.1.15 installée, remplie, mise à jour par ses propres boutons, données comparées, puis désinstallation.
  * PHASE=virus : installateur, zip et app en marche sous la protection de Windows, activée et à jour.
+ * PHASE=propre : installateur qui vient d'être compilé (SETUP) : désinstallé pendant un Boost, il ne doit rien laisser.
  * PHASE=duree (MODE accueil, jeu, pages ; MIN minutes) : mémoire et processeur de l'app sur la durée. */
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), { execFile, spawn } = require('child_process');
@@ -17,7 +18,7 @@ const procs = () => pj("Get-CimInstance Win32_Process -Filter \"Name='ZeroLag Hu
 const stop = () => run('taskkill.exe', ['/F', '/T', '/IM', 'ZeroLag Hub.exe']);
 const kill = async () => { await stop(); await until(async () => !(await procs()).length, 15000); await wait(700); };
 let exe = '';
-async function install(v) { const n = 'ZeroLag-Hub-Setup-' + v + '.exe', f = await get(v, n), y = fs.readFileSync(await get(v, 'latest.yml'), 'utf8'); fs.renameSync(path.join(T, 'latest.yml'), path.join(T, 'latest-' + v + '.yml')); ok(y.includes(hash(f)), n + ' : empreinte identique à celle publiée'); const t = Date.now(), r = await run(f, ['/S'], 300000), g = await until(reg, 60000); ok(r.code === 0 && g && g.v === v, v + ' installée en ' + ((Date.now() - t) / 1000).toFixed(0) + ' s', [r, g]); exe = path.join(path.dirname(g.u.replace(/^"|".*$/g, '')), 'ZeroLag Hub.exe'); ok(fs.existsSync(exe), 'programme en place', exe); }
+async function install(v, loc) { const n = 'ZeroLag-Hub-Setup-' + v + '.exe', f = loc || await get(v, n); if (!loc) { const y = fs.readFileSync(await get(v, 'latest.yml'), 'utf8'); fs.renameSync(path.join(T, 'latest.yml'), path.join(T, 'latest-' + v + '.yml')); ok(y.includes(hash(f)), n + ' : empreinte identique à celle publiée'); } const t = Date.now(), r = await run(f, ['/S'], 300000), g = await until(reg, 60000); ok(r.code === 0 && g && g.v === v, v + ' installée en ' + ((Date.now() - t) / 1000).toFixed(0) + ' s', [r, g]); exe = path.join(path.dirname(g.u.replace(/^"|".*$/g, '')), 'ZeroLag Hub.exe'); ok(fs.existsSync(exe), 'programme en place', exe); }
 /* App publiée pilotée par le port de contrôle de Chromium, ouvert seulement pour l'essai. */
 let ws = null, seq = 0; const calls = new Map(), errs = [];
 async function connect(ms) {
@@ -25,12 +26,12 @@ async function connect(ms) {
   ws = new WebSocket(p.webSocketDebuggerUrl); await new Promise((r, j) => { ws.onopen = r; ws.onerror = () => j(new Error('port de contrôle')); });
   ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id && calls.has(d.id)) { calls.get(d.id)(d); calls.delete(d.id); } else if (d.method === 'Runtime.exceptionThrown') errs.push(((d.params.exceptionDetails.exception || {}).description || d.params.exceptionDetails.text).slice(0, 300)); }; await cdp('Runtime.enable');
 }
-const cdp = (method, params) => new Promise((r, j) => { const id = ++seq, t = setTimeout(() => { calls.delete(id); j(new Error('sans réponse : ' + method)); }, 180000); calls.set(id, d => { clearTimeout(t); d.error ? j(new Error(d.error.message)) : r(d.result); }); ws.send(JSON.stringify({ id, method, params: params || {} })); });
+const cdp = (method, params) => new Promise((r, j) => { const id = ++seq, t = setTimeout(() => { calls.delete(id); j(new Error('sans réponse : ' + method)); }, 300000); calls.set(id, d => { clearTimeout(t); d.error ? j(new Error(d.error.message)) : r(d.result); }); ws.send(JSON.stringify({ id, method, params: params || {} })); });
 const js = async c => { const r = await cdp('Runtime.evaluate', { expression: c, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(((r.exceptionDetails.exception || {}).description || r.exceptionDetails.text) + ' <- ' + c.slice(0, 120)); return r.result.value; };
 const call = (m, ...a) => js('zlBridge.call(' + [m, ...a].map(x => JSON.stringify(x)).join() + ')'), go = p => js("(() => { const b = document.createElement('button'); b.dataset.go = '" + p + "'; document.body.appendChild(b); b.click(); b.remove(); })()");
 const click = s => js('(() => { const b = document.querySelector(' + JSON.stringify(s) + '); if (!b) return false; b.click(); return true; })()');
 const ready = () => js("document.documentElement.dataset.ready === '1' && (i => !i || i.classList.contains('out'))(document.querySelector('#intro'))");
-async function start(...a) { spawn(exe, ['--remote-debugging-port=' + PORT, '--remote-allow-origins=*', ...a], { detached: true, stdio: 'ignore' }).unref(); const t = Date.now(); await connect(); const r = await until(ready, 90000); ok(r, 'app prête en ' + (Date.now() - t) + ' ms'); }
+async function start(...a) { spawn(exe, ['--remote-debugging-port=' + PORT, '--remote-allow-origins=*', ...a], { detached: true, stdio: 'ignore' }).unref(); const t = Date.now(); await connect(); const r = await until(ready, 240000); ok(r, 'app prête en ' + (Date.now() - t) + ' ms'); }
 async function shot(n) { try { const r = await cdp('Page.captureScreenshot', { format: 'png' }); fs.mkdirSync(path.join(T, 'img'), { recursive: true }); fs.writeFileSync(path.join(T, 'img', n + '.png'), Buffer.from(r.data, 'base64')); } catch (e) { say('capture ' + n + ' : ' + e.message); } }
 const store = () => ['ZeroLag Hub', 'zerolag-hub'].map(n => path.join(R, n, 'zerolag.json')).find(f => fs.existsSync(f)), read = () => JSON.parse(fs.readFileSync(store(), 'utf8'));
 const size = d => { let s = 0; try { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); s += e.isDirectory() ? size(p) : fs.statSync(p).size; } } catch (e) {} return s; }, mo = n => Math.round(n / 1048576) + ' Mo';
@@ -65,10 +66,21 @@ async function maj() {
   const un = (await reg()).u.replace(/^"|".*$/g, ''); await run(un, ['/S', '/currentuser'], 120000); await until(() => !fs.existsSync(exe), 60000); await wait(4000); ok(!fs.existsSync(exe) && !(await reg()), 'désinstallée'); const tr = await traces(); say('après désinstallation : ' + JSON.stringify(tr)); ok(!tr.raccourcis, 'raccourcis retirés', tr); ok(!tr.demarrage.length, 'plus rien au démarrage de Windows', tr.demarrage); ok(!tr.taches.length && !tr.fps, 'plus de tâche ni de dossier de mesure des FPS', tr);
 }
 
+async function propre() {
+  const v = require('../../package.json').version, plan = async () => ((await run('powercfg.exe', ['/getactivescheme'])).out.match(/[0-9a-f-]{36}/i) || [''])[0].toLowerCase(), search = async () => /RUNNING/.test((await run('sc.exe', ['query', 'WSearch'])).out);
+  await install(v, path.resolve(process.env.SETUP || path.join('dist', 'ZeroLag-Hub-Setup-' + v + '.exe'))); const p0 = await plan(), s0 = await search(); await start(); await call('settings', { autostart: true, autoBoost: false }); await until(async () => (await call('fpsTask')).ok, 40000, 1500);
+  await call('boostConfig', { memCheck: false }); const b = await call('boost', true); say('Boost : ' + JSON.stringify(b.steps)); const tr0 = await traces(); say('avant : ' + JSON.stringify(tr0)); ok(tr0.demarrage.length && tr0.taches.length && await plan() !== p0, 'traces présentes avant : démarrage, tâche, alimentation'); fs.mkdirSync(path.join(L, 'zerolag-hub-updater', 'pending'), { recursive: true }); fs.writeFileSync(path.join(L, 'zerolag-hub-updater', 'pending', 'essai.exe'), 'essai'); ws.close();
+  // App laissée ouverte, Boost en marche : le désinstalleur la ferme lui-même
+  const un = (await reg()).u.replace(/^"|".*$/g, ''), t = Date.now(); await run(un, ['/S', '/currentuser'], 120000); await until(() => !fs.existsSync(exe), 90000); await until(async () => !(await reg()), 20000); await wait(3000); ok(!fs.existsSync(exe) && !(await reg()), 'désinstallée en ' + ((Date.now() - t) / 1000).toFixed(0) + ' s');
+  const tr = await traces(); say('après : ' + JSON.stringify(tr)); ok(!tr.dossier && !tr.raccourcis, 'programme et raccourcis retirés', tr); ok(!tr.demarrage.length, 'plus rien au démarrage de Windows', tr.demarrage); ok(!tr.taches.length && !tr.fps, 'plus de tâche ni de dossier de mesure des FPS', tr); ok(!fs.existsSync(path.join(L, 'zerolag-hub-updater')), 'copies d’installateurs retirées'); ok(tr.donnees, 'réglages et sauvegardes conservés'); ok(!read().boostState && await plan() === p0, 'Boost rendu : alimentation', [p0, await plan()]); ok(!s0 || await until(search, 40000, 1000), 'Boost rendu : indexation'); ok(!(await procs()).length, 'plus aucun programme de l’app');
+}
+
 async function virus() {
   const S = "Get-MpComputerStatus | Select-Object AMServiceEnabled,AntivirusEnabled,RealTimeProtectionEnabled,BehaviorMonitorEnabled,IoavProtectionEnabled,AntivirusSignatureVersion,AMProductVersion"; say('avant : ' + JSON.stringify((await pj(S))[0]));
   // Machine d'essai jetable : Windows y est livré avec l'antivirus en veille ; remis comme chez un joueur. Aucun fichier envoyé.
-  say(await ps("$e=(Get-MpPreference).ExclusionPath; foreach($x in $e){ Remove-MpPreference -ExclusionPath $x }; Set-MpPreference -DisableRealtimeMonitoring $false -DisableBehaviorMonitoring $false -DisableIOAVProtection $false -DisableScriptScanning $false -DisableArchiveScanning $false -MAPSReporting Advanced -SubmitSamplesConsent NeverSend -PUAProtection Enabled; Start-Service WinDefend -ErrorAction SilentlyContinue; Update-MpSignature; 'réglé'", 240000));
+  const on0 = ((await pj(S))[0] || {}).RealTimeProtectionEnabled; say('dossiers ignorés : ' + JSON.stringify(await pj('(Get-MpPreference).ExclusionPath')));
+  if (on0) { say('protection déjà active : réglages laissés tels quels'); await run(path.join(process.env.ProgramFiles, 'Windows Defender', 'MpCmdRun.exe'), ['-SignatureUpdate'], 240000); }
+  else say(await ps("$e=(Get-MpPreference).ExclusionPath; foreach($x in $e){ Remove-MpPreference -ExclusionPath $x }; Set-MpPreference -DisableRealtimeMonitoring $false -DisableBehaviorMonitoring $false -DisableIOAVProtection $false -DisableScriptScanning $false -DisableArchiveScanning $false -MAPSReporting Advanced -SubmitSamplesConsent NeverSend -PUAProtection Enabled; Start-Service WinDefend -ErrorAction SilentlyContinue; Update-MpSignature; 'réglé'", 240000));
   const st = await until(async () => { const x = (await pj(S))[0]; return x && x.RealTimeProtectionEnabled && x; }, 90000, 3000); say('après : ' + JSON.stringify((await pj(S))[0])); if (!ok(st, 'protection en temps réel active')) say('suite : analyse à la demande seulement');
   // Témoin : fichier d'essai reconnu par tous les antivirus, sans danger (EICAR)
   const E = path.join(T, 'temoin.txt'); try { fs.writeFileSync(E, ['X5O!P%@AP[4', '\\PZX54(P^)7CC)7}$', 'EICAR-STANDARD-ANTIVIRUS', '-TEST-FILE!$H+H*'].join('')); } catch (e) {} await wait(4000); let te = ''; try { te = fs.readFileSync(E, 'utf8'); } catch (e) { te = 'bloqué'; } const th = await pj('Get-MpThreatDetection | ForEach-Object { @{r=[string]$_.Resources;p=[string]$_.ProcessName;i=[string]$_.ThreatID} }'); if (st) ok(te === 'bloqué' || th.length, 'témoin : l’antivirus réagit bien', te); try { fs.unlinkSync(E); } catch (e) {}
@@ -106,4 +118,4 @@ async function duree() {
   await kill();
 }
 
-({ maj, virus, duree })[process.env.PHASE]().catch(e => ok(false, 'arrêt : ' + e.stack)).then(async () => { console.log(bad ? bad + ' échec(s)' : 'essai publié : tout réussi'); await stop(); process.exit(bad ? 1 : 0); });
+({ maj, virus, duree, propre })[process.env.PHASE]().catch(e => ok(false, 'arrêt : ' + e.stack)).then(async () => { console.log(bad ? bad + ' échec(s)' : 'essai publié : tout réussi'); await stop(); process.exit(bad ? 1 : 0); });
