@@ -5,7 +5,7 @@
  * PHASE=duree (MODE accueil, jeu, pages ; MIN minutes) : mémoire et processeur de l'app sur la durée. */
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), { execFile, spawn } = require('child_process');
-const T = path.join(process.env.RUNNER_TEMP || require('os').tmpdir(), 'zlp'), REL = 'https://github.com/gijoedu83-jpg/ZEROLAG-HUB/releases/download/', NEW = process.env.V_NEW || '1.1.19', OLD = process.env.V_OLD || '1.1.18', PORT = 9333, L = process.env.LOCALAPPDATA, R = process.env.APPDATA;
+const T = path.join(process.env.RUNNER_TEMP || require('os').tmpdir(), 'zlp'), REL = 'https://github.com/gijoedu83-jpg/ZEROLAG-HUB/releases/download/', NEW = process.env.V_NEW || '1.1.20', OLD = process.env.V_OLD || '1.1.19', PORT = 9333, L = process.env.LOCALAPPDATA, R = process.env.APPDATA;
 fs.mkdirSync(T, { recursive: true });
 let bad = 0; const t0 = Date.now(), say = m => { console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(5) + ' s ' + m); try { fs.writeFileSync(path.join(T, 'etape.txt'), m.trim()); } catch (e) {} }, ok = (c, m, x) => { say((c ? 'OK     ' : 'ÉCHEC  ') + m + (c || x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 900))); if (!c) bad++; return !!c; }, wait = ms => new Promise(r => setTimeout(r, ms));
 const until = async (f, ms, step) => { const e = Date.now() + ms; for (;;) { let v = null; try { v = await f(); } catch (x) {} if (v || Date.now() > e) return v; await wait(step || 300); } };
